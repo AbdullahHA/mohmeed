@@ -375,7 +375,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     borderColor: colors.border,
     borderRadius: radius.lg,
     paddingVertical: spacing.sm,
-    gap: 4,
+    gap: spacing.xs,
   },
   badgeChipLocked: { opacity: 0.6 },
   badgeIconWrap: {

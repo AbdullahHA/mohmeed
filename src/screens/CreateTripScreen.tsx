@@ -193,6 +193,7 @@ export default function CreateTripScreen() {
                 value={query}
                 onChangeText={setQuery}
                 textAlign="right"
+                clearButtonMode="while-editing"
               />
               {searchResults.length > 0 ? (
                 <View style={styles.resultsList}>

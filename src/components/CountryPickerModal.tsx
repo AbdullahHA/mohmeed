@@ -55,6 +55,7 @@ export default function CountryPickerModal({ visible, title, onSelect, onClose }
             onChangeText={setQuery}
             textAlign="right"
             autoFocus
+            clearButtonMode="while-editing"
           />
           <FlatList
             style={styles.list}

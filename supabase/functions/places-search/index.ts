@@ -73,6 +73,24 @@ Deno.serve(async (req) => {
     });
   }
 
+  // Guards against a runaway client or compromised account running up the
+  // Google Places bill — generous enough for real search usage, checked
+  // per rolling 24h window.
+  const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+  const { count } = await admin
+    .from("api_call_log")
+    .select("id", { count: "exact", head: true })
+    .eq("profile_id", userData.user.id)
+    .eq("endpoint", "places-search")
+    .gte("created_at", since);
+  if ((count ?? 0) >= 200) {
+    return new Response(JSON.stringify({ error: "rate_limited" }), {
+      status: 429,
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+  }
+  await admin.from("api_call_log").insert({ profile_id: userData.user.id, endpoint: "places-search" });
+
   try {
     const { query, lat, lng } = await req.json();
 

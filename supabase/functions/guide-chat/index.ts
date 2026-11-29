@@ -95,6 +95,24 @@ Deno.serve(async (req) => {
     });
   }
 
+  // Guards against a runaway client or compromised account running up the
+  // Anthropic bill — generous enough for real usage (a travel chat, not a
+  // continuous messaging app), checked per rolling 24h window.
+  const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+  const { count } = await admin
+    .from("api_call_log")
+    .select("id", { count: "exact", head: true })
+    .eq("profile_id", userData.user.id)
+    .eq("endpoint", "guide-chat")
+    .gte("created_at", since);
+  if ((count ?? 0) >= 40) {
+    return new Response(JSON.stringify({ error: "rate_limited" }), {
+      status: 429,
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+  }
+  await admin.from("api_call_log").insert({ profile_id: userData.user.id, endpoint: "guide-chat" });
+
   try {
     const { messages, destinations } = await req.json();
 

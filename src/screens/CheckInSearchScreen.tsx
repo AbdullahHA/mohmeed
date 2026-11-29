@@ -111,6 +111,7 @@ export default function CheckInSearchScreen() {
           onSubmitEditing={handleSearch}
           returnKeyType="search"
           textAlign="right"
+          clearButtonMode="while-editing"
           autoFocus
         />
         <TouchableOpacity style={styles.searchButton} activeOpacity={0.85} onPress={handleSearch} accessibilityLabel="بحث">

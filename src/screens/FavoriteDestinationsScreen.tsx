@@ -50,6 +50,7 @@ export default function FavoriteDestinationsScreen() {
           value={query}
           onChangeText={setQuery}
           textAlign="right"
+          clearButtonMode="while-editing"
         />
       </View>
 
