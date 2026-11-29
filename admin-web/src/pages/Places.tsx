@@ -131,7 +131,7 @@ export default function Places() {
           </button>
           <button
             onClick={() => navigate('/places/new')}
-            className="rounded-md bg-primary px-4 py-2 text-sm font-bold text-primary-foreground"
+            className="rounded-md bg-primary px-4 py-2 text-sm font-bold text-primary-foreground transition-colors hover:bg-primary/90"
           >
             + مكان جديد
           </button>

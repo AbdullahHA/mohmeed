@@ -150,13 +150,13 @@ export default function Events() {
               )
             }
             disabled={!rows || rows.length === 0}
-            className="rounded-md border border-border px-4 py-2 text-xs font-bold text-foreground hover:bg-muted disabled:opacity-50"
+            className="rounded-md border border-border px-4 py-2 text-xs font-bold text-foreground transition-colors hover:bg-muted disabled:opacity-50"
           >
             تصدير CSV
           </button>
           <button
             onClick={() => navigate('/events/new')}
-            className="rounded-md bg-primary px-4 py-2 text-sm font-bold text-primary-foreground"
+            className="rounded-md bg-primary px-4 py-2 text-sm font-bold text-primary-foreground transition-colors hover:bg-primary/90"
           >
             + فعالية جديدة
           </button>

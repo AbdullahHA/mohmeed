@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams, useLocation } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
+import { logAction } from '../lib/auditLog';
 
 type Destination = { id: string; name: string };
 
@@ -107,12 +108,18 @@ export default function PlaceEdit() {
       setError(saveError.message);
       return;
     }
+    logAction({ type: 'content', action: isNew ? 'إضافة مكان' : 'تحديث مكان', target: payload.name });
     navigate('/places');
   };
 
   const handleDelete = async () => {
     if (!confirm(`حذف "${form.name}" نهائيًا؟`)) return;
-    await supabase.from('places').delete().eq('id', id);
+    const { error: deleteError } = await supabase.from('places').delete().eq('id', id);
+    if (deleteError) {
+      setError(deleteError.message);
+      return;
+    }
+    logAction({ type: 'content', action: 'حذف مكان', target: form.name });
     navigate('/places');
   };
 
@@ -201,7 +208,7 @@ export default function PlaceEdit() {
           <button
             onClick={handleSave}
             disabled={saving}
-            className="rounded-md bg-primary px-5 py-2 text-sm font-bold text-primary-foreground disabled:opacity-50"
+            className="rounded-md bg-primary px-5 py-2 text-sm font-bold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
           >
             {saving ? 'جاري الحفظ...' : 'حفظ'}
           </button>

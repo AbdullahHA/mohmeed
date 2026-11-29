@@ -3,6 +3,7 @@ import { supabase } from '../lib/supabase';
 import Drawer from '../components/Drawer';
 import DataTable, { type DataTableColumn } from '../components/DataTable';
 import { useToast } from '../context/ToastContext';
+import { logAction } from '../lib/auditLog';
 
 type Row = {
   country: string;
@@ -81,6 +82,7 @@ export default function CountryInfo() {
       showToast(`تعذّر حفظ بيانات الدولة: ${error.message}`);
       return;
     }
+    logAction({ type: 'content', action: 'تحديث معلومات دولة', target: editing.country });
     setEditing(null);
     load();
   };
@@ -175,7 +177,7 @@ export default function CountryInfo() {
               <button
                 onClick={handleSave}
                 disabled={saving}
-                className="rounded-md bg-primary px-5 py-2 text-sm font-bold text-primary-foreground disabled:opacity-50"
+                className="rounded-md bg-primary px-5 py-2 text-sm font-bold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
               >
                 {saving ? 'جاري الحفظ...' : 'حفظ'}
               </button>

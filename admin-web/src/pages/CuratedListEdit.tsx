@@ -139,7 +139,11 @@ export default function CuratedListEdit() {
 
   const handleDelete = async () => {
     if (!id || isNew || !confirm(`حذف قائمة "${form.title}" نهائيًا؟`)) return;
-    await supabase.from('curated_lists').delete().eq('id', id);
+    const { error: deleteError } = await supabase.from('curated_lists').delete().eq('id', id);
+    if (deleteError) {
+      setError(deleteError.message);
+      return;
+    }
     logAction({ type: 'content', action: 'حذف قائمة مختارات', target: form.title });
     navigate('/curated-lists');
   };
@@ -185,7 +189,7 @@ export default function CuratedListEdit() {
         {error ? <p className="text-sm text-destructive">{error}</p> : null}
 
         <div className="flex items-center justify-between pt-2">
-          <button onClick={handleSave} disabled={saving} className="rounded-md bg-primary px-5 py-2 text-sm font-bold text-primary-foreground disabled:opacity-50">
+          <button onClick={handleSave} disabled={saving} className="rounded-md bg-primary px-5 py-2 text-sm font-bold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50">
             {saving ? 'جاري الحفظ...' : 'حفظ'}
           </button>
           {!isNew ? (

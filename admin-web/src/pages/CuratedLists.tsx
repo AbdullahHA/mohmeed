@@ -83,7 +83,7 @@ export default function CuratedLists() {
         <h1 className="text-xl font-bold text-foreground">المختارات والمواسم</h1>
         <button
           onClick={() => navigate('/curated-lists/new')}
-          className="rounded-md bg-primary px-4 py-2 text-sm font-bold text-primary-foreground"
+          className="rounded-md bg-primary px-4 py-2 text-sm font-bold text-primary-foreground transition-colors hover:bg-primary/90"
         >
           + قائمة جديدة
         </button>

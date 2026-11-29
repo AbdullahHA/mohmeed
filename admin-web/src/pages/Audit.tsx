@@ -27,6 +27,7 @@ const TYPE_LABELS: Record<string, string> = {
 export default function Audit() {
   const [rows, setRows] = useState<Row[] | null>(null);
   const [selected, setSelected] = useState<Row | null>(null);
+  const [query, setQuery] = useState('');
 
   useEffect(() => {
     (async () => {
@@ -72,12 +73,38 @@ export default function Audit() {
     },
   ];
 
+  const filtered = (rows ?? []).filter((r) => {
+    const q = query.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      r.action.toLowerCase().includes(q) ||
+      r.target.toLowerCase().includes(q) ||
+      (r.actor_name ?? '').toLowerCase().includes(q) ||
+      (TYPE_LABELS[r.type] ?? r.type).toLowerCase().includes(q)
+    );
+  });
+
   return (
     <div>
       <h1 className="mb-1 text-xl font-bold text-foreground">سجل العمليات</h1>
-      <p className="mb-6 text-sm text-muted-foreground">كل تغيير يسجَّل ولا يُنحذف. للقراءة فقط، حق للمالك.</p>
+      <p className="mb-6 text-sm text-muted-foreground">كل تغيير يسجَّل ولا يُنحذف. للقراءة فقط، حق للمالك. يعرض آخر 200 عملية.</p>
 
-      <DataTable columns={columns} rows={rows} rowKey={(r) => r.id} onRowClick={setSelected} emptyMessage="ما فيه عمليات مسجّلة بعد" />
+      <div className="mb-4">
+        <input
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="بحث بالعملية أو الهدف أو العضو أو النوع..."
+          className="input min-w-0 flex-1 sm:max-w-sm"
+        />
+      </div>
+
+      <DataTable
+        columns={columns}
+        rows={rows === null ? null : filtered}
+        rowKey={(r) => r.id}
+        onRowClick={setSelected}
+        emptyMessage={rows && rows.length > 0 ? 'ما فيه نتائج مطابقة' : 'ما فيه عمليات مسجّلة بعد'}
+      />
 
       <Drawer open={selected != null} onClose={() => setSelected(null)} title="تفاصيل العملية">
         {selected ? (

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import DataTable, { type DataTableColumn } from '../components/DataTable';
+import { logAction } from '../lib/auditLog';
 
 type Row = { id: string; name: string; tagline: string; emoji: string; color: string; base_member_count: number };
 
@@ -58,13 +59,19 @@ export default function Communities() {
       setError(saveError.message);
       return;
     }
+    logAction({ type: 'content', action: isNew ? 'إضافة مجتمع' : 'تحديث مجتمع', target: payload.name });
     setEditing(null);
     load();
   };
 
   const handleDelete = async (row: Row) => {
     if (!confirm(`حذف مجتمع "${row.name}" نهائيًا؟`)) return;
-    await supabase.from('communities').delete().eq('id', row.id);
+    const { error: deleteError } = await supabase.from('communities').delete().eq('id', row.id);
+    if (deleteError) {
+      setError(deleteError.message);
+      return;
+    }
+    logAction({ type: 'content', action: 'حذف مجتمع', target: row.name });
     load();
   };
 
@@ -111,7 +118,7 @@ export default function Communities() {
     <div>
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-xl font-bold text-foreground">المجتمعات</h1>
-        <button onClick={openNew} className="rounded-md bg-primary px-4 py-2 text-sm font-bold text-primary-foreground">
+        <button onClick={openNew} className="rounded-md bg-primary px-4 py-2 text-sm font-bold text-primary-foreground transition-colors hover:bg-primary/90">
           + مجتمع جديد
         </button>
       </div>
@@ -159,7 +166,7 @@ export default function Communities() {
           </Field>
           {error ? <p className="text-sm text-destructive">{error}</p> : null}
           <div className="flex items-center gap-3 pt-2">
-            <button onClick={handleSave} disabled={saving} className="rounded-md bg-primary px-5 py-2 text-sm font-bold text-primary-foreground disabled:opacity-50">
+            <button onClick={handleSave} disabled={saving} className="rounded-md bg-primary px-5 py-2 text-sm font-bold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50">
               {saving ? 'جاري الحفظ...' : 'حفظ'}
             </button>
             <button onClick={() => setEditing(null)} className="text-sm font-semibold text-muted-foreground">

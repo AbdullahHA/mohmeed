@@ -261,7 +261,7 @@ export default function Support() {
               <button
                 onClick={sendReply}
                 disabled={sending || !reply.trim()}
-                className="shrink-0 rounded-md bg-primary px-4 py-2 text-xs font-bold text-primary-foreground disabled:opacity-50"
+                className="shrink-0 rounded-md bg-primary px-4 py-2 text-xs font-bold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
               >
                 إرسال
               </button>

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
+import { logAction } from '../lib/auditLog';
 
 type FormState = {
   id: string;
@@ -76,12 +77,18 @@ export default function DestinationEdit() {
       setError(saveError.message);
       return;
     }
+    logAction({ type: 'content', action: isNew ? 'إضافة وجهة' : 'تحديث وجهة', target: payload.name });
     navigate('/destinations');
   };
 
   const handleDelete = async () => {
     if (!confirm(`حذف "${form.name}" نهائيًا؟`)) return;
-    await supabase.from('destinations').delete().eq('id', id);
+    const { error: deleteError } = await supabase.from('destinations').delete().eq('id', id);
+    if (deleteError) {
+      setError(deleteError.message);
+      return;
+    }
+    logAction({ type: 'content', action: 'حذف وجهة', target: form.name });
     navigate('/destinations');
   };
 
@@ -157,7 +164,7 @@ export default function DestinationEdit() {
           <button
             onClick={handleSave}
             disabled={saving}
-            className="rounded-md bg-primary px-5 py-2 text-sm font-bold text-primary-foreground disabled:opacity-50"
+            className="rounded-md bg-primary px-5 py-2 text-sm font-bold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
           >
             {saving ? 'جاري الحفظ...' : 'حفظ'}
           </button>
