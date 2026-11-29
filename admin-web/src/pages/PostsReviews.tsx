@@ -144,7 +144,7 @@ export default function PostsReviews() {
       label: '',
       render: (p) => (
         <div className="flex gap-2">
-          <button onClick={() => toggleHiddenPost(p)} className="rounded-md border border-border px-2.5 py-1 text-xs font-bold text-foreground hover:bg-muted">
+          <button onClick={() => toggleHiddenPost(p)} className="rounded-md border border-border px-2.5 py-1 text-xs font-bold text-foreground transition-colors hover:bg-muted">
             {p.hidden ? 'إظهار' : 'إخفاء'}
           </button>
           <button onClick={() => deletePost(p)} className="text-xs font-semibold text-destructive">
@@ -184,7 +184,7 @@ export default function PostsReviews() {
       label: '',
       render: (r) => (
         <div className="flex gap-2">
-          <button onClick={() => toggleHiddenReview(r)} className="rounded-md border border-border px-2.5 py-1 text-xs font-bold text-foreground hover:bg-muted">
+          <button onClick={() => toggleHiddenReview(r)} className="rounded-md border border-border px-2.5 py-1 text-xs font-bold text-foreground transition-colors hover:bg-muted">
             {r.hidden ? 'إظهار' : 'إخفاء'}
           </button>
           <button onClick={() => deleteReview(r)} className="text-xs font-semibold text-destructive">
@@ -206,13 +206,13 @@ export default function PostsReviews() {
       <div className="mb-4 flex gap-1">
         <button
           onClick={() => setTab('posts')}
-          className={`rounded-full px-4 py-1.5 text-xs font-bold ${tab === 'posts' ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground hover:bg-secondary'}`}
+          className={`rounded-full px-4 py-1.5 text-xs font-bold ${tab === 'posts' ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground transition-colors hover:bg-secondary'}`}
         >
           المنشورات
         </button>
         <button
           onClick={() => setTab('reviews')}
-          className={`rounded-full px-4 py-1.5 text-xs font-bold ${tab === 'reviews' ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground hover:bg-secondary'}`}
+          className={`rounded-full px-4 py-1.5 text-xs font-bold ${tab === 'reviews' ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground transition-colors hover:bg-secondary'}`}
         >
           التقييمات
         </button>

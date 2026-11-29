@@ -249,7 +249,7 @@ export default function Dashboard() {
             <Link
               key={a.label}
               to={a.to}
-              className="flex items-center justify-between rounded-md border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm font-semibold text-destructive hover:bg-destructive/15"
+              className="flex items-center justify-between rounded-md border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm font-semibold text-destructive transition-colors hover:bg-destructive/15"
             >
               <span>{a.label}</span>
               <span className="num rounded-full bg-destructive px-2.5 py-0.5 text-xs font-bold text-destructive-foreground">{a.value}</span>
@@ -366,7 +366,7 @@ export default function Dashboard() {
             </div>
           );
           return card.to ? (
-            <Link key={card.label} to={card.to} className="block hover:opacity-85">
+            <Link key={card.label} to={card.to} className="block transition-opacity hover:opacity-85">
               {inner}
             </Link>
           ) : (

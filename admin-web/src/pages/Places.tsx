@@ -119,13 +119,13 @@ export default function Places() {
               )
             }
             disabled={!rows || rows.length === 0}
-            className="rounded-md border border-border px-4 py-2 text-xs font-bold text-foreground hover:bg-muted disabled:opacity-50"
+            className="rounded-md border border-border px-4 py-2 text-xs font-bold text-foreground transition-colors hover:bg-muted disabled:opacity-50"
           >
             تصدير CSV
           </button>
           <button
             onClick={() => setImportOpen(true)}
-            className="rounded-md border border-border px-4 py-2 text-xs font-bold text-foreground hover:bg-muted"
+            className="rounded-md border border-border px-4 py-2 text-xs font-bold text-foreground transition-colors hover:bg-muted"
           >
             استيراد من Google Places
           </button>
@@ -153,14 +153,14 @@ export default function Places() {
                     <button
                       onClick={() => merge(pair, 'a')}
                       disabled={busy}
-                      className="rounded-md border border-border px-2.5 py-1 font-bold text-foreground hover:bg-muted disabled:opacity-50"
+                      className="rounded-md border border-border px-2.5 py-1 font-bold text-foreground transition-colors hover:bg-muted disabled:opacity-50"
                     >
                       الاحتفاظ بالأول
                     </button>
                     <button
                       onClick={() => merge(pair, 'b')}
                       disabled={busy}
-                      className="rounded-md border border-border px-2.5 py-1 font-bold text-foreground hover:bg-muted disabled:opacity-50"
+                      className="rounded-md border border-border px-2.5 py-1 font-bold text-foreground transition-colors hover:bg-muted disabled:opacity-50"
                     >
                       الاحتفاظ بالثاني
                     </button>

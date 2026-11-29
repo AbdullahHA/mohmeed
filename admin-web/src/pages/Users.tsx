@@ -101,7 +101,7 @@ export default function Users() {
             )
           }
           disabled={filtered.length === 0}
-          className="shrink-0 rounded-md border border-border px-4 py-2 text-xs font-bold text-foreground hover:bg-muted disabled:opacity-50"
+          className="shrink-0 rounded-md border border-border px-4 py-2 text-xs font-bold text-foreground transition-colors hover:bg-muted disabled:opacity-50"
         >
           تصدير CSV
         </button>

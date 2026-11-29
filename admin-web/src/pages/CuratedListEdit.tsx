@@ -209,7 +209,7 @@ export default function CuratedListEdit() {
             {results.length > 0 ? (
               <div className="mt-2 flex flex-col gap-1">
                 {results.map((p) => (
-                  <button key={p.id} onClick={() => addItem(p)} className="flex items-center gap-2 rounded-md p-2 text-right text-sm hover:bg-muted">
+                  <button key={p.id} onClick={() => addItem(p)} className="flex items-center gap-2 rounded-md p-2 text-right text-sm transition-colors hover:bg-muted">
                     <img src={p.image_url} alt="" className="h-8 w-8 rounded object-cover" />
                     <span className="text-foreground">{p.name}</span>
                     <span className="mr-auto text-xs text-primary-ink">+ إضافة</span>

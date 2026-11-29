@@ -67,7 +67,7 @@ export default function DataTable<T>({
               <tr
                 key={rowKey(row)}
                 onClick={onRowClick ? () => onRowClick(row) : undefined}
-                className={onRowClick ? 'cursor-pointer hover:bg-muted' : undefined}
+                className={onRowClick ? 'cursor-pointer transition-colors hover:bg-muted' : undefined}
               >
                 {columns.map((c) => (
                   <td key={c.key} className={`px-4 py-3 text-foreground ${c.className ?? ''}`}>
@@ -88,7 +88,7 @@ export default function DataTable<T>({
             <button
               onClick={() => setPage((p) => Math.max(0, p - 1))}
               disabled={page === 0}
-              className="rounded-md border border-border px-3 py-1.5 font-semibold text-foreground disabled:cursor-not-allowed disabled:opacity-40 enabled:hover:bg-muted"
+              className="rounded-md border border-border px-3 py-1.5 font-semibold text-foreground transition-colors disabled:cursor-not-allowed disabled:opacity-40 enabled:hover:bg-muted"
             >
               السابق
             </button>
@@ -98,7 +98,7 @@ export default function DataTable<T>({
             <button
               onClick={() => setPage((p) => Math.min(pageCount - 1, p + 1))}
               disabled={page >= pageCount - 1}
-              className="rounded-md border border-border px-3 py-1.5 font-semibold text-foreground disabled:cursor-not-allowed disabled:opacity-40 enabled:hover:bg-muted"
+              className="rounded-md border border-border px-3 py-1.5 font-semibold text-foreground transition-colors disabled:cursor-not-allowed disabled:opacity-40 enabled:hover:bg-muted"
             >
               التالي
             </button>

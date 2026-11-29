@@ -33,7 +33,7 @@ export default function SystemHealth() {
         <button
           onClick={runChecks}
           disabled={running}
-          className="rounded-md border border-border px-3 py-1.5 text-xs font-bold text-foreground hover:bg-muted disabled:opacity-50"
+          className="rounded-md border border-border px-3 py-1.5 text-xs font-bold text-foreground transition-colors hover:bg-muted disabled:opacity-50"
         >
           {running ? 'جاري الفحص...' : 'إعادة الفحص'}
         </button>

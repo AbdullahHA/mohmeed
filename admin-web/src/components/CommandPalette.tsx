@@ -86,7 +86,7 @@ export default function CommandPalette({ items }: { items: Item[] }) {
     <>
       <button
         onClick={() => setOpen(true)}
-        className="mb-4 flex w-full items-center gap-2 rounded-md border border-border bg-card px-3 py-2 text-xs text-muted-foreground hover:bg-muted"
+        className="mb-4 flex w-full items-center gap-2 rounded-md border border-border bg-card px-3 py-2 text-xs text-muted-foreground transition-colors hover:bg-muted"
       >
         <SearchIcon />
         <span className="flex-1 text-right">ابحث عن مكان، مستخدم، أو أمر...</span>
@@ -123,7 +123,7 @@ export default function CommandPalette({ items }: { items: Item[] }) {
                                 r.go();
                                 setOpen(false);
                               }}
-                              className="flex w-full items-center justify-between rounded-md px-3 py-2 text-right text-sm font-semibold text-foreground hover:bg-muted"
+                              className="flex w-full items-center justify-between rounded-md px-3 py-2 text-right text-sm font-semibold text-foreground transition-colors hover:bg-muted"
                             >
                               <span>{r.label}</span>
                               {r.sub ? <span className="text-xs font-normal text-muted-foreground" dir="ltr">{r.sub}</span> : null}

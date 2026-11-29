@@ -97,7 +97,7 @@ export default function ImportFromGooglePlaces({ onClose }: { onClose: () => voi
               <button
                 key={r.id}
                 onClick={() => importResult(r)}
-                className="flex w-full flex-col items-start gap-0.5 rounded-md px-3 py-2 text-right hover:bg-muted"
+                className="flex w-full flex-col items-start gap-0.5 rounded-md px-3 py-2 text-right transition-colors hover:bg-muted"
               >
                 <span className="text-sm font-bold text-foreground">{r.name}</span>
                 <span className="text-xs text-muted-foreground">{r.address}</span>

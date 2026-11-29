@@ -56,7 +56,7 @@ export default function Destinations() {
               )
             }
             disabled={!rows || rows.length === 0}
-            className="rounded-md border border-border px-4 py-2 text-xs font-bold text-foreground hover:bg-muted disabled:opacity-50"
+            className="rounded-md border border-border px-4 py-2 text-xs font-bold text-foreground transition-colors hover:bg-muted disabled:opacity-50"
           >
             تصدير CSV
           </button>

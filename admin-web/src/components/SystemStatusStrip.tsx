@@ -20,7 +20,7 @@ export default function SystemStatusStrip() {
     <div className="surface-card p-4">
       <div className="mb-3 flex items-center justify-between">
         <h3 className="text-sm font-bold text-foreground">حالة الأنظمة</h3>
-        <Link to="/system-health" className="text-xs font-semibold text-primary-ink hover:underline">
+        <Link to="/system-health" className="text-xs font-semibold text-primary-ink transition-colors hover:underline">
           عرض التفاصيل الكاملة ←
         </Link>
       </div>
