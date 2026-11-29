@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { downloadCsv } from '../lib/csv';
 import { logAction } from '../lib/auditLog';
+import { useConfirm } from '../context/ConfirmContext';
 import DataTable, { type DataTableColumn } from '../components/DataTable';
 import ImportFromGooglePlaces from '../components/ImportFromGooglePlaces';
 import { findDuplicates, mergePlaces, type DupPair } from '../lib/placeDuplicates';
@@ -32,6 +33,7 @@ const TYPE_LABELS: Record<string, string> = {
 
 export default function Places() {
   const navigate = useNavigate();
+  const confirm = useConfirm();
   const [rows, setRows] = useState<Row[] | null>(null);
   const [destNames, setDestNames] = useState<Record<string, string>>({});
   const [importOpen, setImportOpen] = useState(false);
@@ -60,7 +62,7 @@ export default function Places() {
   const merge = async (pair: DupPair, keep: 'a' | 'b') => {
     const keeper = keep === 'a' ? pair.a : pair.b;
     const loser = keep === 'a' ? pair.b : pair.a;
-    if (!confirm(`دمج "${loser.name}" داخل "${keeper.name}"؟ ما ينرجع.`)) return;
+    if (!(await confirm({ title: `دمج "${loser.name}" داخل "${keeper.name}"؟`, description: 'ما ينرجع.', confirmLabel: 'دمج', destructive: true }))) return;
     setMerging(pair.a.id + pair.b.id);
     await mergePlaces(keeper.id, loser.id);
     logAction({ type: 'content', action: 'دمج مكانين مكررين', target: `${loser.name} ← ${keeper.name}` });

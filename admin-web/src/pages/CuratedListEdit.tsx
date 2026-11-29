@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { logAction } from '../lib/auditLog';
+import { useConfirm } from '../context/ConfirmContext';
 
 type FormState = {
   title: string;
@@ -21,6 +22,7 @@ export default function CuratedListEdit() {
   const { id } = useParams();
   const isNew = id === 'new';
   const navigate = useNavigate();
+  const confirm = useConfirm();
   const [form, setForm] = useState<FormState>(EMPTY);
   const [items, setItems] = useState<Item[]>([]);
   const [loading, setLoading] = useState(!isNew);
@@ -138,7 +140,8 @@ export default function CuratedListEdit() {
   };
 
   const handleDelete = async () => {
-    if (!id || isNew || !confirm(`حذف قائمة "${form.title}" نهائيًا؟`)) return;
+    if (!id || isNew || !(await confirm({ title: `حذف قائمة "${form.title}" نهائيًا؟`, confirmLabel: 'حذف', destructive: true })))
+      return;
     const { error: deleteError } = await supabase.from('curated_lists').delete().eq('id', id);
     if (deleteError) {
       setError(deleteError.message);

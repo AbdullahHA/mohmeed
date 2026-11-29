@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { logAction } from '../lib/auditLog';
 import { useToast } from '../context/ToastContext';
+import { useConfirm } from '../context/ConfirmContext';
 import DataTable, { type DataTableColumn } from '../components/DataTable';
 
 type Post = {
@@ -33,6 +34,7 @@ export default function PostsReviews() {
   const [posts, setPosts] = useState<Post[] | null>(null);
   const [reviews, setReviews] = useState<Review[] | null>(null);
   const { showToast } = useToast();
+  const confirm = useConfirm();
 
   const loadPosts = async () => {
     const { data } = await supabase
@@ -84,7 +86,7 @@ export default function PostsReviews() {
   };
 
   const deletePost = async (p: Post) => {
-    if (!confirm('حذف هذا المنشور نهائيًا؟')) return;
+    if (!(await confirm({ title: 'حذف هذا المنشور نهائيًا؟', confirmLabel: 'حذف', destructive: true }))) return;
     const { error } = await supabase.from('travel_posts').delete().eq('id', p.id);
     if (error) {
       showToast(`تعذّر حذف المنشور: ${error.message}`);
@@ -105,7 +107,7 @@ export default function PostsReviews() {
   };
 
   const deleteReview = async (r: Review) => {
-    if (!confirm('حذف هذا التقييم نهائيًا؟')) return;
+    if (!(await confirm({ title: 'حذف هذا التقييم نهائيًا؟', confirmLabel: 'حذف', destructive: true }))) return;
     const { error } = await supabase.from('place_quick_ratings').delete().eq('id', r.id);
     if (error) {
       showToast(`تعذّر حذف التقييم: ${error.message}`);

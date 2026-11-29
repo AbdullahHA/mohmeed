@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import DataTable, { type DataTableColumn } from '../components/DataTable';
 import { logAction } from '../lib/auditLog';
+import { useConfirm } from '../context/ConfirmContext';
 
 type Row = { id: string; name: string; tagline: string; emoji: string; color: string; base_member_count: number };
 
@@ -14,6 +15,7 @@ export default function Communities() {
   const [isNew, setIsNew] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const confirm = useConfirm();
 
   const load = async () => {
     const { data } = await supabase.from('communities').select('id,name,tagline,emoji,color,base_member_count');
@@ -65,7 +67,7 @@ export default function Communities() {
   };
 
   const handleDelete = async (row: Row) => {
-    if (!confirm(`حذف مجتمع "${row.name}" نهائيًا؟`)) return;
+    if (!(await confirm({ title: `حذف مجتمع "${row.name}" نهائيًا؟`, confirmLabel: 'حذف', destructive: true }))) return;
     const { error: deleteError } = await supabase.from('communities').delete().eq('id', row.id);
     if (deleteError) {
       setError(deleteError.message);

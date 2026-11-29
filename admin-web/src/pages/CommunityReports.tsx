@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { useToast } from '../context/ToastContext';
+import { useConfirm } from '../context/ConfirmContext';
 import { logAction } from '../lib/auditLog';
 
 type ReportRow = {
@@ -71,6 +72,7 @@ export default function CommunityReports() {
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
   const { showToast } = useToast();
+  const confirm = useConfirm();
 
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 60_000);
@@ -167,7 +169,7 @@ export default function CommunityReports() {
 
   const deleteMessage = async (group: Group) => {
     if (!group.reported_message_id) return;
-    if (!confirm('حذف هذي الرسالة نهائيًا وإغلاق البلاغات المرتبطة بها؟')) return;
+    if (!(await confirm({ title: 'حذف هذي الرسالة نهائيًا؟', description: 'بيُقفل كل البلاغات المرتبطة بها.', confirmLabel: 'حذف', destructive: true }))) return;
     setBusyKey(group.targetKey);
     const { error: deleteError } = await supabase.from('community_messages').delete().eq('id', group.reported_message_id);
     if (deleteError) {

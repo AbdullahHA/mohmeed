@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { logAction } from '../lib/auditLog';
+import { useConfirm } from '../context/ConfirmContext';
 
 type FormState = {
   id: string;
@@ -31,6 +32,7 @@ export default function DestinationEdit() {
   const { id } = useParams();
   const isNew = id === 'new';
   const navigate = useNavigate();
+  const confirm = useConfirm();
   const [form, setForm] = useState<FormState>(EMPTY);
   const [loading, setLoading] = useState(!isNew);
   const [saving, setSaving] = useState(false);
@@ -82,7 +84,7 @@ export default function DestinationEdit() {
   };
 
   const handleDelete = async () => {
-    if (!confirm(`حذف "${form.name}" نهائيًا؟`)) return;
+    if (!(await confirm({ title: `حذف "${form.name}" نهائيًا؟`, confirmLabel: 'حذف', destructive: true }))) return;
     const { error: deleteError } = await supabase.from('destinations').delete().eq('id', id);
     if (deleteError) {
       setError(deleteError.message);

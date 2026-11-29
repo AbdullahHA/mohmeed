@@ -4,6 +4,7 @@ import { supabase } from '../lib/supabase';
 import { downloadCsv } from '../lib/csv';
 import { logAction } from '../lib/auditLog';
 import { useToast } from '../context/ToastContext';
+import { useConfirm } from '../context/ConfirmContext';
 import DataTable, { type DataTableColumn } from '../components/DataTable';
 
 type Row = {
@@ -63,6 +64,7 @@ export default function Events() {
   const [rows, setRows] = useState<Row[] | null>(null);
   const [tab, setTab] = useState<Tab>('all');
   const { showToast } = useToast();
+  const confirm = useConfirm();
 
   const load = async () => {
     const { data } = await supabase
@@ -80,7 +82,7 @@ export default function Events() {
   const filtered = tab === 'all' ? withStatus : withStatus.filter((r) => r.status === tab);
 
   const remove = async (row: Row) => {
-    if (!confirm(`حذف فعالية "${row.name}" نهائيًا؟`)) return;
+    if (!(await confirm({ title: `حذف فعالية "${row.name}" نهائيًا؟`, confirmLabel: 'حذف', destructive: true }))) return;
     const { error } = await supabase.from('events').delete().eq('id', row.id);
     if (error) {
       showToast(`تعذّر حذف الفعالية: ${error.message}`);
