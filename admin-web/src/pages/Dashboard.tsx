@@ -264,7 +264,7 @@ export default function Dashboard() {
           icon={<UsersIcon />}
           iconBg="var(--color-secondary)"
           iconColor="var(--color-primary-ink)"
-          label="مستخدمون جدد"
+          label="مستخدمون جدد (آخر 7 أيام)"
           value={kpis?.users.curr ?? null}
           deltaPercent={kpis ? percentDelta(kpis.users.curr, kpis.users.prev) : null}
           deltaLabel="مقابل الأسبوع اللي قبله"
@@ -274,7 +274,7 @@ export default function Dashboard() {
           icon={<RouteIcon />}
           iconBg="var(--color-gold-soft)"
           iconColor="var(--color-gold-ink)"
-          label="رحلات جديدة"
+          label="رحلات جديدة (آخر 7 أيام)"
           value={kpis?.trips.curr ?? null}
           deltaPercent={kpis ? percentDelta(kpis.trips.curr, kpis.trips.prev) : null}
           deltaLabel="مقابل الأسبوع اللي قبله"
@@ -284,7 +284,7 @@ export default function Dashboard() {
           icon={<PinIcon />}
           iconBg="var(--color-success-soft)"
           iconColor="var(--color-success-ink)"
-          label="تسجيلات حضور"
+          label="تسجيلات حضور (آخر 7 أيام)"
           value={kpis?.checkIns.curr ?? null}
           deltaPercent={kpis ? percentDelta(kpis.checkIns.curr, kpis.checkIns.prev) : null}
           deltaLabel="مقابل الأسبوع اللي قبله"
@@ -294,7 +294,7 @@ export default function Dashboard() {
           icon={<BellIcon />}
           iconBg="var(--color-secondary)"
           iconColor="var(--color-primary-ink)"
-          label="تفعيلات إشعارات"
+          label="تفعيلات إشعارات (آخر 7 أيام)"
           value={kpis?.pushTokens.curr ?? null}
           deltaPercent={kpis ? percentDelta(kpis.pushTokens.curr, kpis.pushTokens.prev) : null}
           deltaLabel="مقابل الأسبوع اللي قبله"

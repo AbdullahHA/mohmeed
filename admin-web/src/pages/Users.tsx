@@ -36,7 +36,7 @@ export default function Users() {
       );
       setRows(sorted);
       if (openUserId) {
-        const match = (data ?? []).find((r) => r.id === openUserId);
+        const match = (data ?? []).find((r: any) => r.id === openUserId);
         if (match) openUser(match);
       }
     })();
@@ -107,10 +107,9 @@ export default function Users() {
         </button>
       </div>
 
-      <div className="mb-4 rounded-md bg-secondary p-3 text-xs leading-5 text-foreground">
-        هذا العرض للقراءة فقط حالياً. تغيير صلاحية «مدير» مقفول عمداً من قاعدة البيانات (ولو عبر هذه اللوحة) ولا يصير
-        إلا بأمر SQL مباشر من صاحب المشروع — هذا إجراء أمني متعمّد بالمشروع. حذف حساب مستخدم يحتاج صلاحية خدمة
-        (service role) غير متاحة بأمان من لوحة ويب عامة.
+      <div className="mb-4 flex items-start gap-2 text-xs leading-5 text-muted-foreground">
+        <span aria-hidden className="mt-0.5">ⓘ</span>
+        <span>هذا العرض للقراءة فقط — ترقية صلاحية «مدير» وحذف الحسابات مقصورة على صاحب المشروع لأسباب أمنية.</span>
       </div>
 
       <DataTable

@@ -57,13 +57,9 @@ export default function Team() {
         كل أعضاء الفريق اللي عندهم دخول للوحة التحكم، ودورهم الحالي.
       </p>
 
-      <div className="mb-6 rounded-md bg-secondary p-3 text-xs leading-5 text-foreground">
-        تغيير دور أي عضو، أو إضافة عضو جديد للفريق، يحتاج أمر SQL مباشر من صاحب المشروع — نفس الإجراء الأمني
-        المتعمّد المستخدم مع صلاحية «مدير» (is_admin) — ما يصير عبر هذي اللوحة عمدًا، عشان ما تصير ثغرة تصعيد
-        صلاحيات لو انخُرق حساب إداري. مثال الأمر:
-        <code className="mt-2 block rounded bg-card px-2 py-1 font-mono text-[11px]" dir="ltr">
-          update profiles set admin_role = 'mod' where username = 'USERNAME';
-        </code>
+      <div className="mb-6 flex items-start gap-2 text-xs leading-5 text-muted-foreground">
+        <span aria-hidden className="mt-0.5">ⓘ</span>
+        <span>تغيير الأدوار وإضافة أعضاء جدد مقصورة على صاحب المشروع عمدًا، لمنع تصعيد الصلاحيات لو انخُرق حساب إداري.</span>
       </div>
 
       <DataTable columns={columns} rows={rows} rowKey={(r) => r.id} emptyMessage="ما فيه أعضاء فريق بعد" />

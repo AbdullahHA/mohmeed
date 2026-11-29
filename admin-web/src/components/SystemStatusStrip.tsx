@@ -35,9 +35,12 @@ export default function SystemStatusStrip() {
           : checks.map((c) => (
               <div key={c.name} className="flex items-center justify-between text-xs">
                 <span className="text-muted-foreground">{c.name}</span>
-                <span className="flex items-center gap-1.5">
-                  <span className="num text-foreground">{c.latencyMs != null ? `${c.latencyMs}ms` : ''}</span>
-                  <span className={`h-2 w-2 rounded-full ${STATUS_DOT_CLASS[c.status]}`} title={STATUS_LABEL[c.status]} />
+                <span
+                  className="flex items-center gap-1.5"
+                  title={c.latencyMs != null ? `${c.latencyMs}ms` : undefined}
+                >
+                  <span className="font-semibold text-foreground">{STATUS_LABEL[c.status]}</span>
+                  <span className={`h-2 w-2 rounded-full ${STATUS_DOT_CLASS[c.status]}`} />
                 </span>
               </div>
             ))}
