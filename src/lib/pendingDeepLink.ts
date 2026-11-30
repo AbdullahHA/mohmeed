@@ -49,6 +49,13 @@ export async function consumePendingProfileUsername(): Promise<string | null> {
 }
 
 export async function resolveUsernameToUserId(username: string): Promise<string | null> {
-  const { data } = await supabase.from('profiles').select('id').eq('username', username).maybeSingle();
-  return data?.id ?? null;
+  // A plain `select` here would silently return nothing while logged out:
+  // migrations 0056/0057 revoke table-wide select on `profiles` from both
+  // `authenticated` and `anon`, re-granting the column list only to
+  // `authenticated` — and this exact lookup runs as `anon` on a logged-out
+  // tap, the deep link's whole reason to exist. `resolve_username_to_id()`
+  // (migration 0059) is a narrow security-definer RPC granted to both
+  // roles, same shape as the existing `username_available()`.
+  const { data } = await supabase.rpc('resolve_username_to_id', { check_username: username });
+  return data ?? null;
 }

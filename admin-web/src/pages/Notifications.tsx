@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { supabase } from '../lib/supabase';
+import { logAction } from '../lib/auditLog';
 
 type LogEntry = { id: string; title: string; body: string; recipient_count: number; sent_at: string };
 type Segment = 'all' | 'new_7d' | 'has_trip';
@@ -91,6 +92,12 @@ export default function Notifications() {
       setError(sendError.message);
       return;
     }
+    logAction({
+      type: 'data',
+      action: 'إرسال إشعار جماعي',
+      target: title.trim(),
+      diff: { recipient_count: pushResult?.delivered ?? 0, segment },
+    });
     setTitle('');
     setBody('');
     load();
