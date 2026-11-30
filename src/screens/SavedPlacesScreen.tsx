@@ -105,9 +105,9 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     padding: spacing.md,
   },
   rowImage: { width: 56, height: 56, borderRadius: radius.md },
-  rowBody: { flex: 1, gap: 3 },
+  rowBody: { flex: 1, gap: spacing.xs },
   rowTitle: { color: colors.text, fontSize: fontSize.bodyLg, fontWeight: '700', textAlign: 'right' },
   rowSubtitle: { color: colors.textMuted, fontSize: fontSize.base, textAlign: 'right' },
-  rowMeta: { flexDirection: 'row-reverse', alignItems: 'center', gap: 3 },
+  rowMeta: { flexDirection: 'row-reverse', alignItems: 'center', gap: spacing.xs },
   rowMetaText: { color: colors.accentDark, fontSize: fontSize.base, fontWeight: '700' },
 });
