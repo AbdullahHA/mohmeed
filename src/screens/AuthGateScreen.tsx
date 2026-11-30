@@ -470,6 +470,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   heroBody: { flexGrow: 1, justifyContent: 'space-between', paddingBottom: spacing.xl },
   heroTop: { paddingHorizontal: spacing.xl, paddingTop: spacing.xxl, gap: spacing.sm },
   heroLogoBadge: {
+    alignSelf: 'flex-end',
     width: 56,
     height: 56,
     borderRadius: radius.card,
@@ -480,8 +481,8 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     marginBottom: spacing.xs,
   },
   heroLogo: { width: '72%', height: '72%' },
-  heroTitle: { color: '#fff', fontSize: fontSize.hero, fontWeight: '700', lineHeight: 38 },
-  heroSubtitle: { color: 'rgba(255,255,255,0.85)', fontSize: fontSize.bodyLg, lineHeight: 22 },
+  heroTitle: { color: '#fff', fontSize: fontSize.hero, fontWeight: '700', lineHeight: 38, textAlign: 'right' },
+  heroSubtitle: { color: 'rgba(255,255,255,0.85)', fontSize: fontSize.bodyLg, lineHeight: 22, textAlign: 'right' },
   heroBottom: { paddingHorizontal: spacing.lg, gap: spacing.sm },
   heroError: { color: '#fff', backgroundColor: 'rgba(0,0,0,0.3)', borderRadius: radius.sm, padding: spacing.sm, fontSize: fontSize.base, textAlign: 'center', marginBottom: spacing.xs },
   sso: {
