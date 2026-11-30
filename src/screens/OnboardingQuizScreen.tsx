@@ -219,7 +219,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   chip: {
     flexDirection: 'row-reverse',
     alignItems: 'center',
-    gap: 4,
+    gap: spacing.xs,
     borderWidth: 1,
     borderColor: colors.border,
     backgroundColor: colors.surface,

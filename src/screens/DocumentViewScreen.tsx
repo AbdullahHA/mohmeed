@@ -124,7 +124,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     backgroundColor: 'rgba(255,255,255,0.08)',
     borderRadius: radius.md,
     padding: spacing.md,
-    gap: 4,
+    gap: spacing.xs,
     marginBottom: spacing.lg,
   },
   detailText: { color: '#fff', fontSize: fontSize.body, textAlign: 'right' },

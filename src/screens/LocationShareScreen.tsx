@@ -62,6 +62,10 @@ export default function LocationShareScreen() {
 
   const handleStart = async (durationMs: number) => {
     if (!profile || !friend) return;
+    if (channelRef.current) {
+      supabase.removeChannel(channelRef.current);
+      channelRef.current = null;
+    }
     setStatus('requesting');
     const { status: permission } = await Location.requestForegroundPermissionsAsync();
     if (permission !== 'granted') {

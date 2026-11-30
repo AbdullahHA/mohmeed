@@ -412,7 +412,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   tile: {
     flex: 1,
     alignItems: 'center',
-    gap: 4,
+    gap: spacing.xs,
     backgroundColor: colors.surface,
     borderRadius: radius.md,
     paddingVertical: spacing.md,
