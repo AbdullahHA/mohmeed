@@ -173,7 +173,9 @@ export default function ProfileScreen() {
   const memberSinceYear = session ? new Date(session.user.created_at).getFullYear() : null;
 
   const handleShare = () => {
-    Share.share({ message: `تابعني على يلا نسافر: @${currentUser.username}` }).catch(() => {});
+    Share.share({
+      message: `تابعني على يلا نسافر: @${currentUser.username}\nافتح ملفي مباشرة: yallansafer://user/${currentUser.username}`,
+    }).catch(() => {});
   };
 
   type CombinedStamp = {

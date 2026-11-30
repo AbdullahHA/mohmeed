@@ -135,7 +135,9 @@ export default function UserProfileScreen() {
 
   const handleShare = () => {
     if (!profile) return;
-    Share.share({ message: `شوف ملف ${profile.name} على يلا نسافر: @${profile.username}` }).catch(() => {});
+    Share.share({
+      message: `شوف ملف ${profile.name} على يلا نسافر: @${profile.username}\nافتح ملفه مباشرة: yallansafer://user/${profile.username}`,
+    }).catch(() => {});
   };
 
   const handleBlock = () => {

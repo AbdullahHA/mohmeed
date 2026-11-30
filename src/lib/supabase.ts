@@ -1,6 +1,9 @@
 import 'react-native-url-polyfill/auto';
+import 'react-native-get-random-values';
 import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as SecureStore from 'expo-secure-store';
+import * as aesjs from 'aes-js';
 import { createClient } from '@supabase/supabase-js';
 
 const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL;
@@ -21,22 +24,60 @@ if (!supabaseUrl || !supabaseAnonKey) {
 const memoryStore = new Map<string, string>();
 let persistentStorageBroken = false;
 
+// Supabase's session blob (access + refresh token + metadata) routinely
+// exceeds SecureStore's ~2KB per-value limit on native, so it can't be
+// handed to SecureStore directly. Instead: encrypt the session with a
+// random AES key, keep the (small, well under 2KB) key in SecureStore
+// (iOS Keychain / Android Keystore), and keep only the ciphertext in
+// AsyncStorage — recommended Supabase + Expo pattern. Web has no
+// SecureStore/Keychain equivalent, so it keeps using plain AsyncStorage
+// there (same as before; native is where unencrypted-at-rest mattered).
+async function encryptForStorage(key: string, value: string): Promise<string> {
+  const encryptionKey = crypto.getRandomValues(new Uint8Array(256 / 8));
+  const cipher = new aesjs.ModeOfOperation.ctr(encryptionKey, new aesjs.Counter(1));
+  const encryptedBytes = cipher.encrypt(aesjs.utils.utf8.toBytes(value));
+  await SecureStore.setItemAsync(key, aesjs.utils.hex.fromBytes(encryptionKey));
+  return aesjs.utils.hex.fromBytes(encryptedBytes);
+}
+
+async function decryptFromStorage(key: string, encryptedHex: string): Promise<string | null> {
+  const encryptionKeyHex = await SecureStore.getItemAsync(key);
+  if (!encryptionKeyHex) return null;
+  try {
+    const cipher = new aesjs.ModeOfOperation.ctr(aesjs.utils.hex.toBytes(encryptionKeyHex), new aesjs.Counter(1));
+    const decryptedBytes = cipher.decrypt(aesjs.utils.hex.toBytes(encryptedHex));
+    return aesjs.utils.utf8.fromBytes(decryptedBytes);
+  } catch {
+    return null;
+  }
+}
+
 const resilientStorage = {
   async getItem(key: string): Promise<string | null> {
+    let stored: string | null = null;
     if (!persistentStorageBroken) {
       try {
-        return await AsyncStorage.getItem(key);
+        stored = await AsyncStorage.getItem(key);
       } catch {
         persistentStorageBroken = true;
       }
+    } else {
+      stored = memoryStore.get(key) ?? null;
     }
-    return memoryStore.get(key) ?? null;
+    if (!stored) return null;
+    if (Platform.OS === 'web') return stored;
+    // A session saved before this encryption layer shipped is plain JSON,
+    // not hex ciphertext — decryptFromStorage would just fail to find a
+    // matching SecureStore key and return null, which correctly reads as
+    // "no session" (one-time re-login) rather than crashing.
+    return decryptFromStorage(key, stored);
   },
   async setItem(key: string, value: string): Promise<void> {
-    memoryStore.set(key, value);
+    const toStore = Platform.OS === 'web' ? value : await encryptForStorage(key, value);
+    memoryStore.set(key, toStore);
     if (!persistentStorageBroken) {
       try {
-        await AsyncStorage.setItem(key, value);
+        await AsyncStorage.setItem(key, toStore);
       } catch {
         persistentStorageBroken = true;
       }
@@ -44,6 +85,9 @@ const resilientStorage = {
   },
   async removeItem(key: string): Promise<void> {
     memoryStore.delete(key);
+    if (Platform.OS !== 'web') {
+      await SecureStore.deleteItemAsync(key).catch(() => {});
+    }
     if (!persistentStorageBroken) {
       try {
         await AsyncStorage.removeItem(key);

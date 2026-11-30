@@ -24,17 +24,30 @@ import AppIntro from './src/components/AppIntro';
 import BiometricLockGate from './src/components/BiometricLockGate';
 import WebAlertHost from './src/components/WebAlertHost';
 import type { RootStackParamList } from './src/navigation/types';
-import { extractJoinCode, storePendingJoinCode, consumePendingJoinCode } from './src/lib/pendingDeepLink';
+import {
+  extractJoinCode,
+  storePendingJoinCode,
+  consumePendingJoinCode,
+  extractProfileUsername,
+  storePendingProfileUsername,
+  consumePendingProfileUsername,
+  resolveUsernameToUserId,
+} from './src/lib/pendingDeepLink';
 
-// Only the trip-invite link is wired up for now — tapping a shared
-// "رمز دعوة الرحلة" link (yallansafer://join/<code>) jumps straight to
-// JoinTrip with the code pre-filled, instead of the friend having to copy
-// an 8-character code and type it in by hand.
+// Two link shapes are wired up: a trip-invite link
+// (yallansafer://join/<code>) jumps straight to JoinTrip with the code
+// pre-filled, and a shared profile link (yallansafer://user/<username>)
+// opens that person's profile. UserProfile's route only knows a userId, so
+// a username link is never handed to React Navigation directly — it's
+// resolved to an id first (both on cold start below, and live via
+// `subscribe`) and rewritten to the internal yallansafer://user-id/<id>
+// shape that the declarative config below actually matches.
 const linking: LinkingOptions<RootStackParamList> = {
   prefixes: ['yallansafer://'],
   config: {
     screens: {
       JoinTrip: 'join/:code',
+      UserProfile: 'user-id/:userId',
     },
   },
   // A link tapped while logged out never reaches here live (see Gate()'s
@@ -43,8 +56,32 @@ const linking: LinkingOptions<RootStackParamList> = {
   async getInitialURL() {
     const pendingCode = await consumePendingJoinCode();
     if (pendingCode) return `yallansafer://join/${pendingCode}`;
+    const pendingUsername = await consumePendingProfileUsername();
+    if (pendingUsername) {
+      const userId = await resolveUsernameToUserId(pendingUsername);
+      if (userId) return `yallansafer://user-id/${userId}`;
+    }
     const url = await Linking.getInitialURL();
-    return url ?? undefined;
+    if (!url) return undefined;
+    const liveUsername = extractProfileUsername(url);
+    if (liveUsername) {
+      const userId = await resolveUsernameToUserId(liveUsername);
+      return userId ? `yallansafer://user-id/${userId}` : undefined;
+    }
+    return url;
+  },
+  subscribe(listener) {
+    const sub = Linking.addEventListener('url', ({ url }) => {
+      const username = extractProfileUsername(url);
+      if (username) {
+        resolveUsernameToUserId(username).then((userId) => {
+          if (userId) listener(`yallansafer://user-id/${userId}`);
+        });
+        return;
+      }
+      listener(url);
+    });
+    return () => sub.remove();
   },
 };
 
@@ -82,7 +119,12 @@ function Gate() {
     const handleUrl = (url: string) => {
       if (!loggedOutRef.current) return;
       const code = extractJoinCode(url);
-      if (code) void storePendingJoinCode(code);
+      if (code) {
+        void storePendingJoinCode(code);
+        return;
+      }
+      const username = extractProfileUsername(url);
+      if (username) void storePendingProfileUsername(username);
     };
     const sub = Linking.addEventListener('url', ({ url }) => handleUrl(url));
     Linking.getInitialURL().then((url) => {
