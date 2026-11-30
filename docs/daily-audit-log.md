@@ -229,3 +229,29 @@
 - فشل رابط الملف الشخصي بصمت بدون رسالة للمستخدم (من اليوم).
 - لا إشعار/realtime على تذاكر الدعم (من اليوم، حل مقترح جاهز من customer-support-lead).
 - لا ربط بين فتح رابط دعوة الرحلة والانضمام الفعلي بالتحليلات (من اليوم).
+
+### 2026-11-30 (سويب شامل لمحاذاة RTL)
+
+بطلب المستخدم المباشر (بعد ما لقى بنفسه خطأ محاذاة حقيقي بشاشة الدخول `AuthGateScreen`'s `heroTitle`/`heroSubtitle`/`heroLogoBadge` — ما كان فيها `textAlign`/`alignSelf` أصلًا، فانعرضت لليسار بدل اليمين، لأن RTL الأصلي للنظام متوقف عمدًا بالتطبيق كامل `I18nManager.allowRTL(false)` بـ`App.tsx`؛ هذا الخطأ المحدد مُصلَح ومُلتزَم من قبل بـcommit `d64b9ce`)، وبما إنه صرّح إن هذا النوع من الخطأ تكرر "مليون مرة" وسويبات سابقة كانت بالعينة مو شاملة — سويت فحص شامل لكل ملف بـ`src/screens/*.tsx` و`src/components/*.tsx` (بدون استثناء ولا عينة)، مش نقطة وحدة محددة مسبقًا.
+
+**المنهجية (عشان القارئ يتأكد إنها شاملة مو عينة ثانية)**:
+1. كتبت سكريبت Node يفحص كل ملف `.tsx` بـ`src/screens` و`src/components`، يستخرج كل `StyleSheet.create({...})`، ولكل مفتاح نمط فيه `color` و`fontSize` سوا (توقيع نمط Text) يتحقق هل فيه `textAlign` أو لا. النتيجة: 385 نمط Text عبر كل الملفين (329 بالشاشات + 56 بالمكوّنات) بدون `textAlign`.
+2. كتبت سكريبت ثاني (JSX tag-stack tracker مبسّط) يحدد أقرب View/TouchableOpacity أب لكل استخدام فعلي لهذي الأنماط بالـJSX، ويتحقق هل الأب فيه `alignItems: 'center'/'flex-end'` أو `flexDirection: 'row'/'row-reverse'` (يعني النص "shrink-wrap" محتوى بس، مو "stretch" لعرض كامل) — دا الفرق الحقيقي بين نص بدون `textAlign` **يظهر** الخطأ (داخل container يمتد لعرضه الكامل بدون محاذاة، كحالة `heroTitle` الأصلية) ونص بدون `textAlign` **ما يظهر فيه خطأ أصلًا** (محتوى قصير داخل صندوق يلتف حول حجمه، أو صف `row-reverse`، فالمحاذاة ما تغيّر شي بصريًا).
+3. راجعت يدويًا عينة واسعة ومتنوعة فعليًا من النتيجتين (أكثر من 70 حالة من أنماط مختلفة: رؤوس شاشات، شرائح/أزرار، بطاقات، تنبيهات toast، خرائط fallback، مواقيت الصلاة، معلومات الدولة، استطلاعات، شاشات دخول/قفل/onboarding كاملة) للتأكد الفحص الآلي صحيح، بدل الاعتماد عليه وحده.
+4. فحصت بالتحديد كل ملف فيه تخطيط "hero"/intro/onboarding/empty-state مخصص (بحث `hero` case-insensitive بكل `src/` + `AppIntro.tsx`, `EmptyState.tsx`, `OnboardingQuizScreen.tsx`, `DesertHero.tsx`, وكل الشاشات اللي تستخدم `DesertHero`) — هذي بالضبط النوع اللي فيه الخطأ الأصلي بـ`AuthGateScreen`.
+
+**لقيت وصلّحت حالتين حقيقيتين (غير `AuthGateScreen` اللي مُصلَحة من قبل)**:
+- `src/screens/HomeScreen.tsx` (`emptyMuted`): نص "ما فيه مدونات جديدة من اللي تتابعهم حالياً" يُعرض كعنصر مباشر بداخل `ScrollView` الرئيسية (بدون `alignItems` على الحاوية، يعني تمدد افتراضي لعرض الشاشة الكامل) بدون `textAlign` — كان بينعرض من اليسار. أضفت `textAlign: 'right'`.
+- `src/screens/CheckInVenueScreen.tsx` (`peerName`): اسم الزائر بقائمة "زاروا هذا المكان" بداخل `peerTextWrap` (`flex: 1`، بدون `alignItems`، يعني تمدد افتراضي) — الأغرب إن الستايل المجاور مباشرة بنفس الصندوق (`peerNote`) **كان فيه** `textAlign: 'right'` من قبل، يعني المطوّر الأصلي حس بالحاجة وصلّحها لعنصر وفات العنصر المجاور — نفس نوع الخطأ المذكور بالضبط. أضفت `textAlign: 'right'` لـ`peerName`.
+
+**فحصت ووجدت سليم أصلًا (مو خطأ، ما غيّرت شي)**:
+- `AuthGateScreen.tsx`: `heroTitle`/`heroSubtitle`/`heroLogoBadge` مُصلَحة من قبل (commit `d64b9ce`) — تأكدت فعليًا إنها بالكود الحالي فيها `textAlign: 'right'`/`alignSelf: 'flex-end'`.
+- `AppIntro.tsx`, `EmptyState.tsx`, `OnboardingQuizScreen.tsx`, `DesertHero.tsx`: كل التخطيطات المخصصة هذي فيها `alignItems: 'flex-end'/'center'` صريح على الحاوية الأب، أو `textAlign: 'center'` صريح على النص نفسه — محاذاة مقصودة وصحيحة، ليست خطأ.
+- باقي الـ383 حالة من الفحص الآلي (كل الشاشات والمكوّنات الثانية): نصوص قصيرة (شريحة/badge/زر/عنوان قسم) داخل صناديق "shrink-wrap" (بدون `flex`/`width` تمدد) أو داخل حاويات `row-reverse`/`alignItems: center/flex-end` صريحة — غياب `textAlign` عليها لا يُحدث أي خطأ بصري فعلي لأنها لا تتمدد لعرض كامل أصلًا. تحققت يدويًا من أكثر من 70 حالة متنوعة (`headerTitle` بعشرات الشاشات، كل شرائح الـchips/badges بـ`PlaceCard`/`FilterChip`/`DestinationCard`/`LogExpenseSheet`/`QuickRateSheet`/`ReportSheet`، صفوف `TopBar`/`SectionHeader`/`PrayerTimesCard`/`CountryInfoCard`/`AddedToast`/`CreatePollSheet`، وكل شاشات المحادثة `FriendChatScreen`/`CommunityChatScreen`/`GroupChatScreen`/`GuideChatScreen` اللي فيها `headerTextWrap`/`headerTitleWrap` بـ`alignItems: 'flex-end'` صريح) — كلها محاذاة صحيحة فعليًا رغم غياب `textAlign` بالستايل، ما احتاجت تغيير.
+- `TripSummaryScreen.tsx`: `heroTitle`/`heroSubtitle` فيها `textAlign: 'center'` صريح من قبل (تمركز مقصود، سليم).
+- `PassportScreen.tsx`/`UserPassportScreen.tsx`: كل نصوص "الجوّاز" (`badgeLabel`, `stampName`, `emptyMuted`, إلخ) فيها `textAlign: 'center'` صريح، داخل حاويات `alignItems: 'center'` — مصلّحة من سويبات سابقة.
+
+تحقق التغيير: `npx tsc --noEmit` نظيف بعد الإصلاحين.
+
+**مفتوح (يحتاج متابعة لاحقًا):**
+- بناء Sign in with Apple الحقيقي متوقف على App-Specific Password (لسا ما وصل) — الميزة محذوفة مؤقتًا من الكود.

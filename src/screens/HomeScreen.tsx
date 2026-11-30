@@ -601,7 +601,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   storyLabel: { color: colors.text, fontSize: fontSize.small, fontWeight: '600', textAlign: 'center' },
   destinationsRow: { flexDirection: 'row-reverse', paddingHorizontal: spacing.lg, marginBottom: spacing.xl },
   interestChipsRow: { flexDirection: 'row-reverse', paddingHorizontal: spacing.lg, marginBottom: spacing.md },
-  emptyMuted: { color: colors.textFaint, fontSize: fontSize.base, paddingHorizontal: spacing.lg, marginBottom: spacing.lg },
+  emptyMuted: { color: colors.textFaint, fontSize: fontSize.base, textAlign: 'right', paddingHorizontal: spacing.lg, marginBottom: spacing.lg },
   feedCard: {
     marginHorizontal: spacing.lg,
     marginBottom: spacing.lg,

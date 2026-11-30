@@ -318,7 +318,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   peersList: { gap: spacing.sm },
   peerRow: { flexDirection: 'row-reverse', alignItems: 'center', gap: spacing.sm },
   peerTextWrap: { flex: 1 },
-  peerName: { color: colors.text, fontSize: fontSize.body, fontWeight: '600' },
+  peerName: { color: colors.text, fontSize: fontSize.body, fontWeight: '600', textAlign: 'right' },
   peerNote: { color: colors.textMuted, fontSize: fontSize.base, marginTop: 2, textAlign: 'right' },
   peerPhoto: { width: 40, height: 40, borderRadius: radius.sm, backgroundColor: colors.surfaceAlt },
   noteInput: {
