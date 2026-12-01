@@ -70,6 +70,7 @@ export type RootStackParamList = {
   PrivacyPolicy: undefined;
   TripTemplates: undefined;
   TripTemplateDetail: { templateId: string };
+  DiscoverTrips: undefined;
   CreateTripTemplate: undefined;
   AdminDashboard: undefined;
   AdminEditDestination: { destinationId: string };

@@ -186,11 +186,43 @@ export default function TripsScreen() {
           <ActivityIndicator color={colors.primary} />
         </View>
       ) : trips.length === 0 ? (
-        <EmptyState
-          icon="airplane-outline"
-          title="لا توجد رحلات مخططة بعد"
-          subtitle="ابدأ بتخطيط رحلتك القادمة مع أصدقائك وستظهر هنا مع الميزانية والجدول."
-        />
+        <View style={{ flex: 1 }}>
+          <EmptyState
+            icon="airplane-outline"
+            title="لا توجد رحلات مخططة بعد"
+            subtitle="ابدأ بتخطيط رحلتك القادمة مع أصدقائك وستظهر هنا مع الميزانية والجدول."
+          />
+          <View style={{ padding: spacing.lg, paddingTop: 0, gap: spacing.sm }}>
+            <TouchableOpacity
+              style={styles.templatesBanner}
+              activeOpacity={0.85}
+              onPress={() => navigation.navigate('TripTemplates')}
+            >
+              <View style={styles.templatesBannerIcon}>
+                <Ionicons name="book-outline" size={18} color={colors.primary} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.templatesBannerTitle}>قوالب رحلات جاهزة</Text>
+                <Text style={styles.templatesBannerSubtitle}>خطط مجرّبة من مسافرين ثانين، انسخها وعدّل</Text>
+              </View>
+              <Ionicons name="chevron-back" size={14} color={colors.textMuted} />
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.templatesBanner}
+              activeOpacity={0.85}
+              onPress={() => navigation.navigate('DiscoverTrips')}
+            >
+              <View style={styles.templatesBannerIcon}>
+                <Ionicons name="compass-outline" size={18} color={colors.primary} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.templatesBannerTitle}>اكتشف رحلات الآخرين</Text>
+                <Text style={styles.templatesBannerSubtitle}>رحلات نشرها مسافرون ثانون، تصفّحها وانسخها كاملة</Text>
+              </View>
+              <Ionicons name="chevron-back" size={14} color={colors.textMuted} />
+            </TouchableOpacity>
+          </View>
+        </View>
       ) : (
         <>
           <View style={styles.seg}>
@@ -239,20 +271,36 @@ export default function TripsScreen() {
               refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />}
               renderItem={({ item }) => renderCard(item)}
               ListFooterComponent={
-                <TouchableOpacity
-                  style={styles.templatesBanner}
-                  activeOpacity={0.85}
-                  onPress={() => navigation.navigate('TripTemplates')}
-                >
-                  <View style={styles.templatesBannerIcon}>
-                    <Ionicons name="book-outline" size={18} color={colors.primary} />
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.templatesBannerTitle}>قوالب رحلات جاهزة</Text>
-                    <Text style={styles.templatesBannerSubtitle}>خطط مجرّبة من مسافرين ثانين، انسخها وعدّل</Text>
-                  </View>
-                  <Ionicons name="chevron-back" size={14} color={colors.textMuted} />
-                </TouchableOpacity>
+                <View style={{ gap: spacing.sm }}>
+                  <TouchableOpacity
+                    style={styles.templatesBanner}
+                    activeOpacity={0.85}
+                    onPress={() => navigation.navigate('TripTemplates')}
+                  >
+                    <View style={styles.templatesBannerIcon}>
+                      <Ionicons name="book-outline" size={18} color={colors.primary} />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.templatesBannerTitle}>قوالب رحلات جاهزة</Text>
+                      <Text style={styles.templatesBannerSubtitle}>خطط مجرّبة من مسافرين ثانين، انسخها وعدّل</Text>
+                    </View>
+                    <Ionicons name="chevron-back" size={14} color={colors.textMuted} />
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={styles.templatesBanner}
+                    activeOpacity={0.85}
+                    onPress={() => navigation.navigate('DiscoverTrips')}
+                  >
+                    <View style={styles.templatesBannerIcon}>
+                      <Ionicons name="compass-outline" size={18} color={colors.primary} />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.templatesBannerTitle}>اكتشف رحلات الآخرين</Text>
+                      <Text style={styles.templatesBannerSubtitle}>رحلات نشرها مسافرون ثانون، تصفّحها وانسخها كاملة</Text>
+                    </View>
+                    <Ionicons name="chevron-back" size={14} color={colors.textMuted} />
+                  </TouchableOpacity>
+                </View>
               }
             />
           )}

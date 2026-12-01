@@ -65,6 +65,7 @@ import TermsScreen from '../screens/TermsScreen';
 import PrivacyPolicyScreen from '../screens/PrivacyPolicyScreen';
 import TripTemplatesScreen from '../screens/TripTemplatesScreen';
 import TripTemplateDetailScreen from '../screens/TripTemplateDetailScreen';
+import DiscoverTripsScreen from '../screens/DiscoverTripsScreen';
 import CreateTripTemplateScreen from '../screens/CreateTripTemplateScreen';
 import AdminDashboardScreen from '../screens/AdminDashboardScreen';
 import AdminEditDestinationScreen from '../screens/AdminEditDestinationScreen';
@@ -173,6 +174,7 @@ export default function RootNavigator() {
       <Stack.Screen name="PrivacyPolicy" component={PrivacyPolicyScreen} />
       <Stack.Screen name="TripTemplates" component={TripTemplatesScreen} />
       <Stack.Screen name="TripTemplateDetail" component={TripTemplateDetailScreen} />
+      <Stack.Screen name="DiscoverTrips" component={DiscoverTripsScreen} />
       <Stack.Screen
         name="CreateTripTemplate"
         component={CreateTripTemplateScreen}
