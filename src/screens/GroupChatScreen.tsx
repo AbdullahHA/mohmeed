@@ -10,7 +10,6 @@ import {
   Platform,
   ActivityIndicator,
   Image,
-  Alert,
 } from 'react-native';
 import Text from '../components/Text';
 import { Ionicons } from '@expo/vector-icons';
@@ -22,6 +21,7 @@ import { useAppState } from '../context/AppState';
 import { useAuth } from '../context/AuthContext';
 import { useRegion } from '../context/RegionContext';
 import { supabase } from '../lib/supabase';
+import { Alert } from '../lib/alert';
 import LogExpenseSheet from '../components/LogExpenseSheet';
 import CreatePollSheet from '../components/CreatePollSheet';
 import PollMessageCard from '../components/PollMessageCard';
@@ -190,6 +190,9 @@ export default function GroupChatScreen() {
     setSending(false);
     if (!error && data) {
       setMessages((prev) => (prev.some((m) => m.id === data.id) ? prev : [...prev, mapRow(data)]));
+    } else {
+      setInput(text);
+      Alert.alert('تعذّر إرسال الرسالة', 'حاول مرة ثانية.');
     }
   };
 

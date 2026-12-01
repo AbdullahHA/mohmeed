@@ -22,6 +22,7 @@ import { useAuth } from '../context/AuthContext';
 import { useContent } from '../context/ContentContext';
 import { useRequireAccount } from '../hooks/useRequireAccount';
 import { supabase } from '../lib/supabase';
+import { Alert } from '../lib/alert';
 import PersonAvatar from '../components/PersonAvatar';
 import AddToTripSheet from '../components/AddToTripSheet';
 import AddedToast from '../components/AddedToast';
@@ -145,6 +146,9 @@ export default function FriendChatScreen() {
     setSending(false);
     if (!error && data) {
       setMessages((prev) => [...prev, mapRow(data)]);
+    } else {
+      setInput(text);
+      Alert.alert('تعذّر إرسال الرسالة', 'حاول مرة ثانية.');
     }
   };
 

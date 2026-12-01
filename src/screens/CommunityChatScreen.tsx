@@ -21,6 +21,7 @@ import { useAppState } from '../context/AppState';
 import { useAuth } from '../context/AuthContext';
 import { useRequireAccount } from '../hooks/useRequireAccount';
 import { supabase } from '../lib/supabase';
+import { Alert } from '../lib/alert';
 import ReportSheet from '../components/ReportSheet';
 import type { CommunityMessage } from '../types';
 import type { RootStackParamList } from '../navigation/types';
@@ -128,6 +129,9 @@ export default function CommunityChatScreen() {
     setSending(false);
     if (!error && data) {
       setMessages((prev) => (prev.some((m) => m.id === data.id) ? prev : [...prev, mapRow(data, namesRef.current)]));
+    } else {
+      setInput(text);
+      Alert.alert('تعذّر إرسال الرسالة', 'حاول مرة ثانية.');
     }
   };
 
