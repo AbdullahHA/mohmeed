@@ -1289,6 +1289,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       });
     }
 
+    logEvent('trip_copied_from_published', { sourceTripId: tripId, tripId: newTrip.id });
     return { tripId: newTrip.id, error: null };
   };
 

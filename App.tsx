@@ -24,6 +24,7 @@ import AppIntro from './src/components/AppIntro';
 import BiometricLockGate from './src/components/BiometricLockGate';
 import WebAlertHost from './src/components/WebAlertHost';
 import type { RootStackParamList } from './src/navigation/types';
+import { Alert } from './src/lib/alert';
 import {
   extractJoinCode,
   storePendingJoinCode,
@@ -33,6 +34,10 @@ import {
   consumePendingProfileUsername,
   resolveUsernameToUserId,
 } from './src/lib/pendingDeepLink';
+
+function showInvalidProfileLinkAlert() {
+  Alert.alert('الرابط غير صالح', 'هذا الحساب غير موجود، أو الرابط منتهي.');
+}
 
 // Two link shapes are wired up: a trip-invite link
 // (yallansafer://join/<code>) jumps straight to JoinTrip with the code
@@ -60,12 +65,14 @@ const linking: LinkingOptions<RootStackParamList> = {
     if (pendingUsername) {
       const userId = await resolveUsernameToUserId(pendingUsername);
       if (userId) return `yallansafer://user-id/${userId}`;
+      showInvalidProfileLinkAlert();
     }
     const url = await Linking.getInitialURL();
     if (!url) return undefined;
     const liveUsername = extractProfileUsername(url);
     if (liveUsername) {
       const userId = await resolveUsernameToUserId(liveUsername);
+      if (!userId) showInvalidProfileLinkAlert();
       return userId ? `yallansafer://user-id/${userId}` : undefined;
     }
     return url;
@@ -76,6 +83,7 @@ const linking: LinkingOptions<RootStackParamList> = {
       if (username) {
         resolveUsernameToUserId(username).then((userId) => {
           if (userId) listener(`yallansafer://user-id/${userId}`);
+          else showInvalidProfileLinkAlert();
         });
         return;
       }
