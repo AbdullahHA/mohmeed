@@ -16,6 +16,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { fontSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import { useAppState } from '../context/AppState';
+import { useAuth } from '../context/AuthContext';
 import { useRequireAccount } from '../hooks/useRequireAccount';
 import { supabase } from '../lib/supabase';
 import { BUDGET_CATEGORY_LABELS, type BudgetCategory } from '../types';
@@ -24,7 +25,7 @@ import type { RootStackParamList } from '../navigation/types';
 type Route = RouteProp<RootStackParamList, 'PublishedTrip'>;
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 
-type Header = { title: string; destination: string; coverUrl: string | null; ownerName: string };
+type Header = { title: string; destination: string; coverUrl: string | null; ownerName: string; ownerId: string };
 type Item = { id: string; day: string; time: string; title: string; note: string | null; slot: string | null };
 
 export default function PublishedTripScreen() {
@@ -33,6 +34,7 @@ export default function PublishedTripScreen() {
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { copyPublishedTrip } = useAppState();
+  const { profile } = useAuth();
   const { requireAccount } = useRequireAccount();
   const tripId = route.params.tripId;
 
@@ -73,6 +75,7 @@ export default function PublishedTripScreen() {
         destination: tripRow.destination,
         coverUrl: tripRow.cover_image_url,
         ownerName: ownerRow?.name ?? 'مسافر',
+        ownerId: tripRow.owner_id,
       });
       setItems((itemRows ?? []) as Item[]);
 
@@ -182,15 +185,17 @@ export default function PublishedTripScreen() {
         ) : null}
       </ScrollView>
 
-      <View style={styles.footer}>
-        <TouchableOpacity style={styles.copyButton} activeOpacity={0.85} onPress={handleCopy} disabled={copying}>
-          {copying ? (
-            <ActivityIndicator color={colors.textOnPrimary} />
-          ) : (
-            <Text style={styles.copyButtonText}>انسخ الخطة لرحلتي</Text>
-          )}
-        </TouchableOpacity>
-      </View>
+      {header.ownerId !== profile?.id ? (
+        <View style={styles.footer}>
+          <TouchableOpacity style={styles.copyButton} activeOpacity={0.85} onPress={handleCopy} disabled={copying}>
+            {copying ? (
+              <ActivityIndicator color={colors.textOnPrimary} />
+            ) : (
+              <Text style={styles.copyButtonText}>انسخ الخطة لرحلتي</Text>
+            )}
+          </TouchableOpacity>
+        </View>
+      ) : null}
     </SafeAreaView>
   );
 }

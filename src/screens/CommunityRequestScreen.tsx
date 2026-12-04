@@ -111,6 +111,7 @@ export default function CommunityRequestScreen() {
                 onChangeText={setReason}
                 textAlign="right"
                 multiline
+                maxLength={500}
               />
             </Field>
 

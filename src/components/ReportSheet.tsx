@@ -62,6 +62,7 @@ export default function ReportSheet({ visible, title, onClose, onSubmit }: Props
             onChangeText={setNote}
             textAlign="right"
             multiline
+            maxLength={450}
           />
           <Pressable style={[styles.submitButton, !reason && styles.submitDisabled]} disabled={!reason} onPress={submit}>
             <Text style={styles.submitText}>إرسال البلاغ</Text>

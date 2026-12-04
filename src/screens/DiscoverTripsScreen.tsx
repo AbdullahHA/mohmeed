@@ -15,6 +15,7 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { fontSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import { supabase } from '../lib/supabase';
+import { useAuth } from '../context/AuthContext';
 import EmptyState from '../components/EmptyState';
 import type { RootStackParamList } from '../navigation/types';
 
@@ -31,6 +32,7 @@ type PublishedTripCard = {
 export default function DiscoverTripsScreen() {
   const navigation = useNavigation<Nav>();
   const { colors } = useTheme();
+  const { profile } = useAuth();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const [trips, setTrips] = useState<PublishedTripCard[] | null>(null);
   const [loadError, setLoadError] = useState(false);
@@ -41,12 +43,17 @@ export default function DiscoverTripsScreen() {
     (async () => {
       setLoadError(false);
       setTrips(null);
-      const { data, error } = await supabase
+      let query = supabase
         .from('trips')
         .select('id,title,destination,cover_image_url,owner_id')
         .eq('is_published', true)
         .order('created_at', { ascending: false })
         .limit(50);
+      // "اكتشف رحلات الآخرين" means OTHER travelers' trips — a published
+      // trip of your own would otherwise show up in your own feed, with a
+      // "copy this trip" button that makes no sense on your own trip.
+      if (profile) query = query.neq('owner_id', profile.id);
+      const { data, error } = await query;
       if (cancelled) return;
       if (error) {
         setLoadError(true);
@@ -72,7 +79,7 @@ export default function DiscoverTripsScreen() {
     return () => {
       cancelled = true;
     };
-  }, [retryTick]);
+  }, [retryTick, profile?.id]);
 
   return (
     <SafeAreaView style={styles.container}>
