@@ -10,6 +10,7 @@ import {
   KeyboardAvoidingView,
 } from 'react-native';
 import Text from '../components/Text';
+import { Alert } from '../lib/alert';
 import RtlScrollRow from '../components/RtlScrollRow';
 import { Ionicons } from '@expo/vector-icons';
 import DateTimePicker from '@react-native-community/datetimepicker';
@@ -130,7 +131,10 @@ export default function CreateTripScreen() {
       flexibleDays: datesMode === 'flexible' ? flexibleDays : null,
     });
     setCreating(false);
-    if (!trip) return;
+    if (!trip) {
+      Alert.alert('تعذّر إنشاء الرحلة', 'حاول مرة ثانية.');
+      return;
+    }
 
     if (suggestItinerary) {
       sendGuideMessage(

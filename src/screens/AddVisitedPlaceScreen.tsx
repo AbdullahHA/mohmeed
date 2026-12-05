@@ -11,6 +11,7 @@ import {
   Platform,
 } from 'react-native';
 import Text from '../components/Text';
+import { Alert } from '../lib/alert';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -38,6 +39,7 @@ export default function AddVisitedPlaceScreen() {
 
   const [cityQuery, setCityQuery] = useState('');
   const [cityResults, setCityResults] = useState<CitySuggestion[]>([]);
+  const [submitting, setSubmitting] = useState(false);
   const [citySearching, setCitySearching] = useState(false);
   const [selectedCity, setSelectedCity] = useState<CitySuggestion | null>(null);
 
@@ -72,17 +74,27 @@ export default function AddVisitedPlaceScreen() {
     setCityResults([]);
   };
 
-  const canSubmit = mode === 'country' ? !!selectedCountry : !!selectedCity;
+  const canSubmit = (mode === 'country' ? !!selectedCountry : !!selectedCity) && !submitting;
 
-  const handleAdd = () => {
-    if (mode === 'country' && selectedCountry) {
-      addManualVisitedPlace(selectedCountry, 'country', selectedCountry);
-      navigation.goBack();
-    } else if (mode === 'city' && selectedCity) {
-      const label = selectedCity.region ? `${selectedCity.name}، ${selectedCity.region}` : selectedCity.name;
-      addManualVisitedPlace(label, 'city', selectedCity.region || null);
-      navigation.goBack();
+  const handleAdd = async () => {
+    if (submitting) return;
+    setSubmitting(true);
+    const ok =
+      mode === 'country' && selectedCountry
+        ? await addManualVisitedPlace(selectedCountry, 'country', selectedCountry)
+        : mode === 'city' && selectedCity
+          ? await addManualVisitedPlace(
+              selectedCity.region ? `${selectedCity.name}، ${selectedCity.region}` : selectedCity.name,
+              'city',
+              selectedCity.region || null
+            )
+          : false;
+    setSubmitting(false);
+    if (!ok) {
+      Alert.alert('تعذّر إضافة الختم', 'حاول مرة ثانية.');
+      return;
     }
+    navigation.goBack();
   };
 
   const cityRegionFlag = selectedCity ? flagForRegion(selectedCity.region) : null;
@@ -200,7 +212,7 @@ export default function AddVisitedPlaceScreen() {
           disabled={!canSubmit}
           onPress={handleAdd}
         >
-          <Text style={styles.submitText}>إضافة الختم</Text>
+          {submitting ? <ActivityIndicator color={colors.textOnPrimary} /> : <Text style={styles.submitText}>إضافة الختم</Text>}
         </TouchableOpacity>
       </View>
 

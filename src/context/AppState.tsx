@@ -164,7 +164,7 @@ type AppStateValue = {
   removeLoyaltyMembership: (id: string) => void;
   addWishlistItem: (name: string) => void;
   removeWishlistItem: (id: string) => void;
-  addManualVisitedPlace: (name: string, kind: 'country' | 'city', country: string | null) => Promise<void>;
+  addManualVisitedPlace: (name: string, kind: 'country' | 'city', country: string | null) => Promise<boolean>;
   removeManualVisitedPlace: (id: string) => Promise<void>;
   addTripTemplate: (input: NewTripTemplateInput) => TripTemplate;
   removeTripTemplate: (id: string) => void;
@@ -1745,16 +1745,20 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     setWishlist((prev) => prev.filter((item) => item.id !== id));
   };
 
-  const addManualVisitedPlace = async (name: string, kind: 'country' | 'city', country: string | null) => {
-    if (!profile) return;
+  const addManualVisitedPlace = async (
+    name: string,
+    kind: 'country' | 'city',
+    country: string | null
+  ): Promise<boolean> => {
+    if (!profile) return false;
     const trimmed = name.trim();
-    if (!trimmed) return;
-    const { data } = await supabase
+    if (!trimmed) return false;
+    const { data, error } = await supabase
       .from('manual_visited_places')
       .insert({ profile_id: profile.id, name: trimmed, kind, country })
       .select('id,name,country,kind,visited_at')
       .single();
-    if (!data) return;
+    if (error || !data) return false;
     setManualVisitedPlaces((prev) => [
       {
         id: data.id,
@@ -1765,6 +1769,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       },
       ...prev,
     ]);
+    return true;
   };
 
   const removeManualVisitedPlace = async (id: string) => {
