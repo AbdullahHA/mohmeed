@@ -8,6 +8,7 @@ import {
   TouchableOpacity,
 } from 'react-native';
 import Text from '../components/Text';
+import { Alert } from '../lib/alert';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -54,7 +55,11 @@ export default function TripTemplateDetailScreen() {
   const handleUse = () => {
     requireAccount('trip', async () => {
       const trip = await applyTripTemplate(template.id);
-      if (trip) navigation.replace('TripDetail', { tripId: trip.id });
+      if (!trip) {
+        Alert.alert('تعذّر إنشاء الرحلة', 'حاول مرة ثانية.');
+        return;
+      }
+      navigation.replace('TripDetail', { tripId: trip.id });
     });
   };
 

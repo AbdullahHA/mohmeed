@@ -19,6 +19,7 @@ const NOTIFICATION_ICONS: Record<NotificationType, keyof typeof Ionicons.glyphMa
   friend_request_accepted: 'checkmark-circle-outline',
   trip_joined: 'people-outline',
   trip_added: 'briefcase-outline',
+  new_follower: 'person-outline',
 };
 
 const NOTIFICATION_COLORS: Record<NotificationType, string> = {
@@ -26,6 +27,7 @@ const NOTIFICATION_COLORS: Record<NotificationType, string> = {
   friend_request_accepted: '#1f9d63',
   trip_joined: '#2a9bb0',
   trip_added: '#e07b24',
+  new_follower: '#2a55d8',
 };
 
 const FRIEND_TYPES: NotificationType[] = ['friend_request', 'friend_request_accepted'];
@@ -100,6 +102,9 @@ export default function NotificationsScreen() {
     } else if (item.type === 'trip_joined' || item.type === 'trip_added') {
       const tripId = (item.data as { tripId?: string } | null)?.tripId;
       if (tripId) navigation.navigate('TripDetail', { tripId });
+    } else if (item.type === 'new_follower') {
+      const followerId = (item.data as { followerId?: string } | null)?.followerId;
+      if (followerId) navigation.navigate('UserProfile', { userId: followerId });
     }
   };
 

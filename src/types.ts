@@ -434,7 +434,7 @@ export type PlaceQuickRating = {
   user: { name: string; avatarUrl: string | null } | null;
 };
 
-export type NotificationType = 'friend_request' | 'friend_request_accepted' | 'trip_joined' | 'trip_added';
+export type NotificationType = 'friend_request' | 'friend_request_accepted' | 'trip_joined' | 'trip_added' | 'new_follower';
 
 export type AppNotification = {
   id: string;

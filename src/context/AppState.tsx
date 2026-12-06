@@ -1696,22 +1696,27 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
 
   const toggleVisited = async (destinationId: string) => {
     if (!profile) return;
-    const already = visitedStamps.some((s) => s.destinationId === destinationId);
-    if (already) {
+    const existing = visitedStamps.find((s) => s.destinationId === destinationId);
+    if (existing) {
       setVisitedStamps((prev) => prev.filter((s) => s.destinationId !== destinationId));
-      await supabase
+      const { error } = await supabase
         .from('visited_stamps')
         .delete()
         .eq('profile_id', profile.id)
         .eq('destination_id', destinationId);
+      // Optimistic update must not silently drift from the database on
+      // failure (network blip, RLS) — put the stamp back rather than leave
+      // the badge showing "not visited" while the server still has it.
+      if (error) setVisitedStamps((prev) => [...prev, existing]);
     } else {
       const visitedAt = Date.now();
       setVisitedStamps((prev) => [...prev, { destinationId, visitedAt }]);
-      await supabase.from('visited_stamps').insert({
+      const { error } = await supabase.from('visited_stamps').insert({
         profile_id: profile.id,
         destination_id: destinationId,
         visited_at: new Date(visitedAt).toISOString(),
       });
+      if (error) setVisitedStamps((prev) => prev.filter((s) => s.destinationId !== destinationId));
     }
   };
 
