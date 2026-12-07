@@ -91,7 +91,10 @@ export default function FriendChatScreen() {
       kind: 'place',
     });
     setSharePickerPlaceId(null);
-    if (!created) return;
+    if (!created) {
+      Alert.alert('تعذّر الإضافة للجدول', 'حاول مرة ثانية.');
+      return;
+    }
     setToast({ tripId: trip.id, tripTitle: trip.title, itemId: created.id });
   };
 

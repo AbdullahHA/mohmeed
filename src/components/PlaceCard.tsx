@@ -8,6 +8,7 @@ import {
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Text from './Text';
+import { Alert } from '../lib/alert';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -66,7 +67,10 @@ export default function PlaceCard({ place, onPress }: Props) {
       kind: 'place',
     });
     setPickerVisible(false);
-    if (!created) return;
+    if (!created) {
+      Alert.alert('تعذّر الإضافة للجدول', 'حاول مرة ثانية.');
+      return;
+    }
     if (notifyGroup && profile) {
       await supabase.from('trip_messages').insert({
         trip_id: trip.id,
