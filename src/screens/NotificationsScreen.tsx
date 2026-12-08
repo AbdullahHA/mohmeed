@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { SafeAreaView, View, StyleSheet, ScrollView, TouchableOpacity, RefreshControl } from 'react-native';
 import Text from '../components/Text';
+import { Alert } from '../lib/alert';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -113,9 +114,12 @@ export default function NotificationsScreen() {
     if (!senderId) return;
     setRespondingId(item.id);
     if (!item.read) markNotificationRead(item.id);
-    if (accept) await acceptFriendRequest(senderId);
-    else await declineFriendRequest(senderId);
+    const { error } = accept ? await acceptFriendRequest(senderId) : await declineFriendRequest(senderId);
     setRespondingId(null);
+    if (error) {
+      Alert.alert('صار خطأ', error);
+      return;
+    }
     setHandledIds((prev) => new Set(prev).add(item.id));
   };
 

@@ -135,6 +135,11 @@ export default function CommunityChatScreen() {
     }
   };
 
+  const handleToggleJoin = async () => {
+    const { error } = community.joined ? await leaveCommunity(community.id) : await joinCommunity(community.id);
+    if (error) Alert.alert('صار خطأ', error);
+  };
+
   const submitReport = async (reason: string) => {
     if (!reportTarget) return;
     if (reportTarget.kind === 'message') {
@@ -168,9 +173,7 @@ export default function CommunityChatScreen() {
         <TouchableOpacity
           style={[styles.joinButton, community.joined && styles.joinedButton]}
           activeOpacity={0.85}
-          onPress={() =>
-            community.joined ? leaveCommunity(community.id) : requireAccount('chat', () => joinCommunity(community.id))
-          }
+          onPress={() => (community.joined ? handleToggleJoin() : requireAccount('chat', handleToggleJoin))}
         >
           <Text style={[styles.joinButtonText, community.joined && styles.joinedButtonText]}>
             {community.joined ? (community.myRole === 'moderator' ? 'مشرف ✓' : 'عضو ✓') : 'انضم'}
@@ -222,7 +225,7 @@ export default function CommunityChatScreen() {
           <TouchableOpacity
             style={styles.joinToPostBar}
             activeOpacity={0.85}
-            onPress={() => requireAccount('chat', () => joinCommunity(community.id))}
+            onPress={() => requireAccount('chat', handleToggleJoin)}
           >
             <Text style={styles.joinToPostText}>انضم للمجتمع عشان تقدر تشارك</Text>
           </TouchableOpacity>
