@@ -168,7 +168,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  rowBody: { flex: 1, gap: 3 },
+  rowBody: { flex: 1, gap: spacing.xs },
   rowTitle: { color: colors.text, fontSize: fontSize.bodyLg, fontWeight: '700', textAlign: 'right' },
   rowSubtitle: { color: colors.textMuted, fontSize: fontSize.base, textAlign: 'right' },
 });

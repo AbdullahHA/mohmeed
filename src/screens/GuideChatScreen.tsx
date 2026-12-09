@@ -357,11 +357,14 @@ function ConvertToTripSheet({
     if (!message?.planDays?.length || converting) return;
     setConverting(true);
     const days = tripDateRange(trip.startDate, trip.endDate);
+    let total = 0;
+    let failed = 0;
     for (let i = 0; i < message.planDays.length; i += 1) {
       const day = message.planDays[i];
       const itemDate = days[i] ? formatIsoDate(days[i]) : null;
       for (const activity of day.activities) {
-        await addItineraryItem(trip.id, {
+        total += 1;
+        const created = await addItineraryItem(trip.id, {
           day: day.label,
           time: '',
           title: activity,
@@ -370,9 +373,18 @@ function ConvertToTripSheet({
           placeId: null,
           kind: 'place',
         });
+        if (!created) failed += 1;
       }
     }
     setConverting(false);
+    if (failed > 0) {
+      Alert.alert(
+        failed === total ? 'تعذّرت إضافة الجدول' : 'إضافة جزئية',
+        failed === total
+          ? 'حاول مرة ثانية.'
+          : `انضافت ${total - failed} من ${total} نشاط فقط — حاول مرة ثانية للباقي.`
+      );
+    }
     onConverted(trip.id);
   };
 
