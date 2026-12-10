@@ -19,6 +19,7 @@ import { useAppState } from '../context/AppState';
 import { useAuth } from '../context/AuthContext';
 import { useRequireAccount } from '../hooks/useRequireAccount';
 import { supabase } from '../lib/supabase';
+import { logEvent } from '../lib/analytics';
 import { BUDGET_CATEGORY_LABELS, type BudgetCategory } from '../types';
 import type { RootStackParamList } from '../navigation/types';
 
@@ -78,6 +79,7 @@ export default function PublishedTripScreen() {
         ownerId: tripRow.owner_id,
       });
       setItems((itemRows ?? []) as Item[]);
+      logEvent('published_trip_viewed', { tripId });
 
       const totals: Record<string, number> = {};
       let sum = 0;
