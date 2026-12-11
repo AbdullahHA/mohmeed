@@ -65,7 +65,7 @@ export default function JoinTripScreen() {
 
   useEffect(() => {
     if (initialCode.length === CODE_LENGTH) {
-      logEvent('trip_invite_link_opened');
+      logEvent('trip_invite_link_opened', { code: initialCode });
       lookUp(initialCode);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps

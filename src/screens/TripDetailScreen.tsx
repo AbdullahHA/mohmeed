@@ -89,6 +89,7 @@ export default function TripDetailScreen() {
     removeChecklistItem,
     applyTripRealtimeChange,
     sendGuideMessage,
+    loadTrips,
   } = useAppState();
 
   const trip = trips.find((t) => t.id === route.params.tripId);
@@ -233,6 +234,30 @@ export default function TripDetailScreen() {
       .eq('trip_id', trip.id)
       .eq('profile_id', memberId);
     if (!error) setMemberRoles((prev) => ({ ...prev, [memberId]: next }));
+  };
+
+  const handleLeaveTrip = () => {
+    if (!trip || !profile) return;
+    Alert.alert('تطلع من هذي الرحلة؟', 'بتنحذف من قائمة أعضائها وما تقدر تشوف جدولها إلا لو ضُفت لها مرة ثانية.', [
+      { text: 'إلغاء', style: 'cancel' },
+      {
+        text: 'اطلع',
+        style: 'destructive',
+        onPress: async () => {
+          const { error } = await supabase
+            .from('trip_members')
+            .delete()
+            .eq('trip_id', trip.id)
+            .eq('profile_id', profile.id);
+          if (error) {
+            Alert.alert('تعذّر الخروج من الرحلة', 'حاول مرة ثانية.');
+            return;
+          }
+          await loadTrips();
+          navigation.goBack();
+        },
+      },
+    ]);
   };
 
   if (!trip) {
@@ -440,17 +465,26 @@ export default function TripDetailScreen() {
             {members.map((member) => {
               const role = memberRoles[member.id] ?? 'member';
               const canCycle = isOrganizer && member.id !== trip.ownerId;
+              const canLeave = member.id === profile?.id && member.id !== trip.ownerId;
+              const onPress = canCycle ? () => cycleMemberRole(member.id) : canLeave ? handleLeaveTrip : undefined;
               return (
                 <TouchableOpacity
                   key={member.id}
                   style={styles.memberChip}
-                  activeOpacity={canCycle ? 0.7 : 1}
-                  disabled={!canCycle}
-                  onPress={() => cycleMemberRole(member.id)}
+                  activeOpacity={onPress ? 0.7 : 1}
+                  disabled={!onPress}
+                  onPress={onPress}
                 >
                   <PersonAvatar avatarUrl={member.avatarUrl} size={36} />
                   <Text style={styles.memberName} numberOfLines={1}>{member.id === profile?.id ? 'أنت' : member.name}</Text>
-                  <Text style={styles.memberRoleText}>{ROLE_LABELS[role]}</Text>
+                  {canLeave ? (
+                    <View style={styles.memberLeaveRow}>
+                      <Ionicons name="exit-outline" size={10} color={colors.red} />
+                      <Text style={[styles.memberRoleText, { color: colors.red }]}>اخرج</Text>
+                    </View>
+                  ) : (
+                    <Text style={styles.memberRoleText}>{ROLE_LABELS[role]}</Text>
+                  )}
                 </TouchableOpacity>
               );
             })}
@@ -989,6 +1023,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   memberChip: { alignItems: 'center', width: 52 },
   memberName: { color: colors.textMuted, fontSize: fontSize.tiny, marginTop: 4, textAlign: 'center' },
   memberRoleText: { color: colors.textFaint, fontSize: fontSize.tiny, textAlign: 'center' },
+  memberLeaveRow: { flexDirection: 'row-reverse', alignItems: 'center', gap: 2 },
   inviteList: { marginBottom: spacing.md, gap: spacing.xs },
   inviteRow: {
     flexDirection: 'row-reverse',

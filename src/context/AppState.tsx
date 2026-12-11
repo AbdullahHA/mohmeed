@@ -1301,7 +1301,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     if (error) return { tripId: null, error: 'تعذّر الانضمام، حاول مرة ثانية' };
     if (!data) return { tripId: null, error: 'ما لقينا رحلة بهذا الرمز. تأكد منه مع اللي أرسل لك الدعوة.' };
     await loadTrips();
-    logEvent('trip_joined', { tripId: data as string });
+    logEvent('trip_joined', { tripId: data as string, code: trimmed });
     maybeRequestPushPermission(profile.id, 'انضميت لرحلة —');
     return { tripId: data as string, error: null };
   };
