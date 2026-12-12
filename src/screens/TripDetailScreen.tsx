@@ -24,6 +24,7 @@ import { useRegion } from '../context/RegionContext';
 import { useAppState } from '../context/AppState';
 import { useAuth } from '../context/AuthContext';
 import { supabase } from '../lib/supabase';
+import { logEvent } from '../lib/analytics';
 import PersonAvatar from '../components/PersonAvatar';
 import DayPicker, { tripDateRange, formatIsoDate } from '../components/DayPicker';
 import SlotPicker, { SLOT_LABELS } from '../components/SlotPicker';
@@ -380,6 +381,7 @@ export default function TripDetailScreen() {
   };
 
   const handleShare = () => {
+    logEvent('trip_shared', { tripId: trip.id, code: trip.shareCode });
     const dateLine = hasRealDates ? `\n${formatTripDateRange(trip.startDate, trip.endDate)}` : '';
     Share.share({
       message: `رحلة ${trip.title} إلى ${trip.destination}${dateLine}\n\nرمز دعوة الرحلة: ${trip.shareCode}\nانضم مباشرة: yallansafer://join/${trip.shareCode}`,

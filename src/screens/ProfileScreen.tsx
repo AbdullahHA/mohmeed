@@ -13,6 +13,7 @@ import {
 import Text from '../components/Text';
 import RtlScrollRow from '../components/RtlScrollRow';
 import { Alert } from '../lib/alert';
+import { logEvent } from '../lib/analytics';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Clipboard from 'expo-clipboard';
 import { Ionicons } from '@expo/vector-icons';
@@ -173,6 +174,7 @@ export default function ProfileScreen() {
   const memberSinceYear = session ? new Date(session.user.created_at).getFullYear() : null;
 
   const handleShare = () => {
+    logEvent('profile_shared');
     Share.share({
       message: `تابعني على يلا نسافر: @${currentUser.username}\nافتح ملفي مباشرة: yallansafer://user/${currentUser.username}`,
     }).catch(() => {});

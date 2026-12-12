@@ -142,12 +142,12 @@ export default function CommunityChatScreen() {
 
   const submitReport = async (reason: string) => {
     if (!reportTarget) return;
-    if (reportTarget.kind === 'message') {
-      await reportCommunityMessage(community.id, reportTarget.id, reason);
-    } else {
-      await reportCommunityMember(community.id, reportTarget.id, reason);
-    }
+    const { error } =
+      reportTarget.kind === 'message'
+        ? await reportCommunityMessage(community.id, reportTarget.id, reason)
+        : await reportCommunityMember(community.id, reportTarget.id, reason);
     setReportTarget(null);
+    Alert.alert(error ? 'صار خطأ' : 'تم الإرسال', error ?? 'وصل بلاغك، بنراجعه قريبًا.');
   };
 
   return (

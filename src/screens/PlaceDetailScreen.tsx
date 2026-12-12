@@ -24,6 +24,7 @@ import PersonAvatar from '../components/PersonAvatar';
 import ShareToFriendSheet from '../components/ShareToFriendSheet';
 import { getMapsUrl } from '../utils/place';
 import { encodePlaceShareMessage } from '../lib/placeShare';
+import { logEvent } from '../lib/analytics';
 import { useAppState } from '../context/AppState';
 import { useAuth } from '../context/AuthContext';
 import { useContent } from '../context/ContentContext';
@@ -184,7 +185,10 @@ export default function PlaceDetailScreen() {
               <TouchableOpacity
                 style={styles.glassButton}
                 activeOpacity={0.85}
-                onPress={() => Share.share({ message: `${place.name} — يلا نسافر` })}
+                onPress={() => {
+                  logEvent('place_shared', { placeId: place.id });
+                  Share.share({ message: `${place.name} — يلا نسافر` });
+                }}
                accessibilityLabel="مشاركة">
                 <Ionicons name="share-outline" size={18} color="#fff" />
               </TouchableOpacity>
