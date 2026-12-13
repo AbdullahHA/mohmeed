@@ -22,6 +22,7 @@ import { useAuth } from '../context/AuthContext';
 import { useRegion } from '../context/RegionContext';
 import { supabase } from '../lib/supabase';
 import { Alert } from '../lib/alert';
+import { logEvent } from '../lib/analytics';
 import LogExpenseSheet from '../components/LogExpenseSheet';
 import CreatePollSheet from '../components/CreatePollSheet';
 import PollMessageCard from '../components/PollMessageCard';
@@ -225,7 +226,10 @@ export default function GroupChatScreen() {
       .insert({ trip_id: tripId, created_by: meId, question, options, allow_multiple: allowMultiple })
       .select()
       .single();
-    if (pollError || !pollRow) return;
+    if (pollError || !pollRow) {
+      Alert.alert('تعذّر إنشاء الاستطلاع', 'حاول مرة ثانية.');
+      return;
+    }
     const { data, error } = await supabase
       .from('trip_messages')
       .insert({ trip_id: tripId, from_id: meId, text: encodePollMessage(pollRow.id) })
@@ -233,6 +237,9 @@ export default function GroupChatScreen() {
       .single();
     if (!error && data) {
       setMessages((prev) => (prev.some((m) => m.id === data.id) ? prev : [...prev, mapRow(data)]));
+      logEvent('trip_poll_created', { tripId });
+    } else {
+      Alert.alert('تعذّر إرسال الاستطلاع', 'حاول مرة ثانية.');
     }
   };
 

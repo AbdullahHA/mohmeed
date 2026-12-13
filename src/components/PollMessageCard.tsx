@@ -86,17 +86,28 @@ export default function PollMessageCard({ pollId, meId }: Props) {
   const toggleOption = async (index: number) => {
     if (busy) return;
     setBusy(true);
+    const prevVotes = votes;
     const alreadyMine = myVotes.includes(index);
     if (alreadyMine) {
-      await supabase.from('trip_poll_votes').delete().eq('poll_id', pollId).eq('voter_id', meId).eq('option_index', index);
       setVotes((prev) => prev.filter((v) => !(v.voterId === meId && v.optionIndex === index)));
+      const { error } = await supabase.from('trip_poll_votes').delete().eq('poll_id', pollId).eq('voter_id', meId).eq('option_index', index);
+      // Optimistic update must not silently drift from the database on
+      // failure — put the vote back rather than leave the bar wrong for
+      // everyone else watching it live too.
+      if (error) setVotes(prevVotes);
     } else {
+      let ok = true;
       if (!poll.allowMultiple && myVotes.length > 0) {
-        await supabase.from('trip_poll_votes').delete().eq('poll_id', pollId).eq('voter_id', meId);
         setVotes((prev) => prev.filter((v) => v.voterId !== meId));
+        const { error } = await supabase.from('trip_poll_votes').delete().eq('poll_id', pollId).eq('voter_id', meId);
+        if (error) ok = false;
       }
-      await supabase.from('trip_poll_votes').insert({ poll_id: pollId, voter_id: meId, option_index: index });
-      setVotes((prev) => [...prev, { pollId, voterId: meId, optionIndex: index }]);
+      if (ok) {
+        setVotes((prev) => [...prev, { pollId, voterId: meId, optionIndex: index }]);
+        const { error } = await supabase.from('trip_poll_votes').insert({ poll_id: pollId, voter_id: meId, option_index: index });
+        if (error) ok = false;
+      }
+      if (!ok) setVotes(prevVotes);
     }
     setBusy(false);
   };

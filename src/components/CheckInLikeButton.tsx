@@ -56,11 +56,15 @@ export default function CheckInLikeButton({ checkInId, meId }: Props) {
     if (busy) return;
     setBusy(true);
     if (liked) {
-      await supabase.from('check_in_likes').delete().eq('check_in_id', checkInId).eq('user_id', meId);
       setLikerIds((prev) => prev.filter((id) => id !== meId));
+      const { error } = await supabase.from('check_in_likes').delete().eq('check_in_id', checkInId).eq('user_id', meId);
+      // Optimistic update must not silently drift from the database on
+      // failure — put the like back rather than leave it looking unliked.
+      if (error) setLikerIds((prev) => (prev.includes(meId) ? prev : [...prev, meId]));
     } else {
-      await supabase.from('check_in_likes').insert({ check_in_id: checkInId, user_id: meId });
       setLikerIds((prev) => [...prev, meId]);
+      const { error } = await supabase.from('check_in_likes').insert({ check_in_id: checkInId, user_id: meId });
+      if (error) setLikerIds((prev) => prev.filter((id) => id !== meId));
     }
     setBusy(false);
   };
