@@ -18,6 +18,7 @@ import { fontSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/AuthContext';
 import { supabase } from '../lib/supabase';
+import { Alert } from '../lib/alert';
 import type { RootStackParamList } from '../navigation/types';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
@@ -71,22 +72,57 @@ export default function SupportTicketScreen() {
 
   useEffect(() => {
     load();
+
+    // Live-update the thread so a reply from support shows up while the
+    // user still has the screen open, instead of only on next visit.
+    const channel = supabase
+      .channel(`support-ticket-${route.params.ticketId}`)
+      .on(
+        'postgres_changes',
+        { event: 'INSERT', schema: 'public', table: 'support_messages', filter: `ticket_id=eq.${route.params.ticketId}` },
+        (payload) => {
+          const row = payload.new as Message;
+          setMessages((prev) => (prev.some((m) => m.id === row.id) ? prev : [...prev, row]));
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: 'UPDATE', schema: 'public', table: 'support_tickets', filter: `id=eq.${route.params.ticketId}` },
+        (payload) => {
+          setTicket(payload.new as Ticket);
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
   }, [route.params.ticketId]);
 
   const sendReply = async () => {
     if (!session?.user.id || !reply.trim()) return;
     setSending(true);
-    await supabase
+    const text = reply.trim();
+    const { error } = await supabase
       .from('support_messages')
-      .insert({ ticket_id: route.params.ticketId, author_id: session.user.id, from_admin: false, text: reply.trim() });
-    setReply('');
+      .insert({ ticket_id: route.params.ticketId, author_id: session.user.id, from_admin: false, text });
     setSending(false);
+    if (error) {
+      Alert.alert('تعذّر إرسال الرد', 'حاول مرة ثانية.');
+      return;
+    }
+    setReply('');
     load();
   };
 
   const submitRating = async (value: number) => {
+    const prevRating = rating;
     setRating(value);
-    await supabase.from('support_tickets').update({ satisfaction: value }).eq('id', route.params.ticketId);
+    const { error } = await supabase.from('support_tickets').update({ satisfaction: value }).eq('id', route.params.ticketId);
+    if (error) {
+      setRating(prevRating);
+      Alert.alert('تعذّر إرسال التقييم', 'حاول مرة ثانية.');
+    }
   };
 
   if (!ticket) {
