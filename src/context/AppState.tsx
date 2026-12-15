@@ -127,7 +127,7 @@ type AppStateValue = {
   declineFriendRequest: (requesterId: string) => Promise<{ error: string | null }>;
   cancelFriendRequest: (recipientId: string) => Promise<{ error: string | null }>;
   createTrip: (input: NewTripInput) => Promise<Trip | null>;
-  confirmTripDates: (tripId: string, startDate: string, endDate: string) => Promise<void>;
+  confirmTripDates: (tripId: string, startDate: string, endDate: string) => Promise<{ error: string | null }>;
   publishTrip: (tripId: string, published: boolean) => Promise<{ error: string | null }>;
   copyPublishedTrip: (tripId: string) => Promise<{ tripId: string | null; error: string | null }>;
   joinTripByCode: (code: string) => Promise<{ tripId: string | null; error: string | null }>;
@@ -1222,15 +1222,16 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     return trip;
   };
 
-  const confirmTripDates = async (tripId: string, startDate: string, endDate: string) => {
+  const confirmTripDates = async (tripId: string, startDate: string, endDate: string): Promise<{ error: string | null }> => {
     const { error } = await supabase
       .from('trips')
       .update({ start_date: startDate, end_date: endDate, dates_mode: 'exact' })
       .eq('id', tripId);
-    if (error) return;
+    if (error) return { error: 'تعذّر اعتماد المواعيد' };
     updateTripLocal(tripId, (t) => ({ ...t, startDate, endDate, datesMode: 'exact' }));
     const trip = trips.find((t) => t.id === tripId);
     if (trip) mirrorTripWindow({ ...trip, startDate, endDate });
+    return { error: null };
   };
 
   const publishTrip = async (tripId: string, published: boolean): Promise<{ error: string | null }> => {

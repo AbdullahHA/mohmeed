@@ -15,6 +15,8 @@ import { useTheme } from '../context/ThemeContext';
 import { useAppState } from '../context/AppState';
 import { useAuth } from '../context/AuthContext';
 import { supabase } from '../lib/supabase';
+import { Alert } from '../lib/alert';
+import { logEvent } from '../lib/analytics';
 import { formatIsoDate } from '../components/DayPicker';
 import type { RootStackParamList } from '../navigation/types';
 
@@ -144,17 +146,25 @@ export default function TripDatesVoteScreen() {
   const handleConfirm = async () => {
     if (!bestWindow) return;
     setConfirming(true);
-    await confirmTripDates(trip.id, bestWindow.start, bestWindow.end);
+    const { error } = await confirmTripDates(trip.id, bestWindow.start, bestWindow.end);
     setConfirming(false);
+    if (error) {
+      Alert.alert('تعذّر اعتماد المواعيد', 'حاول مرة ثانية.');
+      return;
+    }
+    logEvent('trip_dates_confirmed', { tripId: trip.id });
     navigation.replace('TripDetail', { tripId: trip.id });
   };
 
   const handleRemind = async (memberId: string) => {
-    await supabase.from('trip_messages').insert({
+    const { error } = await supabase.from('trip_messages').insert({
       trip_id: trip.id,
       from_id: profile.id,
       text: '⏰ تذكير: حدد الأيام اللي تناسبك عشان نحدد موعد الرحلة',
     });
+    if (error) {
+      Alert.alert('تعذّر إرسال التذكير', 'حاول مرة ثانية.');
+    }
   };
 
   return (
