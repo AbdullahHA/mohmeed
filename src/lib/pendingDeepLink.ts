@@ -1,0 +1,61 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { supabase } from './supabase';
+
+// A trip-invite link (yallansafer://join/<code>) tapped while the person is
+// logged out is lost today: App.tsx's Gate() renders AuthGateScreen with no
+// NavigationContainer mounted, so React Navigation's own linking listeners
+// never see it. Stash the code here when that happens, and replay it once a
+// NavigationContainer does mount (see App.tsx's linking.getInitialURL).
+const KEY = 'pending_join_code';
+const JOIN_URL_RE = /yallansafer:\/\/join\/([A-Za-z0-9]+)/;
+
+export function extractJoinCode(url: string): string | null {
+  const match = url.match(JOIN_URL_RE);
+  return match ? match[1] : null;
+}
+
+export async function storePendingJoinCode(code: string) {
+  await AsyncStorage.setItem(KEY, code);
+}
+
+export async function consumePendingJoinCode(): Promise<string | null> {
+  const code = await AsyncStorage.getItem(KEY);
+  if (code) await AsyncStorage.removeItem(KEY);
+  return code;
+}
+
+// Same deferred-link problem, for a shared profile link
+// (yallansafer://user/<username>). The route itself (UserProfile) takes a
+// userId, not a username, so the raw username is resolved to an id first
+// (see resolveUsernameToUserId) wherever this link is handled — the id is
+// what actually reaches UserProfileScreen, which never needs to know a
+// username-based link existed.
+const USER_KEY = 'pending_profile_username';
+const USER_URL_RE = /yallansafer:\/\/user\/([a-z0-9_]+)/;
+
+export function extractProfileUsername(url: string): string | null {
+  const match = url.match(USER_URL_RE);
+  return match ? match[1] : null;
+}
+
+export async function storePendingProfileUsername(username: string) {
+  await AsyncStorage.setItem(USER_KEY, username);
+}
+
+export async function consumePendingProfileUsername(): Promise<string | null> {
+  const username = await AsyncStorage.getItem(USER_KEY);
+  if (username) await AsyncStorage.removeItem(USER_KEY);
+  return username;
+}
+
+export async function resolveUsernameToUserId(username: string): Promise<string | null> {
+  // A plain `select` here would silently return nothing while logged out:
+  // migrations 0056/0057 revoke table-wide select on `profiles` from both
+  // `authenticated` and `anon`, re-granting the column list only to
+  // `authenticated` — and this exact lookup runs as `anon` on a logged-out
+  // tap, the deep link's whole reason to exist. `resolve_username_to_id()`
+  // (migration 0059) is a narrow security-definer RPC granted to both
+  // roles, same shape as the existing `username_available()`.
+  const { data } = await supabase.rpc('resolve_username_to_id', { check_username: username });
+  return data ?? null;
+}
