@@ -11,7 +11,7 @@ export default function SystemHealth() {
     const results = await Promise.all([
       checkDatabase(),
       checkFunction('places-search', 'بحث الأماكن (Google Places)'),
-      checkFunction('guide-chat', 'دليل السفر الذكي (Claude)'),
+      checkFunction('guide-chat', 'سند (Claude)'),
       checkFunction('delete-account', 'حذف الحساب'),
       checkFunction('smart-api', 'إرسال الإشعارات (Expo Push)'),
     ]);

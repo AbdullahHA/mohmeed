@@ -102,8 +102,8 @@ export default function GuideChatScreen() {
             <Ionicons name="compass" size={20} color="#FFFFFF" />
           </View>
           <View style={styles.headerTitleWrap}>
-            <Text style={styles.headerTitle}>دليل السفر</Text>
-            <Text style={styles.headerSubtitle}>يعرف اهتماماتك وميزانيتك</Text>
+            <Text style={styles.headerTitle}>سند</Text>
+            <Text style={styles.headerSubtitle}>دليل سفرك الذكي · يعرف اهتماماتك وميزانيتك</Text>
           </View>
           <TouchableOpacity onPress={handleResetConversation} activeOpacity={0.8} hitSlop={8} style={styles.headerIconButton} accessibilityLabel="تعديل">
             <Ionicons name="create-outline" size={18} color={colors.text} />
@@ -230,7 +230,7 @@ export default function GuideChatScreen() {
           </TouchableOpacity>
           <TextInput
             style={styles.input}
-            placeholder="اسأل الدليل..."
+            placeholder="اسأل سند..."
             placeholderTextColor={colors.textFaint}
             value={input}
             onChangeText={setInput}
@@ -293,7 +293,7 @@ function ShareReplySheet({
     const { error } = await supabase.from('trip_messages').insert({
       trip_id: tripId,
       from_id: meId,
-      text: `💬 من دليل السفر:\n${message.text}`,
+      text: `💬 من سند:\n${message.text}`,
     });
     setSending(false);
     if (error) {

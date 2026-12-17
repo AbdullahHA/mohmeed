@@ -251,8 +251,8 @@ export default function HomeScreen() {
               <Ionicons name="compass-outline" size={18} color={colors.textOnPrimary} />
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={styles.askTitle}>دليل السفر</Text>
-              <Text style={styles.askSubtitle}>اسأله عن أي وجهة، يخطط لك في ثواني</Text>
+              <Text style={styles.askTitle}>سند</Text>
+              <Text style={styles.askSubtitle}>دليل سفرك الذكي، اسأله عن أي وجهة ويخطط لك في ثواني</Text>
             </View>
           </View>
           <View style={styles.askIn}>
@@ -339,7 +339,7 @@ export default function HomeScreen() {
 
         <SectionHeader
           title={`أفضل الوجهات في ${MONTH_NAMES[currentMonth - 1]}`}
-          actionLabel="اسأل الدليل"
+          actionLabel="اسأل سند"
           onActionPress={() => navigation.navigate('GuideChat')}
         />
         <RtlScrollRow contentContainerStyle={styles.destinationsRow}>

@@ -503,7 +503,7 @@ export default function DestinationDetailScreen() {
 
           <TouchableOpacity style={styles.guideLink} activeOpacity={0.8} onPress={askGuide}>
             <Ionicons name="chatbubble-outline" size={15} color={colors.primaryDark} />
-            <Text style={styles.guideLinkText}>اسأل الدليل عن {destination.name}</Text>
+            <Text style={styles.guideLinkText}>اسأل سند عن {destination.name}</Text>
           </TouchableOpacity>
         </View>
       </ScrollView>

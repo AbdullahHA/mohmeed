@@ -213,7 +213,7 @@ export default function ChatScreen() {
                 <Ionicons name="compass" size={18} color={colors.primary} />
               </View>
               <View style={styles.guideTextWrap}>
-                <Text style={styles.guideTitle}>دليل السفر</Text>
+                <Text style={styles.guideTitle}>سند</Text>
                 <Text style={styles.guideSubtitle} numberOfLines={1}>
                   {lastGuideMessage ? lastGuideMessage.text : 'اسألني عن أفضل الوجهات والأوقات والأماكن'}
                 </Text>

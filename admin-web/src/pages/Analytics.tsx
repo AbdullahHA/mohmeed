@@ -54,7 +54,7 @@ export default function Analytics() {
         { label: 'سجّلوا حساب', count: allUsers.length },
         { label: 'أنشأوا رحلة', count: allUsers.filter((u: any) => tripUsers.has(u.id)).length },
         { label: 'سجّلوا حضور', count: allUsers.filter((u: any) => checkInUsers.has(u.id)).length },
-        { label: 'استخدموا دليل السفر الذكي', count: allUsers.filter((u: any) => guideUsers.has(u.id)).length },
+        { label: 'استخدموا سند', count: allUsers.filter((u: any) => guideUsers.has(u.id)).length },
       ]);
 
       // Real retention: does a user have at least one real action (trip,
@@ -102,7 +102,7 @@ export default function Analytics() {
     <div>
       <h1 className="mb-1 text-xl font-bold text-foreground">التحليلات</h1>
       <p className="mb-6 text-sm text-muted-foreground">
-        قمع تفعيل حقيقي محسوب من بيانات فعلية (تسجيل، رحلات، تسجيلات حضور، دليل السفر)، بالإضافة لعدّادات أحداث خفيفة
+        قمع تفعيل حقيقي محسوب من بيانات فعلية (تسجيل، رحلات، تسجيلات حضور، سند)، بالإضافة لعدّادات أحداث خفيفة
         (analytics_events) تساعد تتابع هل الميزات الجديدة فعليًا تُستخدم.
       </p>
 

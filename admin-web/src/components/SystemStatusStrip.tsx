@@ -10,7 +10,7 @@ export default function SystemStatusStrip() {
       const results = await Promise.all([
         checkDatabase(),
         checkFunction('places-search', 'بحث الأماكن'),
-        checkFunction('guide-chat', 'دليل السفر الذكي'),
+        checkFunction('guide-chat', 'سند (دليل السفر)'),
       ]);
       setChecks(results);
     })();
@@ -26,7 +26,7 @@ export default function SystemStatusStrip() {
       </div>
       <div className="flex flex-col gap-2">
         {checks === null
-          ? ['قاعدة البيانات', 'بحث الأماكن', 'دليل السفر الذكي'].map((name) => (
+          ? ['قاعدة البيانات', 'بحث الأماكن', 'سند'].map((name) => (
               <div key={name} className="flex items-center justify-between text-xs">
                 <span className="text-muted-foreground">{name}</span>
                 <span className="h-2 w-2 animate-pulse rounded-full bg-muted-foreground" />

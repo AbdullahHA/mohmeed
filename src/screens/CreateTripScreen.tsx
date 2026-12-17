@@ -482,7 +482,7 @@ export default function CreateTripScreen() {
       <View style={styles.footer}>
         <TouchableOpacity style={styles.suggestRow} activeOpacity={0.8} onPress={() => setSuggestItinerary((v) => !v)}>
           <Ionicons name={suggestItinerary ? 'checkbox' : 'square-outline'} size={20} color={colors.primary} />
-          <Text style={styles.suggestText}>خل الدليل يقترح جدول مبدئي</Text>
+          <Text style={styles.suggestText}>خل سند يقترح جدول مبدئي</Text>
         </TouchableOpacity>
         <TouchableOpacity
           style={[styles.submitButton, !canSubmit && styles.submitDisabled]}

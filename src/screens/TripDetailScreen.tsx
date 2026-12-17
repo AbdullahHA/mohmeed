@@ -854,7 +854,7 @@ export default function TripDetailScreen() {
                   <Text style={styles.suggestTitle}>
                     اقترح لي قائمة لـ{trip.destination}{formatTripMonth(trip.startDate) ? ` في ${formatTripMonth(trip.startDate)}` : ''}
                   </Text>
-                  <Text style={styles.suggestSubtitle} numberOfLines={1}>اسأل دليل السفر عن أغراض تناسب وجهتك وموسمك</Text>
+                  <Text style={styles.suggestSubtitle} numberOfLines={1}>اسأل سند عن أغراض تناسب وجهتك وموسمك</Text>
                 </View>
               </TouchableOpacity>
 

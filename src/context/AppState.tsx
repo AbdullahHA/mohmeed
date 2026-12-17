@@ -47,7 +47,7 @@ const STORAGE_KEY = 'yalla-nsafer:state:v1';
 const WELCOME_MESSAGE: ChatMessage = {
   id: 'guide-welcome',
   fromId: 'guide',
-  text: 'مرحباً بك في يلا نسافر 👋 أنا دليلك للسفر. اسألني عن أفضل الوجهات، الفنادق، أو المطاعم في أي شهر.',
+  text: 'مرحباً بك في يلا نسافر 👋 أنا سند، دليلك للسفر. اسألني عن أفضل الوجهات، الفنادق، أو المطاعم في أي شهر.',
   at: Date.now(),
 };
 

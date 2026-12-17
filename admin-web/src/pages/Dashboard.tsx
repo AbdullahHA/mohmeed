@@ -322,7 +322,7 @@ export default function Dashboard() {
         <SystemStatusStrip />
       </div>
 
-      <h2 className="mb-3 text-sm font-bold text-foreground">استخدام دليل السفر الذكي (آخر 30 يوم)</h2>
+      <h2 className="mb-3 text-sm font-bold text-foreground">استخدام سند (آخر 30 يوم)</h2>
       <div className="surface-card mb-6 grid grid-cols-2 divide-x divide-x-reverse divide-border">
         <div className="p-4">
           <div className="num text-2xl font-bold text-foreground">{guideUsage?.messages ?? '—'}</div>
