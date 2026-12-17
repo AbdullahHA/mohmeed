@@ -133,7 +133,7 @@ export default function UserPassportScreen() {
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
         <TouchableOpacity onPress={() => navigation.goBack()} activeOpacity={0.8} accessibilityLabel="رجوع">
-          <Ionicons name="chevron-forward" size={22} color="#fff" />
+          <Ionicons name="chevron-forward" size={22} color={colors.textOnPrimary} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>جواز {params.name}</Text>
         <View style={{ width: 22 }} />

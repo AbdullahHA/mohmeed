@@ -111,8 +111,12 @@ export default function UserProfileScreen() {
     requireAccount('follow', () => {
       if (!isFollowing) {
         setBusy(true);
-        followUser(params.userId).then(() => {
-          setFollowersCount((c) => c + 1);
+        followUser(params.userId).then(({ error }) => {
+          if (error) {
+            Alert.alert('صار خطأ', error);
+          } else {
+            setFollowersCount((c) => c + 1);
+          }
           setBusy(false);
         });
         return;
@@ -124,8 +128,12 @@ export default function UserProfileScreen() {
           style: 'destructive',
           onPress: async () => {
             setBusy(true);
-            await unfollowUser(params.userId);
-            setFollowersCount((c) => Math.max(0, c - 1));
+            const { error } = await unfollowUser(params.userId);
+            if (error) {
+              Alert.alert('صار خطأ', error);
+            } else {
+              setFollowersCount((c) => Math.max(0, c - 1));
+            }
             setBusy(false);
           },
         },

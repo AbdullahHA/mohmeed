@@ -626,6 +626,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     if (error) return { error: 'تعذّرت المتابعة، حاول مرة ثانية' };
     setFollowingIds((prev) => [...prev, userId]);
     setFollowingCount((prev) => prev + 1);
+    logEvent('user_followed', { userId });
     return { error: null };
   };
 
@@ -1157,7 +1158,9 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       .or(
         `and(user_id.eq.${profile.id},friend_id.eq.${friendId}),and(user_id.eq.${friendId},friend_id.eq.${profile.id})`
       );
+    await supabase.rpc('unfollow_both_directions', { p_other_id: friendId });
     setFriends((prev) => prev.filter((f) => f.id !== friendId));
+    setFollowingIds((prev) => prev.filter((id) => id !== friendId));
     setBlockedUserIds((prev) => (prev.includes(friendId) ? prev : [...prev, friendId]));
     return { error: null };
   };
