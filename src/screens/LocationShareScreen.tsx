@@ -15,6 +15,7 @@ import { useTheme } from '../context/ThemeContext';
 import { useAppState } from '../context/AppState';
 import { useAuth } from '../context/AuthContext';
 import { supabase } from '../lib/supabase';
+import { logEvent } from '../lib/analytics';
 import {
   buildShareChannelName,
   encodeLocationShareMessage,
@@ -60,6 +61,15 @@ export default function LocationShareScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [expiresAt]);
 
+  useEffect(() => {
+    // `friend` disappears from `friends` the moment this person is blocked
+    // or unfriended (AppState filters it out immediately on block). If a
+    // share is active at that moment, stop broadcasting right away instead
+    // of leaving the position watcher running in the background.
+    if (!friend && status === 'sharing') handleStop();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [friend, status]);
+
   const handleStart = async (durationMs: number) => {
     if (!profile || !friend) return;
     if (channelRef.current) {
@@ -76,14 +86,30 @@ export default function LocationShareScreen() {
       const channelName = buildShareChannelName(profile.id, friend.id);
       const channel = supabase.channel(channelName);
       channelRef.current = channel;
-      await new Promise<void>((resolve) => channel.subscribe((s) => s === 'SUBSCRIBED' && resolve()));
+      const subscribed = await new Promise<boolean>((resolve) => {
+        channel.subscribe((s) => {
+          if (s === 'SUBSCRIBED') resolve(true);
+          else if (s === 'CLOSED' || s === 'CHANNEL_ERROR' || s === 'TIMED_OUT') resolve(false);
+        });
+      });
+      if (!subscribed) {
+        channelRef.current = null;
+        setStatus('error');
+        return;
+      }
 
       const until = Date.now() + durationMs;
-      await supabase.from('direct_messages').insert({
+      const { error: messageError } = await supabase.from('direct_messages').insert({
         sender_id: profile.id,
         recipient_id: friend.id,
         text: encodeLocationShareMessage(channelName, until),
       });
+      if (messageError) {
+        supabase.removeChannel(channel);
+        channelRef.current = null;
+        setStatus('error');
+        return;
+      }
 
       const broadcastPosition = (latitude: number, longitude: number) => {
         lastPositionRef.current = { latitude, longitude };
@@ -106,6 +132,7 @@ export default function LocationShareScreen() {
 
       setExpiresAt(until);
       setStatus('sharing');
+      logEvent('location_share_started', { friendId: friend.id });
     } catch {
       setStatus('error');
     }
@@ -218,6 +245,6 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   },
   activeText: { color: colors.successDark, fontSize: fontSize.body, fontWeight: '700', textAlign: 'center' },
   stopButton: { backgroundColor: colors.red, borderRadius: radius.pill, paddingHorizontal: spacing.xl, paddingVertical: spacing.sm },
-  stopButtonText: { color: '#fff', fontSize: fontSize.body, fontWeight: '700' },
+  stopButtonText: { color: colors.textOnPrimary, fontSize: fontSize.body, fontWeight: '700' },
   errorText: { color: colors.red, fontSize: fontSize.body, textAlign: 'center' },
 });
