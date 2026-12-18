@@ -23,7 +23,17 @@ type DestinationContext = {
   bestMonths?: number[];
 };
 
-function buildSystemPrompt(destinations: DestinationContext[], canSearchPlaces: boolean): string {
+type UserContext = {
+  gender?: string | null;
+  nationality?: string | null;
+  ageApprox?: number | null;
+};
+
+function buildSystemPrompt(
+  destinations: DestinationContext[],
+  canSearchPlaces: boolean,
+  userContext: UserContext
+): string {
   const destinationsContext = destinations
     .map((d) => {
       const hotels = (d.topHotels ?? []).join("، ");
@@ -36,7 +46,22 @@ function buildSystemPrompt(destinations: DestinationContext[], canSearchPlaces: 
     ? `\n\nعندك أداة "search_places" تبحث عن أماكن حقيقية (مطاعم، مقاهي، فنادق، معالم) عبر Google Places. استخدمها فقط لو السؤال يحتاج مكان محدد غير موجود بقائمة الوجهات أدناه (مثلاً مطعم معيّن بمدينة، أو "أقرب فندق لـ...") — لا تستخدمها للأسئلة العامة اللي تقدر تجاوبها من البيانات الموجودة عندك أصلاً. نتائج البحث فيها اسم العنوان والفئة بس (بدون تقييم أو سعر) — لا تخترع تقييمًا أو سعرًا لها، ولا تخترع نتيجة لو البحث رجع فاضي.`
     : "";
 
-  return `أنت "سند"، مساعد سفر ودود داخل تطبيق "يلا نسافر" الموجّه للمسافرين السعوديين. لو سُئلت عن اسمك، قل إن اسمك "سند". ترد دائمًا بالعربية بأسلوب ودود ومباشر. لا تخترع أسماء فنادق أو مطاعم أو أسعار غير موجودة في البيانات أدناه أو في نتائج البحث؛ إذا سُئلت عن وجهة أو معلومة غير مذكورة وما قدرت تتأكد منها بالبحث، قل بصراحة إنك لا تملك معلومات دقيقة عنها بدلاً من التخمين.${searchInstructions}
+  // Only this user's own profile fields — never another user's data. Used
+  // purely to make the reply more relevant to this one person (e.g. a visa
+  // note for a non-Saudi, pacing for the traveler's age), never to assume
+  // or stereotype, and never surfaced back to them unless they ask about it.
+  const userFacts: string[] = [];
+  if (userContext.nationality) userFacts.push(`الجنسية: ${userContext.nationality}`);
+  if (userContext.gender) userFacts.push(`الجنس: ${userContext.gender}`);
+  if (typeof userContext.ageApprox === "number" && userContext.ageApprox > 0) {
+    userFacts.push(`العمر التقريبي: ${userContext.ageApprox}`);
+  }
+  const userContextBlock =
+    userFacts.length > 0
+      ? `\n\nمعلومات اختيارية عن المستخدم الحالي (${userFacts.join("، ")}) — استخدمها بس لو فعليًا ذات صلة بالسؤال (مثلاً متطلبات تأشيرة لو مو سعودي، أو نشاطات تناسب عمره)، وتجاهلها تمامًا لو مالها علاقة. لا تفترض أي شي إضافي بناءً عليها، ولا تذكرها للمستخدم صراحة إلا لو سألك عنها بنفسه.`
+      : "";
+
+  return `أنت "سند"، مساعد سفر ودود داخل تطبيق "يلا نسافر" الموجّه للمسافرين السعوديين. لو سُئلت عن اسمك، قل إن اسمك "سند". ترد دائمًا بالعربية بأسلوب ودود ومباشر. لا تخترع أسماء فنادق أو مطاعم أو أسعار غير موجودة في البيانات أدناه أو في نتائج البحث؛ إذا سُئلت عن وجهة أو معلومة غير مذكورة وما قدرت تتأكد منها بالبحث، قل بصراحة إنك لا تملك معلومات دقيقة عنها بدلاً من التخمين.${searchInstructions}${userContextBlock}
 
 لازم ترد دائمًا باستدعاء أداة "respond" في النهاية. إذا طلب المستخدم خطة أو جدول رحلة لعدة أيام، املأ "days" بكل يوم وأنشطته (نص قصير لكل نشاط، بدون أسعار أو تفاصيل غير مؤكدة). إذا كان السؤال عام (نصيحة، معلومة، مقارنة) بدون طلب خطة أيام، اترك "days" فاضية [] ورد بـ "intro" فقط كفقرة طبيعية مختصرة (3-5 جمل).
 
@@ -173,7 +198,7 @@ Deno.serve(async (req) => {
   await admin.from("api_call_log").insert({ profile_id: userData.user.id, endpoint: "guide-chat" });
 
   try {
-    const { messages, destinations } = await req.json();
+    const { messages, destinations, userContext } = await req.json();
 
     if (!Array.isArray(messages) || messages.length === 0) {
       return new Response(JSON.stringify({ error: "messages is required" }), {
@@ -190,7 +215,15 @@ Deno.serve(async (req) => {
       }));
 
     const canSearchPlaces = !!GOOGLE_API_KEY;
-    const system = buildSystemPrompt(Array.isArray(destinations) ? destinations : [], canSearchPlaces);
+    const safeUserContext: UserContext =
+      userContext && typeof userContext === "object"
+        ? {
+            gender: typeof userContext.gender === "string" ? userContext.gender : null,
+            nationality: typeof userContext.nationality === "string" ? userContext.nationality : null,
+            ageApprox: typeof userContext.ageApprox === "number" ? userContext.ageApprox : null,
+          }
+        : {};
+    const system = buildSystemPrompt(Array.isArray(destinations) ? destinations : [], canSearchPlaces, safeUserContext);
 
     const firstResponse = await anthropic.messages.create({
       model: "claude-haiku-5-5",

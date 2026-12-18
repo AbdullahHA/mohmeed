@@ -1523,6 +1523,22 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       let replyText: string | null = null;
       let planDays: GuidePlanDay[] | undefined;
       try {
+        // Only the signed-in user's own profile fields (never another
+        // user's) so سند can tailor tone/suggestions to them — e.g. visa
+        // notes for a non-Saudi, or pacing for the traveler's age. Never
+        // shown back to the user unless they ask; purely used as context.
+        let ageApprox: number | null = null;
+        if (profile?.birthDate) {
+          const birth = new Date(profile.birthDate);
+          if (!Number.isNaN(birth.getTime())) {
+            const now = new Date();
+            ageApprox = now.getFullYear() - birth.getFullYear();
+            const hadBirthdayThisYear =
+              now.getMonth() > birth.getMonth() ||
+              (now.getMonth() === birth.getMonth() && now.getDate() >= birth.getDate());
+            if (!hadBirthdayThisYear) ageApprox -= 1;
+          }
+        }
         const { data, error } = await supabase.functions.invoke('guide-chat', {
           body: {
             messages: history,
@@ -1533,6 +1549,11 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
               topRestaurants: d.topRestaurants,
               bestMonths: d.bestMonths,
             })),
+            userContext: {
+              gender: profile?.gender || null,
+              nationality: profile?.nationality || null,
+              ageApprox,
+            },
           },
         });
         if (error) throw error;
