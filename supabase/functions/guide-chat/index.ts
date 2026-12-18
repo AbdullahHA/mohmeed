@@ -4,6 +4,11 @@ import { createClient } from "npm:@supabase/supabase-js@2.118.0";
 const anthropic = new Anthropic({ apiKey: Deno.env.get("ANTHROPIC_API_KEY") });
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+// Same secret already used by the places-search function — reused here so
+// سند can look up a real place that isn't in the curated destinations list
+// below, instead of guessing. No separate rate-limit counter: this can fire
+// at most once per guide-chat call, which is already capped at 40/day/user.
+const GOOGLE_API_KEY = Deno.env.get("GOOGLE_PLACES_API_KEY");
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -18,7 +23,7 @@ type DestinationContext = {
   bestMonths?: number[];
 };
 
-function buildSystemPrompt(destinations: DestinationContext[]): string {
+function buildSystemPrompt(destinations: DestinationContext[], canSearchPlaces: boolean): string {
   const destinationsContext = destinations
     .map((d) => {
       const hotels = (d.topHotels ?? []).join("، ");
@@ -27,12 +32,66 @@ function buildSystemPrompt(destinations: DestinationContext[]): string {
     })
     .join("\n");
 
-  return `أنت "سند"، مساعد سفر ودود داخل تطبيق "يلا نسافر" الموجّه للمسافرين السعوديين. لو سُئلت عن اسمك، قل إن اسمك "سند". ترد دائمًا بالعربية بأسلوب ودود ومباشر. لا تخترع أسماء فنادق أو مطاعم أو أسعار غير موجودة في البيانات أدناه؛ إذا سُئلت عن وجهة أو معلومة غير مذكورة، قل بصراحة إنك لا تملك معلومات دقيقة عنها بدلاً من التخمين.
+  const searchInstructions = canSearchPlaces
+    ? `\n\nعندك أداة "search_places" تبحث عن أماكن حقيقية (مطاعم، مقاهي، فنادق، معالم) عبر Google Places. استخدمها فقط لو السؤال يحتاج مكان محدد غير موجود بقائمة الوجهات أدناه (مثلاً مطعم معيّن بمدينة، أو "أقرب فندق لـ...") — لا تستخدمها للأسئلة العامة اللي تقدر تجاوبها من البيانات الموجودة عندك أصلاً. نتائج البحث فيها اسم العنوان والفئة بس (بدون تقييم أو سعر) — لا تخترع تقييمًا أو سعرًا لها، ولا تخترع نتيجة لو البحث رجع فاضي.`
+    : "";
 
-لازم ترد دائمًا باستدعاء أداة "respond". إذا طلب المستخدم خطة أو جدول رحلة لعدة أيام، املأ "days" بكل يوم وأنشطته (نص قصير لكل نشاط، بدون أسعار أو تفاصيل غير مؤكدة). إذا كان السؤال عام (نصيحة، معلومة، مقارنة) بدون طلب خطة أيام، اترك "days" فاضية [] ورد بـ "intro" فقط كفقرة طبيعية مختصرة (3-5 جمل).
+  return `أنت "سند"، مساعد سفر ودود داخل تطبيق "يلا نسافر" الموجّه للمسافرين السعوديين. لو سُئلت عن اسمك، قل إن اسمك "سند". ترد دائمًا بالعربية بأسلوب ودود ومباشر. لا تخترع أسماء فنادق أو مطاعم أو أسعار غير موجودة في البيانات أدناه أو في نتائج البحث؛ إذا سُئلت عن وجهة أو معلومة غير مذكورة وما قدرت تتأكد منها بالبحث، قل بصراحة إنك لا تملك معلومات دقيقة عنها بدلاً من التخمين.${searchInstructions}
+
+لازم ترد دائمًا باستدعاء أداة "respond" في النهاية. إذا طلب المستخدم خطة أو جدول رحلة لعدة أيام، املأ "days" بكل يوم وأنشطته (نص قصير لكل نشاط، بدون أسعار أو تفاصيل غير مؤكدة). إذا كان السؤال عام (نصيحة، معلومة، مقارنة) بدون طلب خطة أيام، اترك "days" فاضية [] ورد بـ "intro" فقط كفقرة طبيعية مختصرة (3-5 جمل).
 
 الوجهات المتوفرة حاليًا في التطبيق:
 ${destinationsContext || "لا توجد وجهات مسجلة حاليًا."}`;
+}
+
+const SEARCH_TOOL = {
+  name: "search_places",
+  description:
+    "ابحث عن مكان حقيقي (مطعم، مقهى، فندق، معلم سياحي) عبر Google Places لما تحتاج معلومة مكان محدد مو موجودة بقائمة الوجهات. يرجع قائمة بالاسم والعنوان والفئة فقط.",
+  input_schema: {
+    type: "object" as const,
+    properties: {
+      query: {
+        type: "string",
+        description: "نص البحث، مثال: مطاعم مأكولات بحرية في جدة",
+      },
+    },
+    required: ["query"],
+  },
+};
+
+type PlaceSearchResult = { name: string; address: string; category: string };
+
+async function searchPlaces(query: string): Promise<PlaceSearchResult[]> {
+  if (!GOOGLE_API_KEY) return [];
+  try {
+    const response = await fetch("https://places.googleapis.com/v1/places:searchText", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Goog-Api-Key": GOOGLE_API_KEY,
+        "X-Goog-FieldMask": "places.displayName,places.formattedAddress,places.primaryType",
+      },
+      body: JSON.stringify({ textQuery: query, languageCode: "ar", regionCode: "SA" }),
+    });
+    if (!response.ok) {
+      console.error("guide-chat search_places upstream error:", response.status, await response.text());
+      return [];
+    }
+    const data = await response.json();
+    const places = Array.isArray(data.places) ? data.places : [];
+    return places
+      .filter((p: any) => p?.displayName?.text)
+      .slice(0, 8)
+      .map((p: any) => ({
+        name: p.displayName.text as string,
+        address: (p.formattedAddress as string) ?? "",
+        category: (p.primaryType as string) ?? "",
+      }));
+  } catch (error) {
+    console.error("guide-chat search_places error:", error);
+    return [];
+  }
 }
 
 const RESPOND_TOOL = {
@@ -123,24 +182,63 @@ Deno.serve(async (req) => {
       });
     }
 
-    const anthropicMessages = messages
+    const anthropicMessages: any[] = messages
       .filter((m: any) => m && typeof m.content === "string" && m.content.trim())
       .map((m: any) => ({
         role: m.role === "assistant" ? "assistant" : "user",
         content: m.content as string,
       }));
 
-    const response = await anthropic.messages.create({
+    const canSearchPlaces = !!GOOGLE_API_KEY;
+    const system = buildSystemPrompt(Array.isArray(destinations) ? destinations : [], canSearchPlaces);
+
+    const firstResponse = await anthropic.messages.create({
       model: "claude-haiku-5-5",
       max_tokens: 1536,
-      system: buildSystemPrompt(Array.isArray(destinations) ? destinations : []),
+      system,
       messages: anthropicMessages,
-      tools: [RESPOND_TOOL],
-      tool_choice: { type: "tool", name: "respond" },
+      tools: canSearchPlaces ? [SEARCH_TOOL, RESPOND_TOOL] : [RESPOND_TOOL],
+      tool_choice: canSearchPlaces
+        ? { type: "any", disable_parallel_tool_use: true }
+        : { type: "tool", name: "respond", disable_parallel_tool_use: true },
     });
 
-    const toolUse = response.content.find((b) => b.type === "tool_use");
-    const input = toolUse && "input" in toolUse ? (toolUse.input as any) : null;
+    let finalToolUse = firstResponse.content.find((b) => b.type === "tool_use");
+
+    // If سند asked to search first, run the search server-side, feed the
+    // (possibly empty) results back as a tool_result, and force a final
+    // "respond" call — bounded to exactly one extra Claude + Places call,
+    // so a single user message can never loop or cost more than that.
+    if (finalToolUse && "name" in finalToolUse && finalToolUse.name === "search_places") {
+      const query = typeof (finalToolUse as any).input?.query === "string" ? (finalToolUse as any).input.query : "";
+      const results = query.trim() ? await searchPlaces(query.trim()) : [];
+
+      const secondResponse = await anthropic.messages.create({
+        model: "claude-haiku-5-5",
+        max_tokens: 1536,
+        system,
+        messages: [
+          ...anthropicMessages,
+          { role: "assistant", content: firstResponse.content },
+          {
+            role: "user",
+            content: [
+              {
+                type: "tool_result",
+                tool_use_id: (finalToolUse as any).id,
+                content: JSON.stringify(results.length > 0 ? results : { message: "لا توجد نتائج لهذا البحث" }),
+              },
+            ],
+          },
+        ],
+        tools: [RESPOND_TOOL],
+        tool_choice: { type: "tool", name: "respond", disable_parallel_tool_use: true },
+      });
+
+      finalToolUse = secondResponse.content.find((b) => b.type === "tool_use");
+    }
+
+    const input = finalToolUse && "input" in finalToolUse ? (finalToolUse.input as any) : null;
 
     const intro = typeof input?.intro === "string" ? input.intro : "";
     const days = Array.isArray(input?.days)
