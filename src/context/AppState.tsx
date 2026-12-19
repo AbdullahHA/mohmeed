@@ -1091,6 +1091,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     }
 
     await loadFriendRequests();
+    logEvent('friend_request_sent', { recipientId: found.id });
     return { error: null };
   };
 
@@ -1106,6 +1107,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       .eq('sender_id', requesterId)
       .eq('recipient_id', profile.id);
     await Promise.all([loadFriends(), loadFriendRequests()]);
+    logEvent('friend_request_accepted', { requesterId });
     return { error: null };
   };
 
