@@ -738,7 +738,26 @@
 **مفتوح (يحتاج متابعة لاحقًا):**
 - نشر `smart-api` فعليًا (`supabase functions deploy smart-api`) عشان يفعّل إشعار push لردود الدعم.
 - نشر دالة `guide-chat` يدويًا (تسمية "سند" + Google Places + تخصيص بيانات المستخدم — الثلاثة بنفس النشرة).
-- مزامنة برامج الولاء/المفضّلة/قائمة الأمنيات لسوبابيس — قرار المستخدم: نعم، اربطها (جارٍ التنفيذ).
+- تشغيل migration 0068 بالـSQL Editor (مزامنة برامج الولاء/المفضّلة/قائمة الأمنيات — **جديد اليوم**، الكود جاهز وبانتظار التشغيل الفعلي).
+- المرحلة 2 (تحليلات ديموغرافية مجمّعة بـadmin-web) — يحتاج قرارك ومراجعة سياسة الخصوصية أول.
+- المرحلة 3 (توصية جماعية تتعلم من سلوك كل المستخدمين) — موقوفة، تحتاج أساس قانوني/موافقة صريحة PDPL قبل أي كود.
+- إلغاء App-Specific Password `opzi-vpnk-qihm-zhiy` من appleid.apple.com (تذكير أمني، ليس عاجلًا تقنيًا).
+- لا رابط دعوة عام للتطبيق — التطبيق بانتظار نتيجة مراجعة آبل (بناء #73، أُعيد الإرسال 22/12).
+
+### 2026-12-21 (إضافة لاحقة — مزامنة برامج الولاء/المفضّلة/قائمة الأمنيات لسوبابيس)
+
+**مستخدم حقيقي / تطوير أعمال** — نفّذت نقطة القرار المفتوحة من 16/12 (البند 🚩 أعلاه): الثلاثة ميزات اللي كانت AsyncStorage فقط (`loyaltyMemberships`, `favoriteDestinationIds`, `wishlist`) صارت تتزامن فعليًا مع سوبابيس، بنفس نمط RLS المستخدم أصلًا بـ`visited_stamps`/`manual_visited_places` (migration 0001/0049): عمود `profile_id uuid references public.profiles(id)` + سياسة واحدة `for all ... using/with check (profile_id = auth.uid())` لكل جدول، بدون أي سياسة قراءة عامة (الثلاثة خاصة بصاحبها فقط — بعكس `visited_stamps`، ما فيه أي شاشة تعرض مفضّلة/ولاء/أمنيات مستخدم ثاني). أضفت migration 0068 بثلاث جداول: `favorite_destinations` (مفتاح مركّب `profile_id`+`destination_id`، FK حقيقي لـ`public.destinations`)، `loyalty_memberships`، `wishlist_items` (مع قيود طول على كل عمود نصي حر، نفس نمط `0062_report_reason_length_limits.sql`).
+
+عدّلت `AppState.tsx`: `toggleFavoriteDestination` صار بنفس نمط `toggleVisited` الموجود أصلًا (تحديث متفائل + استدعاء Supabase + تراجع عند فشل `{error}`)، و`removeLoyaltyMembership`/`removeWishlistItem` نفس النمط. `addLoyaltyMembership`/`addWishlistItem` صارت async ترجع `boolean` (نفس نمط `addManualVisitedPlace` الموجود)، وعدّلت `AddLoyaltyMembershipScreen.tsx`/`AddWishlistItemScreen.tsx` ليعرضا تنبيه فشل حقيقي بدل الانتقال التلقائي للخلف — ما فيه أي استدعاء Supabase هنا بدون تحقق `{error}`. حراسة "حساب حقيقي" (`useRequireAccount`) ما تغيّرت إطلاقًا — نفس نقاط الاستدعاء بالضبط بـ`FavoriteDestinationsScreen`/`WalletScreen`/`DestinationDetailScreen`/`ProfileScreen`.
+
+**ترحيل بيانات موجودة**: بما إن هذي الميزات أصلًا تتطلب حساب حقيقي (`requireAccount`)، أي بيانات محلية موجودة على جهاز مستخدم فعلي تستاهل الحفظ — ما سويت استبدال نظيف يفقدها. أضفت ترحيل لمرة وحدة (`migrateLegacyLocalListsIfNeeded`، محمي بعلم AsyncStorage `legacy-lists-migrated:v1` حتى ما يتكرر): يلتقط أي بيانات AsyncStorage قديمة عند التحميل الأول بعد هذا التحديث، ويرفعها لسوبابيس أول مرة يتوفر فيها حساب مسجّل دخول على نفس الجهاز، بدون إعادة محاولة عند فشل جزئي (لتفادي تكرار الصفوف).
+
+`npx tsc --noEmit` نظيف بالكامل بعد التعديل. — ✅ تم إصلاحه بالكود (🚩 **يحتاج تشغيل migration 0068** بالـSQL Editor قبل ما تشتغل الميزة فعليًا — بدون تشغيلها الجداول غير موجودة والاستعلامات تفشل).
+
+**مفتوح (يحتاج متابعة لاحقًا):**
+- تشغيل migration 0068 بالـSQL Editor (مزامنة برامج الولاء/المفضّلة/قائمة الأمنيات — **عاجل**، بدونه الميزة لا تعمل).
+- نشر `smart-api` فعليًا (`supabase functions deploy smart-api`) عشان يفعّل إشعار push لردود الدعم.
+- نشر دالة `guide-chat` يدويًا (تسمية "سند" + Google Places + تخصيص بيانات المستخدم — الثلاثة بنفس النشرة).
 - المرحلة 2 (تحليلات ديموغرافية مجمّعة بـadmin-web) — يحتاج قرارك ومراجعة سياسة الخصوصية أول.
 - المرحلة 3 (توصية جماعية تتعلم من سلوك كل المستخدمين) — موقوفة، تحتاج أساس قانوني/موافقة صريحة PDPL قبل أي كود.
 - إلغاء App-Specific Password `opzi-vpnk-qihm-zhiy` من appleid.apple.com (تذكير أمني، ليس عاجلًا تقنيًا).

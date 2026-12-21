@@ -10,6 +10,7 @@ import {
   Platform,
 } from 'react-native';
 import Text from '../components/Text';
+import { Alert } from '../lib/alert';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -36,12 +37,19 @@ export default function AddLoyaltyMembershipScreen() {
 
   const [airline, setAirline] = useState('');
   const [memberNumber, setMemberNumber] = useState('');
+  const [submitting, setSubmitting] = useState(false);
 
-  const canSubmit = airline.trim() && memberNumber.trim();
+  const canSubmit = !!(airline.trim() && memberNumber.trim()) && !submitting;
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     if (!canSubmit) return;
-    addLoyaltyMembership({ airline: airline.trim(), memberNumber: memberNumber.trim() });
+    setSubmitting(true);
+    const ok = await addLoyaltyMembership({ airline: airline.trim(), memberNumber: memberNumber.trim() });
+    setSubmitting(false);
+    if (!ok) {
+      Alert.alert('تعذّر حفظ برنامج الولاء', 'حاول مرة ثانية.');
+      return;
+    }
     navigation.goBack();
   };
 

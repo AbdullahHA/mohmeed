@@ -55,12 +55,23 @@ type PersistedState = {
   guideMessages: ChatMessage[];
   feedback: Feedback | null;
   recommendedPlaceIds: string[];
-  favoriteDestinationIds: string[];
-  loyaltyMemberships: LoyaltyMembership[];
-  wishlist: WishlistItem[];
+  // favoriteDestinationIds/loyaltyMemberships/wishlist used to live here too
+  // (AsyncStorage-only, never synced) — now synced to Supabase (favorite_
+  // destinations/loyalty_memberships/wishlist_items, migration 0068) and no
+  // longer written here. The hydration effect below still reads them out of
+  // whatever's already in STORAGE_KEY on disk (see LegacyLocalLists) purely
+  // to migrate any pre-existing local-only data into Supabase once.
   tripTemplates: TripTemplate[];
   myCheckIn: string | null;
 };
+
+type LegacyLocalLists = {
+  favoriteDestinationIds: string[];
+  loyaltyMemberships: LoyaltyMembership[];
+  wishlist: WishlistItem[];
+};
+
+const LEGACY_LISTS_MIGRATED_KEY = 'yalla-nsafer:legacy-lists-migrated:v1';
 
 type NewTripInput = {
   title: string;
@@ -159,11 +170,11 @@ type AppStateValue = {
   setFeedback: (value: Feedback | null) => void;
   toggleVisited: (destinationId: string) => Promise<void>;
   toggleRecommended: (placeId: string) => void;
-  toggleFavoriteDestination: (destinationId: string) => void;
-  addLoyaltyMembership: (input: Omit<LoyaltyMembership, 'id'>) => void;
-  removeLoyaltyMembership: (id: string) => void;
-  addWishlistItem: (name: string) => void;
-  removeWishlistItem: (id: string) => void;
+  toggleFavoriteDestination: (destinationId: string) => Promise<void>;
+  addLoyaltyMembership: (input: Omit<LoyaltyMembership, 'id'>) => Promise<boolean>;
+  removeLoyaltyMembership: (id: string) => Promise<void>;
+  addWishlistItem: (name: string) => Promise<boolean>;
+  removeWishlistItem: (id: string) => Promise<void>;
   addManualVisitedPlace: (name: string, kind: 'country' | 'city', country: string | null) => Promise<boolean>;
   removeManualVisitedPlace: (id: string) => Promise<void>;
   addTripTemplate: (input: NewTripTemplateInput) => TripTemplate;
@@ -312,6 +323,10 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   // Set only when hydration actually replaced seed data, so the write effect below
   // can skip the one redundant write-back of data it just read from storage.
   const justHydratedRef = useRef(false);
+  // Legacy AsyncStorage-only data for the three lists below, read once at
+  // hydration so it can be migrated into Supabase the first time a signed-in
+  // profile is available (see migrateLegacyLocalListsIfNeeded).
+  const legacyLocalListsRef = useRef<LegacyLocalLists | null>(null);
 
   useEffect(() => {
     (async () => {
@@ -336,17 +351,24 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
             setRecommendedPlaceIds(parsed.recommendedPlaceIds);
             loadedFromStorage = true;
           }
-          if (Array.isArray(parsed.favoriteDestinationIds)) {
-            setFavoriteDestinationIds(parsed.favoriteDestinationIds);
-            loadedFromStorage = true;
-          }
-          if (Array.isArray(parsed.loyaltyMemberships)) {
-            setLoyaltyMemberships(parsed.loyaltyMemberships);
-            loadedFromStorage = true;
-          }
-          if (Array.isArray(parsed.wishlist)) {
-            setWishlist(parsed.wishlist);
-            loadedFromStorage = true;
+          // These three used to be hydrated straight into live state here —
+          // now they're Supabase-synced, so stash any pre-existing local-only
+          // data for a one-time migration instead (see
+          // migrateLegacyLocalListsIfNeeded), and let loadUserLists() below
+          // be the only thing that ever sets this live state going forward.
+          const legacyAny = parsed as Partial<LegacyLocalLists>;
+          if (
+            Array.isArray(legacyAny.favoriteDestinationIds) ||
+            Array.isArray(legacyAny.loyaltyMemberships) ||
+            Array.isArray(legacyAny.wishlist)
+          ) {
+            legacyLocalListsRef.current = {
+              favoriteDestinationIds: Array.isArray(legacyAny.favoriteDestinationIds)
+                ? legacyAny.favoriteDestinationIds
+                : [],
+              loyaltyMemberships: Array.isArray(legacyAny.loyaltyMemberships) ? legacyAny.loyaltyMemberships : [],
+              wishlist: Array.isArray(legacyAny.wishlist) ? legacyAny.wishlist : [],
+            };
           }
           if (Array.isArray(parsed.tripTemplates)) {
             setTripTemplates(parsed.tripTemplates);
@@ -377,9 +399,6 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       guideMessages,
       feedback,
       recommendedPlaceIds,
-      favoriteDestinationIds,
-      loyaltyMemberships,
-      wishlist,
       tripTemplates,
       myCheckIn,
     };
@@ -388,9 +407,6 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     guideMessages,
     feedback,
     recommendedPlaceIds,
-    favoriteDestinationIds,
-    loyaltyMemberships,
-    wishlist,
     tripTemplates,
     myCheckIn,
   ]);
@@ -513,6 +529,91 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         visitedAt: new Date(r.visited_at).getTime(),
       }))
     );
+  };
+
+  // favorite_destinations / loyalty_memberships / wishlist_items — see
+  // migration 0068. All three are private to their owner (no "readable by
+  // any signed-in user" policy, unlike visited_stamps), so these loads are
+  // always scoped to the signed-in profile's own rows.
+  const loadUserLists = async () => {
+    if (!profile) {
+      setFavoriteDestinationIds([]);
+      setLoyaltyMemberships([]);
+      setWishlist([]);
+      return;
+    }
+    const [favRes, loyaltyRes, wishRes] = await Promise.all([
+      supabase.from('favorite_destinations').select('destination_id').eq('profile_id', profile.id),
+      supabase
+        .from('loyalty_memberships')
+        .select('id,airline,member_number,created_at')
+        .eq('profile_id', profile.id)
+        .order('created_at', { ascending: false }),
+      supabase
+        .from('wishlist_items')
+        .select('id,name,created_at')
+        .eq('profile_id', profile.id)
+        .order('created_at', { ascending: false }),
+    ]);
+    setFavoriteDestinationIds((favRes.data ?? []).map((r: any) => r.destination_id));
+    setLoyaltyMemberships(
+      (loyaltyRes.data ?? []).map((r: any) => ({ id: r.id, airline: r.airline, memberNumber: r.member_number }))
+    );
+    setWishlist((wishRes.data ?? []).map((r: any) => ({ id: r.id, name: r.name })));
+  };
+
+  // One-time best-effort migration of whatever these three looked like when
+  // they were AsyncStorage-only (pre migration 0068), so an existing user
+  // doesn't silently lose loyalty numbers / favorites / wishlist items they
+  // already had on this device. Runs once per device (guarded by
+  // LEGACY_LISTS_MIGRATED_KEY), the first time a signed-in profile is seen
+  // after hydration. Deliberately not retried on partial failure — this is
+  // a one-off cleanup, not an ongoing sync path, and retrying could create
+  // duplicate rows for the items that *did* succeed.
+  const migrateLegacyLocalListsIfNeeded = async (profileId: string) => {
+    const legacy = legacyLocalListsRef.current;
+    if (!legacy) return;
+    try {
+      const alreadyMigrated = await AsyncStorage.getItem(LEGACY_LISTS_MIGRATED_KEY);
+      if (alreadyMigrated) return;
+      const jobs: PromiseLike<unknown>[] = [];
+      if (legacy.favoriteDestinationIds.length > 0) {
+        jobs.push(
+          supabase
+            .from('favorite_destinations')
+            .upsert(
+              legacy.favoriteDestinationIds.map((destinationId) => ({
+                profile_id: profileId,
+                destination_id: destinationId,
+              })),
+              { onConflict: 'profile_id,destination_id', ignoreDuplicates: true }
+            )
+        );
+      }
+      if (legacy.loyaltyMemberships.length > 0) {
+        jobs.push(
+          supabase.from('loyalty_memberships').insert(
+            legacy.loyaltyMemberships.map((m) => ({
+              profile_id: profileId,
+              airline: m.airline,
+              member_number: m.memberNumber,
+            }))
+          )
+        );
+      }
+      if (legacy.wishlist.length > 0) {
+        jobs.push(
+          supabase.from('wishlist_items').insert(
+            legacy.wishlist.map((w) => ({ profile_id: profileId, name: w.name }))
+          )
+        );
+      }
+      await Promise.all(jobs);
+    } finally {
+      legacyLocalListsRef.current = null;
+      await AsyncStorage.setItem(LEGACY_LISTS_MIGRATED_KEY, 'true').catch(() => {});
+      await loadUserLists();
+    }
   };
 
   const loadUserVisitedPlaces = async (userId: string) => {
@@ -1017,6 +1118,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     loadFriends();
     loadBlocked();
     loadVisitedPlaces();
+    loadUserLists();
     if (profile) logEvent('app_opened');
     loadFriendRequests();
     loadNotifications();
@@ -1029,6 +1131,15 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     loadCommunityRequests();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [profile?.id]);
+
+  // Runs once per device after hydration (so legacyLocalListsRef has had a
+  // chance to be populated) for whichever profile is first signed in — see
+  // migrateLegacyLocalListsIfNeeded for why this isn't retried indefinitely.
+  useEffect(() => {
+    if (!hydrated || !profile) return;
+    migrateLegacyLocalListsIfNeeded(profile.id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hydrated, profile?.id]);
 
   useEffect(() => {
     if (!profile) return;
@@ -1753,28 +1864,76 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     );
   };
 
-  const toggleFavoriteDestination = (destinationId: string) => {
-    setFavoriteDestinationIds((prev) =>
-      prev.includes(destinationId) ? prev.filter((id) => id !== destinationId) : [...prev, destinationId]
-    );
+  // Optimistic update must not silently drift from the database on failure
+  // (network blip, RLS) — revert rather than leave the heart showing a state
+  // the server doesn't actually have, same pattern as toggleVisited above.
+  const toggleFavoriteDestination = async (destinationId: string) => {
+    if (!profile) return;
+    const wasFavorite = favoriteDestinationIds.includes(destinationId);
+    if (wasFavorite) {
+      setFavoriteDestinationIds((prev) => prev.filter((id) => id !== destinationId));
+      const { error } = await supabase
+        .from('favorite_destinations')
+        .delete()
+        .eq('profile_id', profile.id)
+        .eq('destination_id', destinationId);
+      if (error) setFavoriteDestinationIds((prev) => [...prev, destinationId]);
+    } else {
+      setFavoriteDestinationIds((prev) => [...prev, destinationId]);
+      const { error } = await supabase
+        .from('favorite_destinations')
+        .insert({ profile_id: profile.id, destination_id: destinationId });
+      if (error) setFavoriteDestinationIds((prev) => prev.filter((id) => id !== destinationId));
+    }
   };
 
-  const addLoyaltyMembership = (input: Omit<LoyaltyMembership, 'id'>) => {
-    setLoyaltyMemberships((prev) => [{ ...input, id: uid('loy') }, ...prev]);
+  const addLoyaltyMembership = async (input: Omit<LoyaltyMembership, 'id'>): Promise<boolean> => {
+    if (!profile) return false;
+    const airline = input.airline.trim();
+    const memberNumber = input.memberNumber.trim();
+    if (!airline || !memberNumber) return false;
+    const { data, error } = await supabase
+      .from('loyalty_memberships')
+      .insert({ profile_id: profile.id, airline, member_number: memberNumber })
+      .select('id,airline,member_number')
+      .single();
+    if (error || !data) return false;
+    setLoyaltyMemberships((prev) => [{ id: data.id, airline: data.airline, memberNumber: data.member_number }, ...prev]);
+    return true;
   };
 
-  const removeLoyaltyMembership = (id: string) => {
+  const removeLoyaltyMembership = async (id: string) => {
+    if (!profile) return;
+    const existing = loyaltyMemberships.find((m) => m.id === id);
     setLoyaltyMemberships((prev) => prev.filter((m) => m.id !== id));
+    const { error } = await supabase
+      .from('loyalty_memberships')
+      .delete()
+      .eq('id', id)
+      .eq('profile_id', profile.id);
+    if (error && existing) setLoyaltyMemberships((prev) => [existing, ...prev]);
   };
 
-  const addWishlistItem = (name: string) => {
+  const addWishlistItem = async (name: string): Promise<boolean> => {
+    if (!profile) return false;
     const trimmed = name.trim();
-    if (!trimmed) return;
-    setWishlist((prev) => [{ id: uid('wish'), name: trimmed }, ...prev]);
+    if (!trimmed) return false;
+    const { data, error } = await supabase
+      .from('wishlist_items')
+      .insert({ profile_id: profile.id, name: trimmed })
+      .select('id,name')
+      .single();
+    if (error || !data) return false;
+    setWishlist((prev) => [{ id: data.id, name: data.name }, ...prev]);
+    return true;
   };
 
-  const removeWishlistItem = (id: string) => {
+  const removeWishlistItem = async (id: string) => {
+    if (!profile) return;
+    const existing = wishlist.find((item) => item.id === id);
     setWishlist((prev) => prev.filter((item) => item.id !== id));
+    const { error } = await supabase.from('wishlist_items').delete().eq('id', id).eq('profile_id', profile.id);
+    if (error && existing) setWishlist((prev) => [existing, ...prev]);
   };
 
   const addManualVisitedPlace = async (

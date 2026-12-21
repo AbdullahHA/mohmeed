@@ -9,6 +9,7 @@ import {
   Platform,
 } from 'react-native';
 import Text from '../components/Text';
+import { Alert } from '../lib/alert';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -25,10 +26,17 @@ export default function AddWishlistItemScreen() {
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { addWishlistItem } = useAppState();
   const [name, setName] = useState('');
+  const [submitting, setSubmitting] = useState(false);
 
-  const handleAdd = () => {
-    if (!name.trim()) return;
-    addWishlistItem(name.trim());
+  const handleAdd = async () => {
+    if (!name.trim() || submitting) return;
+    setSubmitting(true);
+    const ok = await addWishlistItem(name.trim());
+    setSubmitting(false);
+    if (!ok) {
+      Alert.alert('تعذّر الإضافة', 'حاول مرة ثانية.');
+      return;
+    }
     navigation.goBack();
   };
 
@@ -55,9 +63,9 @@ export default function AddWishlistItemScreen() {
           autoFocus
         />
         <TouchableOpacity
-          style={[styles.submitButton, !name.trim() && styles.submitDisabled]}
+          style={[styles.submitButton, (!name.trim() || submitting) && styles.submitDisabled]}
           activeOpacity={0.85}
-          disabled={!name.trim()}
+          disabled={!name.trim() || submitting}
           onPress={handleAdd}
         >
           <Text style={styles.submitText}>إضافة</Text>
