@@ -110,6 +110,21 @@ export default function Support() {
       showToast(`تعذّر إرسال الرد: ${insertError.message}`);
       return;
     }
+    // The ticket owner only finds out about this reply if the app happens
+    // to be open (the mobile side's realtime subscription) — send a real
+    // push too, same Edge Function + token table the broadcast tool
+    // (Notifications.tsx) already uses, just targeted at this one user.
+    const { error: pushError } = await supabase.functions.invoke('smart-api', {
+      body: {
+        title: 'رد جديد من الدعم',
+        body: reply.trim(),
+        profileIds: [selected.user_id],
+        data: { type: 'support_reply', ticketId: selected.id },
+      },
+    });
+    if (pushError) {
+      showToast(`أُرسل الرد لكن تعذّر إرسال إشعار الدفع: ${pushError.message}`);
+    }
     if (selected.status === 'open') {
       const { error: statusError } = await supabase
         .from('support_tickets')

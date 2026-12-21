@@ -51,13 +51,18 @@ Deno.serve(async (req) => {
       });
     }
 
-    const { title, body, profileIds } = await req.json();
+    const { title, body, profileIds, data } = await req.json();
     if (!title?.trim() || !body?.trim()) {
       return new Response(JSON.stringify({ error: "missing_title_or_body" }), {
         status: 400,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
+    // Optional deep-link payload (e.g. { type: "support_reply", ticketId })
+    // for callers that target a specific event rather than a broadcast —
+    // passed through to Expo as-is, untouched for the broadcast case where
+    // callers never send it.
+    const pushData = data && typeof data === "object" ? data : undefined;
 
     // profileIds narrows delivery to a real audience segment computed by
     // the caller (e.g. "signed up this week", "has a trip") — omit it for
@@ -73,7 +78,13 @@ Deno.serve(async (req) => {
     const invalidTokens: string[] = [];
 
     for (const batch of chunk(tokens, 90)) {
-      const messages = batch.map((to) => ({ to, title: title.trim(), body: body.trim(), sound: "default" }));
+      const messages = batch.map((to) => ({
+        to,
+        title: title.trim(),
+        body: body.trim(),
+        sound: "default",
+        ...(pushData ? { data: pushData } : {}),
+      }));
       const res = await fetch(EXPO_PUSH_URL, {
         method: "POST",
         headers: { "Content-Type": "application/json", Accept: "application/json" },
