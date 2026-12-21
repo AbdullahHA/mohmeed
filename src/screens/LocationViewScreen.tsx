@@ -31,18 +31,25 @@ export default function LocationViewScreen() {
 
   const [position, setPosition] = useState<{ latitude: number; longitude: number; at: number } | null>(null);
   const [expired, setExpired] = useState(Date.now() >= expiresAtMs);
+  const [connectionError, setConnectionError] = useState(false);
+  const [retryTick, setRetryTick] = useState(0);
 
   useEffect(() => {
+    setConnectionError(false);
     const ch = supabase
       .channel(channel)
       .on('broadcast', { event: 'position' }, (payload) => {
         setPosition(payload.payload as any);
       })
-      .subscribe();
+      .subscribe((status) => {
+        if (status === 'CLOSED' || status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+          setConnectionError(true);
+        }
+      });
     return () => {
       supabase.removeChannel(ch);
     };
-  }, [channel]);
+  }, [channel, retryTick]);
 
   useEffect(() => {
     const timer = setInterval(() => setExpired(Date.now() >= expiresAtMs), 5000);
@@ -64,6 +71,18 @@ export default function LocationViewScreen() {
           <>
             <Ionicons name="time-outline" size={40} color={colors.textFaint} />
             <Text style={styles.title}>انتهت مدة المشاركة</Text>
+          </>
+        ) : connectionError ? (
+          <>
+            <Ionicons name="alert-circle-outline" size={40} color={colors.red} />
+            <Text style={styles.title}>تعذّر الاتصال بموقع {friend?.name ?? 'صديقك'}</Text>
+            <TouchableOpacity
+              style={styles.openMapsButton}
+              activeOpacity={0.85}
+              onPress={() => setRetryTick((t) => t + 1)}
+            >
+              <Text style={styles.openMapsText}>إعادة المحاولة</Text>
+            </TouchableOpacity>
           </>
         ) : !position ? (
           <>

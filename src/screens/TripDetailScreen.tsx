@@ -234,7 +234,11 @@ export default function TripDetailScreen() {
       .update({ role: next })
       .eq('trip_id', trip.id)
       .eq('profile_id', memberId);
-    if (!error) setMemberRoles((prev) => ({ ...prev, [memberId]: next }));
+    if (error) {
+      Alert.alert('تعذّر تغيير الدور', 'حاول مرة ثانية.');
+      return;
+    }
+    setMemberRoles((prev) => ({ ...prev, [memberId]: next }));
   };
 
   const handleLeaveTrip = () => {

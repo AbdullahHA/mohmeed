@@ -25,6 +25,7 @@ import ShareToFriendSheet from '../components/ShareToFriendSheet';
 import { getMapsUrl } from '../utils/place';
 import { encodePlaceShareMessage } from '../lib/placeShare';
 import { logEvent } from '../lib/analytics';
+import { Alert } from '../lib/alert';
 import { useAppState } from '../context/AppState';
 import { useAuth } from '../context/AuthContext';
 import { useContent } from '../context/ContentContext';
@@ -102,9 +103,13 @@ export default function PlaceDetailScreen() {
 
   const handleSubmitRating = async (stars: number, tags: QuickRateTag[], note: string) => {
     if (!place || !profile) return;
-    await supabase
+    const { error } = await supabase
       .from('place_quick_ratings')
       .upsert({ place_id: place.id, user_id: profile.id, stars, tags, note: note || null }, { onConflict: 'place_id,user_id' });
+    if (error) {
+      Alert.alert('تعذّر حفظ تقييمك', 'حاول مرة ثانية.');
+      return;
+    }
     setRateSheetVisible(false);
     loadRatings();
   };
@@ -159,11 +164,15 @@ export default function PlaceDetailScreen() {
   const handleShareToFriend = async (friend: { id: string }) => {
     setShareSheetVisible(false);
     if (!profile) return;
-    await supabase.from('direct_messages').insert({
+    const { error } = await supabase.from('direct_messages').insert({
       sender_id: profile.id,
       recipient_id: friend.id,
       text: encodePlaceShareMessage(place.id),
     });
+    if (error) {
+      Alert.alert('تعذّر مشاركة المكان', 'حاول مرة ثانية.');
+      return;
+    }
     navigation.navigate('FriendChat', { friendId: friend.id });
   };
 
