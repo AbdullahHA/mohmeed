@@ -469,13 +469,17 @@ export default function TripDetailScreen() {
               const canCycle = isOrganizer && member.id !== trip.ownerId;
               const canLeave = member.id === profile?.id && member.id !== trip.ownerId;
               const onPress = canCycle ? () => cycleMemberRole(member.id) : canLeave ? handleLeaveTrip : undefined;
+              const isSelf = member.id === profile?.id;
+              const onLongPress = isSelf ? undefined : () => navigation.navigate('UserProfile', { userId: member.id });
               return (
                 <TouchableOpacity
                   key={member.id}
                   style={styles.memberChip}
-                  activeOpacity={onPress ? 0.7 : 1}
-                  disabled={!onPress}
+                  activeOpacity={onPress || onLongPress ? 0.7 : 1}
+                  disabled={!onPress && !onLongPress}
                   onPress={onPress}
+                  onLongPress={onLongPress}
+                  accessibilityLabel={isSelf ? undefined : `عرض ملف ${member.name}، اضغط مطولًا`}
                 >
                   <PersonAvatar avatarUrl={member.avatarUrl} size={36} />
                   <Text style={styles.memberName} numberOfLines={1}>{member.id === profile?.id ? 'أنت' : member.name}</Text>
