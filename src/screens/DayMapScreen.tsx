@@ -20,6 +20,7 @@ import { useContent } from '../context/ContentContext';
 import { tripDateRange, formatIsoDate } from '../components/DayPicker';
 import { haversineDistanceKm } from '../lib/geo';
 import { getMultiStopMapsUrl } from '../utils/place';
+import { logEvent } from '../lib/analytics';
 import { lightMapStyle } from '../theme/mapStyle';
 import { MapView, Marker, Polyline } from '../components/mapModule';
 import EmptyState from '../components/EmptyState';
@@ -29,6 +30,11 @@ type Route = RouteProp<RootStackParamList, 'DayMap'>;
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 
 const WEEKDAY_SHORT = ['أحد', 'اثنين', 'ثلاثاء', 'أربعاء', 'خميس', 'جمعة', 'سبت'];
+const SLOT_ORDER = ['breakfast', 'morning', 'lunch', 'afternoon', 'dinner', 'evening'];
+const slotRank = (slot: string | null) => {
+  const idx = slot ? SLOT_ORDER.indexOf(slot) : -1;
+  return idx === -1 ? SLOT_ORDER.length : idx;
+};
 
 export default function DayMapScreen() {
   const navigation = useNavigation<Nav>();
@@ -53,7 +59,11 @@ export default function DayMapScreen() {
   const stops = trip.itinerary
     .filter((i) => i.itemDate === selectedDay && i.placeId)
     .map((i) => ({ item: i, place: places.find((p) => p.id === i.placeId) }))
-    .filter((s): s is { item: typeof trip.itinerary[number]; place: NonNullable<typeof s.place> } => !!s.place);
+    .filter((s): s is { item: typeof trip.itinerary[number]; place: NonNullable<typeof s.place> } => !!s.place)
+    // Stops must follow the day's actual schedule (breakfast → ... → evening),
+    // same order TripDetailScreen already groups them by — not raw insertion
+    // order, which only reflects when each stop happened to be added.
+    .sort((a, b) => slotRank(a.item.slot) - slotRank(b.item.slot));
 
   let totalKm = 0;
   for (let i = 1; i < stops.length; i++) {
@@ -78,6 +88,7 @@ export default function DayMapScreen() {
 
   const handleOpenFullRoute = () => {
     if (stops.length < 2) return;
+    logEvent('day_map_route_opened', { tripId: trip.id, stopsCount: stops.length });
     Linking.openURL(getMultiStopMapsUrl(stops.map((s) => s.place.coordinate)));
   };
 
