@@ -44,6 +44,7 @@ import FavoriteDestinationsScreen from '../screens/FavoriteDestinationsScreen';
 import PassportScreen from '../screens/PassportScreen';
 import PersonalInfoScreen from '../screens/PersonalInfoScreen';
 import ChangePasswordScreen from '../screens/ChangePasswordScreen';
+import TranslateScreen from '../screens/TranslateScreen';
 import AddLoyaltyMembershipScreen from '../screens/AddLoyaltyMembershipScreen';
 import AddWishlistItemScreen from '../screens/AddWishlistItemScreen';
 import PersonalDocumentsScreen from '../screens/PersonalDocumentsScreen';
@@ -151,6 +152,7 @@ export default function RootNavigator() {
       <Stack.Screen name="Passport" component={PassportScreen} />
       <Stack.Screen name="PersonalInfo" component={PersonalInfoScreen} />
       <Stack.Screen name="ChangePassword" component={ChangePasswordScreen} />
+      <Stack.Screen name="Translate" component={TranslateScreen} />
       <Stack.Screen
         name="AddLoyaltyMembership"
         component={AddLoyaltyMembershipScreen}
