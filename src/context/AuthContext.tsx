@@ -76,6 +76,7 @@ type AuthState = {
   exitGuestMode: () => void;
   requestPasswordReset: (email: string) => Promise<AuthResult>;
   confirmPasswordReset: (email: string, code: string, newPassword: string) => Promise<AuthResult>;
+  changePassword: (currentPassword: string, newPassword: string) => Promise<AuthResult>;
 };
 
 export type AuthResult = { error: string | null; errorKind?: 'network' | 'auth' };
@@ -371,6 +372,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
+  const changePassword: AuthState['changePassword'] = async (currentPassword, newPassword) => {
+    try {
+      const email = session?.user?.email;
+      if (!email) return { error: 'لا يوجد بريد إلكتروني مرتبط بهذا الحساب.', errorKind: 'auth' };
+      // Re-verify identity with the current password before changing it —
+      // updateUser() would otherwise accept the change from anyone holding
+      // the active session alone, with no proof they know the old password.
+      const { error: verifyError } = await supabase.auth.signInWithPassword({ email, password: currentPassword });
+      if (verifyError) return { error: 'كلمة المرور الحالية غير صحيحة.', errorKind: 'auth' };
+      const { error: updateError } = await supabase.auth.updateUser({ password: newPassword });
+      return { error: updateError?.message ?? null, errorKind: 'auth' };
+    } catch (e: any) {
+      return { error: e?.message ?? 'network error', errorKind: 'network' };
+    }
+  };
+
   return (
     <AuthContext.Provider
       value={{
@@ -391,6 +408,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         exitGuestMode,
         requestPasswordReset,
         confirmPasswordReset,
+        changePassword,
       }}
     >
       {children}

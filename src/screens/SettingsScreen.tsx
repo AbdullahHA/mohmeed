@@ -60,7 +60,8 @@ export default function SettingsScreen() {
   const navigation = useNavigation<Nav>();
   const { colors, mode, setMode } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  const { profile, deleteAccount, exitGuestMode } = useAuth();
+  const { profile, session, deleteAccount, exitGuestMode } = useAuth();
+  const canChangePassword = (session?.user?.app_metadata?.provider ?? 'email') === 'email';
   const { country, currency } = useRegion();
   const { recommendedPlaceIds, followersCount } = useAppState();
   const [deleting, setDeleting] = useState(false);
@@ -234,6 +235,16 @@ export default function SettingsScreen() {
 
             <Text style={styles.sectionTitle}>الأمان</Text>
             <View style={styles.card}>
+              {canChangePassword ? (
+                <>
+                  <MenuRow
+                    icon="key-outline"
+                    label="تغيير كلمة المرور"
+                    onPress={() => navigation.navigate('ChangePassword')}
+                  />
+                  <Divider />
+                </>
+              ) : null}
               <View style={styles.switchRow}>
                 <Switch
                   value={biometricEnabled}
