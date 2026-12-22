@@ -16,8 +16,8 @@ export const STATUS_FLAG_LABELS: Record<FlagValue, string> = {
 
 const STATUS_BADGE_CLASS: Record<FlagStatus, string> = {
   open: 'bg-success-soft text-success-ink',
-  booking_ending: 'bg-gold-soft text-gold-ink',
-  closing_soon: 'bg-gold-soft text-gold-ink',
+  booking_ending: 'bg-warning-soft text-warning-ink',
+  closing_soon: 'bg-warning-soft text-warning-ink',
   closed: 'bg-muted text-muted-foreground',
 };
 

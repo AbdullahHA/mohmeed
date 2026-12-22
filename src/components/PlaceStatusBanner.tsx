@@ -21,9 +21,9 @@ function getTone(colors: ThemeColors, flag: PlaceStatusFlag): Tone {
     case 'open':
       return { background: colors.successSoft, foreground: colors.successDark, icon: 'checkmark-circle' };
     case 'closing_soon':
-      return { background: colors.accentSoft, foreground: colors.accentDark, icon: 'time-outline' };
+      return { background: colors.warningSoft, foreground: colors.warningDark, icon: 'time-outline' };
     case 'booking_ending':
-      return { background: colors.accentSoft, foreground: colors.accentDark, icon: 'alert-circle-outline' };
+      return { background: colors.warningSoft, foreground: colors.warningDark, icon: 'alert-circle-outline' };
     case 'closed':
     default:
       return { background: colors.surfaceAlt, foreground: colors.red, icon: 'close-circle' };

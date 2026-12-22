@@ -56,6 +56,9 @@
   --color-navy-foreground: var(--navy-foreground);
   --color-success: var(--success);
   --color-success-soft: var(--success-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-warning-ink: var(--warning-ink);
   --color-heart: var(--heart);
   --color-stamp-1: var(--stamp-1);
   --color-stamp-2: var(--stamp-2);
@@ -116,6 +119,13 @@
   --success: oklch(0.616 0.137 157.2);           /* #1f9d63  مفتوح الآن، منجز */
   --success-soft: oklch(0.95 0.04 157);
   --success-ink: oklch(0.49 0.1 157);            /* #13744a  النص الأخضر، تباين 5.1:1 */
+  /* مضافة لاحقًا لحالات "يوشك الإغلاق"/"تنتهي الحجوزات قريبًا" (place_status_flags) —
+     لون التنبيه ما كان له زوج soft/ink متكامل زي النجاح والذهبي. قيم hex مباشرة
+     (نفس warning/warningSoft/warningDark بملف الموبايل src/theme/colors.ts) بدل
+     تحويلها oklch، بدون أي تغيير على باقي الهوية الثابتة. */
+  --warning: #F2B900;
+  --warning-soft: #fdf0c0;
+  --warning-ink: #7a5c00;                        /* النص، تباين ≥4.5:1 */
   --heart: oklch(0.62 0.2 15);                   /* القلب المحفوظ */
 
   --stamp-1: oklch(0.683 0.155 55.3);            /* #e07b24 */
@@ -169,6 +179,9 @@
   --success: oklch(0.7 0.14 157);
   --success-soft: oklch(0.3 0.05 157);
   --success-ink: oklch(0.72 0.14 157);
+  --warning: #F2B900;
+  --warning-soft: #3a3210;
+  --warning-ink: #F2B900;
   --heart: oklch(0.7 0.19 15);
 
   /* ألوان الأختام والتصنيفات نفسها في الوضعين */
