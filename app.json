@@ -64,23 +64,7 @@
         }
       ],
       "expo-web-browser",
-      "expo-secure-store",
-      [
-        "expo-widgets",
-        {
-          "widgets": [
-            {
-              "name": "TripCountdownWidget",
-              "displayName": "العد التنازلي لرحلتك",
-              "description": "يعرض وجهة رحلتك القادمة وعدد الأيام المتبقية عليها.",
-              "ios": {
-                "supportedFamilies": ["systemSmall", "systemMedium"],
-                "initialLayout": "./src/widgets/TripCountdownWidget.tsx"
-              }
-            }
-          ]
-        }
-      ]
+      "expo-secure-store"
     ]
   }
 }
