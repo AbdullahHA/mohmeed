@@ -22,55 +22,63 @@ export const DEFAULT_MARKETING_CONSENT: MarketingConsent = {
 // actually saw when they opted in.
 export const MARKETING_CONSENT_POLICY_VERSION = 1;
 
-// Assumed shape of the `marketing_consent` table being built in parallel
-// tonight: one row per profile, a boolean + timestamp column per channel,
-// plus the policy version in effect when that row was last written.
-// profile_id is the unique/conflict key (one row per profile).
+// Real shape of the `marketing_consent` table (supabase/migrations/0070_marketing_consent.sql):
+// one row per profile (profile_id is the primary key), a boolean + its own
+// consented-at timestamp + its own policy version per channel — each
+// channel can be toggled independently at a different time under a
+// different policy version, so there's no single shared timestamp/version.
 type MarketingConsentRow = {
   profile_id: string;
-  email_consent: boolean;
-  email_consent_at: string | null;
-  sms_whatsapp_consent: boolean;
-  sms_whatsapp_consent_at: string | null;
-  ad_targeting_consent: boolean;
-  ad_targeting_consent_at: string | null;
-  policy_version: number;
+  email_opt_in: boolean;
+  email_consented_at: string | null;
+  email_policy_version: string | null;
+  sms_opt_in: boolean;
+  sms_consented_at: string | null;
+  sms_policy_version: string | null;
+  ad_audience_opt_in: boolean;
+  ad_audience_consented_at: string | null;
+  ad_audience_policy_version: string | null;
 };
 
-const CHANNEL_COLUMNS: Record<MarketingChannel, { value: keyof MarketingConsentRow; at: keyof MarketingConsentRow }> = {
-  email: { value: 'email_consent', at: 'email_consent_at' },
-  smsWhatsapp: { value: 'sms_whatsapp_consent', at: 'sms_whatsapp_consent_at' },
-  adTargeting: { value: 'ad_targeting_consent', at: 'ad_targeting_consent_at' },
+const CHANNEL_COLUMNS: Record<
+  MarketingChannel,
+  { optIn: keyof MarketingConsentRow; at: keyof MarketingConsentRow; version: keyof MarketingConsentRow }
+> = {
+  email: { optIn: 'email_opt_in', at: 'email_consented_at', version: 'email_policy_version' },
+  smsWhatsapp: { optIn: 'sms_opt_in', at: 'sms_consented_at', version: 'sms_policy_version' },
+  adTargeting: { optIn: 'ad_audience_opt_in', at: 'ad_audience_consented_at', version: 'ad_audience_policy_version' },
 };
 
 export async function getMarketingConsent(profileId: string): Promise<MarketingConsent> {
   const { data, error } = await supabase
     .from('marketing_consent')
-    .select('email_consent, sms_whatsapp_consent, ad_targeting_consent')
+    .select('email_opt_in, sms_opt_in, ad_audience_opt_in')
     .eq('profile_id', profileId)
     .maybeSingle();
   if (error || !data) return DEFAULT_MARKETING_CONSENT;
   return {
-    email: !!data.email_consent,
-    smsWhatsapp: !!data.sms_whatsapp_consent,
-    adTargeting: !!data.ad_targeting_consent,
+    email: !!data.email_opt_in,
+    smsWhatsapp: !!data.sms_opt_in,
+    adTargeting: !!data.ad_audience_opt_in,
   };
 }
 
 // Saved the instant a toggle flips — same instant-save pattern as the
-// biometric lock switch, no separate "save" button.
+// biometric lock switch, no separate "save" button. The table's check
+// constraints require a non-null consented-at + policy-version whenever
+// opt_in is true, so both are always written together with the flag.
 export async function setMarketingConsent(
   profileId: string,
   channel: MarketingChannel,
   enabled: boolean
 ): Promise<boolean> {
-  const { value, at } = CHANNEL_COLUMNS[channel];
+  const { optIn, at, version } = CHANNEL_COLUMNS[channel];
   const { error } = await supabase.from('marketing_consent').upsert(
     {
       profile_id: profileId,
-      [value]: enabled,
+      [optIn]: enabled,
       [at]: enabled ? new Date().toISOString() : null,
-      policy_version: MARKETING_CONSENT_POLICY_VERSION,
+      [version]: enabled ? String(MARKETING_CONSENT_POLICY_VERSION) : null,
     },
     { onConflict: 'profile_id' }
   );
