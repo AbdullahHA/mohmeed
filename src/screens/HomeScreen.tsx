@@ -30,6 +30,7 @@ import { useAppState } from '../context/AppState';
 import { useContent } from '../context/ContentContext';
 import { useAuth } from '../context/AuthContext';
 import { useRegion } from '../context/RegionContext';
+import { useTabBarScroll } from '../context/TabBarScrollContext';
 import { useRequireAccount } from '../hooks/useRequireAccount';
 import { formatTripDateRange } from '../lib/tripDates';
 import { getUrgentPersonalDocuments } from '../lib/personalDocuments';
@@ -56,6 +57,7 @@ export default function HomeScreen() {
   const navigation = useNavigation<Nav>();
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
+  const onTabBarScroll = useTabBarScroll();
   const { trips, sendGuideMessage, currentUser, loadFollowingFeed, followingIds, notifications, personalDocuments } =
     useAppState();
   const { requireAccount } = useRequireAccount();
@@ -163,7 +165,12 @@ export default function HomeScreen() {
           <Text style={styles.offlineText}>وضع عدم الاتصال — تعرض آخر محتوى محفوظ</Text>
         </View>
       ) : null}
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={styles.scrollContent}
+        onScroll={onTabBarScroll}
+        scrollEventThrottle={16}
+      >
         <View style={styles.apphead}>
           <View style={styles.hi}>
             <View>

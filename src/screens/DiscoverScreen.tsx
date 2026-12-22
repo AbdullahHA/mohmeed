@@ -24,6 +24,7 @@ import RtlScrollRow from '../components/RtlScrollRow';
 import { fontSize, radius, spacing, fixedColors, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import { useAppState } from '../context/AppState';
+import { useTabBarScroll } from '../context/TabBarScrollContext';
 import { useRequireAccount } from '../hooks/useRequireAccount';
 import { useUserLocation } from '../hooks/useUserLocation';
 import { haversineDistanceKm } from '../lib/geo';
@@ -50,6 +51,7 @@ export default function DiscoverScreen() {
   const { recommendedPlaceIds, toggleRecommended, currentUser } = useAppState();
   const firstName = currentUser.name.trim().split(/\s+/)[0];
   const { requireAccount } = useRequireAccount();
+  const onTabBarScroll = useTabBarScroll();
   const [query, setQuery] = useState('');
   const [refreshing, setRefreshing] = useState(false);
 
@@ -153,6 +155,8 @@ export default function DiscoverScreen() {
         contentContainerStyle={styles.scroll}
         stickyHeaderIndices={[0]}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />}
+        onScroll={onTabBarScroll}
+        scrollEventThrottle={16}
       >
         <View style={styles.top}>
           <View style={styles.topRow}>

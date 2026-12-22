@@ -28,6 +28,7 @@ import { useTheme } from '../context/ThemeContext';
 import { useAppState } from '../context/AppState';
 import { useContent } from '../context/ContentContext';
 import { useAuth } from '../context/AuthContext';
+import { useTabBarScroll } from '../context/TabBarScrollContext';
 import { useRequireAccount } from '../hooks/useRequireAccount';
 import { computeXp, computeTravelerLevel, nextLevelThreshold } from '../utils/travelerStats';
 import { pickAndUploadCoverPhoto } from '../lib/coverPhoto';
@@ -62,6 +63,7 @@ export default function ProfileScreen() {
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const scrollRef = useRef<React.ElementRef<typeof ScrollView>>(null);
+  const onTabBarScroll = useTabBarScroll();
   const [tabsSectionY, setTabsSectionY] = useState(0);
   const [usernameCopied, setUsernameCopied] = useState(false);
   const [activeTab, setActiveTab] = useState<ProfileTab>('trips');
@@ -217,7 +219,13 @@ export default function ProfileScreen() {
   return (
     <SafeAreaView style={styles.container}>
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <ScrollView ref={scrollRef} showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
+      <ScrollView
+        ref={scrollRef}
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={styles.scrollContent}
+        onScroll={onTabBarScroll}
+        scrollEventThrottle={16}
+      >
         <DesertHero style={styles.cover} imageUri={profile?.coverUrl} dark={!!profile?.coverUrl}>
           {profile ? (
             <TouchableOpacity

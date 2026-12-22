@@ -6,6 +6,8 @@ import {
   Animated,
   Platform,
   type LayoutChangeEvent,
+  type StyleProp,
+  type ViewStyle,
 } from 'react-native';
 import Text from '../components/Text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -15,14 +17,51 @@ import { LinearGradient } from 'expo-linear-gradient';
 import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import { fontSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
+import { expandTabBar, subscribeTabBarCollapsed, tabBarCollapsedValue } from '../context/TabBarScrollContext';
 import type { MainTabParamList } from './types';
 
 // iPhone-style frosted glass: a system blur material (UIVisualEffectView on
 // iOS, backdrop-filter on web) with a light tint, a white rim and a soft top
-// sheen. Deliberately not expo-glass-effect's GlassView, which crashed on
-// device in builds 12-13.
+// sheen. `expo-glass-effect`'s GlassView previously crashed on device in
+// builds 12-13 (TestFlight crash: "لما اغير خيارات الايقونات يقفل التطبيق
+// فجأة" — the tab bar area closing the app). It's reintroduced below, but
+// only behind isGlassEffectAPIAvailable() (added upstream specifically
+// because some iOS versions/betas lack the underlying API and crash without
+// this check — https://github.com/expo/expo/issues/40911, most likely the
+// actual cause of builds 12-13's crash) AND a try/catch around the module's
+// own require — see getGlassEffectModule() below. BlurView is still the
+// fallback for every case where either check fails, so nothing changes
+// there.
 const INACTIVE = '#3A4352';
 const PILL_INSET = 4;
+const FLOATING_SIZE = 56;
+
+// Lazily (and defensively) loads expo-glass-effect. A static top-level
+// `import` resolves the native module at import time, which would throw on
+// any build compiled before this feature shipped — same reasoning as
+// getTripCountdownWidget() in src/context/AppState.tsx — so this is a
+// dynamic `require` inside a try/catch, called from inside the component
+// (never at module-eval time), and cached after the first call.
+type GlassEffectModule = {
+  GlassView: React.ComponentType<{
+    glassEffectStyle?: 'clear' | 'regular' | 'none';
+    style?: StyleProp<ViewStyle>;
+    children?: React.ReactNode;
+  }>;
+  isGlassEffectAPIAvailable: () => boolean;
+};
+let glassEffectModule: GlassEffectModule | null | undefined;
+const getGlassEffectModule = (): GlassEffectModule | null => {
+  if (glassEffectModule !== undefined) return glassEffectModule;
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    const mod = require('expo-glass-effect');
+    glassEffectModule = { GlassView: mod.GlassView, isGlassEffectAPIAvailable: mod.isGlassEffectAPIAvailable };
+  } catch {
+    glassEffectModule = null;
+  }
+  return glassEffectModule;
+};
 
 const TAB_ICONS: Record<keyof MainTabParamList, keyof typeof Ionicons.glyphMap> = {
   Discover: 'compass-outline',
@@ -57,6 +96,29 @@ export default function CustomTabBar({ state, navigation }: BottomTabBarProps) {
   const translateX = useRef(new Animated.Value(0)).current;
   const pillWidth = useRef(new Animated.Value(0)).current;
 
+  // Collapses the full pill down to a single floating icon button while the
+  // active screen is scrolled down (see TabBarScrollContext) — `isCollapsed`
+  // drives `pointerEvents` (which an Animated.Value can't), while
+  // `tabBarCollapsedValue` itself drives the spring transition below.
+  const [isCollapsed, setIsCollapsed] = useState(false);
+  useEffect(() => subscribeTabBarCollapsed(setIsCollapsed), []);
+
+  // See the safety note above getGlassEffectModule(): only render GlassView
+  // when the module loaded AND the device itself reports the Liquid Glass
+  // API as available. Anything else — the require throwing, the check
+  // throwing, the check returning false (older iOS, Android, web, or an iOS
+  // 26 beta without the API) — falls back to the untouched BlurView path.
+  const glassAvailable = useMemo(() => {
+    const mod = getGlassEffectModule();
+    if (!mod) return false;
+    try {
+      return mod.isGlassEffectAPIAvailable();
+    } catch {
+      return false;
+    }
+  }, []);
+  const GlassView = glassAvailable ? getGlassEffectModule()?.GlassView ?? null : null;
+
   const moveTo = (index: number, animated: boolean) => {
     const layout = layoutsRef.current[index];
     if (!layout) return;
@@ -85,55 +147,105 @@ export default function CustomTabBar({ state, navigation }: BottomTabBarProps) {
     if (index === state.index) moveTo(index, pillReady);
   };
 
+  // Full pill fades/shrinks out as tabBarCollapsedValue goes 0 -> 1; the
+  // floating button does the reverse — both driven by the same value so
+  // they're always in sync, same spring params as moveTo() above.
+  const pillAnimatedStyle = {
+    opacity: tabBarCollapsedValue.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }),
+    transform: [{ scale: tabBarCollapsedValue.interpolate({ inputRange: [0, 1], outputRange: [1, 0.85] }) }],
+  };
+  const floatingAnimatedStyle = {
+    opacity: tabBarCollapsedValue,
+    transform: [{ scale: tabBarCollapsedValue.interpolate({ inputRange: [0, 1], outputRange: [0.85, 1] }) }],
+  };
+
+  const activeRoute = state.routes[state.index];
+  const activeName = activeRoute.name as keyof MainTabParamList;
+
+  const handleCollapsedPress = () => {
+    expandTabBar();
+    if (activeRoute.name !== 'Home') {
+      navigation.navigate('Home');
+    }
+  };
+
+  const barInner = (
+    <>
+      <View pointerEvents="none" style={styles.tint} />
+      <LinearGradient
+        pointerEvents="none"
+        colors={['rgba(255,255,255,0.55)', 'rgba(255,255,255,0)']}
+        locations={[0, 0.55]}
+        style={StyleSheet.absoluteFill}
+      />
+      {pillReady ? (
+        <Animated.View
+          pointerEvents="none"
+          style={[styles.activePill, { width: pillWidth, transform: [{ translateX }] }]}
+        />
+      ) : null}
+      {state.routes.map((route, index) => {
+        const isFocused = state.index === index;
+        const name = route.name as keyof MainTabParamList;
+
+        const onPress = () => {
+          const event = navigation.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
+          if (!isFocused && !event.defaultPrevented) {
+            navigation.navigate(route.name);
+          }
+        };
+
+        return (
+          <TouchableOpacity
+            key={route.key}
+            onPress={onPress}
+            onLayout={handleTabLayout(index)}
+            activeOpacity={0.7}
+            style={styles.tabItem}
+          >
+            <Ionicons
+              name={isFocused ? TAB_ACTIVE_ICONS[name] : TAB_ICONS[name]}
+              size={22}
+              color={isFocused ? colors.primary : INACTIVE}
+            />
+            <Text numberOfLines={1} style={[styles.label, isFocused && styles.activeLabel]}>
+              {TAB_LABELS[name]}
+            </Text>
+          </TouchableOpacity>
+        );
+      })}
+    </>
+  );
+
   return (
     <View style={[styles.wrapper, { paddingBottom: Math.max(insets.bottom, spacing.md) }]} pointerEvents="box-none">
-      <View style={styles.shadow}>
-        <BlurView intensity={80} tint="systemThinMaterialLight" style={styles.bar}>
-          <View pointerEvents="none" style={styles.tint} />
-          <LinearGradient
-            pointerEvents="none"
-            colors={['rgba(255,255,255,0.55)', 'rgba(255,255,255,0)']}
-            locations={[0, 0.55]}
-            style={StyleSheet.absoluteFill}
-          />
-          {pillReady ? (
-            <Animated.View
-              pointerEvents="none"
-              style={[styles.activePill, { width: pillWidth, transform: [{ translateX }] }]}
-            />
-          ) : null}
-          {state.routes.map((route, index) => {
-            const isFocused = state.index === index;
-            const name = route.name as keyof MainTabParamList;
-
-            const onPress = () => {
-              const event = navigation.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
-              if (!isFocused && !event.defaultPrevented) {
-                navigation.navigate(route.name);
-              }
-            };
-
-            return (
-              <TouchableOpacity
-                key={route.key}
-                onPress={onPress}
-                onLayout={handleTabLayout(index)}
-                activeOpacity={0.7}
-                style={styles.tabItem}
-              >
-                <Ionicons
-                  name={isFocused ? TAB_ACTIVE_ICONS[name] : TAB_ICONS[name]}
-                  size={22}
-                  color={isFocused ? colors.primary : INACTIVE}
-                />
-                <Text numberOfLines={1} style={[styles.label, isFocused && styles.activeLabel]}>
-                  {TAB_LABELS[name]}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </BlurView>
-      </View>
+      <Animated.View pointerEvents={isCollapsed ? 'none' : 'auto'} style={[styles.shadow, pillAnimatedStyle]}>
+        {GlassView ? (
+          <GlassView glassEffectStyle="regular" style={styles.bar}>
+            {barInner}
+          </GlassView>
+        ) : (
+          <BlurView intensity={80} tint="systemThinMaterialLight" style={styles.bar}>
+            {barInner}
+          </BlurView>
+        )}
+      </Animated.View>
+      <Animated.View
+        pointerEvents={isCollapsed ? 'auto' : 'none'}
+        style={[styles.floatingShadow, floatingAnimatedStyle]}
+      >
+        <TouchableOpacity activeOpacity={0.8} onPress={handleCollapsedPress} style={styles.floatingTouchable}>
+          {GlassView ? (
+            <GlassView glassEffectStyle="regular" style={styles.floatingButton}>
+              <Ionicons name={TAB_ACTIVE_ICONS[activeName]} size={22} color={colors.primary} />
+            </GlassView>
+          ) : (
+            <BlurView intensity={80} tint="systemThinMaterialLight" style={styles.floatingButton}>
+              <Ionicons name={TAB_ACTIVE_ICONS[activeName]} size={22} color={colors.primary} />
+            </BlurView>
+          )}
+        </TouchableOpacity>
+      </Animated.View>
     </View>
   );
 }
@@ -156,6 +268,14 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     shadowRadius: 24,
     elevation: 10,
   },
+  // Deliberately 'row', not this app's usual RTL 'row-reverse': `state.routes`
+  // is declared in RootNavigator.tsx with Home LAST specifically so that,
+  // under plain 'row', it lands at the visual right edge (matching
+  // yalla-handoff/SPEC.md's BottomNav order read right-to-left, and the
+  // layout users are already used to). Switching this to 'row-reverse'
+  // without also reversing that declaration order flips Home to the left —
+  // already tried and reverted once (3a52486 "Revert bottom tab bar order
+  // back to original"). See the comment there before touching either side.
   bar: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -201,5 +321,34 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   activeLabel: {
     color: colors.primary,
     fontWeight: '700',
+  },
+  // The collapsed single-icon button — floats bottom-right-ish over the
+  // content, anchored to the same right/bottom padding edge the full pill
+  // sits inside of.
+  floatingShadow: {
+    position: 'absolute',
+    right: 0,
+    bottom: 0,
+    width: FLOATING_SIZE,
+    height: FLOATING_SIZE,
+    borderRadius: FLOATING_SIZE / 2,
+    shadowColor: '#0A1426',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.16,
+    shadowRadius: 16,
+    elevation: 10,
+  },
+  floatingTouchable: {
+    flex: 1,
+  },
+  floatingButton: {
+    flex: 1,
+    borderRadius: FLOATING_SIZE / 2,
+    overflow: 'hidden',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: StyleSheet.hairlineWidth * 2,
+    borderColor: 'rgba(255,255,255,0.7)',
+    backgroundColor: Platform.OS === 'android' ? 'rgba(255,255,255,0.88)' : 'rgba(255,255,255,0.12)',
   },
 });

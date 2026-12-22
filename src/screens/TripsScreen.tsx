@@ -17,6 +17,7 @@ import EmptyState from '../components/EmptyState';
 import { fontSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import { useAppState } from '../context/AppState';
+import { useTabBarScroll } from '../context/TabBarScrollContext';
 import { useRequireAccount } from '../hooks/useRequireAccount';
 import type { Trip } from '../types';
 import type { RootStackParamList } from '../navigation/types';
@@ -48,6 +49,7 @@ export default function TripsScreen() {
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { trips, tripsLoading, loadTrips } = useAppState();
   const { requireAccount } = useRequireAccount();
+  const onTabBarScroll = useTabBarScroll();
   const [activeTab, setActiveTab] = useState<TripTab>('upcoming');
   const [refreshing, setRefreshing] = useState(false);
 
@@ -269,6 +271,8 @@ export default function TripsScreen() {
               contentContainerStyle={styles.list}
               showsVerticalScrollIndicator={false}
               refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />}
+              onScroll={onTabBarScroll}
+              scrollEventThrottle={16}
               renderItem={({ item }) => renderCard(item)}
               ListFooterComponent={
                 <View style={{ gap: spacing.sm }}>

@@ -17,6 +17,7 @@ import { fontSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import { useAppState } from '../context/AppState';
 import { useAuth } from '../context/AuthContext';
+import { useTabBarScroll } from '../context/TabBarScrollContext';
 import { useRequireAccount } from '../hooks/useRequireAccount';
 import { supabase } from '../lib/supabase';
 import type { RootStackParamList } from '../navigation/types';
@@ -51,6 +52,7 @@ export default function ChatScreen() {
   const navigation = useNavigation<Nav>();
   const { colors } = useTheme();
   const styles = React.useMemo(() => createStyles(colors), [colors]);
+  const onTabBarScroll = useTabBarScroll();
   const { profile } = useAuth();
   const { guideMessages, sendGuideMessage, trips, friends, communities, communityRequests } = useAppState();
   const [lastTripMessages, setLastTripMessages] = useState<Record<string, { text: string; at: number }>>({});
@@ -205,7 +207,12 @@ export default function ChatScreen() {
   return (
     <SafeAreaView style={styles.container}>
       <TopBar />
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={styles.scrollContent}
+        onScroll={onTabBarScroll}
+        scrollEventThrottle={16}
+      >
         <View style={styles.guideCard}>
           <TouchableOpacity activeOpacity={0.85} onPress={() => navigation.navigate('GuideChat')}>
             <View style={styles.guideTopRow}>

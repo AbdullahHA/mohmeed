@@ -84,6 +84,22 @@ function MainTabs() {
       screenOptions={{ headerShown: false }}
       tabBar={(props) => <CustomTabBar {...props} />}
     >
+      {/*
+        Declaration order here is deliberate, not incidental: CustomTabBar
+        renders `state.routes` with a plain `flexDirection: 'row'` (not
+        'row-reverse' — see the note above that style in CustomTabBar.tsx),
+        so the LAST screen declared ends up at the visual right edge and the
+        FIRST at the visual left edge. Declaring Home last puts it at the
+        right — matching yalla-handoff/SPEC.md's BottomNav order ("الرئيسية،
+        اكتشف، رحلاتي، المحادثة، حسابي", which reads right-to-left as Home,
+        Discover, Trips, Chat, Profile) and the layout users are already used
+        to. A prior session flipped CustomTabBar to 'row-reverse' assuming
+        this array was already in natural reading order, which instead
+        pushed Home to the left and Profile to the right — reverted in
+        3a52486 ("Revert bottom tab bar order back to original"). Don't
+        re-flip one side (this order, or CustomTabBar's flexDirection)
+        without the other.
+      */}
       <Tab.Screen name="Profile" component={ProfileScreen} />
       <Tab.Screen name="Chat" component={ChatScreen} />
       <Tab.Screen name="Trips" component={TripsScreen} />
