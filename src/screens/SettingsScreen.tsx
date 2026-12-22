@@ -51,6 +51,10 @@ type MenuRowProps = {
   value?: string;
 };
 
+// A tinted circular badge behind each row's icon, like the stat tiles above
+// (tileIconWrap) — gives the eye a consistent anchor point per row instead of
+// a bare glyph, which is what makes a dense settings list easy to scan.
+
 export default function SettingsScreen() {
   const navigation = useNavigation<Nav>();
   const { colors, mode, setMode } = useTheme();
@@ -116,7 +120,9 @@ export default function SettingsScreen() {
 
   const MenuRow = ({ icon, label, onPress, danger, value }: MenuRowProps) => (
     <TouchableOpacity style={styles.menuRow} activeOpacity={0.7} onPress={onPress}>
-      <Ionicons name={icon} size={18} color={danger ? colors.red : colors.textMuted} />
+      <View style={[styles.rowIconBadge, { backgroundColor: danger ? colors.red + '1a' : colors.primarySoft }]}>
+        <Ionicons name={icon} size={16} color={danger ? colors.red : colors.primary} />
+      </View>
       <Text style={[styles.menuRowText, danger && styles.menuRowTextDanger]}>{label}</Text>
       {value ? <Text style={styles.menuRowValue}>{value}</Text> : null}
       <Ionicons name="chevron-back" size={16} color={colors.textFaint} />
@@ -232,7 +238,9 @@ export default function SettingsScreen() {
                     <Text style={styles.switchHint}>يطلب فتح قفل جهازك كل ما تفتح التطبيق</Text>
                   )}
                 </View>
-                <Ionicons name="lock-closed-outline" size={18} color={colors.textMuted} />
+                <View style={styles.rowIconBadge}>
+                  <Ionicons name="lock-closed-outline" size={16} color={colors.primary} />
+                </View>
               </View>
             </View>
           </>
@@ -279,7 +287,9 @@ export default function SettingsScreen() {
               <Text style={styles.switchLabel}>التاريخ الهجري</Text>
               <Text style={styles.switchHint}>يظهر جنب التاريخ الميلادي في تفاصيل الرحلة</Text>
             </View>
-            <Ionicons name="moon-outline" size={18} color={colors.textMuted} />
+            <View style={styles.rowIconBadge}>
+              <Ionicons name="moon-outline" size={16} color={colors.primary} />
+            </View>
           </View>
           <Divider />
           <View style={styles.preferenceBlock}>
@@ -340,7 +350,9 @@ export default function SettingsScreen() {
                   <>
                     <Ionicons name="chevron-back" size={16} color={colors.textFaint} />
                     <Text style={[styles.menuRowText, styles.menuRowTextDanger]}>حذف الحساب نهائيًا</Text>
-                    <Ionicons name="trash-outline" size={18} color={colors.red} />
+                    <View style={[styles.rowIconBadge, { backgroundColor: colors.red + '1a' }]}>
+                      <Ionicons name="trash-outline" size={16} color={colors.red} />
+                    </View>
                   </>
                 )}
               </TouchableOpacity>
@@ -449,6 +461,14 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     ...cardShadow,
   },
   divider: { height: 1, backgroundColor: colors.border },
+  rowIconBadge: {
+    width: 32,
+    height: 32,
+    borderRadius: radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.primarySoft,
+  },
   menuRow: {
     flexDirection: 'row-reverse',
     alignItems: 'center',
