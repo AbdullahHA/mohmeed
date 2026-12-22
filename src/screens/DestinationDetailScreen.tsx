@@ -23,11 +23,13 @@ import PlaceCard from '../components/PlaceCard';
 import PersonAvatar from '../components/PersonAvatar';
 import PrayerTimesCard from '../components/PrayerTimesCard';
 import RtlScrollRow from '../components/RtlScrollRow';
+import PlaceStatusBanner from '../components/PlaceStatusBanner';
 import { useAppState } from '../context/AppState';
 import { useContent } from '../context/ContentContext';
 import { useRequireAccount } from '../hooks/useRequireAccount';
 import { supabase } from '../lib/supabase';
 import { searchGooglePlaces, cacheGooglePlace, getPlacePhotoUrl, type GooglePlaceResult } from '../lib/googlePlaces';
+import { fetchDestinationStatusFlag, type PlaceStatusFlag } from '../lib/placeStatus';
 import { fetchWeatherNow, type WeatherNow } from '../lib/weather';
 import { estimateFlightMinutes, formatFlightDuration } from '../lib/geo';
 import type { RootStackParamList } from '../navigation/types';
@@ -89,6 +91,21 @@ export default function DestinationDetailScreen() {
   const [openingResultId, setOpeningResultId] = useState<string | null>(null);
   const [weather, setWeather] = useState<WeatherNow | null>(null);
   const [friendCheckIns, setFriendCheckIns] = useState<CheckInRecord[]>([]);
+  const [statusFlag, setStatusFlag] = useState<PlaceStatusFlag | null>(null);
+
+  useEffect(() => {
+    if (!destination) {
+      setStatusFlag(null);
+      return;
+    }
+    let cancelled = false;
+    fetchDestinationStatusFlag(destination.id).then((flag) => {
+      if (!cancelled) setStatusFlag(flag);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [destination?.id]);
 
   useEffect(() => {
     if (!destination?.latitude || !destination?.longitude) return;
@@ -253,6 +270,7 @@ export default function DestinationDetailScreen() {
         <View style={styles.body}>
           <Text style={styles.name}>{destination.name}</Text>
           <Text style={styles.tagline}>{destination.tagline}</Text>
+          <PlaceStatusBanner flag={statusFlag} />
 
           <TouchableOpacity
             style={[styles.stampButton, isVisited && styles.stampButtonActive]}

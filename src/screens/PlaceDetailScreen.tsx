@@ -22,8 +22,10 @@ import AddedToast from '../components/AddedToast';
 import QuickRateSheet from '../components/QuickRateSheet';
 import PersonAvatar from '../components/PersonAvatar';
 import ShareToFriendSheet from '../components/ShareToFriendSheet';
+import PlaceStatusBanner from '../components/PlaceStatusBanner';
 import { getMapsUrl } from '../utils/place';
 import { encodePlaceShareMessage } from '../lib/placeShare';
+import { fetchPlaceStatusFlag, type PlaceStatusFlag } from '../lib/placeStatus';
 import { logEvent } from '../lib/analytics';
 import { Alert } from '../lib/alert';
 import { useAppState } from '../context/AppState';
@@ -63,6 +65,21 @@ export default function PlaceDetailScreen() {
   const [rateSheetVisible, setRateSheetVisible] = useState(false);
   const [ratings, setRatings] = useState<PlaceQuickRating[]>([]);
   const [myRating, setMyRating] = useState<PlaceQuickRating | null>(null);
+  const [statusFlag, setStatusFlag] = useState<PlaceStatusFlag | null>(null);
+
+  useEffect(() => {
+    if (!place) {
+      setStatusFlag(null);
+      return;
+    }
+    let cancelled = false;
+    fetchPlaceStatusFlag(place.id).then((flag) => {
+      if (!cancelled) setStatusFlag(flag);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [place?.id]);
 
   useEffect(() => {
     if (!toast) return;
@@ -239,6 +256,8 @@ export default function PlaceDetailScreen() {
             <Text style={styles.subDot}>·</Text>
             <Text style={styles.subText}>{'$'.repeat(place.priceLevel)}</Text>
           </View>
+
+          <PlaceStatusBanner flag={statusFlag} />
 
           <View style={styles.qaRow}>
             <TouchableOpacity style={styles.qaItem} activeOpacity={0.8} onPress={() => Linking.openURL(mapsUrl)}>
