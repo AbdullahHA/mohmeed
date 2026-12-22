@@ -34,6 +34,13 @@ import {
   REMINDER_TYPE_LABELS,
   type ReminderType,
 } from '../lib/smartReminders';
+import {
+  getMarketingConsent,
+  setMarketingConsent,
+  DEFAULT_MARKETING_CONSENT,
+  type MarketingConsent,
+  type MarketingChannel,
+} from '../lib/marketingConsent';
 import type { RootStackParamList } from '../navigation/types';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
@@ -42,6 +49,29 @@ const APPEARANCE_OPTIONS: Array<{ value: ThemeMode; label: string }> = [
   { value: 'system', label: 'تلقائي' },
   { value: 'light', label: 'فاتح' },
   { value: 'dark', label: 'داكن' },
+];
+
+type MarketingChannelConfig = {
+  key: MarketingChannel;
+  icon: keyof typeof Ionicons.glyphMap;
+  label: string;
+  hint: string;
+};
+
+const MARKETING_CHANNELS: MarketingChannelConfig[] = [
+  { key: 'email', icon: 'mail-outline', label: 'نشرات بريدية', hint: 'عروض وأخبار «يلا نسافر» عبر بريدك الإلكتروني' },
+  {
+    key: 'smsWhatsapp',
+    icon: 'chatbubble-ellipses-outline',
+    label: 'رسائل SMS / واتساب',
+    hint: 'تنبيهات وعروض عبر رسالة نصية أو واتساب',
+  },
+  {
+    key: 'adTargeting',
+    icon: 'megaphone-outline',
+    label: 'إعلانات مخصصة',
+    hint: 'نستخدم اهتماماتك لعرض إعلانات أنسب لك',
+  },
 ];
 
 type MenuRowProps = {
@@ -71,6 +101,8 @@ export default function SettingsScreen() {
   const [biometricLoading, setBiometricLoading] = useState(true);
   const [hijriEnabled, setHijriEnabledState] = useState(false);
   const [reminderSettings, setReminderSettingsState] = useState<Record<ReminderType, boolean> | null>(null);
+  const [marketingConsent, setMarketingConsentState] = useState<MarketingConsent>(DEFAULT_MARKETING_CONSENT);
+  const [marketingLoading, setMarketingLoading] = useState(true);
 
   useEffect(() => {
     (async () => {
@@ -82,6 +114,18 @@ export default function SettingsScreen() {
     getHijriDateEnabled().then(setHijriEnabledState);
     getReminderSettings().then(setReminderSettingsState);
   }, []);
+
+  useEffect(() => {
+    if (!profile) {
+      setMarketingLoading(false);
+      return;
+    }
+    setMarketingLoading(true);
+    getMarketingConsent(profile.id).then((consent) => {
+      setMarketingConsentState(consent);
+      setMarketingLoading(false);
+    });
+  }, [profile?.id]);
 
   const handleToggleBiometric = async (value: boolean) => {
     setBiometricEnabled(value);
@@ -96,6 +140,12 @@ export default function SettingsScreen() {
   const handleToggleReminder = async (type: ReminderType, value: boolean) => {
     setReminderSettingsState((prev) => (prev ? { ...prev, [type]: value } : prev));
     await setReminderEnabled(type, value);
+  };
+
+  const handleToggleMarketing = async (channel: MarketingChannel, value: boolean) => {
+    if (!profile) return;
+    setMarketingConsentState((prev) => ({ ...prev, [channel]: value }));
+    await setMarketingConsent(profile.id, channel, value);
   };
 
   const handleDeleteAccount = () => {
@@ -299,6 +349,12 @@ export default function SettingsScreen() {
             onPress={() => navigation.navigate('CurrencyConverter')}
           />
           <Divider />
+          <MenuRow
+            icon="language-outline"
+            label="الترجمة الفورية"
+            onPress={() => navigation.navigate('Translate')}
+          />
+          <Divider />
           <View style={styles.switchRow}>
             <Switch
               value={hijriEnabled}
@@ -341,6 +397,38 @@ export default function SettingsScreen() {
                     />
                     <View style={styles.switchTextWrap}>
                       <Text style={styles.switchLabel}>{REMINDER_TYPE_LABELS[type]}</Text>
+                    </View>
+                  </View>
+                  {index < arr.length - 1 ? <Divider /> : null}
+                </React.Fragment>
+              ))}
+            </View>
+          </>
+        ) : null}
+
+        {profile ? (
+          <>
+            <Text style={styles.sectionTitle}>التسويق والعروض</Text>
+            <View style={styles.card}>
+              <Text style={styles.marketingIntro}>
+                اختر القنوات اللي تحب نتواصل فيها معك بعروض وأخبار «يلا نسافر». كل قناة اختيارية تمامًا ومنفصلة عن غيرها، وتقدر توقفها في أي وقت من هنا.
+              </Text>
+              <Divider />
+              {MARKETING_CHANNELS.map((channel, index, arr) => (
+                <React.Fragment key={channel.key}>
+                  <View style={styles.switchRow}>
+                    <Switch
+                      value={marketingConsent[channel.key]}
+                      onValueChange={(v) => handleToggleMarketing(channel.key, v)}
+                      disabled={marketingLoading}
+                      trackColor={{ false: colors.border, true: colors.primary }}
+                    />
+                    <View style={styles.switchTextWrap}>
+                      <Text style={styles.switchLabel}>{channel.label}</Text>
+                      <Text style={styles.switchHint}>{channel.hint}</Text>
+                    </View>
+                    <View style={styles.rowIconBadge}>
+                      <Ionicons name={channel.icon} size={16} color={colors.primary} />
                     </View>
                   </View>
                   {index < arr.length - 1 ? <Divider /> : null}
@@ -511,6 +599,13 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   switchTextWrap: { flex: 1 },
   switchLabel: { color: colors.text, fontSize: fontSize.bodyLg, fontWeight: '600', textAlign: 'right' },
   switchHint: { color: colors.textFaint, fontSize: fontSize.small, textAlign: 'right', marginTop: 2, lineHeight: 16 },
+  marketingIntro: {
+    color: colors.textMuted,
+    fontSize: fontSize.body,
+    lineHeight: 20,
+    textAlign: 'right',
+    padding: spacing.lg,
+  },
   preferenceBlock: { padding: spacing.lg },
   preferenceLabel: { color: colors.text, fontSize: fontSize.bodyLg, fontWeight: '600', textAlign: 'right', marginBottom: spacing.sm },
   chipsRow: { flexDirection: 'row-reverse', flexWrap: 'wrap', gap: spacing.sm },
