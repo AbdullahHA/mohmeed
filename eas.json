@@ -19,7 +19,8 @@
       "ios": {
         "simulator": true
       },
-      "channel": "simulator-preview"
+      "channel": "simulator-preview",
+      "environment": "production"
     },
     "production": {
       "autoIncrement": true
