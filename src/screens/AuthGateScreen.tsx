@@ -198,7 +198,7 @@ export default function AuthGateScreen() {
                     ) : (
                       <>
                         <Ionicons name="logo-apple" size={20} color="#5b4538" />
-                        <Text style={styles.ssoAppleText}>المتابعة مع Apple</Text>
+                        <Text style={styles.ssoAppleText}>المتابعة بحساب Apple</Text>
                       </>
                     )}
                   </TouchableOpacity>
@@ -215,7 +215,7 @@ export default function AuthGateScreen() {
                   ) : (
                     <>
                       <Ionicons name="logo-google" size={18} color="#fff" />
-                      <Text style={styles.ssoGoogleActiveText}>المتابعة مع Google</Text>
+                      <Text style={styles.ssoGoogleActiveText}>المتابعة بحساب Google</Text>
                     </>
                   )}
                 </TouchableOpacity>
@@ -226,7 +226,7 @@ export default function AuthGateScreen() {
                   onPress={() => goToMode('signIn')}
                 >
                   <Ionicons name="mail-outline" size={20} color="#fff" />
-                  <Text style={styles.ssoMailText}>المتابعة بالبريد</Text>
+                  <Text style={styles.ssoMailText}>المتابعة بالبريد وكلمة المرور</Text>
                 </TouchableOpacity>
 
                 <TouchableOpacity activeOpacity={0.7} onPress={continueAsGuest}>
