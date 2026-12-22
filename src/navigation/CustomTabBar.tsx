@@ -95,6 +95,9 @@ export default function CustomTabBar({ state, navigation }: BottomTabBarProps) {
   const [pillReady, setPillReady] = useState(false);
   const translateX = useRef(new Animated.Value(0)).current;
   const pillWidth = useRef(new Animated.Value(0)).current;
+  // Tracks the previously-focused tab index so the effect below can tell an
+  // actual tab switch apart from the initial mount.
+  const prevIndexRef = useRef(state.index);
 
   // Collapses the full pill down to a single floating icon button while the
   // active screen is scrolled down (see TabBarScrollContext) — `isCollapsed`
@@ -138,6 +141,23 @@ export default function CustomTabBar({ state, navigation }: BottomTabBarProps) {
 
   useEffect(() => {
     if (pillReady) moveTo(state.index, true);
+    // `tabBarCollapsedValue`/`collapsed` in TabBarScrollContext is a single
+    // module-level value shared by all 5 main screens (see that file's
+    // header comment), fed only by each screen's own onScroll. Screens stay
+    // mounted across tab switches, so if the bar was left collapsed on the
+    // tab the user is leaving (e.g. scrolled down on Home), switching to a
+    // tab that never fires a scroll event itself — either because its
+    // content is shorter than the viewport, or because it's still sitting at
+    // whatever offset it was left at without the user scrolling again right
+    // away — would otherwise leave the bar stuck collapsed with no onScroll
+    // ever coming in to clear it. Force it back open on every real tab
+    // change (guarded by prevIndexRef so this doesn't also fire on initial
+    // mount, when it's already expanded by default); the newly-focused
+    // screen's own next scroll event will re-collapse it if appropriate.
+    if (prevIndexRef.current !== state.index) {
+      prevIndexRef.current = state.index;
+      expandTabBar();
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.index]);
 
