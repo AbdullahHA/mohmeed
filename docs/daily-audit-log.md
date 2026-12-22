@@ -806,3 +806,15 @@
 - المرحلة 3 (توصية جماعية تتعلم من سلوك كل المستخدمين) — موقوفة، تحتاج أساس قانوني/موافقة صريحة PDPL قبل أي كود.
 - إلغاء App-Specific Password `opzi-vpnk-qihm-zhiy` من appleid.apple.com (تذكير أمني، ليس عاجلًا تقنيًا).
 - لا رابط دعوة عام للتطبيق — التطبيق بانتظار نتيجة مراجعة آبل (بناء #73، أُعيد الإرسال 22/12).
+
+### 2026-12-22 (أمن سيبراني — مراجعة مستقلة لـ0068/0069 وحقل `data` بـsmart-api)
+
+**أمن سيبراني** — مراجعة مستقلة (لا من كاتبها الأصلي) لميزتين لم تُراجَعا بعد: migrations `0068` (`favorite_destinations`/`loyalty_memberships`/`wishlist_items`) و`0069` (`personal_documents`)، بالإضافة لحقل `data` الجديد بـ`smart-api` واستدعائه من `Support.tsx`. تأكدت أولًا من `docs/daily-audit-log.md` إن الاثنتين لسا **لم تُشغَّلا** على قاعدة البيانات الفعلية (مدرجتان بقائمة "مفتوح")، فكان تعديل الملفين مباشرة آمنًا لو احتجت.
+
+الفحص:
+1. السياسة الواحدة بكل جدول (`profile_id = auth.uid()`, `for all`, `to authenticated`, بدون أي سياسة قراءة عامة) تغطي فعليًا select/insert/update/delete معًا — تأكدت ما فيه أي سياسة ثانية أو view بمكان آخر بالمشروع تلمس هالأربعة جداول (`grep` شامل، النتيجة الوحيدة كانت استخدام العميل بـ`AppState.tsx` نفسه، وكله مفلتر بـ`.eq('profile_id', profile.id)`).
+2. كل `profile_id` بـ`on delete cascade` صحيح. FK `favorite_destinations.destination_id → destinations.id`: جدول `destinations` سياسته `for select using (true)` أصلًا (بيانات وجهات سياحية عامة من 0001_init.sql) — لا تسريب، لأن المحتوى المُشار إليه عام من الأساس.
+3. قيود النص: `personal_documents.kind` فيه `check (kind in (...))`، و`title`/`notes` محدودة الطول (100/500) بنفس نمط `0062_report_reason_length_limits.sql`، وكذلك `airline`/`member_number` (0068، 1-100) و`wishlist_items.name` (1-200). كلها موجودة وصحيحة.
+4. `smart-api`: التحقق من الجلسة + `is_admin` قبل أي شي ما تغيّر، وحقل `data` يمرّ لـExpo كـ`data` بالـpayload فقط (`...(pushData ? { data: pushData } : {})`) بدون أي تفسير أو تنفيذ على السيرفر. `Support.tsx.sendReply` يرسل `profileIds: [selected.user_id]` — و`selected` كائن التذكرة المحمَّل أصلًا من `support_tickets` (ليس مدخل مستخدم حر)، فلا يقدر المهاجم يوجّهه لأي `profileId` غيره.
+
+**✓ فحصت ووجدتها سليمة (مو خطأ، ما غيّرت شي)** — لا يوجد ثغرة حقيقية بأي من البندين الأربعة. ما احتجت تعديل أي migration ولا أي كود. لا تشغيل `tsc` لازم (ما لمست أي ملف `.ts`).

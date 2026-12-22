@@ -1969,12 +1969,14 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         .eq('profile_id', profile.id)
         .eq('destination_id', destinationId);
       if (error) setFavoriteDestinationIds((prev) => [...prev, destinationId]);
+      else logEvent('favorite_toggled', { destinationId, isFavorite: false });
     } else {
       setFavoriteDestinationIds((prev) => [...prev, destinationId]);
       const { error } = await supabase
         .from('favorite_destinations')
         .insert({ profile_id: profile.id, destination_id: destinationId });
       if (error) setFavoriteDestinationIds((prev) => prev.filter((id) => id !== destinationId));
+      else logEvent('favorite_toggled', { destinationId, isFavorite: true });
     }
   };
 
@@ -1990,6 +1992,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       .single();
     if (error || !data) return false;
     setLoyaltyMemberships((prev) => [{ id: data.id, airline: data.airline, memberNumber: data.member_number }, ...prev]);
+    logEvent('loyalty_membership_added', { airline });
     return true;
   };
 
@@ -2003,6 +2006,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       .eq('id', id)
       .eq('profile_id', profile.id);
     if (error && existing) setLoyaltyMemberships((prev) => [existing, ...prev]);
+    else if (!error) logEvent('loyalty_membership_removed', { id });
   };
 
   const addWishlistItem = async (name: string): Promise<boolean> => {
@@ -2016,6 +2020,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       .single();
     if (error || !data) return false;
     setWishlist((prev) => [{ id: data.id, name: data.name }, ...prev]);
+    logEvent('wishlist_item_added', { itemId: data.id });
     return true;
   };
 
@@ -2025,6 +2030,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     setWishlist((prev) => prev.filter((item) => item.id !== id));
     const { error } = await supabase.from('wishlist_items').delete().eq('id', id).eq('profile_id', profile.id);
     if (error && existing) setWishlist((prev) => [existing, ...prev]);
+    else if (!error) logEvent('wishlist_item_removed', { id });
   };
 
   const addPersonalDocument = async (input: Omit<PersonalDocument, 'id'>): Promise<boolean> => {
@@ -2046,6 +2052,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     setPersonalDocuments((prev) =>
       [mapPersonalDocumentRow(data), ...prev].sort((a, b) => a.expiryDate.localeCompare(b.expiryDate))
     );
+    logEvent('personal_document_added', { kind: input.kind });
     return true;
   };
 
@@ -2080,6 +2087,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       );
       return false;
     }
+    logEvent('personal_document_updated', { id, kind: optimistic.kind });
     return true;
   };
 
@@ -2090,6 +2098,8 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     const { error } = await supabase.from('personal_documents').delete().eq('id', id).eq('profile_id', profile.id);
     if (error && existing) {
       setPersonalDocuments((prev) => [...prev, existing].sort((a, b) => a.expiryDate.localeCompare(b.expiryDate)));
+    } else if (!error) {
+      logEvent('personal_document_removed', { id });
     }
   };
 
