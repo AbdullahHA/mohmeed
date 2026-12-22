@@ -78,6 +78,9 @@ import AdminDashboardScreen from '../screens/AdminDashboardScreen';
 import AdminEditDestinationScreen from '../screens/AdminEditDestinationScreen';
 import AdminEditPlaceScreen from '../screens/AdminEditPlaceScreen';
 import AdminNotificationsScreen from '../screens/AdminNotificationsScreen';
+import TourGuidesScreen from '../screens/TourGuidesScreen';
+import TourGuideProfileScreen from '../screens/TourGuideProfileScreen';
+import TourGuideChatScreen from '../screens/TourGuideChatScreen';
 import type { MainTabParamList, RootStackParamList } from './types';
 
 const Tab = createBottomTabNavigator<MainTabParamList>();
@@ -214,6 +217,9 @@ export default function RootNavigator() {
       <Stack.Screen name="AdminEditDestination" component={AdminEditDestinationScreen} />
       <Stack.Screen name="AdminEditPlace" component={AdminEditPlaceScreen} />
       <Stack.Screen name="AdminNotifications" component={AdminNotificationsScreen} />
+      <Stack.Screen name="TourGuides" component={TourGuidesScreen} />
+      <Stack.Screen name="TourGuideProfile" component={TourGuideProfileScreen} />
+      <Stack.Screen name="TourGuideChat" component={TourGuideChatScreen} />
     </Stack.Navigator>
   );
 }

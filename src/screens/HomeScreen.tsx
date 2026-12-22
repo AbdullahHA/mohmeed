@@ -494,6 +494,24 @@ export default function HomeScreen() {
           </View>
           <Ionicons name="chevron-back" size={18} color={colors.textMuted} />
         </TouchableOpacity>
+
+        <TouchableOpacity
+          style={styles.banner}
+          activeOpacity={0.85}
+          onPress={() => navigation.navigate('TourGuides')}
+        >
+          <View style={styles.bannerIcon}>
+            <Ionicons name="person-outline" size={18} color={colors.primary} />
+            <View style={styles.bannerIconBadge}>
+              <Ionicons name="checkmark-circle" size={12} color={colors.success} />
+            </View>
+          </View>
+          <View style={styles.bannerTextWrap}>
+            <Text style={styles.bannerTitle}>المرشدون السياحيون</Text>
+            <Text style={styles.bannerSubtitle}>تصفّح دليل مرشدين معتمدين وابدأ محادثة معهم</Text>
+          </View>
+          <Ionicons name="chevron-back" size={18} color={colors.textMuted} />
+        </TouchableOpacity>
       </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -727,6 +745,14 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     backgroundColor: colors.primarySoft,
     alignItems: 'center',
     justifyContent: 'center',
+    position: 'relative',
+  },
+  bannerIconBadge: {
+    position: 'absolute',
+    bottom: -2,
+    left: -2,
+    backgroundColor: colors.surface,
+    borderRadius: radius.pill,
   },
   bannerTextWrap: { flex: 1 },
   bannerTitle: { color: colors.text, fontSize: fontSize.bodyLg, fontWeight: '700', textAlign: 'right' },

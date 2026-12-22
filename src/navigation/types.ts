@@ -83,4 +83,7 @@ export type RootStackParamList = {
   AdminEditDestination: { destinationId: string };
   AdminEditPlace: { placeId: string };
   AdminNotifications: undefined;
+  TourGuides: undefined;
+  TourGuideProfile: { guideId: string };
+  TourGuideChat: { conversationId: string; guideId: string; guideName: string };
 };
