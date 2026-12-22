@@ -111,7 +111,19 @@ export default function CustomTabBar({ state, navigation }: BottomTabBarProps) {
   // API as available. Anything else — the require throwing, the check
   // throwing, the check returning false (older iOS, Android, web, or an iOS
   // 26 beta without the API) — falls back to the untouched BlurView path.
+  //
+  // Temporarily forced off (2026-12-22): reproduced an instant app exit
+  // right as this tab bar mounts, on the exact same build/device class as
+  // the documented builds-12-13 TestFlight crash this guard was meant to
+  // prevent — isGlassEffectAPIAvailable() returning true here evidently
+  // isn't enough to keep GlassView itself from crashing the whole process
+  // (a native crash isn't catchable from JS, so the try/catches below can't
+  // stop it either). Falling back to BlurView unconditionally until this
+  // gets proper TestFlight verification on real hardware across iOS
+  // versions — flip this back to true once that's done.
+  const LIQUID_GLASS_ENABLED = false;
   const glassAvailable = useMemo(() => {
+    if (!LIQUID_GLASS_ENABLED) return false;
     const mod = getGlassEffectModule();
     if (!mod) return false;
     try {
