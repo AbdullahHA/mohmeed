@@ -3,6 +3,9 @@ import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 import { supabase } from './supabase';
 import { Alert } from './alert';
+import { ensureNotificationChannelsAsync, registerNotificationCategoriesAsync, normalizeSoundCategory } from './notificationSounds';
+import { ackNotificationDelivered, ackNotificationOpened } from './notificationDelivery';
+import { logEvent } from './analytics';
 
 export async function getNotificationPermissionStatus(): Promise<Notifications.PermissionStatus | 'web'> {
   if (Platform.OS === 'web') return 'web';
@@ -20,12 +23,12 @@ export async function registerForPushNotifications(
 ): Promise<{ granted: boolean; token?: string }> {
   if (Platform.OS === 'web') return { granted: false };
 
-  if (Platform.OS === 'android') {
-    await Notifications.setNotificationChannelAsync('default', {
-      name: 'default',
-      importance: Notifications.AndroidImportance.DEFAULT,
-    });
-  }
+  // One Android notification channel per sound category (see
+  // lib/notificationSounds.ts), plus the matching category identifiers —
+  // both are placeholder-sound/no-actions today, real plumbing either way.
+  await ensureNotificationChannelsAsync();
+  await registerNotificationCategoriesAsync();
+  attachNotificationDeliveryListeners();
 
   const { status: existing } = await Notifications.getPermissionsAsync();
   let status = existing;
@@ -73,4 +76,38 @@ export async function maybeRequestPushPermission(profileId: string, context: str
     { text: 'لاحقًا', style: 'cancel' },
     { text: 'تفعيل', onPress: () => registerForPushNotifications(profileId) },
   ]);
+}
+
+let deliveryListenersAttached = false;
+
+// Hooks the "did this push actually arrive / get opened" signal straight
+// from the device, as a supplement to whatever the backend's own delivery
+// tracking does server-side. Assumes the push payload's `data` carries a
+// `deliveryId` (matching a notification_deliveries.id row — see
+// lib/notificationDelivery.ts) and, optionally, a `soundCategory` tag (see
+// lib/notificationSounds.ts) for the logged event's props. Both are
+// best-effort: a push missing either field is simply not ack'd/tagged,
+// nothing breaks.
+//
+// Idempotent and called automatically from registerForPushNotifications —
+// nothing else needs to wire this up.
+function attachNotificationDeliveryListeners(): void {
+  if (deliveryListenersAttached) return;
+  deliveryListenersAttached = true;
+
+  Notifications.addNotificationReceivedListener((event) => {
+    const data = event.request.content.data as { deliveryId?: string; soundCategory?: string } | undefined;
+    const category = normalizeSoundCategory(data?.soundCategory);
+    logEvent('push_notification_received', { category });
+    if (data?.deliveryId) ackNotificationDelivered(data.deliveryId);
+  });
+
+  Notifications.addNotificationResponseReceivedListener((response) => {
+    const data = response.notification.request.content.data as
+      | { deliveryId?: string; soundCategory?: string }
+      | undefined;
+    const category = normalizeSoundCategory(data?.soundCategory);
+    logEvent('push_notification_opened', { category });
+    if (data?.deliveryId) ackNotificationOpened(data.deliveryId);
+  });
 }

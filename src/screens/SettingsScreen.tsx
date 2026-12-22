@@ -408,6 +408,19 @@ export default function SettingsScreen() {
 
         {profile ? (
           <>
+            <Text style={styles.sectionTitle}>الإشعارات</Text>
+            <View style={styles.card}>
+              <MenuRow
+                icon="checkmark-done-outline"
+                label="حالة تسليم الإشعارات"
+                onPress={() => navigation.navigate('NotificationDeliveryStatus')}
+              />
+            </View>
+          </>
+        ) : null}
+
+        {profile ? (
+          <>
             <Text style={styles.sectionTitle}>التسويق والعروض</Text>
             <View style={styles.card}>
               <Text style={styles.marketingIntro}>
