@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, View, AppState as RNAppState, type ImageSourcePropType } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Alert } from '../lib/alert';
 import { seedTripTemplates } from '../data/tripTemplates';
 import { tripDateRange, formatIsoDate } from '../components/DayPicker';
 import { heroDestination, type Destination } from '../data/destinations';
@@ -1968,15 +1969,19 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         .delete()
         .eq('profile_id', profile.id)
         .eq('destination_id', destinationId);
-      if (error) setFavoriteDestinationIds((prev) => [...prev, destinationId]);
-      else logEvent('favorite_toggled', { destinationId, isFavorite: false });
+      if (error) {
+        setFavoriteDestinationIds((prev) => [...prev, destinationId]);
+        Alert.alert('صار خطأ', 'تعذّر إزالتها من المفضلة، حاول مرة ثانية.');
+      } else logEvent('favorite_toggled', { destinationId, isFavorite: false });
     } else {
       setFavoriteDestinationIds((prev) => [...prev, destinationId]);
       const { error } = await supabase
         .from('favorite_destinations')
         .insert({ profile_id: profile.id, destination_id: destinationId });
-      if (error) setFavoriteDestinationIds((prev) => prev.filter((id) => id !== destinationId));
-      else logEvent('favorite_toggled', { destinationId, isFavorite: true });
+      if (error) {
+        setFavoriteDestinationIds((prev) => prev.filter((id) => id !== destinationId));
+        Alert.alert('صار خطأ', 'تعذّر إضافتها للمفضلة، حاول مرة ثانية.');
+      } else logEvent('favorite_toggled', { destinationId, isFavorite: true });
     }
   };
 
@@ -2005,8 +2010,10 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       .delete()
       .eq('id', id)
       .eq('profile_id', profile.id);
-    if (error && existing) setLoyaltyMemberships((prev) => [existing, ...prev]);
-    else if (!error) logEvent('loyalty_membership_removed', { id });
+    if (error && existing) {
+      setLoyaltyMemberships((prev) => [existing, ...prev]);
+      Alert.alert('صار خطأ', 'تعذّر حذف بطاقة الولاء، حاول مرة ثانية.');
+    } else if (!error) logEvent('loyalty_membership_removed', { id });
   };
 
   const addWishlistItem = async (name: string): Promise<boolean> => {
