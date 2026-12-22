@@ -90,6 +90,10 @@ export default function PersonalInfoScreen() {
       </View>
 
       <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
+        <Text style={styles.sectionHint}>
+          تساعدنا هذي المعلومات نخصّص تجربتك وتسهّل عليك الحجوزات والخدمات المستقبلية.
+        </Text>
+
         <Text style={styles.label}>البريد الإلكتروني</Text>
         <View style={styles.readonlyRow}>
           <Text style={styles.readonlyText}>{profile?.email ?? '—'}</Text>
@@ -248,6 +252,12 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   },
   headerTitle: { color: colors.text, fontSize: fontSize.subtitle, fontWeight: '700' },
   body: { padding: spacing.lg, paddingBottom: spacing.xxl },
+  sectionHint: {
+    color: colors.textMuted,
+    fontSize: fontSize.base,
+    textAlign: 'right',
+    marginBottom: spacing.sm,
+  },
   label: {
     color: colors.textMuted,
     fontSize: fontSize.body,
