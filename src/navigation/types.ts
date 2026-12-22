@@ -74,6 +74,8 @@ export type RootStackParamList = {
   TripTemplates: undefined;
   TripTemplateDetail: { templateId: string };
   DiscoverTrips: undefined;
+  TripPackages: undefined;
+  TripPackageDetail: { packageId: string };
   CreateTripTemplate: undefined;
   AdminDashboard: undefined;
   AdminEditDestination: { destinationId: string };

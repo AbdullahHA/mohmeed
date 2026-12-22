@@ -223,6 +223,20 @@ export default function TripsScreen() {
               </View>
               <Ionicons name="chevron-back" size={14} color={colors.textMuted} />
             </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.templatesBanner}
+              activeOpacity={0.85}
+              onPress={() => navigation.navigate('TripPackages')}
+            >
+              <View style={styles.templatesBannerIcon}>
+                <Ionicons name="bag-handle-outline" size={18} color={colors.primary} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.templatesBannerTitle}>باقات تجارب جاهزة</Text>
+                <Text style={styles.templatesBannerSubtitle}>خطط متكاملة (فندق، مطعم، مواصلات) لمناسبات ووجهات مختارة</Text>
+              </View>
+              <Ionicons name="chevron-back" size={14} color={colors.textMuted} />
+            </TouchableOpacity>
           </View>
         </View>
       ) : (
@@ -301,6 +315,20 @@ export default function TripsScreen() {
                     <View style={{ flex: 1 }}>
                       <Text style={styles.templatesBannerTitle}>اكتشف رحلات الآخرين</Text>
                       <Text style={styles.templatesBannerSubtitle}>رحلات نشرها مسافرون ثانون، تصفّحها وانسخها كاملة</Text>
+                    </View>
+                    <Ionicons name="chevron-back" size={14} color={colors.textMuted} />
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={styles.templatesBanner}
+                    activeOpacity={0.85}
+                    onPress={() => navigation.navigate('TripPackages')}
+                  >
+                    <View style={styles.templatesBannerIcon}>
+                      <Ionicons name="bag-handle-outline" size={18} color={colors.primary} />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.templatesBannerTitle}>باقات تجارب جاهزة</Text>
+                      <Text style={styles.templatesBannerSubtitle}>خطط متكاملة (فندق، مطعم، مواصلات) لمناسبات ووجهات مختارة</Text>
                     </View>
                     <Ionicons name="chevron-back" size={14} color={colors.textMuted} />
                   </TouchableOpacity>
