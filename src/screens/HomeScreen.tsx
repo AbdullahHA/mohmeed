@@ -22,6 +22,8 @@ import DestinationCard from '../components/DestinationCard';
 import FilterChip from '../components/FilterChip';
 import PersonAvatar from '../components/PersonAvatar';
 import RtlScrollRow from '../components/RtlScrollRow';
+import BirthdayBanner from '../components/BirthdayBanner';
+import OccasionBanner from '../components/OccasionBanner';
 import { fontSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import { INTEREST_TAGS } from '../data/destinations';
@@ -34,6 +36,9 @@ import { useTabBarScroll } from '../context/TabBarScrollContext';
 import { useRequireAccount } from '../hooks/useRequireAccount';
 import { formatTripDateRange } from '../lib/tripDates';
 import { getUrgentPersonalDocuments } from '../lib/personalDocuments';
+import { isBirthdayToday } from '../lib/yearWrapped';
+import { getActiveOccasion } from '../lib/occasions';
+import { getRecommendedDestinations, ageApproxFromBirthDate } from '../lib/recommendations';
 import type { FeedPost } from '../types';
 import type { RootStackParamList } from '../navigation/types';
 
@@ -148,6 +153,31 @@ export default function HomeScreen() {
     return destinations.filter((d) => d.interests.includes(activeInterest));
   }, [activeInterest, destinations]);
 
+  // Today's occasion theming (New Year's countdown, يوم التأسيس, ...) — see
+  // src/lib/occasions.ts. Computed once per mount; the active occasion
+  // doesn't need to change mid-session.
+  const occasion = useMemo(() => getActiveOccasion(), []);
+
+  // Birthday banner → "يلا نسافر — ملخص سنتك" (see src/lib/yearWrapped.ts).
+  const showBirthdayBanner = useMemo(() => isBirthdayToday(profile?.birthDate ?? null), [profile?.birthDate]);
+
+  const navigateToYearWrapped = () => {
+    navigation.navigate('YearWrapped');
+  };
+
+  // Rule-based "traveler type" recommendations (family / honeymoon-stage /
+  // young solo / ...) from existing profile fields — see
+  // src/lib/recommendations.ts. Empty for a guest or a profile with no
+  // interests/marital status/birth date at all.
+  const recommendedDestinations = useMemo(() => {
+    if (!profile) return [];
+    return getRecommendedDestinations(destinations, {
+      interests: profile.interests,
+      maritalStatus: profile.maritalStatus,
+      ageApprox: ageApproxFromBirthDate(profile.birthDate),
+    });
+  }, [profile, destinations]);
+
   const askGuide = (text?: string) => {
     const trimmed = (text ?? query).trim();
     if (!trimmed) return;
@@ -190,6 +220,9 @@ export default function HomeScreen() {
             </TouchableOpacity>
           ) : null}
         </View>
+
+        {occasion ? <OccasionBanner occasion={occasion} /> : null}
+        {showBirthdayBanner ? <BirthdayBanner onPress={navigateToYearWrapped} /> : null}
 
         {recentlyEndedTrip ? (
           <TouchableOpacity
@@ -382,6 +415,21 @@ export default function HomeScreen() {
             />
           ))}
         </RtlScrollRow>
+
+        {recommendedDestinations.length > 0 ? (
+          <>
+            <SectionHeader title="نرشّح لك" />
+            <RtlScrollRow contentContainerStyle={styles.destinationsRow}>
+              {recommendedDestinations.map((destination) => (
+                <DestinationCard
+                  key={destination.id}
+                  destination={destination}
+                  onPress={() => navigation.navigate('DestinationDetail', { destinationId: destination.id })}
+                />
+              ))}
+            </RtlScrollRow>
+          </>
+        ) : null}
 
         {profile && followingIds.length > 0 ? (
           <>

@@ -50,6 +50,7 @@ export type RootStackParamList = {
   PersonalInfo: undefined;
   ChangePassword: undefined;
   Translate: undefined;
+  YearWrapped: undefined;
   AddLoyaltyMembership: undefined;
   AddWishlistItem: undefined;
   PersonalDocuments: undefined;

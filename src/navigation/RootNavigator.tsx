@@ -45,6 +45,7 @@ import PassportScreen from '../screens/PassportScreen';
 import PersonalInfoScreen from '../screens/PersonalInfoScreen';
 import ChangePasswordScreen from '../screens/ChangePasswordScreen';
 import TranslateScreen from '../screens/TranslateScreen';
+import YearWrappedScreen from '../screens/YearWrappedScreen';
 import AddLoyaltyMembershipScreen from '../screens/AddLoyaltyMembershipScreen';
 import AddWishlistItemScreen from '../screens/AddWishlistItemScreen';
 import PersonalDocumentsScreen from '../screens/PersonalDocumentsScreen';
@@ -155,6 +156,7 @@ export default function RootNavigator() {
       <Stack.Screen name="PersonalInfo" component={PersonalInfoScreen} />
       <Stack.Screen name="ChangePassword" component={ChangePasswordScreen} />
       <Stack.Screen name="Translate" component={TranslateScreen} />
+      <Stack.Screen name="YearWrapped" component={YearWrappedScreen} options={{ presentation: 'fullScreenModal' }} />
       <Stack.Screen
         name="AddLoyaltyMembership"
         component={AddLoyaltyMembershipScreen}
