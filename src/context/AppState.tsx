@@ -2036,8 +2036,10 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     const existing = wishlist.find((item) => item.id === id);
     setWishlist((prev) => prev.filter((item) => item.id !== id));
     const { error } = await supabase.from('wishlist_items').delete().eq('id', id).eq('profile_id', profile.id);
-    if (error && existing) setWishlist((prev) => [existing, ...prev]);
-    else if (!error) logEvent('wishlist_item_removed', { id });
+    if (error && existing) {
+      setWishlist((prev) => [existing, ...prev]);
+      Alert.alert('صار خطأ', 'تعذّر حذفها من قائمة أمنياتي، حاول مرة ثانية.');
+    } else if (!error) logEvent('wishlist_item_removed', { id });
   };
 
   const addPersonalDocument = async (input: Omit<PersonalDocument, 'id'>): Promise<boolean> => {
@@ -2105,6 +2107,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     const { error } = await supabase.from('personal_documents').delete().eq('id', id).eq('profile_id', profile.id);
     if (error && existing) {
       setPersonalDocuments((prev) => [...prev, existing].sort((a, b) => a.expiryDate.localeCompare(b.expiryDate)));
+      Alert.alert('صار خطأ', 'تعذّر حذف الوثيقة، حاول مرة ثانية.');
     } else if (!error) {
       logEvent('personal_document_removed', { id });
     }
