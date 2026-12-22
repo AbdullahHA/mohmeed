@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ComponentType } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
@@ -6,46 +6,70 @@ import CommandPalette from './CommandPalette';
 import AlertsBell from './AlertsBell';
 import { PreviewRoleProvider, usePreviewRole } from '../context/PreviewRoleContext';
 import { canAccess, effectiveRole, ALL_ROLES, ROLE_LABELS, type PageKey } from '../lib/roles';
+import {
+  HomeIcon,
+  MapIcon,
+  InfoIcon,
+  PinIcon,
+  ListIcon,
+  ChatIcon,
+  InboxIcon,
+  FlagIcon,
+  AlertIcon,
+  GridIcon,
+  UsersIcon,
+  LifeBuoyIcon,
+  RouteIcon,
+  BellIcon,
+  CalendarIcon,
+  ActivityIcon,
+  ToggleIcon,
+  ShieldIcon,
+  RadioIcon,
+  ClipboardIcon,
+} from './icons';
 
-const NAV_GROUPS: { label: string; items: { to: PageKey; label: string; end?: boolean }[] }[] = [
-  { label: 'عام', items: [{ to: '/', label: 'نظرة عامة', end: true }] },
+type NavItem = { to: PageKey; label: string; end?: boolean; icon: ComponentType<{ size?: number }> };
+
+const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
+  { label: 'عام', items: [{ to: '/', label: 'نظرة عامة', end: true, icon: HomeIcon }] },
   {
     label: 'المحتوى',
     items: [
-      { to: '/destinations', label: 'الوجهات' },
-      { to: '/country-info', label: 'معلومات الدول' },
-      { to: '/places', label: 'الأماكن' },
-      { to: '/curated-lists', label: 'المختارات والمواسم' },
+      { to: '/destinations', label: 'الوجهات', icon: MapIcon },
+      { to: '/country-info', label: 'معلومات الدول', icon: InfoIcon },
+      { to: '/places', label: 'الأماكن', icon: PinIcon },
+      { to: '/curated-lists', label: 'المختارات والمواسم', icon: ListIcon },
     ],
   },
   {
     label: 'المجتمع',
     items: [
-      { to: '/communities', label: 'المجتمعات' },
-      { to: '/community-requests', label: 'طلبات إنشاء مجتمعات' },
-      { to: '/community-reports', label: 'بلاغات المجتمعات' },
-      { to: '/user-reports', label: 'بلاغات المستخدمين' },
-      { to: '/posts-reviews', label: 'المنشورات والتقييمات' },
-      { to: '/users', label: 'المستخدمون' },
-      { to: '/support', label: 'الدعم والملاحظات' },
-      { to: '/tour-guides', label: 'المرشدون السياحيون' },
+      { to: '/communities', label: 'المجتمعات', icon: ChatIcon },
+      { to: '/community-requests', label: 'طلبات إنشاء مجتمعات', icon: InboxIcon },
+      { to: '/community-reports', label: 'بلاغات المجتمعات', icon: FlagIcon },
+      { to: '/user-reports', label: 'بلاغات المستخدمين', icon: AlertIcon },
+      { to: '/posts-reviews', label: 'المنشورات والتقييمات', icon: GridIcon },
+      { to: '/users', label: 'المستخدمون', icon: UsersIcon },
+      { to: '/support', label: 'الدعم والملاحظات', icon: LifeBuoyIcon },
+      { to: '/tour-guides', label: 'المرشدون السياحيون', icon: RouteIcon },
     ],
   },
   {
     label: 'النمو',
     items: [
-      { to: '/notifications', label: 'الإشعارات' },
-      { to: '/events', label: 'الفعاليات' },
-      { to: '/analytics', label: 'التحليلات' },
+      { to: '/notifications', label: 'الإشعارات', icon: BellIcon },
+      { to: '/events', label: 'الفعاليات', icon: CalendarIcon },
+      { to: '/analytics', label: 'التحليلات', icon: ActivityIcon },
     ],
   },
   {
     label: 'النظام',
     items: [
-      { to: '/flags', label: 'مفاتيح الميزات' },
-      { to: '/team', label: 'الفريق والصلاحيات' },
-      { to: '/system-health', label: 'صحة النظام' },
-      { to: '/audit', label: 'سجل العمليات' },
+      { to: '/flags', label: 'مفاتيح الميزات', icon: ToggleIcon },
+      { to: '/team', label: 'الفريق والصلاحيات', icon: ShieldIcon },
+      { to: '/system-health', label: 'صحة النظام', icon: RadioIcon },
+      { to: '/audit', label: 'سجل العمليات', icon: ClipboardIcon },
     ],
   },
 ];
@@ -94,21 +118,25 @@ function LayoutInner() {
       {visibleGroups.map((group) => (
         <div key={group.label} className="mb-1">
           <div className="px-3 pb-1 pt-2 text-[11px] font-bold text-muted-foreground">{group.label}</div>
-          {group.items.map((item) => (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              end={item.end}
-              onClick={() => setMobileOpen(false)}
-              className={({ isActive }) =>
-                `block rounded-md px-3 py-2 text-sm font-semibold transition-colors ${
-                  isActive ? 'bg-secondary text-primary-ink' : 'text-foreground hover:bg-muted'
-                }`
-              }
-            >
-              {item.label}
-            </NavLink>
-          ))}
+          {group.items.map((item) => {
+            const Icon = item.icon;
+            return (
+              <NavLink
+                key={item.to}
+                to={item.to}
+                end={item.end}
+                onClick={() => setMobileOpen(false)}
+                className={({ isActive }) =>
+                  `flex items-center gap-2.5 rounded-md px-3 py-2 text-sm font-semibold transition-colors ${
+                    isActive ? 'bg-secondary text-primary-ink' : 'text-foreground hover:bg-muted'
+                  }`
+                }
+              >
+                <Icon size={17} />
+                <span>{item.label}</span>
+              </NavLink>
+            );
+          })}
         </div>
       ))}
 
