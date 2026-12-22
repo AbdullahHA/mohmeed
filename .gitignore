@@ -45,3 +45,6 @@ yarn-error.*
 
 # Supabase CLI local cache
 supabase/.temp/
+
+# Personal Claude Code permission overrides
+.claude/settings.local.json
