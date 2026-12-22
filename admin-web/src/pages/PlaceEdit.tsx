@@ -3,6 +3,7 @@ import { useNavigate, useParams, useLocation } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { logAction } from '../lib/auditLog';
 import { useConfirm } from '../context/ConfirmContext';
+import ImageSearchPicker from '../components/ImageSearchPicker';
 
 type Destination = { id: string; name: string };
 
@@ -48,6 +49,8 @@ export default function PlaceEdit() {
   const [loading, setLoading] = useState(!isNew);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [imageNote, setImageNote] = useState<string | null>(null);
 
   useEffect(() => {
     supabase
@@ -161,8 +164,39 @@ export default function PlaceEdit() {
           <textarea value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} rows={3} className="input" />
         </Field>
         <Field label="رابط الصورة">
-          <input value={form.image_url} onChange={(e) => setForm({ ...form, image_url: e.target.value })} dir="ltr" className="input" />
+          <div className="flex items-center gap-2">
+            <input
+              value={form.image_url}
+              onChange={(e) => {
+                setForm({ ...form, image_url: e.target.value });
+                setImageNote(null);
+              }}
+              dir="ltr"
+              className="input flex-1"
+            />
+            <button
+              type="button"
+              onClick={() => setPickerOpen(true)}
+              className="shrink-0 rounded-md border border-border px-3 py-2 text-xs font-bold text-foreground transition-colors hover:bg-muted"
+            >
+              بحث عن صورة
+            </button>
+          </div>
+          {form.image_url ? (
+            <img src={form.image_url} alt="" className="mt-2 h-28 w-full rounded-md object-cover" />
+          ) : null}
+          {imageNote ? <p className="mt-1 text-[11px] text-muted-foreground">{imageNote}</p> : null}
         </Field>
+        {pickerOpen ? (
+          <ImageSearchPicker
+            initialQuery={form.name || form.category}
+            onClose={() => setPickerOpen(false)}
+            onSelect={(url, attribution) => {
+              setForm({ ...form, image_url: url });
+              setImageNote(`الصورة من ${attribution} — الرابط غير محفوظ إلا بعد الضغط على "حفظ".`);
+            }}
+          />
+        ) : null}
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label="النوع">
             <select value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value as FormState['type'] })} className="input">
