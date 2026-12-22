@@ -23,7 +23,10 @@
       "environment": "production"
     },
     "production": {
-      "autoIncrement": true
+      "autoIncrement": true,
+      "env": {
+        "EXPO_APPLE_TEAM_ID": "YHG9BJKMLX"
+      }
     }
   },
   "submit": {
