@@ -4,6 +4,7 @@ import { supabase } from '../lib/supabase';
 import { logAction } from '../lib/auditLog';
 import { useConfirm } from '../context/ConfirmContext';
 import ImageSearchPicker from '../components/ImageSearchPicker';
+import StatusFlagEditor from '../components/StatusFlagEditor';
 
 type FormState = {
   id: string;
@@ -211,6 +212,12 @@ export default function DestinationEdit() {
           ) : null}
         </div>
       </div>
+
+      {!isNew ? (
+        <div className="mt-4">
+          <StatusFlagEditor destinationId={id} targetLabel={form.name} />
+        </div>
+      ) : null}
     </div>
   );
 }
