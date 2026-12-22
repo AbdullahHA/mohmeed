@@ -19,9 +19,9 @@ export async function setBiometricLockEnabled(enabled: boolean): Promise<void> {
   await AsyncStorage.setItem(BIOMETRIC_LOCK_KEY, enabled ? '1' : '0');
 }
 
-export async function authenticateWithBiometrics(): Promise<boolean> {
+export async function authenticateWithBiometrics(promptMessage = 'افتح يلا نسافر'): Promise<boolean> {
   const result = await LocalAuthentication.authenticateAsync({
-    promptMessage: 'افتح يلا نسافر',
+    promptMessage,
     cancelLabel: 'إلغاء',
     disableDeviceFallback: false,
   });

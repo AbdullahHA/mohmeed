@@ -22,6 +22,7 @@ import { INTEREST_TAGS } from '../data/destinations';
 import PersonAvatar from '../components/PersonAvatar';
 import { PreviewCard } from './AppearanceSettingScreen';
 import {
+  authenticateWithBiometrics,
   getBiometricLockEnabled,
   isBiometricAvailable,
   setBiometricLockEnabled,
@@ -99,13 +100,23 @@ export default function SettingsScreen() {
   const handleDeleteAccount = () => {
     Alert.alert(
       'حذف الحساب نهائيًا؟',
-      'بيُحذف حسابك وكل بياناتك (رحلاتك، تقييماتك، اهتماماتك، صداقاتك، محادثاتك) بشكل نهائي ولا يمكن التراجع عنه.',
+      'بيُحذف حسابك وكل بياناتك (رحلاتك، تقييماتك، اهتماماتك، صداقاتك، محادثاتك، مستنداتك الشخصية، صورك) بشكل نهائي ولا يمكن التراجع عنه.',
       [
         { text: 'إلغاء', style: 'cancel' },
         {
           text: 'حذف الحساب',
           style: 'destructive',
           onPress: async () => {
+            // Require a second factor beyond a single system alert tap: if
+            // someone else is holding an unlocked phone, confirm it's really
+            // the account owner before this irreversible action runs. Only
+            // gated when biometrics/passcode are actually set up on the
+            // device — otherwise this would lock out users with no way to
+            // confirm at all.
+            if (await isBiometricAvailable()) {
+              const confirmed = await authenticateWithBiometrics('أكّد حذف حسابك نهائيًا');
+              if (!confirmed) return;
+            }
             setDeleting(true);
             const { error: deleteError } = await deleteAccount();
             setDeleting(false);
