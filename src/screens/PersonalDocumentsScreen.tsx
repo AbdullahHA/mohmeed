@@ -35,13 +35,19 @@ type Nav = NativeStackNavigationProp<RootStackParamList>;
 const KIND_ORDER: PersonalDocumentKind[] = ['passport', 'national_id', 'visa', 'insurance', 'other'];
 
 function formatDate(date: Date) {
-  return date.toISOString().slice(0, 10);
+  // Build the YYYY-MM-DD string from local date parts, not toISOString()
+  // (which converts to UTC first) — for anyone east of UTC (e.g. Saudi
+  // Arabia, UTC+3) that silently shifts the picked date back by a day.
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
 }
 
 function formatDisplayDate(isoDate: string) {
   const date = new Date(`${isoDate}T00:00:00`);
   if (Number.isNaN(date.getTime())) return isoDate;
-  return date.toLocaleDateString('ar-SA', { year: 'numeric', month: 'long', day: 'numeric' });
+  return date.toLocaleDateString('ar-SA-u-ca-gregory', { year: 'numeric', month: 'long', day: 'numeric' });
 }
 
 const STATUS_META: Record<DocumentExpiryStatus, { label: string }> = {
