@@ -34,12 +34,12 @@ type Nav = NativeStackNavigationProp<RootStackParamList>;
 
 const SUGGESTIONS: Array<{ text: string; icon: keyof typeof Ionicons.glyphMap }> = [
   { text: 'رتب لي خطة ليوم كامل في الرياض', icon: 'location-outline' },
-  { text: 'اقترح لي مطعم لعشاء الليلة', icon: 'restaurant-outline' },
+  { text: 'قارن لي بين أفضل مطاعم جدة', icon: 'restaurant-outline' },
   { text: 'خطط لي رحلة عائلية', icon: 'airplane-outline' },
   { text: 'وش أفضل وجهة أزورها بنوفمبر؟', icon: 'calendar-outline' },
 ];
 
-const FOLLOWUP_SUGGESTIONS = ['أرخص؟', 'أماكن للعوائل', 'وش غير كذا؟', 'اقترح مطاعم بس'];
+const FOLLOWUP_SUGGESTIONS = ['أرخص؟', 'أماكن للعوائل', 'قارن لي بينها', 'اقترح مطاعم بس'];
 
 export default function GuideChatScreen() {
   const navigation = useNavigation<Nav>();
@@ -172,7 +172,7 @@ export default function GuideChatScreen() {
             </View>
             <Text style={styles.emptyTitle}>عن ماذا تبحث؟</Text>
             <Text style={styles.emptySubtitle}>
-              اسأل بأسلوبك الخاص — بساعدك بالفعاليات، أخطط لرحلاتك، وأجاوبك على أسئلتك
+              اسأل بأسلوبك الخاص — أبحث لك عن أماكن حقيقية، أقارن بينها، أخطط لرحلاتك، وأجاوبك على أي سؤال سفر حتى لو ما كان بقائمة وجهات التطبيق
             </Text>
             <View style={styles.suggestionsGrid}>
               {SUGGESTIONS.map((s) => (
