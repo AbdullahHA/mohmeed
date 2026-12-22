@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { logAction } from '../lib/auditLog';
 import { useToast } from '../context/ToastContext';
+import { friendlyDbError } from '../lib/friendlyError';
 
 type FlagStatus = 'open' | 'closing_soon' | 'booking_ending' | 'closed';
 type FlagValue = FlagStatus | 'none';
@@ -70,7 +71,7 @@ export default function StatusFlagEditor({ placeId, destinationId, targetLabel }
       const { error: deleteError } = await supabase.from('place_status_flags').delete().eq(column, idValue);
       setSaving(false);
       if (deleteError) {
-        setError(deleteError.message);
+        setError(friendlyDbError(deleteError));
         return;
       }
     } else {
@@ -79,7 +80,7 @@ export default function StatusFlagEditor({ placeId, destinationId, targetLabel }
         .upsert({ [column]: idValue, status: nextStatus, note: nextNote || null }, { onConflict: column });
       setSaving(false);
       if (upsertError) {
-        setError(upsertError.message);
+        setError(friendlyDbError(upsertError));
         return;
       }
     }

@@ -3,6 +3,7 @@ import { supabase } from '../lib/supabase';
 import { logAction } from '../lib/auditLog';
 import { useConfirm } from '../context/ConfirmContext';
 import DataTable, { type DataTableColumn } from '../components/DataTable';
+import { friendlyDbError } from '../lib/friendlyError';
 
 type Status = 'pending' | 'approved' | 'rejected' | 'suspended';
 
@@ -152,7 +153,7 @@ export default function TourGuides() {
       .eq('id', row.id);
     setBusyId(null);
     if (updateError) {
-      setError(updateError.message);
+      setError(friendlyDbError(updateError));
       return;
     }
     logAction({ type: 'mod', action, target: row.full_name, diff: { status: { before: row.status, after: status } } });

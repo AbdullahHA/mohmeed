@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
+import { friendlyDbError } from '../lib/friendlyError';
 
 // Public, unauthenticated "تجربة المرشدين السياحيين" application form.
 // No AuthProvider/Gate wraps this route (see App.tsx) — a prospective guide
@@ -93,7 +94,7 @@ export default function GuideRegister() {
     });
     setSubmitting(false);
     if (insertError) {
-      setError(insertError.message);
+      setError(friendlyDbError(insertError));
       return;
     }
     setSubmitted(true);

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Navigate } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { useGuidePortalAuth } from '../context/GuidePortalAuthContext';
+import { friendlyDbError } from '../lib/friendlyError';
 
 type Conversation = {
   id: string;
@@ -320,7 +321,7 @@ function ProfilePanel() {
       .eq('id', guide.id);
     setSaving(false);
     if (updateError) {
-      setError(updateError.message);
+      setError(friendlyDbError(updateError));
       return;
     }
     setSaved(true);

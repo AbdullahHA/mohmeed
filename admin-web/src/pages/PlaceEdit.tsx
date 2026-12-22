@@ -5,6 +5,7 @@ import { logAction } from '../lib/auditLog';
 import { useConfirm } from '../context/ConfirmContext';
 import ImageSearchPicker from '../components/ImageSearchPicker';
 import StatusFlagEditor from '../components/StatusFlagEditor';
+import { friendlyDbError } from '../lib/friendlyError';
 
 type Destination = { id: string; name: string };
 
@@ -111,7 +112,7 @@ export default function PlaceEdit() {
       : await supabase.from('places').update(payload).eq('id', id);
     setSaving(false);
     if (saveError) {
-      setError(saveError.message);
+      setError(friendlyDbError(saveError));
       return;
     }
     logAction({ type: 'content', action: isNew ? 'إضافة مكان' : 'تحديث مكان', target: payload.name });
@@ -122,7 +123,7 @@ export default function PlaceEdit() {
     if (!(await confirm({ title: `حذف "${form.name}" نهائيًا؟`, confirmLabel: 'حذف', destructive: true }))) return;
     const { error: deleteError } = await supabase.from('places').delete().eq('id', id);
     if (deleteError) {
-      setError(deleteError.message);
+      setError(friendlyDbError(deleteError));
       return;
     }
     logAction({ type: 'content', action: 'حذف مكان', target: form.name });

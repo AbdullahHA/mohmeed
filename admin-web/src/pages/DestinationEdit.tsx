@@ -5,6 +5,7 @@ import { logAction } from '../lib/auditLog';
 import { useConfirm } from '../context/ConfirmContext';
 import ImageSearchPicker from '../components/ImageSearchPicker';
 import StatusFlagEditor from '../components/StatusFlagEditor';
+import { friendlyDbError } from '../lib/friendlyError';
 
 type FormState = {
   id: string;
@@ -80,7 +81,7 @@ export default function DestinationEdit() {
       : await supabase.from('destinations').update(payload).eq('id', id);
     setSaving(false);
     if (saveError) {
-      setError(saveError.message);
+      setError(friendlyDbError(saveError));
       return;
     }
     logAction({ type: 'content', action: isNew ? 'إضافة وجهة' : 'تحديث وجهة', target: payload.name });
@@ -91,7 +92,7 @@ export default function DestinationEdit() {
     if (!(await confirm({ title: `حذف "${form.name}" نهائيًا؟`, confirmLabel: 'حذف', destructive: true }))) return;
     const { error: deleteError } = await supabase.from('destinations').delete().eq('id', id);
     if (deleteError) {
-      setError(deleteError.message);
+      setError(friendlyDbError(deleteError));
       return;
     }
     logAction({ type: 'content', action: 'حذف وجهة', target: form.name });

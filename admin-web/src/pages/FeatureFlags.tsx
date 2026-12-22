@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { useToast } from '../context/ToastContext';
 import { logAction } from '../lib/auditLog';
+import { friendlyDbError } from '../lib/friendlyError';
 
 type Flag = { key: string; enabled: boolean; updated_at: string; rollout_pct: number };
 
@@ -19,7 +20,7 @@ export default function FeatureFlags() {
   const load = async () => {
     const { data, error: loadError } = await supabase.from('app_flags').select('key,enabled,updated_at,rollout_pct').order('key');
     if (loadError) {
-      setError(loadError.message);
+      setError(friendlyDbError(loadError));
       return;
     }
     setFlags(data ?? []);
@@ -36,7 +37,7 @@ export default function FeatureFlags() {
       .update({ enabled, updated_at: new Date().toISOString() })
       .eq('key', key);
     if (updateError) {
-      setError(updateError.message);
+      setError(friendlyDbError(updateError));
       return;
     }
     const label = LABELS[key]?.title ?? key;
@@ -52,7 +53,7 @@ export default function FeatureFlags() {
       .update({ rollout_pct: pct, updated_at: new Date().toISOString() })
       .eq('key', key);
     if (updateError) {
-      setError(updateError.message);
+      setError(friendlyDbError(updateError));
       return;
     }
     setFlags((prev) => (prev ? prev.map((f) => (f.key === key ? { ...f, rollout_pct: pct } : f)) : prev));

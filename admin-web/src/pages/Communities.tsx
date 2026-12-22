@@ -3,6 +3,7 @@ import { supabase } from '../lib/supabase';
 import DataTable, { type DataTableColumn } from '../components/DataTable';
 import { logAction } from '../lib/auditLog';
 import { useConfirm } from '../context/ConfirmContext';
+import { friendlyDbError } from '../lib/friendlyError';
 
 type Row = { id: string; name: string; tagline: string; emoji: string; color: string; base_member_count: number };
 
@@ -58,7 +59,7 @@ export default function Communities() {
       : await supabase.from('communities').update(payload).eq('id', editing.id);
     setSaving(false);
     if (saveError) {
-      setError(saveError.message);
+      setError(friendlyDbError(saveError));
       return;
     }
     logAction({ type: 'content', action: isNew ? 'إضافة مجتمع' : 'تحديث مجتمع', target: payload.name });
@@ -70,7 +71,7 @@ export default function Communities() {
     if (!(await confirm({ title: `حذف مجتمع "${row.name}" نهائيًا؟`, confirmLabel: 'حذف', destructive: true }))) return;
     const { error: deleteError } = await supabase.from('communities').delete().eq('id', row.id);
     if (deleteError) {
-      setError(deleteError.message);
+      setError(friendlyDbError(deleteError));
       return;
     }
     logAction({ type: 'content', action: 'حذف مجتمع', target: row.name });

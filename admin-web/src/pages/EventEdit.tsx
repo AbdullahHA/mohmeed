@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { logAction } from '../lib/auditLog';
+import { friendlyDbError } from '../lib/friendlyError';
 
 type Place = { id: string; name: string };
 
@@ -106,7 +107,7 @@ export default function EventEdit() {
       const { error: saveError } = await supabase.from('events').insert({ ...payload, created_by: auth.user?.id ?? null });
       setSaving(false);
       if (saveError) {
-        setError(saveError.message);
+        setError(friendlyDbError(saveError));
         return;
       }
       logAction({ type: 'content', action: 'إضافة فعالية', target: payload.name });
@@ -114,7 +115,7 @@ export default function EventEdit() {
       const { error: saveError } = await supabase.from('events').update(payload).eq('id', id);
       setSaving(false);
       if (saveError) {
-        setError(saveError.message);
+        setError(friendlyDbError(saveError));
         return;
       }
       logAction({ type: 'content', action: 'تعديل فعالية', target: payload.name });

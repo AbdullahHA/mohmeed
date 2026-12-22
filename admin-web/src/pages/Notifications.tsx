@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { supabase } from '../lib/supabase';
 import { logAction } from '../lib/auditLog';
+import { friendlyDbError } from '../lib/friendlyError';
 
 type LogEntry = { id: string; title: string; body: string; recipient_count: number; sent_at: string };
 type Segment = 'all' | 'new_7d' | 'has_trip';
@@ -89,7 +90,7 @@ export default function Notifications() {
     });
     setSending(false);
     if (sendError) {
-      setError(sendError.message);
+      setError(friendlyDbError(sendError));
       return;
     }
     logAction({

@@ -3,6 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { logAction } from '../lib/auditLog';
 import { useConfirm } from '../context/ConfirmContext';
+import { friendlyDbError } from '../lib/friendlyError';
 
 type FormState = {
   title: string;
@@ -96,7 +97,7 @@ export default function CuratedListEdit() {
       const { data, error: saveError } = await supabase.from('curated_lists').insert(payload).select('id').single();
       setSaving(false);
       if (saveError || !data) {
-        setError(saveError?.message ?? 'تعذّر الحفظ');
+        setError(saveError ? friendlyDbError(saveError) : 'تعذّر الحفظ');
         return;
       }
       logAction({ type: 'content', action: 'إضافة قائمة مختارات', target: payload.title });
@@ -106,7 +107,7 @@ export default function CuratedListEdit() {
     const { error: saveError } = await supabase.from('curated_lists').update(payload).eq('id', id);
     setSaving(false);
     if (saveError) {
-      setError(saveError.message);
+      setError(friendlyDbError(saveError));
       return;
     }
     logAction({ type: 'content', action: 'تعديل قائمة مختارات', target: payload.title });
@@ -144,7 +145,7 @@ export default function CuratedListEdit() {
       return;
     const { error: deleteError } = await supabase.from('curated_lists').delete().eq('id', id);
     if (deleteError) {
-      setError(deleteError.message);
+      setError(friendlyDbError(deleteError));
       return;
     }
     logAction({ type: 'content', action: 'حذف قائمة مختارات', target: form.title });
