@@ -27,7 +27,6 @@ const TYPE_LABELS: Record<string, string> = {
 export default function Audit() {
   const [rows, setRows] = useState<Row[] | null>(null);
   const [selected, setSelected] = useState<Row | null>(null);
-  const [query, setQuery] = useState('');
 
   useEffect(() => {
     (async () => {
@@ -51,59 +50,44 @@ export default function Audit() {
     {
       key: 'type',
       label: 'النوع',
+      sortValue: (r) => TYPE_LABELS[r.type] ?? r.type,
       render: (r) => (
         <span className="rounded-full bg-secondary px-2 py-0.5 text-[10px] font-bold text-primary-ink">
           {TYPE_LABELS[r.type] ?? r.type}
         </span>
       ),
     },
-    { key: 'action', label: 'العملية', render: (r) => <span className="font-semibold text-foreground">{r.action}</span> },
+    { key: 'action', label: 'العملية', sortValue: (r) => r.action, render: (r) => <span className="font-semibold text-foreground">{r.action}</span> },
     { key: 'target', label: 'الهدف', className: 'text-xs text-muted-foreground', render: (r) => r.target },
     {
       key: 'actor',
       label: 'العضو',
       className: 'text-xs text-muted-foreground',
+      sortValue: (r) => r.actor_name ?? r.actor_id,
       render: (r) => <span dir="ltr">{r.actor_name ?? r.actor_id.slice(0, 8)}</span>,
     },
     {
       key: 'at',
       label: 'الوقت',
       className: 'num text-xs text-muted-foreground',
+      sortValue: (r) => new Date(r.at).getTime(),
       render: (r) => new Date(r.at).toLocaleString('ar-SA-u-ca-gregory'),
     },
   ];
-
-  const filtered = (rows ?? []).filter((r) => {
-    const q = query.trim().toLowerCase();
-    if (!q) return true;
-    return (
-      r.action.toLowerCase().includes(q) ||
-      r.target.toLowerCase().includes(q) ||
-      (r.actor_name ?? '').toLowerCase().includes(q) ||
-      (TYPE_LABELS[r.type] ?? r.type).toLowerCase().includes(q)
-    );
-  });
 
   return (
     <div>
       <h1 className="mb-1 text-xl font-bold text-foreground">سجل العمليات</h1>
       <p className="mb-6 text-sm text-muted-foreground">كل تغيير يسجَّل ولا يُنحذف. للقراءة فقط، حق للمالك. يعرض آخر 200 عملية.</p>
 
-      <div className="mb-4">
-        <input
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="بحث بالعملية أو الهدف أو العضو أو النوع..."
-          className="input min-w-0 flex-1 sm:max-w-sm"
-        />
-      </div>
-
       <DataTable
         columns={columns}
-        rows={rows === null ? null : filtered}
+        rows={rows}
         rowKey={(r) => r.id}
         onRowClick={setSelected}
         emptyMessage={rows && rows.length > 0 ? 'ما فيه نتائج مطابقة' : 'ما فيه عمليات مسجّلة بعد'}
+        searchPlaceholder="بحث بالعملية أو الهدف أو العضو أو النوع..."
+        searchFields={(r) => [r.action, r.target, r.actor_name, TYPE_LABELS[r.type] ?? r.type]}
       />
 
       <Drawer open={selected != null} onClose={() => setSelected(null)} title="تفاصيل العملية">

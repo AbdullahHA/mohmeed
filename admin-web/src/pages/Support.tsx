@@ -52,6 +52,19 @@ const STATUS_CLASS: Record<Ticket['status'], string> = {
   closed: 'bg-success-soft text-success-ink',
 };
 
+// Same severity-by-age idea CommunityReports.tsx uses for reports, applied
+// to how long a ticket has sat without being closed: a ticket open for days
+// with no resolution is effectively high-priority even with no explicit
+// priority field on support_tickets.
+function ageBadge(ticket: Ticket, now: number): { text: string; className: string } | null {
+  if (ticket.status === 'closed') return null;
+  const openedMs = now - new Date(ticket.created_at).getTime();
+  const hours = openedMs / (1000 * 60 * 60);
+  if (hours < 24) return { text: `مفتوحة منذ ${Math.max(1, Math.round(hours))} س`, className: 'bg-success-soft text-success-ink' };
+  if (hours < 72) return { text: `مفتوحة منذ ${Math.round(hours / 24)} يوم`, className: 'bg-gold-soft text-gold-ink' };
+  return { text: `مفتوحة منذ ${Math.round(hours / 24)} يوم`, className: 'bg-destructive/10 text-destructive' };
+}
+
 export default function Support() {
   const [tickets, setTickets] = useState<Ticket[] | null>(null);
   const [tab, setTab] = useState<Tab>('all');
@@ -59,7 +72,13 @@ export default function Support() {
   const [messages, setMessages] = useState<Message[]>([]);
   const [reply, setReply] = useState('');
   const [sending, setSending] = useState(false);
+  const [now, setNow] = useState(() => Date.now());
   const { showToast } = useToast();
+
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 60_000);
+    return () => clearInterval(t);
+  }, []);
 
   const load = async () => {
     const { data } = await supabase
@@ -175,17 +194,22 @@ export default function Support() {
     {
       key: 'subject',
       label: 'التذكرة',
-      render: (t) => (
-        <div>
-          <div className="flex items-center gap-2">
-            <span className="font-bold text-foreground">{t.subject}</span>
-            <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold ${STATUS_CLASS[t.status]}`}>{STATUS_LABEL[t.status]}</span>
+      sortValue: (t) => t.subject,
+      render: (t) => {
+        const age = ageBadge(t, now);
+        return (
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-bold text-foreground">{t.subject}</span>
+              <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold ${STATUS_CLASS[t.status]}`}>{STATUS_LABEL[t.status]}</span>
+              {age ? <span className={`num shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold ${age.className}`}>{age.text}</span> : null}
+            </div>
+            <div className="mt-0.5 text-xs text-muted-foreground">
+              {t.user_name} · {TYPE_LABEL[t.type]} · {new Date(t.updated_at).toLocaleString('ar-SA-u-ca-gregory')}
+            </div>
           </div>
-          <div className="mt-0.5 text-xs text-muted-foreground">
-            {t.user_name} · {TYPE_LABEL[t.type]} · {new Date(t.updated_at).toLocaleString('ar-SA-u-ca-gregory')}
-          </div>
-        </div>
-      ),
+        );
+      },
     },
     {
       key: 'satisfaction',
@@ -226,7 +250,15 @@ export default function Support() {
         ))}
       </div>
 
-      <DataTable columns={columns} rows={tickets === null ? null : filtered} rowKey={(t) => t.id} onRowClick={openTicket} emptyMessage="ما فيه تذاكر." />
+      <DataTable
+        columns={columns}
+        rows={tickets === null ? null : filtered}
+        rowKey={(t) => t.id}
+        onRowClick={openTicket}
+        emptyMessage="ما فيه تذاكر."
+        searchPlaceholder="بحث بالموضوع أو المستخدم..."
+        searchFields={(t) => [t.subject, t.user_name, TYPE_LABEL[t.type]]}
+      />
 
       <Drawer open={!!selected} onClose={() => setSelected(null)} title={selected?.subject ?? ''}>
         {selected ? (

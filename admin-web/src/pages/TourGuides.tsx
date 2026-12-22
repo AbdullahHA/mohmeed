@@ -173,6 +173,7 @@ export default function TourGuides() {
     {
       key: 'guide',
       label: 'المرشد',
+      sortValue: (r) => r.full_name,
       render: (r) => (
         <div className="flex items-center gap-3">
           {r.photo_url ? (
@@ -213,6 +214,7 @@ export default function TourGuides() {
       key: 'rating',
       label: 'التقييم',
       className: 'num',
+      sortValue: (r) => r.rating_avg,
       render: (r) =>
         r.rating_count > 0 ? (
           <span className="text-xs font-bold text-gold-ink">
@@ -225,6 +227,7 @@ export default function TourGuides() {
     {
       key: 'status',
       label: 'الحالة',
+      sortValue: (r) => r.status === 'pending' ? r.submitted_at : r.reviewed_at ?? r.submitted_at,
       render: (r) => (
         <div>
           <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${STATUS_CLASS[r.status]}`}>{STATUS_LABEL[r.status]}</span>
@@ -355,7 +358,14 @@ export default function TourGuides() {
         ))}
       </div>
 
-      <DataTable columns={columns} rows={rows === null ? null : filtered} rowKey={(r) => r.id} emptyMessage="ما فيه طلبات بهذي الحالة." />
+      <DataTable
+        columns={columns}
+        rows={rows === null ? null : filtered}
+        rowKey={(r) => r.id}
+        emptyMessage="ما فيه طلبات بهذي الحالة."
+        searchPlaceholder="بحث بالاسم أو الوجهة أو اللغات..."
+        searchFields={(r) => [r.full_name, r.destination_name, ...r.languages, ...r.specialties]}
+      />
     </div>
   );
 }
