@@ -1,35 +1,144 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
-import { ROLE_LABELS, effectiveRole, type AdminRole } from '../lib/roles';
+import { ROLE_LABELS, ALL_ROLES, effectiveRole, type AdminRole } from '../lib/roles';
 import DataTable, { type DataTableColumn } from '../components/DataTable';
+import { useAuth } from '../context/AuthContext';
+import { useConfirm } from '../context/ConfirmContext';
+import { logAction } from '../lib/auditLog';
 
 type Row = { id: string; name: string; username: string; admin_role: string | null };
 
+// supabase-js throws FunctionsHttpError for a non-2xx edge function
+// response, with the raw Response on `.context` — same pattern TourGuides.tsx
+// uses to read the specific error code the invite-admin/set-admin-role
+// contracts document, falling back to the generic message otherwise.
+const FN_ERROR_LABELS: Record<string, string> = {
+  missing_auth: 'يجب تسجيل الدخول من جديد',
+  invalid_session: 'جلستك منتهية، سجّل الدخول من جديد',
+  forbidden: 'ما عندك صلاحية تنفيذ هذا الإجراء',
+  invalid_json: 'طلب غير صالح',
+  email_and_role_required: 'أدخل بريدًا إلكترونيًا صالحًا واختر دورًا',
+  profile_id_and_role_required: 'طلب غير صالح',
+  invalid_role: 'دور غير صالح',
+  email_already_registered: 'هذا البريد مستخدم لحساب آخر بالفعل — ما ينعمل له دعوة بهذي الطريقة',
+  invite_failed: 'تعذّر إرسال الدعوة، جرّب مرة ثانية',
+  profile_update_failed: 'تم إنشاء الحساب لكن تعذّر منحه صلاحية إداري — راجع الدعم الفني',
+  target_not_found: 'العضو غير موجود',
+  cannot_change_own_role: 'ما تقدر تغيّر دورك أنت بنفسك — اطلب من مالك ثاني',
+  cannot_remove_last_owner: 'ما ينفع — لازم يبقى مالك نظام واحد على الأقل',
+};
+
+async function describeFnError(fnError: unknown): Promise<string> {
+  const ctx = (fnError as { context?: Response } | null)?.context;
+  if (ctx && typeof ctx.json === 'function') {
+    try {
+      const body = await ctx.json();
+      if (body?.error) return FN_ERROR_LABELS[body.error] ?? body.error;
+    } catch {
+      // fall through to the generic message below
+    }
+  }
+  return (fnError as Error | null)?.message ?? 'خطأ غير متوقع';
+}
+
 export default function Team() {
+  const { profile } = useAuth();
+  const confirm = useConfirm();
   const [rows, setRows] = useState<Row[] | null>(null);
+  const [inviteEmail, setInviteEmail] = useState('');
+  const [inviteRole, setInviteRole] = useState<AdminRole>('mod');
+  const [inviting, setInviting] = useState(false);
+  const [inviteError, setInviteError] = useState<string | null>(null);
+  const [inviteSuccess, setInviteSuccess] = useState<string | null>(null);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [roleError, setRoleError] = useState<string | null>(null);
+
+  const load = async () => {
+    const { data } = await supabase.rpc('admin_list_profiles');
+    const admins = ((data ?? []) as any[])
+      .filter((r) => r.is_admin)
+      .sort((a, b) => a.name.localeCompare(b.name))
+      .map((r) => ({ id: r.id, name: r.name, username: r.username, admin_role: r.admin_role }));
+    setRows(admins);
+  };
 
   useEffect(() => {
-    (async () => {
-      const { data } = await supabase.rpc('admin_list_profiles');
-      const admins = ((data ?? []) as any[])
-        .filter((r) => r.is_admin)
-        .sort((a, b) => a.name.localeCompare(b.name))
-        .map((r) => ({ id: r.id, name: r.name, username: r.username, admin_role: r.admin_role }));
-      setRows(admins);
-    })();
+    load();
   }, []);
+
+  const handleInvite = async () => {
+    const email = inviteEmail.trim().toLowerCase();
+    setInviteError(null);
+    setInviteSuccess(null);
+    if (!email.includes('@')) {
+      setInviteError('أدخل بريدًا إلكترونيًا صالحًا');
+      return;
+    }
+    setInviting(true);
+    const { error: fnError } = await supabase.functions.invoke('invite-admin', {
+      body: { email, role: inviteRole, redirect_to: window.location.origin + '/login' },
+    });
+    setInviting(false);
+    if (fnError) {
+      setInviteError(await describeFnError(fnError));
+      return;
+    }
+    logAction({
+      type: 'security',
+      action: 'دعوة عضو فريق جديد',
+      target: email,
+      diff: { admin_role: { before: null, after: inviteRole } },
+    });
+    setInviteEmail('');
+    setInviteSuccess(`تم إرسال دعوة إلى ${email} بدور «${ROLE_LABELS[inviteRole]}» — بيوصله بريد لتعيين كلمة مرور.`);
+    load();
+  };
+
+  const changeRole = async (row: Row, role: AdminRole) => {
+    const currentRole = effectiveRole(row.admin_role) as AdminRole;
+    if (role === currentRole) return;
+    setRoleError(null);
+    if (
+      !(await confirm({
+        title: `تغيير دور "${row.name}" من «${ROLE_LABELS[currentRole]}» إلى «${ROLE_LABELS[role]}»؟`,
+        confirmLabel: 'تغيير الدور',
+        destructive: true,
+      }))
+    )
+      return;
+    setBusyId(row.id);
+    const { error: fnError } = await supabase.functions.invoke('set-admin-role', {
+      body: { profile_id: row.id, role },
+    });
+    setBusyId(null);
+    if (fnError) {
+      setRoleError(await describeFnError(fnError));
+      return;
+    }
+    logAction({
+      type: 'security',
+      action: 'تغيير دور عضو فريق',
+      target: row.name,
+      diff: { admin_role: { before: currentRole, after: role } },
+    });
+    load();
+  };
 
   const columns: DataTableColumn<Row>[] = [
     {
       key: 'name',
       label: 'العضو',
+      sortValue: (r) => r.name,
       render: (r) => (
         <div className="flex items-center gap-3">
           <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-secondary text-sm font-bold text-primary-ink">
             {r.name.charAt(0)}
           </div>
           <div>
-            <div className="font-bold text-foreground">{r.name}</div>
+            <div className="font-bold text-foreground">
+              {r.name}
+              {r.id === profile?.id ? <span className="mr-1 text-[10px] font-normal text-muted-foreground">(أنت)</span> : null}
+            </div>
             <div className="text-xs text-muted-foreground" dir="ltr">@{r.username}</div>
           </div>
         </div>
@@ -39,12 +148,21 @@ export default function Team() {
       key: 'role',
       label: 'الدور',
       render: (r) => {
+        const isSelf = r.id === profile?.id;
         const role = effectiveRole(r.admin_role) as AdminRole;
         return (
-          <span className="rounded-full bg-secondary px-3 py-1 text-xs font-bold text-primary-ink">
-            {ROLE_LABELS[role]}
-            {!r.admin_role ? ' (افتراضي)' : ''}
-          </span>
+          <select
+            value={role}
+            disabled={isSelf || busyId === r.id}
+            onChange={(e) => changeRole(r, e.target.value as AdminRole)}
+            className="input w-auto py-1.5 text-xs disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {ALL_ROLES.map((ro) => (
+              <option key={ro} value={ro}>
+                {ROLE_LABELS[ro]}
+              </option>
+            ))}
+          </select>
         );
       },
     },
@@ -57,12 +175,60 @@ export default function Team() {
         كل أعضاء الفريق اللي عندهم دخول للوحة التحكم، ودورهم الحالي.
       </p>
 
-      <div className="mb-6 flex items-start gap-2 text-xs leading-5 text-muted-foreground">
-        <span aria-hidden className="mt-0.5">ⓘ</span>
-        <span>تغيير الأدوار وإضافة أعضاء جدد مقصورة على صاحب المشروع عمدًا، لمنع تصعيد الصلاحيات لو انخُرق حساب إداري.</span>
+      <div className="surface-card mb-6 flex flex-col gap-3 p-5">
+        <h2 className="text-sm font-bold text-foreground">دعوة عضو جديد</h2>
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+          <div className="flex-1">
+            <label className="mb-1 block text-xs font-semibold text-muted-foreground">البريد الإلكتروني</label>
+            <input
+              value={inviteEmail}
+              onChange={(e) => setInviteEmail(e.target.value)}
+              dir="ltr"
+              type="email"
+              placeholder="name@example.com"
+              className="input"
+            />
+          </div>
+          <div>
+            <label className="mb-1 block text-xs font-semibold text-muted-foreground">الدور</label>
+            <select value={inviteRole} onChange={(e) => setInviteRole(e.target.value as AdminRole)} className="input">
+              {ALL_ROLES.map((r) => (
+                <option key={r} value={r}>
+                  {ROLE_LABELS[r]}
+                </option>
+              ))}
+            </select>
+          </div>
+          <button
+            onClick={handleInvite}
+            disabled={inviting || !inviteEmail.trim()}
+            className="shrink-0 rounded-md bg-primary px-5 py-2 text-sm font-bold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
+          >
+            {inviting ? 'جاري الإرسال...' : 'دعوة'}
+          </button>
+        </div>
+        {inviteError ? <p className="text-sm text-destructive">{inviteError}</p> : null}
+        {inviteSuccess ? <p className="text-sm text-success-ink">{inviteSuccess}</p> : null}
       </div>
 
-      <DataTable columns={columns} rows={rows} rowKey={(r) => r.id} emptyMessage="ما فيه أعضاء فريق بعد" />
+      {roleError ? <p className="mb-4 text-sm text-destructive">{roleError}</p> : null}
+
+      <div className="mb-6 flex items-start gap-2 text-xs leading-5 text-muted-foreground">
+        <span aria-hidden className="mt-0.5">ⓘ</span>
+        <span>
+          الدعوة وتغيير الأدوار مقصورة على صاحب المشروع عمدًا، لمنع تصعيد الصلاحيات لو انخُرق حساب إداري — ويُتحقق من ذلك
+          من جهة الخادم أيضًا، مو بس هذي الواجهة. ما تقدر تغيّر دورك أنت، وما ينسمح ببقاء صفر مالكين.
+        </span>
+      </div>
+
+      <DataTable
+        columns={columns}
+        rows={rows}
+        rowKey={(r) => r.id}
+        emptyMessage="ما فيه أعضاء فريق بعد"
+        searchPlaceholder="بحث بالاسم أو المعرّف..."
+        searchFields={(r) => [r.name, r.username]}
+      />
     </div>
   );
 }
