@@ -32,6 +32,7 @@ import { useAuth } from '../context/AuthContext';
 import { useRegion } from '../context/RegionContext';
 import { useRequireAccount } from '../hooks/useRequireAccount';
 import { formatTripDateRange } from '../lib/tripDates';
+import { getUrgentPersonalDocuments } from '../lib/personalDocuments';
 import type { FeedPost } from '../types';
 import type { RootStackParamList } from '../navigation/types';
 
@@ -55,7 +56,8 @@ export default function HomeScreen() {
   const navigation = useNavigation<Nav>();
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  const { trips, sendGuideMessage, currentUser, loadFollowingFeed, followingIds, notifications } = useAppState();
+  const { trips, sendGuideMessage, currentUser, loadFollowingFeed, followingIds, notifications, personalDocuments } =
+    useAppState();
   const { requireAccount } = useRequireAccount();
   const { currency } = useRegion();
   const { destinations, offline } = useContent();
@@ -133,6 +135,12 @@ export default function HomeScreen() {
     });
   }, [trips]);
 
+  // Most urgent personal document (expired, or expiring within 90 days) —
+  // same 90-day threshold PersonalDocumentsScreen's status badge uses
+  // (lib/personalDocuments.ts), so a document never shows "سارية" there
+  // while this banner still warns about it.
+  const urgentDocument = useMemo(() => getUrgentPersonalDocuments(personalDocuments)[0] ?? null, [personalDocuments]);
+
   const filteredAllDestinations = useMemo(() => {
     if (!activeInterest) return destinations;
     return destinations.filter((d) => d.interests.includes(activeInterest));
@@ -185,6 +193,22 @@ export default function HomeScreen() {
             <Ionicons name="sparkles-outline" size={18} color={colors.accentDark} />
             <Text style={styles.returnBannerText}>كيف كانت {recentlyEndedTrip.destination}؟</Text>
             <Ionicons name="chevron-back" size={16} color={colors.accentDark} />
+          </TouchableOpacity>
+        ) : null}
+
+        {urgentDocument ? (
+          <TouchableOpacity
+            style={styles.documentBanner}
+            activeOpacity={0.85}
+            onPress={() => navigation.navigate('PersonalDocuments')}
+          >
+            <Ionicons name="alert-circle-outline" size={18} color={colors.red} />
+            <Text style={styles.documentBannerText}>
+              {new Date(`${urgentDocument.expiryDate}T00:00:00`).getTime() < Date.now()
+                ? `${urgentDocument.title} منتهية الصلاحية`
+                : `${urgentDocument.title} تنتهي صلاحيتها قريبًا`}
+            </Text>
+            <Ionicons name="chevron-back" size={16} color={colors.red} />
           </TouchableOpacity>
         ) : null}
 
@@ -445,6 +469,19 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     padding: spacing.md,
   },
   returnBannerText: { flex: 1, color: colors.accentDark, fontSize: fontSize.body, fontWeight: '700', textAlign: 'right' },
+  documentBanner: {
+    flexDirection: 'row-reverse',
+    alignItems: 'center',
+    gap: spacing.sm,
+    backgroundColor: colors.surfaceAlt,
+    borderWidth: 1,
+    borderColor: colors.red,
+    borderRadius: radius.md,
+    marginHorizontal: spacing.lg,
+    marginTop: spacing.sm,
+    padding: spacing.md,
+  },
+  documentBannerText: { flex: 1, color: colors.red, fontSize: fontSize.body, fontWeight: '700', textAlign: 'right' },
   apphead: {
     flexDirection: 'row-reverse',
     justifyContent: 'space-between',

@@ -21,6 +21,7 @@ import type {
   Friend,
   ItineraryItem,
   LoyaltyMembership,
+  PersonalDocument,
   Trip,
   TripPreview,
   TripTemplate,
@@ -123,6 +124,7 @@ type AppStateValue = {
   manualVisitedPlaces: ManualVisitedPlace[];
   tripTemplates: TripTemplate[];
   myCheckIn: string | null;
+  personalDocuments: PersonalDocument[];
   friendsLoading: boolean;
   blockedUserIds: string[];
   incomingRequests: Friend[];
@@ -175,6 +177,9 @@ type AppStateValue = {
   removeLoyaltyMembership: (id: string) => Promise<void>;
   addWishlistItem: (name: string) => Promise<boolean>;
   removeWishlistItem: (id: string) => Promise<void>;
+  addPersonalDocument: (input: Omit<PersonalDocument, 'id'>) => Promise<boolean>;
+  updatePersonalDocument: (id: string, input: Omit<PersonalDocument, 'id'>) => Promise<boolean>;
+  removePersonalDocument: (id: string) => Promise<void>;
   addManualVisitedPlace: (name: string, kind: 'country' | 'city', country: string | null) => Promise<boolean>;
   removeManualVisitedPlace: (id: string) => Promise<void>;
   addTripTemplate: (input: NewTripTemplateInput) => TripTemplate;
@@ -315,6 +320,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   const [favoriteDestinationIds, setFavoriteDestinationIds] = useState<string[]>([]);
   const [loyaltyMemberships, setLoyaltyMemberships] = useState<LoyaltyMembership[]>([]);
   const [wishlist, setWishlist] = useState<WishlistItem[]>([]);
+  const [personalDocuments, setPersonalDocuments] = useState<PersonalDocument[]>([]);
   const [manualVisitedPlaces, setManualVisitedPlaces] = useState<ManualVisitedPlace[]>([]);
   const [tripTemplates, setTripTemplates] = useState<TripTemplate[]>(seedTripTemplates);
   const [myCheckIn, setMyCheckIn] = useState<string | null>(null);
@@ -560,6 +566,30 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       (loyaltyRes.data ?? []).map((r: any) => ({ id: r.id, airline: r.airline, memberNumber: r.member_number }))
     );
     setWishlist((wishRes.data ?? []).map((r: any) => ({ id: r.id, name: r.name })));
+  };
+
+  const mapPersonalDocumentRow = (row: any): PersonalDocument => ({
+    id: row.id,
+    kind: row.kind,
+    title: row.title,
+    expiryDate: row.expiry_date,
+    notes: row.notes ?? null,
+  });
+
+  // personal_documents — see migration 0069. Private to its owner (no
+  // public-read policy), same reasoning as loadUserLists above — no screen
+  // anywhere shows another user's documents.
+  const loadPersonalDocuments = async () => {
+    if (!profile) {
+      setPersonalDocuments([]);
+      return;
+    }
+    const { data } = await supabase
+      .from('personal_documents')
+      .select('id,kind,title,expiry_date,notes')
+      .eq('profile_id', profile.id)
+      .order('expiry_date', { ascending: true });
+    setPersonalDocuments((data ?? []).map(mapPersonalDocumentRow));
   };
 
   // One-time best-effort migration of whatever these three looked like when
@@ -1119,6 +1149,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     loadBlocked();
     loadVisitedPlaces();
     loadUserLists();
+    loadPersonalDocuments();
     if (profile) logEvent('app_opened');
     loadFriendRequests();
     loadNotifications();
@@ -1936,6 +1967,72 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     if (error && existing) setWishlist((prev) => [existing, ...prev]);
   };
 
+  const addPersonalDocument = async (input: Omit<PersonalDocument, 'id'>): Promise<boolean> => {
+    if (!profile) return false;
+    const title = input.title.trim();
+    if (!title || !input.expiryDate) return false;
+    const { data, error } = await supabase
+      .from('personal_documents')
+      .insert({
+        profile_id: profile.id,
+        kind: input.kind,
+        title,
+        expiry_date: input.expiryDate,
+        notes: input.notes?.trim() || null,
+      })
+      .select('id,kind,title,expiry_date,notes')
+      .single();
+    if (error || !data) return false;
+    setPersonalDocuments((prev) =>
+      [mapPersonalDocumentRow(data), ...prev].sort((a, b) => a.expiryDate.localeCompare(b.expiryDate))
+    );
+    return true;
+  };
+
+  const updatePersonalDocument = async (id: string, input: Omit<PersonalDocument, 'id'>): Promise<boolean> => {
+    if (!profile) return false;
+    const title = input.title.trim();
+    if (!title || !input.expiryDate) return false;
+    const existing = personalDocuments.find((d) => d.id === id);
+    const optimistic: PersonalDocument = {
+      id,
+      kind: input.kind,
+      title,
+      expiryDate: input.expiryDate,
+      notes: input.notes?.trim() || null,
+    };
+    setPersonalDocuments((prev) =>
+      prev.map((d) => (d.id === id ? optimistic : d)).sort((a, b) => a.expiryDate.localeCompare(b.expiryDate))
+    );
+    const { error } = await supabase
+      .from('personal_documents')
+      .update({
+        kind: optimistic.kind,
+        title: optimistic.title,
+        expiry_date: optimistic.expiryDate,
+        notes: optimistic.notes,
+      })
+      .eq('id', id)
+      .eq('profile_id', profile.id);
+    if (error && existing) {
+      setPersonalDocuments((prev) =>
+        prev.map((d) => (d.id === id ? existing : d)).sort((a, b) => a.expiryDate.localeCompare(b.expiryDate))
+      );
+      return false;
+    }
+    return true;
+  };
+
+  const removePersonalDocument = async (id: string) => {
+    if (!profile) return;
+    const existing = personalDocuments.find((d) => d.id === id);
+    setPersonalDocuments((prev) => prev.filter((d) => d.id !== id));
+    const { error } = await supabase.from('personal_documents').delete().eq('id', id).eq('profile_id', profile.id);
+    if (error && existing) {
+      setPersonalDocuments((prev) => [...prev, existing].sort((a, b) => a.expiryDate.localeCompare(b.expiryDate)));
+    }
+  };
+
   const addManualVisitedPlace = async (
     name: string,
     kind: 'country' | 'city',
@@ -2183,6 +2280,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       manualVisitedPlaces,
       tripTemplates,
       myCheckIn,
+      personalDocuments,
       addFriend,
       removeFriend,
       blockUser,
@@ -2223,6 +2321,9 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       removeLoyaltyMembership,
       addWishlistItem,
       removeWishlistItem,
+      addPersonalDocument,
+      updatePersonalDocument,
+      removePersonalDocument,
       addManualVisitedPlace,
       removeManualVisitedPlace,
       addTripTemplate,
@@ -2285,6 +2386,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       manualVisitedPlaces,
       tripTemplates,
       myCheckIn,
+      personalDocuments,
       myCheckIns,
       myCheckInsLoading,
       followersCount,

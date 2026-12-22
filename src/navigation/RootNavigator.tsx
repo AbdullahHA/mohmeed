@@ -45,6 +45,7 @@ import PassportScreen from '../screens/PassportScreen';
 import PersonalInfoScreen from '../screens/PersonalInfoScreen';
 import AddLoyaltyMembershipScreen from '../screens/AddLoyaltyMembershipScreen';
 import AddWishlistItemScreen from '../screens/AddWishlistItemScreen';
+import PersonalDocumentsScreen from '../screens/PersonalDocumentsScreen';
 import AddVisitedPlaceScreen from '../screens/AddVisitedPlaceScreen';
 import CheckInSearchScreen from '../screens/CheckInSearchScreen';
 import CheckInVenueScreen from '../screens/CheckInVenueScreen';
@@ -163,6 +164,7 @@ export default function RootNavigator() {
         options={{ presentation: 'fullScreenModal' }}
       />
       <Stack.Screen name="Wallet" component={WalletScreen} />
+      <Stack.Screen name="PersonalDocuments" component={PersonalDocumentsScreen} />
       <Stack.Screen name="Settings" component={SettingsScreen} options={{ presentation: 'fullScreenModal' }} />
       <Stack.Screen name="OnboardingQuiz" component={OnboardingQuizScreen} options={{ presentation: 'fullScreenModal' }} />
       <Stack.Screen name="CountrySetting" component={CountrySettingScreen} options={{ presentation: 'fullScreenModal' }} />

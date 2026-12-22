@@ -235,6 +235,19 @@ export type WishlistItem = {
   name: string;
 };
 
+export type PersonalDocumentKind = 'passport' | 'national_id' | 'visa' | 'insurance' | 'other';
+
+// A personal identity-document expiry tracker (passport/visa/insurance/...),
+// independent of any specific trip — see migration 0069. Never shown to
+// anyone but its owner.
+export type PersonalDocument = {
+  id: string;
+  kind: PersonalDocumentKind;
+  title: string;
+  expiryDate: string;
+  notes: string | null;
+};
+
 export type DirectMessage = {
   id: string;
   senderId: string;

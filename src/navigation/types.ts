@@ -50,6 +50,7 @@ export type RootStackParamList = {
   PersonalInfo: undefined;
   AddLoyaltyMembership: undefined;
   AddWishlistItem: undefined;
+  PersonalDocuments: undefined;
   AddVisitedPlace: undefined;
   CheckInSearch: undefined;
   CheckInVenue: { venue: PlaceSearchResult };

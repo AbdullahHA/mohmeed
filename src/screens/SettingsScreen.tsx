@@ -206,6 +206,12 @@ export default function SettingsScreen() {
               <MenuRow icon="people-outline" label="أصدقائي" onPress={() => navigation.navigate('Friends')} />
               <Divider />
               <MenuRow icon="wallet-outline" label="محفظتي" onPress={() => navigation.navigate('Wallet')} />
+              <Divider />
+              <MenuRow
+                icon="document-text-outline"
+                label="وثائقي الشخصية"
+                onPress={() => navigation.navigate('PersonalDocuments')}
+              />
             </View>
 
 
