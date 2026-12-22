@@ -1,4 +1,4 @@
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Navigate, Outlet, Route, Routes } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
 import { ToastProvider } from './context/ToastContext';
@@ -20,6 +20,11 @@ import Notifications from './pages/Notifications';
 import Events from './pages/Events';
 import EventEdit from './pages/EventEdit';
 import Support from './pages/Support';
+import TourGuides from './pages/TourGuides';
+import GuideRegister from './pages/GuideRegister';
+import GuidePortalLogin from './pages/GuidePortalLogin';
+import GuidePortal from './pages/GuidePortal';
+import { GuidePortalAuthProvider } from './context/GuidePortalAuthContext';
 import CuratedLists from './pages/CuratedLists';
 import CuratedListEdit from './pages/CuratedListEdit';
 import PostsReviews from './pages/PostsReviews';
@@ -60,6 +65,18 @@ function Router() {
   return (
     <Routes>
       <Route path="/login" element={<LoginRoute />} />
+
+      {/* Public, unauthenticated tour-guide application form — no Gate,
+          no login wall. A prospective guide has no account at all yet. */}
+      <Route path="/guide-register" element={<GuideRegister />} />
+
+      {/* Separate guide-login portal — distinct auth state from the admin
+          AuthProvider above, since a guide is never an admin-web user. */}
+      <Route element={<GuidePortalAuthProvider><Outlet /></GuidePortalAuthProvider>}>
+        <Route path="/guide-portal/login" element={<GuidePortalLogin />} />
+        <Route path="/guide-portal" element={<GuidePortal />} />
+      </Route>
+
       <Route
         path="/"
         element={
@@ -83,6 +100,7 @@ function Router() {
         <Route path="events" element={<RequireRole page="/events"><Events /></RequireRole>} />
         <Route path="events/:id" element={<RequireRole page="/events"><EventEdit /></RequireRole>} />
         <Route path="support" element={<RequireRole page="/support"><Support /></RequireRole>} />
+        <Route path="tour-guides" element={<RequireRole page="/tour-guides"><TourGuides /></RequireRole>} />
         <Route path="curated-lists" element={<RequireRole page="/curated-lists"><CuratedLists /></RequireRole>} />
         <Route path="curated-lists/:id" element={<RequireRole page="/curated-lists"><CuratedListEdit /></RequireRole>} />
         <Route path="posts-reviews" element={<RequireRole page="/posts-reviews"><PostsReviews /></RequireRole>} />

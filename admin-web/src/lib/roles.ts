@@ -33,6 +33,7 @@ export type PageKey =
   | '/curated-lists'
   | '/posts-reviews'
   | '/support'
+  | '/tour-guides'
   | '/analytics'
   | '/flags'
   | '/team'
@@ -55,6 +56,10 @@ export const PAGE_ROLES: Record<PageKey, AdminRole[] | '*'> = {
   '/curated-lists': ['owner', 'editor'],
   '/posts-reviews': ['owner', 'mod'],
   '/support': ['owner', 'mod', 'support'],
+  // Same owner/mod pair as 0074_tour_guides.sql's "admins manage tour
+  // guides" RLS policy — a role without that DB access shouldn't see the
+  // nav item either.
+  '/tour-guides': ['owner', 'mod'],
   '/analytics': ['owner', 'analyst'],
   '/flags': ['owner'],
   '/team': ['owner'],

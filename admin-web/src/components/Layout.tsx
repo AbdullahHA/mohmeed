@@ -28,6 +28,7 @@ const NAV_GROUPS: { label: string; items: { to: PageKey; label: string; end?: bo
       { to: '/posts-reviews', label: 'المنشورات والتقييمات' },
       { to: '/users', label: 'المستخدمون' },
       { to: '/support', label: 'الدعم والملاحظات' },
+      { to: '/tour-guides', label: 'المرشدون السياحيون' },
     ],
   },
   {
