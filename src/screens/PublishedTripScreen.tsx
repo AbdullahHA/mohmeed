@@ -50,52 +50,23 @@ export default function PublishedTripScreen() {
     let cancelled = false;
     (async () => {
       setLoading(true);
-      const { data: tripRow } = await supabase
-        .from('trips')
-        .select('title,destination,cover_image_url,owner_id,is_published')
-        .eq('id', tripId)
-        .eq('is_published', true)
-        .maybeSingle();
+      const { data: trip } = await supabase.rpc('get_published_trip', { _trip_id: tripId });
       if (cancelled) return;
-      if (!tripRow) {
+      if (!trip) {
         setNotFound(true);
         setLoading(false);
         return;
       }
-      const { data: ownerRow } = await supabase.from('profiles').select('name').eq('id', tripRow.owner_id).maybeSingle();
-      const { data: itemRows } = await supabase
-        .from('itinerary_items')
-        .select('id,day,time,title,note,slot')
-        .eq('trip_id', tripId)
-        .order('day', { ascending: true });
-      const { data: budgetRows } = await supabase.from('budget_items').select('category,amount').eq('trip_id', tripId);
-      if (cancelled) return;
-
       setHeader({
-        title: tripRow.title,
-        destination: tripRow.destination,
-        coverUrl: tripRow.cover_image_url,
-        ownerName: ownerRow?.name ?? 'مسافر',
-        ownerId: tripRow.owner_id,
+        title: trip.title,
+        destination: trip.destination,
+        coverUrl: trip.cover_image_url,
+        ownerName: trip.owner_name ?? 'مسافر',
+        ownerId: trip.owner_id,
       });
-      setItems((itemRows ?? []) as Item[]);
+      setItems(trip.items as Item[]);
+      setBudgetShares(trip.budget_shares as { category: BudgetCategory; percent: number }[]);
       logEvent('published_trip_viewed', { tripId });
-
-      const totals: Record<string, number> = {};
-      let sum = 0;
-      ((budgetRows ?? []) as any[]).forEach((b) => {
-        const amt = Number(b.amount) || 0;
-        totals[b.category] = (totals[b.category] ?? 0) + amt;
-        sum += amt;
-      });
-      setBudgetShares(
-        sum > 0
-          ? Object.entries(totals).map(([category, amt]) => ({
-              category: category as BudgetCategory,
-              percent: Math.round((amt / sum) * 100),
-            }))
-          : []
-      );
       setLoading(false);
     })();
     return () => {
@@ -156,9 +127,9 @@ export default function PublishedTripScreen() {
         {days.length === 0 ? (
           <Text style={styles.emptyText}>ما فيه جدول مضاف لهذي الرحلة بعد</Text>
         ) : (
-          days.map((day) => (
+          days.map((day, index) => (
             <View key={day} style={styles.daySection}>
-              <Text style={styles.dayLabel}>يوم {day}</Text>
+              <Text style={styles.dayLabel}>{day === 'غير محدد' ? 'بدون يوم محدد' : `اليوم ${index + 1}`}</Text>
               {items
                 .filter((i) => i.day === day)
                 .map((item) => (

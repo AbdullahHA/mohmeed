@@ -8,6 +8,7 @@ import {
   Share,
 } from 'react-native';
 import Text from '../components/Text';
+import { Alert } from '../lib/alert';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -99,8 +100,9 @@ export default function TripSummaryScreen() {
   const handleTogglePublish = async () => {
     if (!isOwner || publishing) return;
     setPublishing(true);
-    await publishTrip(trip.id, !trip.isPublished);
+    const { error } = await publishTrip(trip.id, !trip.isPublished);
     setPublishing(false);
+    if (error) Alert.alert('صار خطأ', error);
   };
 
   const handleWriteBlog = () => {

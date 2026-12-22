@@ -46,7 +46,12 @@ export default function DayMapScreen() {
 
   const trip = trips.find((t) => t.id === route.params.tripId);
   const tripDays = trip ? tripDateRange(trip.startDate, trip.endDate) : [];
-  const [selectedDay, setSelectedDay] = useState<string | null>(tripDays[0] ? formatIsoDate(tripDays[0]) : null);
+  const [selectedDay, setSelectedDay] = useState<string | null>(() => {
+    const days = tripDays.map(formatIsoDate);
+    if (route.params.day && days.includes(route.params.day)) return route.params.day;
+    const today = formatIsoDate(new Date());
+    return days.includes(today) ? today : days[0] ?? null;
+  });
 
   if (!trip) {
     return (
@@ -140,7 +145,7 @@ export default function DayMapScreen() {
             const MarkerComponent = Marker;
             const PolylineComponent = Polyline;
             return (
-              <MapComponent style={styles.map} initialRegion={mapRegion} customMapStyle={lightMapStyle}>
+              <MapComponent key={selectedDay} style={styles.map} initialRegion={mapRegion} customMapStyle={lightMapStyle}>
                 {PolylineComponent ? (
                   <PolylineComponent
                     coordinates={stops.map((s) => s.place.coordinate)}

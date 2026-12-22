@@ -22,7 +22,7 @@ import { RegionProvider } from './src/context/RegionContext';
 import AuthGateScreen from './src/screens/AuthGateScreen';
 import AppIntro from './src/components/AppIntro';
 import BiometricLockGate from './src/components/BiometricLockGate';
-import WebAlertHost from './src/components/WebAlertHost';
+import AlertHost from './src/components/AlertHost';
 import type { RootStackParamList } from './src/navigation/types';
 import { Alert } from './src/lib/alert';
 import {
@@ -225,7 +225,7 @@ function AppShell() {
       </AuthProvider>
       {showIntro && <AppIntro onDone={() => setShowIntro(false)} />}
       <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
-      <WebAlertHost />
+      <AlertHost />
     </SafeAreaProvider>
   );
 }

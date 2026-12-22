@@ -579,7 +579,7 @@ export default function TripDetailScreen() {
                   <TouchableOpacity
                     style={styles.mapButton}
                     activeOpacity={0.8}
-                    onPress={() => navigation.navigate('DayMap', { tripId: trip.id })}
+                    onPress={() => navigation.navigate('DayMap', { tripId: trip.id, day: selectedDay ?? undefined })}
                    accessibilityLabel="الخريطة">
                     <Ionicons name="map-outline" size={18} color={colors.primary} />
                   </TouchableOpacity>

@@ -43,36 +43,21 @@ export default function DiscoverTripsScreen() {
     (async () => {
       setLoadError(false);
       setTrips(null);
-      let query = supabase
-        .from('trips')
-        .select('id,title,destination,cover_image_url,owner_id')
-        .eq('is_published', true)
-        .order('created_at', { ascending: false })
-        .limit(50);
-      // "اكتشف رحلات الآخرين" means OTHER travelers' trips — a published
-      // trip of your own would otherwise show up in your own feed, with a
-      // "copy this trip" button that makes no sense on your own trip.
-      if (profile) query = query.neq('owner_id', profile.id);
-      const { data, error } = await query;
+      // Leaves out the signed-in user's own trips: this list is about other
+      // travelers', and copying your own trip makes no sense.
+      const { data, error } = await supabase.rpc('list_published_trips');
       if (cancelled) return;
       if (error) {
         setLoadError(true);
         return;
       }
-      const rows = data ?? [];
-      const ownerIds = Array.from(new Set(rows.map((r) => r.owner_id)));
-      const { data: owners } = ownerIds.length
-        ? await supabase.from('profiles').select('id,name').in('id', ownerIds)
-        : { data: [] as { id: string; name: string }[] };
-      const namesById = new Map((owners ?? []).map((o) => [o.id, o.name]));
-      if (cancelled) return;
       setTrips(
-        rows.map((r) => ({
+        ((data ?? []) as any[]).map((r) => ({
           id: r.id,
           title: r.title,
           destination: r.destination,
           coverUrl: r.cover_image_url,
-          ownerName: namesById.get(r.owner_id) ?? 'مسافر',
+          ownerName: r.owner_name ?? 'مسافر',
         }))
       );
     })();

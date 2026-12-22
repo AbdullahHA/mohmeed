@@ -215,6 +215,15 @@ Deno.serve(async (req) => {
         role: m.role === "assistant" ? "assistant" : "user",
         content: m.content as string,
       }));
+    // The Claude API rejects a conversation that opens with an assistant turn.
+    // App versions up to 1.0.0 always send سند's welcome message first.
+    while (anthropicMessages[0]?.role === "assistant") anthropicMessages.shift();
+    if (anthropicMessages.length === 0) {
+      return new Response(JSON.stringify({ error: "messages is required" }), {
+        status: 400,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
 
     const canSearchPlaces = !!GOOGLE_API_KEY;
     const safeUserContext: UserContext =
@@ -229,7 +238,7 @@ Deno.serve(async (req) => {
 
     const firstResponse = await anthropic.messages.create({
       model: "claude-haiku-5-5",
-      max_tokens: 1536,
+      max_tokens: 4096,
       system,
       messages: anthropicMessages,
       tools: canSearchPlaces ? [SEARCH_TOOL, RESPOND_TOOL] : [RESPOND_TOOL],
@@ -250,7 +259,7 @@ Deno.serve(async (req) => {
 
       const secondResponse = await anthropic.messages.create({
         model: "claude-haiku-5-5",
-        max_tokens: 1536,
+        max_tokens: 4096,
         system,
         messages: [
           ...anthropicMessages,

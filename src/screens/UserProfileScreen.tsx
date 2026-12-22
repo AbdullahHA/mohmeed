@@ -76,11 +76,7 @@ export default function UserProfileScreen() {
       loadFollowers(params.userId),
       loadFollowing(params.userId),
       loadUserVisitedPlaces(params.userId),
-      supabase
-        .from('trips')
-        .select('id,title,destination')
-        .eq('owner_id', params.userId)
-        .eq('is_published', true),
+      supabase.rpc('list_published_trips', { _owner_id: params.userId }),
     ]).then(([p, userPosts, followers, following, visited, publishedTripsResult]) => {
       if (!active) return;
       setProfile(p);

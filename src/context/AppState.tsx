@@ -261,25 +261,42 @@ function stripMarkdownEmphasis(text: string): string {
   return text.replace(/\*\*(.+?)\*\*/g, '$1').replace(/(?<!\*)\*([^*]+)\*(?!\*)/g, '$1');
 }
 
-function buildGuideReply(question: string, destinations: Destination[]): string {
-  const text = question.trim();
-  const lower = text.toLowerCase();
+// People type "العلا" for "العُلا" and "ابها" for "أبها", so names are
+// compared without diacritics and with letter variants folded together.
+function foldArabic(text: string): string {
+  return text
+    .toLowerCase()
+    .replace(/[\u064B-\u065F\u0670\u0640]/g, '')
+    .replace(/[أإآ]/g, 'ا')
+    .replace(/ى/g, 'ي')
+    .replace(/ة/g, 'ه');
+}
 
-  const matchedDestination = destinations.find(
-    (d) => text.includes(d.name) || lower.includes(d.name.toLowerCase())
-  );
+// Used only when guide-chat couldn't answer: replies from the app's own data
+// when the question matches it, and otherwise says plainly that سند is
+// unreachable rather than sounding like a real (and repetitive) answer.
+function buildGuideReply(question: string, destinations: Destination[], rateLimited: boolean): string {
+  const text = foldArabic(question.trim());
+
+  const matchedDestination = destinations.find((d) => text.includes(foldArabic(d.name)));
 
   if (matchedDestination) {
-    const hotels = matchedDestination.topHotels.slice(0, 2).join('، ');
-    const restaurants = matchedDestination.topRestaurants.slice(0, 2).join('، ');
-    return `${matchedDestination.name}: ${matchedDestination.whyVisit}\nمن الفنادق المقترحة: ${hotels}.\nومن المطاعم: ${restaurants}.`;
+    const asksFood = /مطعم|مطاعم|اكل|عشاء|غداء|فطور/.test(text);
+    const asksHotels = /فندق|فنادق|سكن|اقامه|منتجع/.test(text);
+    const hotels = matchedDestination.topHotels.slice(0, 4).join('، ');
+    const restaurants = matchedDestination.topRestaurants.slice(0, 4).join('، ');
+    const lines: string[] = [];
+    if (asksFood === asksHotels) lines.push(`${matchedDestination.name}: ${matchedDestination.whyVisit}`);
+    if (hotels && (asksHotels || !asksFood)) lines.push(`من الفنادق في ${matchedDestination.name}: ${hotels}.`);
+    if (restaurants && (asksFood || !asksHotels)) lines.push(`من المطاعم في ${matchedDestination.name}: ${restaurants}.`);
+    if (lines.length > 0) return lines.join('\n');
   }
 
   const monthNames = [
     'يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو',
     'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر',
   ];
-  const monthIndex = monthNames.findIndex((m) => text.includes(m));
+  const monthIndex = monthNames.findIndex((m) => text.includes(foldArabic(m)));
   if (monthIndex >= 0) {
     const monthNumber = monthIndex + 1;
     const matches = destinations.filter((d) => d.bestMonths.includes(monthNumber));
@@ -289,7 +306,9 @@ function buildGuideReply(question: string, destinations: Destination[]): string 
     }
   }
 
-  return 'حياك! قولي وش الوجهة أو الشهر اللي تفكر تسافر فيه، وبقترح لك أفضل الأماكن والفنادق والمطاعم المناسبة.';
+  return rateLimited
+    ? 'وصلت الحد اليومي للأسئلة. ارجع لي بكرة وأكمل معك.'
+    : 'ما قدرت أوصل للرد الحين. جرّب ترسل سؤالك مرة ثانية بعد شوي.';
 }
 
 const AppStateContext = createContext<AppStateValue | undefined>(undefined);
@@ -1456,18 +1475,8 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
 
   const copyPublishedTrip = async (tripId: string): Promise<{ tripId: string | null; error: string | null }> => {
     if (!profile) return { tripId: null, error: 'سجّل دخولك أولاً' };
-    const { data: tripRow, error: tripError } = await supabase
-      .from('trips')
-      .select('title,destination,cover_image_url')
-      .eq('id', tripId)
-      .eq('is_published', true)
-      .single();
+    const { data: tripRow, error: tripError } = await supabase.rpc('get_published_trip', { _trip_id: tripId });
     if (tripError || !tripRow) return { tripId: null, error: 'تعذّر العثور على الرحلة' };
-
-    const { data: itemRows } = await supabase
-      .from('itinerary_items')
-      .select('day,time,title,note,item_date,slot,place_id,kind')
-      .eq('trip_id', tripId);
 
     const newTrip = await createTrip({
       title: `نسخة من ${tripRow.title}`,
@@ -1485,7 +1494,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     });
     if (!newTrip) return { tripId: null, error: 'تعذّر إنشاء مسودة الرحلة' };
 
-    for (const row of (itemRows ?? []) as any[]) {
+    for (const row of tripRow.items as any[]) {
       await addItineraryItem(newTrip.id, {
         day: row.day,
         time: row.time,
@@ -1718,7 +1727,10 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     const trimmed = text.trim();
     if (!trimmed) return;
     const userMessage: ChatMessage = { id: uid('gmsg'), fromId: 'me', text: trimmed, at: Date.now() };
-    const history = [...guideMessages, userMessage].slice(-12).map((m) => ({
+    // The Claude API rejects a conversation that opens with an assistant turn,
+    // and this one always starts with سند's welcome message.
+    const recent = [...guideMessages, userMessage].slice(-12);
+    const history = recent.slice(recent.findIndex((m) => m.fromId === 'me')).map((m) => ({
       role: m.fromId === 'me' ? 'user' : 'assistant',
       content: m.text,
     }));
@@ -1726,6 +1738,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     setGuideThinking(true);
     (async () => {
       let replyText: string | null = null;
+      let rateLimited = false;
       let planDays: GuidePlanDay[] | undefined;
       try {
         // Only the signed-in user's own profile fields (never another
@@ -1761,7 +1774,10 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
             },
           },
         });
-        if (error) throw error;
+        if (error) {
+          rateLimited = error.context?.status === 429;
+          throw error;
+        }
         if (typeof data?.reply === 'string' && data.reply.trim()) {
           replyText = stripMarkdownEmphasis(data.reply.trim());
         }
@@ -1777,7 +1793,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       const replyMessage: ChatMessage = {
         id: uid('gmsg'),
         fromId: 'guide',
-        text: replyText ?? buildGuideReply(trimmed, destinations),
+        text: replyText ?? buildGuideReply(trimmed, destinations, rateLimited),
         at: Date.now() + 1,
         planDays,
       };
