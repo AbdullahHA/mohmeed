@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { Component, useEffect, useRef, useState, type ReactNode } from 'react';
 import { StatusBar } from 'expo-status-bar';
 import { ActivityIndicator, I18nManager, Linking, View } from 'react-native';
 import * as Sentry from '@sentry/react-native';
@@ -112,6 +112,34 @@ I18nManager.forceRTL(false);
 
 void SplashScreen.preventAutoHideAsync();
 
+// Temporary diagnostic (2026-12-22): the app exits instantly the moment this
+// gate swaps the auth screen for the authenticated shell below, with nothing
+// surfacing in Sentry/Observe — meaning either it's a native crash JS can't
+// catch at all, or something here throws during render and something else is
+// swallowing it before Sentry sees it. This boundary rules the second case
+// in or out: if it ever fires, the alert shows the real error on-device
+// without needing a debugger or logs. Remove once the real cause is found.
+class CrashDiagnosticBoundary extends Component<{ children: ReactNode }, { error: Error | null }> {
+  state: { error: Error | null } = { error: null };
+  static getDerivedStateFromError(error: Error) {
+    return { error };
+  }
+  componentDidCatch(error: Error, info: { componentStack?: string | null }) {
+    Alert.alert(
+      'تشخيص: خطأ أثناء العرض',
+      `${error.message}\n\n${(info.componentStack ?? '').slice(0, 500)}`
+    );
+  }
+  render() {
+    if (this.state.error) {
+      return (
+        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 }} />
+      );
+    }
+    return this.props.children;
+  }
+}
+
 function Gate() {
   const { session, guestMode, loading } = useAuth();
   const { colors, scheme } = useTheme();
@@ -166,13 +194,15 @@ function Gate() {
   }
 
   return (
-    <ContentProvider>
-      <AppStateProvider>
-        <NavigationContainer theme={navigationTheme} linking={linking}>
-          <RootNavigator />
-        </NavigationContainer>
-      </AppStateProvider>
-    </ContentProvider>
+    <CrashDiagnosticBoundary>
+      <ContentProvider>
+        <AppStateProvider>
+          <NavigationContainer theme={navigationTheme} linking={linking}>
+            <RootNavigator />
+          </NavigationContainer>
+        </AppStateProvider>
+      </ContentProvider>
+    </CrashDiagnosticBoundary>
   );
 }
 
