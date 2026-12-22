@@ -7,6 +7,8 @@ import { useConfirm } from '../context/ConfirmContext';
 import DataTable, { type DataTableColumn } from '../components/DataTable';
 import ImportFromGooglePlaces from '../components/ImportFromGooglePlaces';
 import { findDuplicates, mergePlaces, type DupPair } from '../lib/placeDuplicates';
+import { STATUS_FLAG_LABELS, STATUS_BADGE_CLASS, type FlagStatus } from '../components/StatusFlagEditor';
+import { friendlyDbError } from '../lib/friendlyError';
 
 type Row = {
   id: string;
@@ -18,6 +20,7 @@ type Row = {
   updated_at: string;
   latitude: number;
   longitude: number;
+  status?: FlagStatus;
 };
 
 const TYPE_LABELS: Record<string, string> = {
@@ -38,19 +41,24 @@ export default function Places() {
   const [destNames, setDestNames] = useState<Record<string, string>>({});
   const [importOpen, setImportOpen] = useState(false);
   const [merging, setMerging] = useState<string | null>(null);
+  const [flaggedOnly, setFlaggedOnly] = useState(false);
+  const [bulkError, setBulkError] = useState<string | null>(null);
 
   const load = async () => {
-    const [{ data }, { data: destinations }] = await Promise.all([
+    const [{ data }, { data: destinations }, { data: flags }] = await Promise.all([
       supabase
         .from('places')
         .select('id,name,image_url,destination_id,type,rating,updated_at,latitude,longitude')
         .order('updated_at', { ascending: false }),
       supabase.from('destinations').select('id,name'),
+      supabase.from('place_status_flags').select('place_id,status').not('place_id', 'is', null),
     ]);
     const names: Record<string, string> = {};
     (destinations ?? []).forEach((d: any) => (names[d.id] = d.name));
     setDestNames(names);
-    setRows(data ?? []);
+    const statusByPlace: Record<string, FlagStatus> = {};
+    (flags ?? []).forEach((f: any) => (statusByPlace[f.place_id] = f.status));
+    setRows((data ?? []).map((p) => ({ ...p, status: statusByPlace[p.id] })));
   };
 
   useEffect(() => {
@@ -74,6 +82,7 @@ export default function Places() {
     {
       key: 'name',
       label: 'المكان',
+      sortValue: (p) => p.name,
       render: (p) => (
         <div className="flex items-center gap-3">
           <img src={p.image_url} alt="" className="h-10 w-10 shrink-0 rounded-md object-cover" />
@@ -87,6 +96,7 @@ export default function Places() {
       key: 'rating',
       label: 'التقييم',
       className: 'num',
+      sortValue: (p) => p.rating,
       render: (p) => (
         <span className="inline-flex items-center gap-1">
           <span>{p.rating}</span>
@@ -95,18 +105,57 @@ export default function Places() {
       ),
     },
     {
+      key: 'status',
+      label: 'الحالة',
+      render: (p) =>
+        p.status ? (
+          <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${STATUS_BADGE_CLASS[p.status]}`}>
+            {STATUS_FLAG_LABELS[p.status]}
+          </span>
+        ) : (
+          <span className="text-xs text-muted-foreground">—</span>
+        ),
+    },
+    {
       key: 'updated_at',
       label: 'آخر تحديث',
       className: 'num text-xs text-muted-foreground',
+      sortValue: (p) => new Date(p.updated_at).getTime(),
       render: (p) => new Date(p.updated_at).toLocaleDateString('ar-SA-u-ca-gregory'),
     },
   ];
+
+  const visibleRows = useMemo(() => (flaggedOnly ? (rows ?? []).filter((p) => !!p.status) : rows), [rows, flaggedOnly]);
+
+  const bulkDelete = async (selectedRows: Row[], clearSelection: () => void) => {
+    setBulkError(null);
+    if (!(await confirm({ title: `حذف ${selectedRows.length} مكان نهائيًا؟`, confirmLabel: 'حذف', destructive: true }))) return;
+    const { error: deleteError } = await supabase
+      .from('places')
+      .delete()
+      .in('id', selectedRows.map((r) => r.id));
+    if (deleteError) {
+      setBulkError(friendlyDbError(deleteError));
+      return;
+    }
+    logAction({ type: 'content', action: 'حذف أماكن (دفعة)', target: selectedRows.map((r) => r.name).join('، ') });
+    clearSelection();
+    load();
+  };
 
   return (
     <div>
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-xl font-bold text-foreground">الأماكن</h1>
         <div className="flex items-center gap-3">
+          <button
+            onClick={() => setFlaggedOnly((v) => !v)}
+            className={`rounded-md border px-4 py-2 text-xs font-bold transition-colors ${
+              flaggedOnly ? 'border-gold bg-gold-soft text-gold-ink' : 'border-border text-foreground hover:bg-muted'
+            }`}
+          >
+            {flaggedOnly ? 'عرض الكل' : 'عرض المحدَّد عليها حالة فقط'}
+          </button>
           <button
             onClick={() =>
               downloadCsv(
@@ -174,12 +223,18 @@ export default function Places() {
         </div>
       ) : null}
 
+      {bulkError ? <p className="mb-3 text-sm text-destructive">{bulkError}</p> : null}
+
       <DataTable
         columns={columns}
-        rows={rows}
+        rows={visibleRows}
         rowKey={(p) => p.id}
         onRowClick={(p) => navigate(`/places/${p.id}`)}
-        emptyMessage="ما فيه أماكن بعد"
+        emptyMessage={flaggedOnly ? 'ما فيه أماكن عليها حالة حاليًا' : 'ما فيه أماكن بعد'}
+        searchPlaceholder="بحث بالاسم أو النوع أو الوجهة..."
+        searchFields={(p) => [p.name, TYPE_LABELS[p.type] ?? p.type, destNames[p.destination_id]]}
+        selectable
+        bulkActions={[{ label: 'حذف المحدد', onClick: bulkDelete, destructive: true }]}
       />
 
       {importOpen ? <ImportFromGooglePlaces onClose={() => setImportOpen(false)} /> : null}

@@ -4,8 +4,8 @@ import { logAction } from '../lib/auditLog';
 import { useToast } from '../context/ToastContext';
 import { friendlyDbError } from '../lib/friendlyError';
 
-type FlagStatus = 'open' | 'closing_soon' | 'booking_ending' | 'closed';
-type FlagValue = FlagStatus | 'none';
+export type FlagStatus = 'open' | 'closing_soon' | 'booking_ending' | 'closed';
+export type FlagValue = FlagStatus | 'none';
 
 export const STATUS_FLAG_LABELS: Record<FlagValue, string> = {
   none: 'بدون حالة',
@@ -15,7 +15,9 @@ export const STATUS_FLAG_LABELS: Record<FlagValue, string> = {
   closed: 'مغلق',
 };
 
-const STATUS_BADGE_CLASS: Record<FlagStatus, string> = {
+// Exported so list pages (Places.tsx/Destinations.tsx) can render the same
+// badge style for a row's current status flag without duplicating it.
+export const STATUS_BADGE_CLASS: Record<FlagStatus, string> = {
   open: 'bg-success-soft text-success-ink',
   booking_ending: 'bg-warning-soft text-warning-ink',
   closing_soon: 'bg-warning-soft text-warning-ink',
