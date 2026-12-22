@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Modal, View, StyleSheet, TouchableOpacity, Platform } from 'react-native';
+import { Keyboard, Modal, View, StyleSheet, TouchableOpacity, Platform } from 'react-native';
 import { FullWindowOverlay } from 'react-native-screens';
 import Text from './Text';
 import { cardShadow, fontSize, radius, spacing, type ThemeColors } from '../theme/colors';
@@ -20,6 +20,8 @@ export default function AlertHost() {
   useEffect(() => {
     let nextId = 0;
     setAlertHandler((title, message, buttons) => {
+      // The keyboard would otherwise cover the lower half of the dialog.
+      Keyboard.dismiss();
       nextId += 1;
       const entry = { id: nextId, title, message, buttons };
       setQueue((prev) => [...prev, entry]);

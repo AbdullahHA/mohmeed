@@ -63,7 +63,8 @@ type AuthState = {
   profile: Profile | null;
   loading: boolean;
   guestMode: boolean;
-  signIn: (email: string, password: string) => Promise<AuthResult>;
+  /** Accepts either an email or a username. */
+  signIn: (identifier: string, password: string) => Promise<AuthResult>;
   signUp: (email: string, password: string, name: string, username: string) => Promise<AuthResult>;
   signInWithGoogle: () => Promise<AuthResult>;
   signInWithApple: () => Promise<AuthResult>;
@@ -160,9 +161,25 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return () => listener.subscription.unsubscribe();
   }, []);
 
-  const signIn: AuthState['signIn'] = async (email, password) => {
+  const signIn: AuthState['signIn'] = async (identifier, password) => {
     try {
-      const { error } = await supabase.auth.signInWithPassword({ email, password });
+      if (!identifier.includes('@')) {
+        const { data, error: invokeError } = await supabase.functions.invoke('username-sign-in', {
+          body: { username: identifier, password },
+        });
+        if (invokeError) {
+          const status = invokeError.context?.status;
+          if (status === 429) return { error: 'rate limit', errorKind: 'auth' };
+          if (status === 400) return { error: 'invalid credentials', errorKind: 'auth' };
+          return { error: invokeError.message, errorKind: 'network' };
+        }
+        const { error } = await supabase.auth.setSession({
+          access_token: data.access_token,
+          refresh_token: data.refresh_token,
+        });
+        return { error: error?.message ?? null, errorKind: 'auth' };
+      }
+      const { error } = await supabase.auth.signInWithPassword({ email: identifier, password });
       return { error: error?.message ?? null, errorKind: 'auth' };
     } catch (e: any) {
       return { error: e?.message ?? 'network error', errorKind: 'network' };

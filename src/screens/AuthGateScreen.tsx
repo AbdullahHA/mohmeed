@@ -161,6 +161,8 @@ export default function AuthGateScreen() {
 
   const goToMode = (next: Mode) => {
     resetFeedback();
+    // Only sign-in takes a username; the other forms need a real email.
+    if (next !== 'signIn' && !email.includes('@')) setEmail('');
     setResetStep('request');
     setResetCode('');
     setNewPassword('');
@@ -175,7 +177,7 @@ export default function AuthGateScreen() {
             <ScrollView contentContainerStyle={styles.heroBody} showsVerticalScrollIndicator={false}>
               <View style={styles.heroTop}>
                 <View style={styles.heroLogoBadge}>
-                  <Image source={require('../../assets/icon.png')} style={styles.heroLogo} resizeMode="contain" />
+                  <Image source={require('../../assets/logo.png')} style={styles.heroLogo} resizeMode="contain" />
                 </View>
                 <Text style={styles.heroTitle}>رفيقك في كل رحلة</Text>
                 <Text style={styles.heroSubtitle}>
@@ -225,8 +227,8 @@ export default function AuthGateScreen() {
                   activeOpacity={0.8}
                   onPress={() => goToMode('signIn')}
                 >
-                  <Ionicons name="mail-outline" size={20} color="#fff" />
-                  <Text style={styles.ssoMailText}>المتابعة بالبريد وكلمة المرور</Text>
+                  <Ionicons name="person-outline" size={20} color="#fff" />
+                  <Text style={styles.ssoMailText}>المتابعة باسم المستخدم أو البريد</Text>
                 </TouchableOpacity>
 
                 <TouchableOpacity activeOpacity={0.7} onPress={continueAsGuest}>
@@ -396,14 +398,15 @@ export default function AuthGateScreen() {
             </>
           ) : null}
 
-          <Text style={styles.label}>البريد الإلكتروني</Text>
+          <Text style={styles.label}>{mode === 'signIn' ? 'اسم المستخدم أو البريد' : 'البريد الإلكتروني'}</Text>
           <TextInput
             style={styles.input}
-            placeholder="name@example.com"
+            placeholder={mode === 'signIn' ? 'abdullah_s أو name@example.com' : 'name@example.com'}
             placeholderTextColor={colors.textFaint}
             value={email}
             onChangeText={setEmail}
             autoCapitalize="none"
+            autoCorrect={false}
             keyboardType="email-address"
             textAlign="right"
           />

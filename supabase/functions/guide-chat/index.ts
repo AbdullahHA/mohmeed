@@ -275,7 +275,7 @@ Deno.serve(async (req) => {
             ],
           },
         ],
-        tools: [RESPOND_TOOL],
+        tools: [SEARCH_TOOL, RESPOND_TOOL],
         tool_choice: { type: "tool", name: "respond", disable_parallel_tool_use: true },
       });
 
