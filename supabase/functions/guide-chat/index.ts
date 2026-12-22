@@ -156,6 +156,24 @@ function flattenToText(intro: string, days: Array<{ label: string; activities: s
   return `${intro}\n\n${daysText}`;
 }
 
+// Failures the traveler should see are sent as a normal 200 reply: app 1.0.0
+// shows the same canned line for every error status, which hid the reason.
+// Newer versions read errorCode and answer from the app's own data first.
+function failureReply(text: string, errorCode: string): Response {
+  return new Response(JSON.stringify({ reply: text, intro: text, days: [], errorCode }), {
+    headers: { ...corsHeaders, "Content-Type": "application/json" },
+  });
+}
+
+// Short code a user can read out from a screenshot. Never the raw error text.
+function failureCode(error: unknown): string {
+  if (!Deno.env.get("ANTHROPIC_API_KEY")) return "K0";
+  if (/credit balance|billing/i.test(String((error as Error | null)?.message ?? ""))) return "B1";
+  const status = (error as { status?: unknown } | null)?.status;
+  if (status === 401 || status === 403) return "K1";
+  return typeof status === "number" ? `A${status}` : "S1";
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
@@ -192,10 +210,7 @@ Deno.serve(async (req) => {
     .eq("endpoint", "guide-chat")
     .gte("created_at", since);
   if ((count ?? 0) >= 40) {
-    return new Response(JSON.stringify({ error: "rate_limited" }), {
-      status: 429,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-    });
+    return failureReply("وصلت الحد اليومي للأسئلة. ارجع لي بكرة وأكمل معك.", "L1");
   }
   await admin.from("api_call_log").insert({ profile_id: userData.user.id, endpoint: "guide-chat" });
 
@@ -290,15 +305,14 @@ Deno.serve(async (req) => {
       : [];
 
     const reply = flattenToText(intro, days);
+    if (!reply.trim()) throw new Error("empty reply");
 
     return new Response(JSON.stringify({ reply, intro, days }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   } catch (error) {
     console.error("guide-chat error:", error);
-    return new Response(JSON.stringify({ error: "guide_chat_failed" }), {
-      status: 500,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-    });
+    const code = failureCode(error);
+    return failureReply(`ما أقدر أجاوبك الحين، فيه عطل عندي ونشتغل عليه. جرّب بعد شوي. (رمز ${code})`, code);
   }
 });

@@ -275,7 +275,7 @@ function foldArabic(text: string): string {
 // Used only when guide-chat couldn't answer: replies from the app's own data
 // when the question matches it, and otherwise says plainly that سند is
 // unreachable rather than sounding like a real (and repetitive) answer.
-function buildGuideReply(question: string, destinations: Destination[], rateLimited: boolean): string {
+function buildGuideReply(question: string, destinations: Destination[], failure: string | null): string {
   const text = foldArabic(question.trim());
 
   const matchedDestination = destinations.find((d) => text.includes(foldArabic(d.name)));
@@ -306,9 +306,9 @@ function buildGuideReply(question: string, destinations: Destination[], rateLimi
     }
   }
 
-  return rateLimited
-    ? 'وصلت الحد اليومي للأسئلة. ارجع لي بكرة وأكمل معك.'
-    : 'ما قدرت أوصل للرد الحين. جرّب ترسل سؤالك مرة ثانية بعد شوي.';
+  if (failure === 'L1') return 'وصلت الحد اليومي للأسئلة. ارجع لي بكرة وأكمل معك.';
+  // The code tells support what broke when a user sends a screenshot.
+  return `ما قدرت أوصل للرد الحين. جرّب ترسل سؤالك مرة ثانية بعد شوي.${failure ? ` (رمز ${failure})` : ''}`;
 }
 
 const AppStateContext = createContext<AppStateValue | undefined>(undefined);
@@ -1738,7 +1738,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     setGuideThinking(true);
     (async () => {
       let replyText: string | null = null;
-      let rateLimited = false;
+      let failure: string | null = null;
       let planDays: GuidePlanDay[] | undefined;
       try {
         // Only the signed-in user's own profile fields (never another
@@ -1775,8 +1775,14 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
           },
         });
         if (error) {
-          rateLimited = error.context?.status === 429;
+          // No status means the request never got an answer (offline).
+          const status = error.context?.status;
+          failure = status === 429 ? 'L1' : typeof status === 'number' ? `H${status}` : null;
           throw error;
+        }
+        if (typeof data?.errorCode === 'string') {
+          failure = data.errorCode;
+          throw new Error(data.errorCode);
         }
         if (typeof data?.reply === 'string' && data.reply.trim()) {
           replyText = stripMarkdownEmphasis(data.reply.trim());
@@ -1793,7 +1799,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       const replyMessage: ChatMessage = {
         id: uid('gmsg'),
         fromId: 'guide',
-        text: replyText ?? buildGuideReply(trimmed, destinations, rateLimited),
+        text: replyText ?? buildGuideReply(trimmed, destinations, failure),
         at: Date.now() + 1,
         planDays,
       };

@@ -21,6 +21,8 @@ const NOTIFICATION_ICONS: Record<NotificationType, keyof typeof Ionicons.glyphMa
   trip_joined: 'people-outline',
   trip_added: 'briefcase-outline',
   new_follower: 'person-outline',
+  guide_application: 'ribbon-outline',
+  guide_message: 'chatbubble-outline',
 };
 
 const NOTIFICATION_COLORS: Record<NotificationType, string> = {
@@ -29,6 +31,8 @@ const NOTIFICATION_COLORS: Record<NotificationType, string> = {
   trip_joined: '#2a9bb0',
   trip_added: '#e07b24',
   new_follower: '#2a55d8',
+  guide_application: '#1f9d63',
+  guide_message: '#2a9bb0',
 };
 
 const FRIEND_TYPES: NotificationType[] = ['friend_request', 'friend_request_accepted'];
@@ -106,6 +110,18 @@ export default function NotificationsScreen() {
     } else if (item.type === 'new_follower') {
       const followerId = (item.data as { followerId?: string } | null)?.followerId;
       if (followerId) navigation.navigate('UserProfile', { userId: followerId });
+    } else if (item.type === 'guide_application') {
+      navigation.navigate('TourGuideApply');
+    } else if (item.type === 'guide_message') {
+      const chat = item.data as { conversationId?: string; guideId?: string; name?: string; asGuide?: boolean } | null;
+      if (chat?.conversationId && chat.guideId) {
+        navigation.navigate('TourGuideChat', {
+          conversationId: chat.conversationId,
+          guideId: chat.guideId,
+          guideName: chat.name ?? '',
+          asGuide: chat.asGuide,
+        });
+      }
     }
   };
 

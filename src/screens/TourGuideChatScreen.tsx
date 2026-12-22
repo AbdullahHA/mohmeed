@@ -38,6 +38,7 @@ export default function TourGuideChatScreen() {
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { session } = useAuth();
+  const myRole = route.params.asGuide ? 'guide' : 'tourist';
   const [messages, setMessages] = useState<GuideMessage[]>([]);
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
@@ -99,8 +100,8 @@ export default function TourGuideChatScreen() {
       .from('tour_guide_messages')
       .insert({
         conversation_id: route.params.conversationId,
-        sender_type: 'tourist',
-        sender_id: session.user.id,
+        sender_type: myRole,
+        sender_id: route.params.asGuide ? route.params.guideId : session.user.id,
         body: text,
       })
       .select('id,sender_type,sender_id,body,created_at')
@@ -108,7 +109,11 @@ export default function TourGuideChatScreen() {
     setSending(false);
     if (error || !data) {
       setInput(text);
-      Alert.alert('تعذّر إرسال الرسالة', 'حاول مرة ثانية.');
+      Alert.alert(
+        'تعذّر إرسال الرسالة',
+        // 42501: row-level security refused it (a block, or a suspended guide).
+        error?.code === '42501' ? 'ما تقدر تراسل هذا الحساب حاليًا.' : 'حاول مرة ثانية.'
+      );
       return;
     }
     setMessages((prev) => (prev.some((m) => m.id === data.id) ? prev : [...prev, data as GuideMessage]));
@@ -122,7 +127,7 @@ export default function TourGuideChatScreen() {
         </TouchableOpacity>
         <View style={styles.headerTextWrap}>
           <Text style={styles.headerTitle} numberOfLines={1}>{route.params.guideName}</Text>
-          <Text style={styles.headerSubtitle}>مرشد سياحي</Text>
+          <Text style={styles.headerSubtitle}>{route.params.asGuide ? 'مسافر' : 'مرشد سياحي'}</Text>
         </View>
         <View style={{ width: 20 }} />
       </View>
@@ -150,7 +155,7 @@ export default function TourGuideChatScreen() {
               <Text style={styles.emptyText}>ابدأ المحادثة مع {route.params.guideName}</Text>
             }
             renderItem={({ item }) => {
-              const mine = item.sender_type === 'tourist';
+              const mine = item.sender_type === myRole;
               return (
                 <View style={[styles.bubble, mine ? styles.bubbleMine : styles.bubbleGuide]}>
                   <Text style={[styles.bubbleText, mine && styles.bubbleTextMine]}>{item.body}</Text>

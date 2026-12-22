@@ -85,5 +85,13 @@ export type RootStackParamList = {
   AdminNotifications: undefined;
   TourGuides: undefined;
   TourGuideProfile: { guideId: string };
-  TourGuideChat: { conversationId: string; guideId: string; guideName: string };
+  TourGuideChat: {
+    conversationId: string;
+    guideId: string;
+    /** Name of the other person, whichever side the user is on. */
+    guideName: string;
+    asGuide?: boolean;
+  };
+  TourGuideApply: undefined;
+  TourGuideInbox: undefined;
 };

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   SafeAreaView,
   View,
@@ -9,7 +9,7 @@ import {
 } from 'react-native';
 import Text from '../components/Text';
 import { Ionicons } from '@expo/vector-icons';
-import { useNavigation } from '@react-navigation/native';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { fontSize, radius, spacing, cardShadow, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
@@ -19,6 +19,9 @@ import PersonAvatar from '../components/PersonAvatar';
 import FilterChip from '../components/FilterChip';
 import RtlScrollRow from '../components/RtlScrollRow';
 import EmptyState from '../components/EmptyState';
+import { useAuth } from '../context/AuthContext';
+import { useRequireAccount } from '../hooks/useRequireAccount';
+import { loadMyGuideApplication, type GuideStatus } from '../lib/tourGuides';
 import type { RootStackParamList } from '../navigation/types';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
@@ -47,6 +50,10 @@ export default function TourGuidesScreen() {
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { destinations } = useContent();
+  const { session } = useAuth();
+  const { requireAccount } = useRequireAccount();
+  const userId = session?.user.id;
+  const [myStatus, setMyStatus] = useState<GuideStatus | null>(null);
   const [guides, setGuides] = useState<TourGuideRow[] | null>(null);
   const [loadError, setLoadError] = useState(false);
   const [retryTick, setRetryTick] = useState(0);
@@ -74,6 +81,19 @@ export default function TourGuidesScreen() {
       cancelled = true;
     };
   }, [retryTick]);
+
+  // Refreshed on focus so the row below is right after applying.
+  useFocusEffect(
+    useCallback(() => {
+      if (!userId) {
+        setMyStatus(null);
+        return;
+      }
+      loadMyGuideApplication(userId)
+        .then((application) => setMyStatus(application?.status ?? null))
+        .catch(() => {});
+    }, [userId])
+  );
 
   const destinationName = (id: string) => destinations.find((d) => d.id === id)?.name ?? id;
 
@@ -103,8 +123,40 @@ export default function TourGuidesScreen() {
           <Ionicons name="arrow-forward" size={20} color={colors.text} />
         </TouchableOpacity>
         <Text style={styles.headerTitle} numberOfLines={1}>المرشدون السياحيون</Text>
-        <View style={{ width: 20 }} />
+        {userId ? (
+          <TouchableOpacity
+            onPress={() => navigation.navigate('TourGuideInbox')}
+            activeOpacity={0.8}
+            hitSlop={12}
+            accessibilityLabel="محادثات المرشدين"
+          >
+            <Ionicons name="chatbubbles-outline" size={20} color={colors.text} />
+          </TouchableOpacity>
+        ) : (
+          <View style={{ width: 20 }} />
+        )}
       </View>
+
+      <TouchableOpacity
+        style={styles.applyRow}
+        activeOpacity={0.85}
+        onPress={() => requireAccount('guideApply', () => navigation.navigate('TourGuideApply'))}
+      >
+        <Ionicons name="ribbon-outline" size={20} color={colors.primary} />
+        <View style={styles.applyTextWrap}>
+          <Text style={styles.applyTitle}>
+            {myStatus === 'approved'
+              ? 'أنت مرشد سياحي معتمد'
+              : myStatus === 'pending'
+                ? 'طلبك كمرشد قيد المراجعة'
+                : 'أنت مرشد سياحي؟ سجّل معنا'}
+          </Text>
+          <Text style={styles.applySubtitle}>
+            {myStatus === 'approved' ? 'ملفك ورسائل المسافرين' : 'بحسابك الحالي، والمسافرين يراسلونك من التطبيق'}
+          </Text>
+        </View>
+        <Ionicons name="chevron-back" size={18} color={colors.textMuted} />
+      </TouchableOpacity>
 
       {loadError ? (
         <View style={styles.centerState}>
@@ -121,7 +173,7 @@ export default function TourGuidesScreen() {
         <EmptyState
           icon="person-outline"
           title="ما فيه مرشدون سياحيون حاليًا"
-          subtitle="نراجع طلبات انضمام المرشدين حاليًا. ترقّب أول دليل مرشدين قريبًا."
+          subtitle="أول ما ينضم مرشدين معتمدين بيظهرون هنا."
         />
       ) : (
         <>
@@ -217,6 +269,19 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     borderBottomColor: colors.border,
   },
   headerTitle: { color: colors.text, fontSize: fontSize.subtitle, fontWeight: '700', flex: 1, textAlign: 'center' },
+  applyRow: {
+    flexDirection: 'row-reverse',
+    alignItems: 'center',
+    gap: spacing.md,
+    marginHorizontal: spacing.lg,
+    marginTop: spacing.md,
+    padding: spacing.md,
+    borderRadius: radius.lg,
+    backgroundColor: colors.primarySoft,
+  },
+  applyTextWrap: { flex: 1 },
+  applyTitle: { color: colors.text, fontSize: fontSize.bodyLg, fontWeight: '700', textAlign: 'right' },
+  applySubtitle: { color: colors.textMuted, fontSize: fontSize.small, textAlign: 'right', marginTop: spacing.xxs },
   centerState: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.md, paddingHorizontal: spacing.xl },
   emptyText: { color: colors.textMuted, textAlign: 'center' },
   retryBtn: {

@@ -23,6 +23,7 @@ import { useAppState } from '../context/AppState';
 import { useContent } from '../context/ContentContext';
 import { useRequireAccount } from '../hooks/useRequireAccount';
 import { supabase } from '../lib/supabase';
+import { loadApprovedGuideId } from '../lib/tourGuides';
 import PersonAvatar from '../components/PersonAvatar';
 import EmptyState from '../components/EmptyState';
 import DesertHero from '../components/DesertHero';
@@ -56,6 +57,7 @@ export default function UserProfileScreen() {
   const [profile, setProfile] = useState<PublicProfile | null>(null);
   const [posts, setPosts] = useState<TravelPost[]>([]);
   const [publishedTrips, setPublishedTrips] = useState<{ id: string; title: string; destination: string }[]>([]);
+  const [guideId, setGuideId] = useState<string | null>(null);
   const [followersCount, setFollowersCount] = useState(0);
   const [followingCount, setFollowingCount] = useState(0);
   const [countriesVisited, setCountriesVisited] = useState(0);
@@ -77,8 +79,10 @@ export default function UserProfileScreen() {
       loadFollowing(params.userId),
       loadUserVisitedPlaces(params.userId),
       supabase.rpc('list_published_trips', { _owner_id: params.userId }),
-    ]).then(([p, userPosts, followers, following, visited, publishedTripsResult]) => {
+      loadApprovedGuideId(params.userId),
+    ]).then(([p, userPosts, followers, following, visited, publishedTripsResult, approvedGuideId]) => {
       if (!active) return;
+      setGuideId(approvedGuideId);
       setProfile(p);
       setPosts(userPosts);
       setFollowersCount(followers.length);
@@ -229,6 +233,16 @@ export default function UserProfileScreen() {
           <PersonAvatar avatarUrl={profile.avatarUrl} size={80} style={styles.avatarMargin} />
           <Text style={styles.name}>{profile.name}</Text>
           <Text style={styles.username}>@{profile.username}</Text>
+          {guideId ? (
+            <TouchableOpacity
+              style={styles.guideBadge}
+              activeOpacity={0.8}
+              onPress={() => navigation.navigate('TourGuideProfile', { guideId })}
+            >
+              <Ionicons name="checkmark-circle" size={14} color={colors.success} />
+              <Text style={styles.guideBadgeText}>مرشد سياحي معتمد</Text>
+            </TouchableOpacity>
+          ) : null}
           <TouchableOpacity
             style={styles.travelStatsRow}
             activeOpacity={0.7}
@@ -294,6 +308,15 @@ export default function UserProfileScreen() {
               >
                 <Ionicons name="chatbubble-outline" size={16} color={colors.text} />
                 <Text style={styles.messageButtonText}>مراسلة</Text>
+              </TouchableOpacity>
+            ) : guideId ? (
+              <TouchableOpacity
+                style={styles.messageButton}
+                activeOpacity={0.85}
+                onPress={() => navigation.navigate('TourGuideProfile', { guideId })}
+              >
+                <Ionicons name="chatbubble-outline" size={16} color={colors.text} />
+                <Text style={styles.messageButtonText}>راسل المرشد</Text>
               </TouchableOpacity>
             ) : null}
           </View>
@@ -424,6 +447,17 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   },
   followButtonText: { color: colors.textOnPrimary, fontWeight: '700', fontSize: fontSize.body },
   followButtonTextActive: { color: colors.text },
+  guideBadge: {
+    flexDirection: 'row-reverse',
+    alignItems: 'center',
+    gap: spacing.xs,
+    backgroundColor: colors.surfaceAlt,
+    borderRadius: radius.pill,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs,
+    marginTop: spacing.sm,
+  },
+  guideBadgeText: { color: colors.text, fontSize: fontSize.small, fontWeight: '700' },
   messageButton: {
     flex: 1,
     flexDirection: 'row-reverse',

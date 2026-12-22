@@ -18,6 +18,7 @@ import { useContent } from '../context/ContentContext';
 import { useAuth } from '../context/AuthContext';
 import { useRequireAccount } from '../hooks/useRequireAccount';
 import { supabase } from '../lib/supabase';
+import { loadApprovedGuideId } from '../lib/tourGuides';
 import PersonAvatar from '../components/PersonAvatar';
 import type { TourGuideRow } from './TourGuidesScreen';
 import type { RootStackParamList } from '../navigation/types';
@@ -46,6 +47,19 @@ export default function TourGuideProfileScreen() {
   const [loadError, setLoadError] = useState(false);
   const [retryTick, setRetryTick] = useState(0);
   const [startingChat, setStartingChat] = useState(false);
+  const [isMine, setIsMine] = useState(false);
+  const userId = session?.user.id;
+
+  useEffect(() => {
+    if (!userId) return;
+    let active = true;
+    loadApprovedGuideId(userId).then((id) => {
+      if (active) setIsMine(id === route.params.guideId);
+    });
+    return () => {
+      active = false;
+    };
+  }, [userId, route.params.guideId]);
 
   useEffect(() => {
     let cancelled = false;
@@ -267,14 +281,16 @@ export default function TourGuideProfileScreen() {
           style={[styles.chatButton, startingChat && styles.chatButtonDisabled]}
           activeOpacity={0.85}
           disabled={startingChat}
-          onPress={() => requireAccount('guideChat', startConversation)}
+          onPress={() =>
+            isMine ? navigation.navigate('TourGuideInbox') : requireAccount('guideChat', startConversation)
+          }
         >
           {startingChat ? (
             <ActivityIndicator color={colors.textOnPrimary} />
           ) : (
             <>
               <Ionicons name="chatbubble-ellipses-outline" size={18} color={colors.textOnPrimary} />
-              <Text style={styles.chatButtonText}>بدء محادثة</Text>
+              <Text style={styles.chatButtonText}>{isMine ? 'رسائل المسافرين' : 'بدء محادثة'}</Text>
             </>
           )}
         </TouchableOpacity>
