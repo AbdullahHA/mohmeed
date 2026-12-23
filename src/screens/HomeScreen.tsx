@@ -169,9 +169,10 @@ export default function HomeScreen() {
 
   const askGuide = (text?: string) => {
     const trimmed = (text ?? query).trim();
-    if (!trimmed) return;
-    sendGuideMessage(trimmed);
-    setQuery('');
+    if (trimmed) {
+      sendGuideMessage(trimmed);
+      setQuery('');
+    }
     navigation.navigate('GuideChat');
   };
 
