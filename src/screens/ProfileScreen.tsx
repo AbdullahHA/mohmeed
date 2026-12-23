@@ -16,7 +16,6 @@ import { Alert } from '../lib/alert';
 import { logEvent } from '../lib/analytics';
 import { supabase } from '../lib/supabase';
 import { LinearGradient } from 'expo-linear-gradient';
-import * as Clipboard from 'expo-clipboard';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -74,18 +73,12 @@ export default function ProfileScreen() {
   const scrollRef = useRef<React.ElementRef<typeof ScrollView>>(null);
   const onTabBarScroll = useTabBarScroll();
   const [tabsSectionY, setTabsSectionY] = useState(0);
-  const [usernameCopied, setUsernameCopied] = useState(false);
   const [activeTab, setActiveTab] = useState<ProfileTab>('trips');
   const [openPost, setOpenPost] = useState<TravelPost | null>(null);
 
   // null while loading.
   const [myRatings, setMyRatings] = useState<{ placeId: string; stars: number }[] | 'failed' | null>(null);
 
-  const handleCopyUsername = async () => {
-    await Clipboard.setStringAsync(currentUser.username);
-    setUsernameCopied(true);
-    setTimeout(() => setUsernameCopied(false), 1500);
-  };
   const {
     currentUser,
     friends,
@@ -304,16 +297,11 @@ export default function ProfileScreen() {
           </View>
 
           <Text style={styles.name}>{currentUser.name}</Text>
-          <TouchableOpacity style={styles.usernameRow} hitSlop={12} accessibilityLabel="نسخ اسم المستخدم" activeOpacity={0.6} onPress={handleCopyUsername}>
+          {profile ? (
+            <CopyProfileLink username={profile.username} style={styles.usernameRow} />
+          ) : (
             <Text style={styles.username}>@{currentUser.username}</Text>
-            <Ionicons name="copy-outline" size={iconSize.xs} color={colors.textFaint} />
-          </TouchableOpacity>
-          {usernameCopied ? (
-            <View style={styles.copyToast}>
-              <Text style={styles.copyToastText}>تم نسخ اسم المستخدم</Text>
-            </View>
-          ) : null}
-          {profile ? <CopyProfileLink username={profile.username} style={styles.copyLink} /> : null}
+          )}
 
           {(localExpertCity || (profile?.interests.length ?? 0) > 0) && (
             <View style={styles.chipsRow}>
@@ -918,18 +906,8 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   },
   levelPillText: { color: colors.accentDark, fontSize: fontSize.base, fontWeight: '700' },
   name: { color: colors.text, fontSize: fontSize.title, fontWeight: '700', textAlign: 'right', marginTop: spacing.sm },
-  usernameRow: { flexDirection: 'row-reverse', alignItems: 'center', gap: spacing.xs, marginTop: 2 },
+  usernameRow: { alignSelf: 'flex-end', marginTop: 2 },
   username: { color: colors.textMuted, fontSize: fontSize.body, textAlign: 'right' },
-  copyLink: { alignSelf: 'flex-end', marginTop: spacing.sm },
-  copyToast: {
-    alignSelf: 'flex-end',
-    backgroundColor: colors.text,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs,
-    borderRadius: radius.pill,
-    marginTop: spacing.xs,
-  },
-  copyToastText: { color: colors.background, fontSize: fontSize.small, fontWeight: '600' },
   chipsRow: { flexDirection: 'row-reverse', flexWrap: 'wrap', gap: spacing.xs, marginTop: spacing.sm },
   chip: {
     flexDirection: 'row-reverse',

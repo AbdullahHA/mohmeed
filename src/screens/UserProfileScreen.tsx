@@ -374,8 +374,7 @@ export default function UserProfileScreen() {
         <View style={styles.profileCard}>
           <PersonAvatar avatarUrl={profile.avatarUrl} size={80} style={styles.avatarMargin} />
           <Text style={styles.name}>{profile.name}</Text>
-          <Text style={styles.username}>@{profile.username}</Text>
-          <CopyProfileLink username={profile.username} style={styles.copyLink} />
+          <CopyProfileLink username={profile.username} style={styles.usernameRow} />
           {guideId ? (
             <TouchableOpacity
               style={styles.guideBadge}
@@ -547,8 +546,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   profileCard: { alignItems: 'center', padding: spacing.xl, marginTop: -46 },
   avatarMargin: { marginBottom: spacing.sm, borderWidth: 3, borderColor: colors.background, borderRadius: 999 },
   name: { color: colors.text, fontSize: fontSize.title, fontWeight: '700' },
-  username: { color: colors.textFaint, fontSize: fontSize.body, marginTop: 2 },
-  copyLink: { marginTop: spacing.sm },
+  usernameRow: { marginTop: 2 },
   travelStatsRow: { flexDirection: 'row-reverse', alignItems: 'center', gap: 4, marginTop: spacing.sm },
   travelStatsText: { color: colors.textMuted, fontSize: fontSize.base, fontWeight: '600' },
   bio: { color: colors.textMuted, fontSize: fontSize.body, textAlign: 'center', marginTop: spacing.sm, lineHeight: 20 },

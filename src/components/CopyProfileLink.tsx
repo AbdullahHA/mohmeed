@@ -3,12 +3,13 @@ import { StyleSheet, TouchableOpacity, type StyleProp, type ViewStyle } from 're
 import * as Clipboard from 'expo-clipboard';
 import { Ionicons } from '@expo/vector-icons';
 import Text from './Text';
-import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
+import { fontSize, iconSize, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import { Alert } from '../lib/alert';
 import { logEvent } from '../lib/analytics';
 import { profileLink } from '../lib/shareLinks';
 
+// The @username with a copy icon; tapping it copies the profile link.
 export default function CopyProfileLink({ username, style }: { username: string; style?: StyleProp<ViewStyle> }) {
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
@@ -32,30 +33,23 @@ export default function CopyProfileLink({ username, style }: { username: string;
 
   return (
     <TouchableOpacity
-      style={[styles.button, copied && styles.buttonDone, style]}
-      activeOpacity={0.8}
-      hitSlop={8}
+      style={[styles.row, style]}
+      activeOpacity={0.6}
+      hitSlop={12}
       accessibilityRole="button"
+      accessibilityLabel="نسخ رابط الملف"
       onPress={copy}
     >
-      <Ionicons name={copied ? 'checkmark' : 'link-outline'} size={iconSize.xs} color={copied ? colors.successDark : colors.primaryInk} />
-      <Text style={[styles.text, copied && styles.textDone]}>{copied ? 'تم نسخ الرابط' : 'نسخ رابط الملف'}</Text>
+      <Text style={styles.username}>@{username}</Text>
+      <Ionicons name={copied ? 'checkmark' : 'copy-outline'} size={iconSize.xs} color={copied ? colors.successDark : colors.textMuted} />
+      {copied ? <Text style={styles.done}>تم نسخ الرابط</Text> : null}
     </TouchableOpacity>
   );
 }
 
 const createStyles = (colors: ThemeColors) =>
   StyleSheet.create({
-    button: {
-      flexDirection: 'row-reverse',
-      alignItems: 'center',
-      gap: spacing.xs,
-      backgroundColor: colors.primarySoft,
-      borderRadius: radius.pill,
-      paddingHorizontal: spacing.md,
-      paddingVertical: 6,
-    },
-    buttonDone: { backgroundColor: colors.successSoft },
-    text: { color: colors.primaryInk, fontSize: fontSize.small, fontWeight: '700' },
-    textDone: { color: colors.successDark },
+    row: { flexDirection: 'row-reverse', alignItems: 'center', gap: spacing.xs },
+    username: { color: colors.textMuted, fontSize: fontSize.body },
+    done: { color: colors.successDark, fontSize: fontSize.small, fontWeight: '700' },
   });

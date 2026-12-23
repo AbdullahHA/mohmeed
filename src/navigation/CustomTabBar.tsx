@@ -55,6 +55,8 @@ const GLASS = {
   },
 } as const;
 const PILL_INSET = 4;
+// Roughly the bar's own height; the fade behind it starts at its top edge.
+const BAR_HEIGHT = 70;
 const FLOATING_SIZE = 56;
 
 // Lazily (and defensively) loads expo-glass-effect. A static top-level
@@ -112,6 +114,10 @@ export default function CustomTabBar({ state, navigation }: BottomTabBarProps) {
   const glass = GLASS[scheme];
   const styles = useMemo(() => createStyles(colors, GLASS[scheme]), [colors, scheme]);
   const insets = useSafeAreaInsets();
+  // Sits just above the home indicator. The full inset left a wide strip of
+  // the page showing under the bar.
+  const bottomGap = Math.max(insets.bottom - 14, spacing.md);
+  const fadeHeight = BAR_HEIGHT + bottomGap;
   const layoutsRef = useRef<Array<{ x: number; width: number } | undefined>>([]);
   const [pillReady, setPillReady] = useState(false);
   const translateX = useRef(new Animated.Value(0)).current;
@@ -271,7 +277,14 @@ export default function CustomTabBar({ state, navigation }: BottomTabBarProps) {
   );
 
   return (
-    <View style={[styles.wrapper, { paddingBottom: Math.max(insets.bottom, spacing.md) }]} pointerEvents="box-none">
+    <View style={[styles.wrapper, { paddingBottom: bottomGap }]} pointerEvents="box-none">
+      <Animated.View pointerEvents="none" style={[styles.fade, { height: fadeHeight, opacity: pillAnimatedStyle.opacity }]}>
+        <LinearGradient
+          colors={[`${colors.background}00`, colors.background, colors.background]}
+          locations={[0, (BAR_HEIGHT * 0.6) / fadeHeight, 1]}
+          style={StyleSheet.absoluteFill}
+        />
+      </Animated.View>
       <Animated.View pointerEvents={isCollapsed ? 'none' : 'auto'} style={[styles.shadow, pillAnimatedStyle]}>
         {GlassView ? (
           <GlassView glassEffectStyle="regular" style={styles.bar}>
@@ -287,7 +300,7 @@ export default function CustomTabBar({ state, navigation }: BottomTabBarProps) {
         pointerEvents={isCollapsed ? 'auto' : 'none'}
         style={[
           styles.floatingShadow,
-          { bottom: Math.max(insets.bottom, spacing.md), right: Math.max(insets.right, spacing.lg) },
+          { bottom: bottomGap, right: Math.max(insets.right, spacing.lg) },
           floatingAnimatedStyle,
         ]}
       >
@@ -316,6 +329,8 @@ const createStyles = (colors: ThemeColors, glass: (typeof GLASS)[keyof typeof GL
     alignItems: 'center',
     paddingHorizontal: spacing.lg,
   },
+  // Fades the page out behind the bar so nothing shows in the gap under it.
+  fade: { position: 'absolute', left: 0, right: 0, bottom: 0 },
   shadow: {
     width: '100%',
     borderRadius: radius.pill,
