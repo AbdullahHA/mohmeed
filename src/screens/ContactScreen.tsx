@@ -131,9 +131,8 @@ export default function ContactScreen() {
                   accessibilityLabel={s.label}
                 >
                   <View style={styles.socialIcon}>
-                    <Ionicons name={s.icon} size={24} color={colors.text} />
+                    <Ionicons name={s.icon} size={22} color={colors.text} />
                   </View>
-                  <Text style={styles.socialLabel}>{s.label}</Text>
                 </TouchableOpacity>
               ))}
             </View>
@@ -176,11 +175,13 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   divider: { height: 1, backgroundColor: colors.border, marginHorizontal: spacing.lg },
   loading: { marginTop: spacing.xl },
   sectionTitle: { color: colors.text, fontSize: fontSize.bodyLg, fontWeight: '700', textAlign: 'center', marginTop: spacing.xl, marginBottom: spacing.md },
-  socials: { flexDirection: 'row-reverse', flexWrap: 'wrap', justifyContent: 'center', gap: spacing.md },
-  social: { alignItems: 'center', gap: 6, width: 72 },
+  // Always one line: the circles shrink when all seven accounts are filled in.
+  socials: { flexDirection: 'row-reverse', justifyContent: 'center', gap: 6 },
+  social: { flex: 1, maxWidth: 64, alignItems: 'center' },
   socialIcon: {
-    width: 52,
-    height: 52,
+    width: '100%',
+    maxWidth: 48,
+    aspectRatio: 1,
     borderRadius: radius.pill,
     backgroundColor: colors.surface,
     borderWidth: 1,
@@ -188,5 +189,4 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  socialLabel: { color: colors.textMuted, fontSize: fontSize.base, textAlign: 'center' },
 });
