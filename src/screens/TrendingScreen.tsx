@@ -172,9 +172,9 @@ export default function TrendingScreen() {
               </View>
               {r.rating != null ? (
                 <View style={styles.ratingBadge}>
-                  <Text style={styles.ratingCountText}>({(r.ratingCount ?? 0).toLocaleString('en-US')})</Text>
-                  <Text style={styles.ratingText}>{r.rating.toFixed(1)}</Text>
                   <Ionicons name="star" size={14} color={colors.accent} />
+                  <Text style={styles.ratingText}>{r.rating.toFixed(1)}</Text>
+                  <Text style={styles.ratingCountText}>({(r.ratingCount ?? 0).toLocaleString('en-US')})</Text>
                 </View>
               ) : null}
             </TouchableOpacity>

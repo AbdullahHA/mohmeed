@@ -211,12 +211,12 @@ export default function SettingsScreen() {
               activeOpacity={0.85}
               onPress={() => navigation.navigate('EditProfile')}
             >
-              <Ionicons name="chevron-back" size={16} color={colors.textFaint} />
+              <PersonAvatar avatarUrl={profile.avatarUrl} size={52} />
               <View style={styles.profileTextWrap}>
                 <Text style={styles.profileName} numberOfLines={1}>{profile.name}</Text>
                 <Text style={styles.profileMeta} numberOfLines={1}>تعديل الملف · @{profile.username}</Text>
               </View>
-              <PersonAvatar avatarUrl={profile.avatarUrl} size={52} />
+              <Ionicons name="chevron-back" size={16} color={colors.textFaint} />
             </TouchableOpacity>
 
             <Text style={styles.sectionTitle}>الحساب</Text>

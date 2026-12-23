@@ -291,7 +291,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     backgroundColor: colors.primary,
   },
   retryBtnText: { color: colors.textOnPrimary, fontSize: fontSize.body, fontWeight: '700' },
-  chipsRow: { paddingHorizontal: spacing.lg, paddingTop: spacing.md },
+  chipsRow: { flexDirection: 'row-reverse', paddingHorizontal: spacing.lg, paddingTop: spacing.md },
   list: { padding: spacing.lg, paddingBottom: spacing.xxl, gap: spacing.md },
   card: {
     borderRadius: radius.card,

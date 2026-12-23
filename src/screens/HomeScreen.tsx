@@ -400,6 +400,7 @@ export default function HomeScreen() {
             <DestinationCard
               key={destination.id}
               destination={destination}
+              fill={monthlyDestinations.length <= 2}
               onPress={() => navigation.navigate('DestinationDetail', { destinationId: destination.id })}
             />
           ))}
@@ -413,6 +414,7 @@ export default function HomeScreen() {
                 <DestinationCard
                   key={destination.id}
                   destination={destination}
+                  fill={recommendedDestinations.length <= 2}
                   onPress={() => navigation.navigate('DestinationDetail', { destinationId: destination.id })}
                 />
               ))}
@@ -457,12 +459,13 @@ export default function HomeScreen() {
         </RtlScrollRow>
         <RtlScrollRow contentContainerStyle={styles.destinationsRow}>
           {filteredAllDestinations.length === 0 ? (
-            <Text style={styles.emptyMuted}>ما فيه وجهات بهذا التصنيف حاليًا</Text>
+            <Text style={[styles.emptyMuted, { paddingHorizontal: 0 }]}>ما فيه وجهات بهذا التصنيف حاليًا</Text>
           ) : (
             filteredAllDestinations.map((destination) => (
               <DestinationCard
                 key={destination.id}
                 destination={destination}
+                fill={filteredAllDestinations.length <= 2}
                 onPress={() => navigation.navigate('DestinationDetail', { destinationId: destination.id })}
               />
             ))
@@ -698,7 +701,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   },
   storyEmoji: { fontSize: fontSize.heading },
   storyLabel: { color: colors.text, fontSize: fontSize.small, fontWeight: '600', textAlign: 'center' },
-  destinationsRow: { flexDirection: 'row-reverse', paddingHorizontal: spacing.lg, marginBottom: spacing.xl },
+  destinationsRow: { flexDirection: 'row-reverse', gap: spacing.md, paddingHorizontal: spacing.lg, marginBottom: spacing.xl },
   interestChipsRow: { flexDirection: 'row-reverse', paddingHorizontal: spacing.lg, marginBottom: spacing.md },
   emptyMuted: { color: colors.textFaint, fontSize: fontSize.base, textAlign: 'right', paddingHorizontal: spacing.lg, marginBottom: spacing.lg },
   feedCard: {

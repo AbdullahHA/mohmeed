@@ -773,10 +773,10 @@ export default function ProfileScreen() {
               <View style={styles.favoriteDestRow}>
                 {wishlist.map((item) => (
                   <View key={item.id} style={styles.favoriteDestChip}>
+                    <Text style={styles.favoriteDestText}>{item.name}</Text>
                     <TouchableOpacity activeOpacity={0.7} onPress={() => removeWishlistItem(item.id)} accessibilityLabel="حذف">
                       <Ionicons name="close-circle-outline" size={14} color={colors.textFaint} />
                     </TouchableOpacity>
-                    <Text style={styles.favoriteDestText}>{item.name}</Text>
                   </View>
                 ))}
               </View>

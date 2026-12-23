@@ -289,12 +289,12 @@ export default function GroupChatScreen() {
           activeOpacity={0.85}
           onPress={() => navigation.navigate('TripDetail', { tripId: trip.id })}
         >
-          <Ionicons name="chevron-back" size={14} color={colors.textMuted} />
+          <Ionicons name="pin" size={14} color={colors.primary} />
           <Text style={styles.pinnedBarText} numberOfLines={1}>
             <Text style={styles.pinnedBarDay}>{pinnedDayLabel}: </Text>
             {pinnedDayItems.map((i) => i.title).join('  ←  ')}
           </Text>
-          <Ionicons name="pin" size={14} color={colors.primary} />
+          <Ionicons name="chevron-back" size={14} color={colors.textMuted} />
         </TouchableOpacity>
       ) : null}
 
