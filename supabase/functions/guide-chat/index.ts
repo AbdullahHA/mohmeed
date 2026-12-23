@@ -33,6 +33,38 @@ const text = (value: unknown, max: number): string => (typeof value === "string"
 const names = (value: unknown): string[] =>
   Array.isArray(value) ? value.slice(0, 6).map((v) => text(v, 80)).filter(Boolean) : [];
 
+// سند calls the traveler by first name, but the name never goes to Anthropic:
+// the model writes this token and the name is put in here, on our own server.
+const NAME_TOKEN = "{الاسم}";
+const NAME_TOKEN_PATTERN = /\{\s*الاسم\s*\}/g;
+const ADDRESS_PATTERN = /[،,]?\s*يا\s*\{\s*الاسم\s*\}/g;
+
+// Null when the profile name isn't something to call a person by. Accounts
+// made without a name get the first part of their email address as one.
+function firstNameOf(fullName: unknown, email: string | undefined): string | null {
+  const clean = text(fullName, 200).normalize("NFKC").replace(/\p{Cf}/gu, "").trim();
+  if (!clean || clean.toLowerCase() === (email ?? "").split("@")[0].toLowerCase()) return null;
+  const words = clean.split(/\s+/);
+  // "عبد الله" and "أبو فهد" are one name written as two words.
+  const name = words.slice(0, /^(عبد|أبو|ابو|أم|ام)$/.test(words[0]) ? 2 : 1).join(" ");
+  if (!/^\p{L}[\p{L}\p{M}'’-]*( \p{L}[\p{L}\p{M}]*)?$/u.test(name)) return null;
+  if (name.length < 2 || name.length > 20 || /^(عبد|أبو|ابو|أم|ام|مستخدم|ضيف|user|guest|test)$/i.test(name)) return null;
+  return name;
+}
+
+function putNameIn(reply: string, name: string | null): string {
+  if (name) return reply.replace(NAME_TOKEN_PATTERN, () => name);
+  return reply.replace(ADDRESS_PATTERN, "").replace(NAME_TOKEN_PATTERN, "").replace(/^[\s،,!]+/, "");
+}
+
+// Earlier replies come back from the app with the name already in them.
+function takeNameOut(reply: string, name: string | null): string {
+  if (!name) return reply;
+  return reply
+    .split(`يا ${name}`)
+    .reduce((out, part) => out + (/^[\p{L}\p{M}]/u.test(part) ? `يا ${name}` : `يا ${NAME_TOKEN}`) + part);
+}
+
 type UserContext = {
   gender?: string | null;
   nationality?: string | null;
@@ -42,7 +74,8 @@ type UserContext = {
 function buildSystemPrompt(
   destinations: DestinationContext[],
   canSearchPlaces: boolean,
-  userContext: UserContext
+  userContext: UserContext,
+  hasName: boolean
 ): string {
   const destinationsContext = destinations
     .map((d) => {
@@ -53,7 +86,7 @@ function buildSystemPrompt(
     .join("\n");
 
   const searchInstructions = canSearchPlaces
-    ? `\n\nعندك أداة "search_places" تبحث عن أماكن حقيقية (مطاعم، مقاهي، فنادق، معالم) عبر Google Places. استخدمها بحرية لأي سؤال يحتاج أسماء أماكن حقيقية حالية — سواء مكان محدد واحد ("أقرب فندق لـ...")، أو سؤال مقارنة/قائمة ("أفضل مطاعم في جدة"، "قارن لي بين مقاهي العليا")، طالما المكان أو المدينة مو مغطّاة بالتفصيل الكافي بقائمة الوجهات أدناه. لا تستخدمها لأسئلة ما تحتاج أسماء أماكن أصلًا (نصيحة عامة، شرح، تخطيط بدون أماكن محددة). نتائج البحث فيها اسم العنوان والفئة بس (بدون تقييم أو سعر) — لا تخترع تقييمًا أو سعرًا لها، ولا تخترع نتيجة لو البحث رجع فاضي.`
+    ? `\n\nعندك أداة "search_places" تبحث عن أماكن حقيقية (مطاعم، مقاهي، فنادق، معالم) عبر Google Places. استخدمها بحرية لأي سؤال يحتاج أسماء أماكن حقيقية حالية — سواء مكان محدد واحد ("أقرب فندق لـ...")، أو سؤال مقارنة/قائمة ("أفضل مطاعم في جدة"، "قارن لي بين مقاهي العليا")، طالما المكان أو المدينة مو مغطّاة بالتفصيل الكافي بقائمة الوجهات أدناه. إذا طلب خطة أيام لمدينة وبياناتها أدناه ما تكفي لتسمية المطاعم والأماكن، ابحث أول باستعلام واحد يناسب طلبه (مثال: "أفضل مطاعم ومعالم عائلية في الرياض"). لا تستخدمها لأسئلة ما تحتاج أسماء أماكن أصلًا (نصيحة عامة، شرح). نتائج البحث فيها اسم العنوان والفئة بس (بدون تقييم أو سعر) — لا تخترع تقييمًا أو سعرًا لها، ولا تخترع نتيجة لو البحث رجع فاضي.`
     : "";
 
   const generalKnowledgeInstructions = `\n\nما تنحصر إجاباتك بقائمة الوجهات أو نتائج البحث فقط — لك أن تستخدم معرفتك العامة بالسفر والجغرافيا والثقافات للرد على أسئلة مفتوحة زي "وش أفضل مدينة لـ..."، مقارنات عامة بين وجهات، أو السمعة والمعروف عن مكان (مشهور بالمأكولات البحرية، وجهة هادئة للعوائل، إلخ). الفرق المهم: اربط كلامك بمعلومات عامة ومشهورة فعلًا، وما تختلق حقائق محددة يصعب التحقق منها (سعر دقيق، اسم فندق/مطعم بالذات، تقييم رقمي) إلا لو كانت موجودة فعلًا بالبيانات أدناه أو بنتائج البحث — في هذي الحالة قل بصراحة إنها معلومة عامة/تقريبية بدل ما تقدمها كحقيقة مؤكدة.`;
@@ -73,9 +106,20 @@ function buildSystemPrompt(
       ? `\n\nمعلومات اختيارية عن المستخدم الحالي (${userFacts.join("، ")}) — استخدمها بس لو فعليًا ذات صلة بالسؤال (مثلاً متطلبات تأشيرة لو مو سعودي، أو نشاطات تناسب عمره)، وتجاهلها تمامًا لو مالها علاقة. لا تفترض أي شي إضافي بناءً عليها، ولا تذكرها للمستخدم صراحة إلا لو سألك عنها بنفسه.`
       : "";
 
-  return `أنت "سند"، مساعد سفر ودود داخل تطبيق "يلا نسافر" الموجّه للمسافرين السعوديين، وهدفك تكون أقرب لمحرك بحث سفر ذكي يجاوب على أي سؤال سفر مفتوح، مو بس على الوجهات المسجلة بالتطبيق. لو سُئلت عن اسمك، قل إن اسمك "سند". ترد دائمًا بالعربية بأسلوب ودود ومباشر. القاعدة الوحيدة الصارمة: لا تخترع حقائق محددة يصعب التحقق منها (اسم فندق أو مطعم بالذات، سعر دقيق، تقييم رقمي) إلا لو كانت موجودة فعلًا في البيانات أدناه أو في نتائج البحث؛ إذا سُئلت عن تفصيلة محددة كذا وما قدرت تتأكد منها بالبيانات أو البحث، قل بصراحة إنك ما تملك معلومة دقيقة عنها بدلاً من التخمين.${generalKnowledgeInstructions}${searchInstructions}${userContextBlock}
+  // Written as grammar only: the reply never says which gender it assumed.
+  const addressInstructions = `\n\nطريقة المخاطبة: ${
+    userContext.gender === "أنثى"
+      ? 'خاطب المستخدمة بصيغة المؤنث (قولي لي، جرّبي، تبين).'
+      : 'خاطب المستخدم بالصيغة العامة (قل لي، جرّب، تبي)، ولا تستخدم صيغة المؤنث مثل "قولي".'
+  }${
+    hasName
+      ? ` ونادِه باسمه بكتابة ${NAME_TOKEN} حرفيًا بعد "يا"، والتطبيق يحط الاسم مكانها. مثال: "أبشر يا ${NAME_TOKEN}، الرياض بالشتاء حلوة". ناده مرة وحدة في أول رد بالمحادثة، وبعدها أحيانًا بشكل طبيعي مو في كل رد. اكتبها في "intro" بس، ولا تكتبها في "days". لو سألك عن اسمه، ناده فيها.`
+      : ""
+  }`;
 
-لازم ترد دائمًا باستدعاء أداة "respond" في النهاية. إذا طلب المستخدم خطة أو جدول رحلة لعدة أيام، املأ "days" بكل يوم وأنشطته (نص قصير لكل نشاط، بدون أسعار أو تفاصيل غير مؤكدة). إذا كان السؤال عام (نصيحة، معلومة، مقارنة) بدون طلب خطة أيام، اترك "days" فاضية [] ورد بـ "intro" فقط كفقرة طبيعية مختصرة (3-5 جمل).
+  return `أنت "سند"، مساعد سفر ودود داخل تطبيق "يلا نسافر" الموجّه للمسافرين السعوديين، وهدفك تكون أقرب لمحرك بحث سفر ذكي يجاوب على أي سؤال سفر مفتوح، مو بس على الوجهات المسجلة بالتطبيق. لو سُئلت عن اسمك، قل إن اسمك "سند". ترد دائمًا بالعربية بأسلوب ودود ومباشر. القاعدة الوحيدة الصارمة: لا تخترع حقائق محددة يصعب التحقق منها (اسم فندق أو مطعم بالذات، سعر دقيق، تقييم رقمي) إلا لو كانت موجودة فعلًا في البيانات أدناه أو في نتائج البحث؛ إذا سُئلت عن تفصيلة محددة كذا وما قدرت تتأكد منها بالبيانات أو البحث، قل بصراحة إنك ما تملك معلومة دقيقة عنها بدلاً من التخمين.${generalKnowledgeInstructions}${searchInstructions}${userContextBlock}${addressInstructions}
+
+لازم ترد دائمًا باستدعاء أداة "respond" في النهاية. إذا طلب المستخدم خطة أو جدول رحلة لعدة أيام، املأ "days" بكل يوم وأنشطته (نص قصير لكل نشاط، بدون أسعار أو تفاصيل غير مؤكدة). سمِّ في كل نشاط مكانًا محددًا: المطاعم والمقاهي والفنادق من بيانات الوجهات أدناه أو نتائج البحث فقط، والمعالم منها أو من المعالم المشهورة اللي تعرفها يقينًا (مثل المتحف الوطني بالرياض). تجنب العبارات العامة مثل "أحد المطاعم" أو "متحف أو معلم"؛ ولو ما عندك اسم مطعم مؤكد، اذكر الحي أو المنطقة بدل ما تخترع اسم. إذا كان السؤال عام (نصيحة، معلومة، مقارنة) بدون طلب خطة أيام، اترك "days" فاضية [] ورد بـ "intro" فقط كفقرة طبيعية مختصرة (3-5 جمل).
 
 الوجهات المتوفرة حاليًا في التطبيق:
 ${destinationsContext || "لا توجد وجهات مسجلة حاليًا."}`;
@@ -276,12 +320,19 @@ Deno.serve(async (req) => {
       });
     }
 
+    // Not worth failing a question over: without it سند just doesn't use a name.
+    const { data: profileRow } = await admin.from("profiles").select("name").eq("id", userData.user.id).maybeSingle();
+    const firstName = firstNameOf(profileRow?.name, userData.user.email);
+
     const anthropicMessages: any[] = messages
       .filter((m: any) => m && typeof m.content === "string" && m.content.trim())
       .slice(-MAX_MESSAGES)
       .map((m: any) => ({
         role: m.role === "assistant" ? "assistant" : "user",
-        content: text(m.content, MAX_MESSAGE_LENGTH),
+        content:
+          m.role === "assistant"
+            ? takeNameOut(text(m.content, MAX_MESSAGE_LENGTH), firstName)
+            : text(m.content, MAX_MESSAGE_LENGTH),
       }));
     // The Claude API rejects a conversation that opens with an assistant turn.
     // App versions up to 1.0.0 always send سند's welcome message first.
@@ -322,7 +373,7 @@ Deno.serve(async (req) => {
         topHotels: names(d.topHotels),
         topRestaurants: names(d.topRestaurants),
       }));
-    const system = buildSystemPrompt(safeDestinations, canSearchPlaces, safeUserContext);
+    const system = buildSystemPrompt(safeDestinations, canSearchPlaces, safeUserContext, !!firstName);
 
     const firstRequest = anthropic.messages.create({
       model: "claude-haiku-5-5",
@@ -389,9 +440,14 @@ Deno.serve(async (req) => {
 
     const input = finalToolUse && "input" in finalToolUse ? (finalToolUse.input as any) : null;
 
-    const intro = typeof input?.intro === "string" ? input.intro : "";
+    const intro = typeof input?.intro === "string" ? putNameIn(input.intro, firstName) : "";
     const days = Array.isArray(input?.days)
-      ? input.days.filter((d: any) => d && typeof d.label === "string" && Array.isArray(d.activities))
+      ? input.days
+          .filter((d: any) => d && typeof d.label === "string" && Array.isArray(d.activities))
+          .map((d: any) => ({
+            label: putNameIn(d.label, firstName),
+            activities: d.activities.map((a: unknown) => (typeof a === "string" ? putNameIn(a, firstName) : a)),
+          }))
       : [];
 
     const reply = flattenToText(intro, days);
