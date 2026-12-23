@@ -5,7 +5,6 @@ import {
   StyleSheet,
   ScrollView,
   TouchableOpacity,
-  Share,
 } from 'react-native';
 import Text from '../components/Text';
 import { Alert } from '../lib/alert';
@@ -19,11 +18,8 @@ import { useAuth } from '../context/AuthContext';
 import { useRegion } from '../context/RegionContext';
 import { useContent } from '../context/ContentContext';
 import { supabase } from '../lib/supabase';
-import { tripDateRange } from '../components/DayPicker';
-import { haversineDistanceKm } from '../lib/geo';
+import { getTripStats } from '../lib/tripStats';
 import type { RootStackParamList } from '../navigation/types';
-import { countDays } from '../lib/tripDates';
-import { countOf, PLACES } from '../lib/arabicCount';
 
 type Route = RouteProp<RootStackParamList, 'TripSummary'>;
 type Nav = NativeStackNavigationProp<RootStackParamList>;
@@ -66,37 +62,10 @@ export default function TripSummaryScreen() {
     );
   }
 
-  const days = tripDateRange(trip.startDate, trip.endDate);
-  const placeItems = trip.itinerary.filter((i) => i.kind === 'place' && i.placeId);
-  const placeCount = new Set(placeItems.map((i) => i.placeId)).size;
+  const { dayCount, placeCount, km: totalKm } = getTripStats(trip, places);
   const spent = trip.budgetItems.reduce((sum, b) => sum + b.amount, 0);
 
-  // Not a hook: this runs after the early return above.
-  const totalKm = (() => {
-    const byDay = new Map<string, typeof placeItems>();
-    for (const item of placeItems) {
-      const key = item.itemDate ?? 'undated';
-      if (!byDay.has(key)) byDay.set(key, []);
-      byDay.get(key)!.push(item);
-    }
-    let km = 0;
-    for (const items of byDay.values()) {
-      for (let i = 1; i < items.length; i++) {
-        const prevPlace = places.find((p) => p.id === items[i - 1].placeId);
-        const curPlace = places.find((p) => p.id === items[i].placeId);
-        if (prevPlace && curPlace) km += haversineDistanceKm(prevPlace.coordinate, curPlace.coordinate);
-      }
-    }
-    return km;
-  })();
-
   const destination = destinations.find((d) => d.name === trip.destination);
-
-  const summaryLine = `رحلتي إلى ${trip.destination}: ${days.length > 0 ? `${countDays(days.length)} · ` : ''}${countOf(placeCount, PLACES)}${newStamps ? ` · ${newStamps} ختم جديد` : ''}`;
-
-  const handleShare = () => {
-    Share.share({ message: summaryLine });
-  };
 
   const isOwner = profile?.id === trip.ownerId;
 
@@ -131,7 +100,7 @@ export default function TripSummaryScreen() {
 
         <View style={styles.statsGrid}>
           <View style={styles.statCard}>
-            <Text style={styles.statValue}>{days.length > 0 ? days.length : '—'}</Text>
+            <Text style={styles.statValue}>{dayCount > 0 ? dayCount : '—'}</Text>
             <Text style={styles.statLabel}>أيام</Text>
           </View>
           <View style={styles.statCard}>
@@ -155,14 +124,18 @@ export default function TripSummaryScreen() {
           </View>
         ) : null}
 
-        <TouchableOpacity style={styles.primaryButton} activeOpacity={0.85} onPress={handleWriteBlog}>
-          <Ionicons name="create-outline" size={16} color={colors.textOnPrimary} />
-          <Text style={styles.primaryButtonText}>اكتب مدونة عن الرحلة</Text>
+        <TouchableOpacity
+          style={styles.primaryButton}
+          activeOpacity={0.85}
+          onPress={() => navigation.navigate('TripCard', { tripId: trip.id })}
+        >
+          <Ionicons name="image-outline" size={16} color={colors.textOnPrimary} />
+          <Text style={styles.primaryButtonText}>انشر بطاقة رحلتك</Text>
         </TouchableOpacity>
 
-        <TouchableOpacity style={styles.secondaryButton} activeOpacity={0.85} onPress={handleShare}>
-          <Ionicons name="share-social-outline" size={16} color={colors.text} />
-          <Text style={styles.secondaryButtonText}>شارك الملخص</Text>
+        <TouchableOpacity style={styles.secondaryButton} activeOpacity={0.85} onPress={handleWriteBlog}>
+          <Ionicons name="create-outline" size={16} color={colors.text} />
+          <Text style={styles.secondaryButtonText}>اكتب مدونة عن الرحلة</Text>
         </TouchableOpacity>
 
         {isOwner ? (

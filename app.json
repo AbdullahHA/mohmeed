@@ -11,7 +11,8 @@
       "supportsTablet": false,
       "bundleIdentifier": "com.yallansafer.app",
       "infoPlist": {
-        "ITSAppUsesNonExemptEncryption": false
+        "ITSAppUsesNonExemptEncryption": false,
+        "NSPhotoLibraryAddUsageDescription": "يستخدم يلا نسافر هذا الإذن عشان يحفظ بطاقة رحلتك في صورك لما تختار حفظ الصورة."
       }
     },
     "android": {

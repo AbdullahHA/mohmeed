@@ -19,6 +19,7 @@ export type RootStackParamList = {
   CreateTrip: { destinationId?: string } | undefined;
   TripDatesVote: { tripId: string };
   TripSummary: { tripId: string };
+  TripCard: { tripId: string };
   DayMap: { tripId: string; day?: string };
   Documents: { tripId: string };
   DocumentView: { documentId: string; tripId: string };

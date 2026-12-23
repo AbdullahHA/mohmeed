@@ -14,6 +14,7 @@ import TripDetailScreen from '../screens/TripDetailScreen';
 import CreateTripScreen from '../screens/CreateTripScreen';
 import TripDatesVoteScreen from '../screens/TripDatesVoteScreen';
 import TripSummaryScreen from '../screens/TripSummaryScreen';
+import TripCardScreen from '../screens/TripCardScreen';
 import DayMapScreen from '../screens/DayMapScreen';
 import DocumentsScreen from '../screens/DocumentsScreen';
 import DocumentViewScreen from '../screens/DocumentViewScreen';
@@ -133,6 +134,7 @@ export default function RootNavigator() {
       <Stack.Screen name="CreateTrip" component={CreateTripScreen} options={{ presentation: 'fullScreenModal' }} />
       <Stack.Screen name="TripDatesVote" component={TripDatesVoteScreen} options={{ presentation: 'fullScreenModal' }} />
       <Stack.Screen name="TripSummary" component={TripSummaryScreen} options={{ presentation: 'fullScreenModal' }} />
+      <Stack.Screen name="TripCard" component={TripCardScreen} options={{ presentation: 'fullScreenModal' }} />
       <Stack.Screen name="DayMap" component={DayMapScreen} options={{ presentation: 'fullScreenModal' }} />
       <Stack.Screen name="Documents" component={DocumentsScreen} options={{ presentation: 'fullScreenModal' }} />
       <Stack.Screen name="DocumentView" component={DocumentViewScreen} options={{ presentation: 'fullScreenModal' }} />
