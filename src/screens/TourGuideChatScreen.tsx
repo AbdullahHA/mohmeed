@@ -145,7 +145,7 @@ export default function TourGuideChatScreen() {
     setReportOpen(false);
     if (!otherUserId) return;
     const { error } = await reportUser(otherUserId, `محادثة مرشد: ${reason}`);
-    Alert.alert(error ? 'صار خطأ' : 'تم الإرسال', error ?? 'وصل بلاغك، بنراجعه قريبًا.');
+    Alert.alert(error ? 'صار خطأ' : 'تم الإرسال', error ?? 'وصل بلاغك، وبنراجعه خلال 24 ساعة.');
   };
 
   // The server sends one notification per conversation until it is read, so

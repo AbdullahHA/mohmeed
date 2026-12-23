@@ -76,7 +76,7 @@ export default function Team() {
     }
     setInviting(true);
     const { error: fnError } = await supabase.functions.invoke('invite-admin', {
-      body: { email, role: inviteRole, redirect_to: window.location.origin + '/login' },
+      body: { email, role: inviteRole, redirect_to: window.location.origin + import.meta.env.BASE_URL + 'account' },
     });
     setInviting(false);
     if (fnError) {

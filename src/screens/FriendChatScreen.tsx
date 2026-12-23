@@ -293,7 +293,7 @@ export default function FriendChatScreen() {
     setReporting(null);
     const full = messageText ? `رسالة خاصة «${messageText}»: ${reason}` : `محادثة خاصة: ${reason}`;
     const { error } = await reportUser(friendId, full.slice(0, REPORT_LIMIT));
-    Alert.alert(error ? 'صار خطأ' : 'تم الإرسال', error ?? 'وصل بلاغك، بنراجعه قريبًا.');
+    Alert.alert(error ? 'صار خطأ' : 'تم الإرسال', error ?? 'وصل بلاغك، وبنراجعه خلال 24 ساعة.');
   };
 
   if (!friend) {

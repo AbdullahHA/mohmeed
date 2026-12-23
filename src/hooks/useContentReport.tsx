@@ -56,7 +56,7 @@ export function useContentReport() {
     if (!target) return;
     setTarget(null);
     const { error } = await (target.submit ? target.submit(reason) : reportUser(target.userId, reason, target.content));
-    Alert.alert(error ? 'صار خطأ' : 'تم الإرسال', error ?? 'وصل بلاغك، وبنراجعه.');
+    Alert.alert(error ? 'صار خطأ' : 'تم الإرسال', error ?? 'وصل بلاغك، وبنراجعه خلال 24 ساعة.');
   };
 
   const sheet = (

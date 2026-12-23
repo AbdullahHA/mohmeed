@@ -300,7 +300,7 @@ export default function UserProfileScreen() {
   const handleSubmitReport = async (reason: string) => {
     setReportOpen(false);
     const { error } = await reportUser(params.userId, reason);
-    Alert.alert(error ? 'صار خطأ' : 'تم الإرسال', error ?? 'وصل بلاغك، بنراجعه قريبًا.');
+    Alert.alert(error ? 'صار خطأ' : 'تم الإرسال', error ?? 'وصل بلاغك، وبنراجعه خلال 24 ساعة.');
   };
 
   if (loading) {
