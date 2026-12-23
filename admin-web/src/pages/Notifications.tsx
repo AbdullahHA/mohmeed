@@ -3,6 +3,7 @@ import { useAuth } from '../context/AuthContext';
 import { supabase } from '../lib/supabase';
 import { logAction } from '../lib/auditLog';
 import { fetchAll } from '../lib/fetchAll';
+import { fetchPushDevices } from '../lib/adminActivity';
 import { useConfirm } from '../context/ConfirmContext';
 
 type LogEntry = { id: string; title: string; body: string; recipient_count: number; sent_at: string };
@@ -27,11 +28,11 @@ export default function Notifications() {
   const [audienceCount, setAudienceCount] = useState<number | null>(null);
 
   const load = async () => {
-    const [{ count }, { data: logRows }] = await Promise.all([
-      supabase.from('push_tokens').select('id', { count: 'exact', head: true }),
+    const [devices, { data: logRows }] = await Promise.all([
+      fetchPushDevices().catch(() => null),
       supabase.from('notifications_log').select('id,title,body,recipient_count,sent_at').order('sent_at', { ascending: false }).limit(20),
     ]);
-    setTokenCount(count ?? 0);
+    setTokenCount(devices?.length ?? null);
     setLog(logRows ?? []);
   };
 
@@ -43,9 +44,7 @@ export default function Notifications() {
   // Throws when it can't be worked out, so a failed lookup never turns into
   // a broadcast.
   const loadAudience = async (): Promise<{ profileIds: string[] | null; devices: number }> => {
-    const tokens = await fetchAll<{ profile_id: string }>((from, to) =>
-      supabase.from('push_tokens').select('profile_id').order('id').range(from, to)
-    );
+    const tokens = await fetchPushDevices();
     if (segment === 'all') return { profileIds: null, devices: tokens.length };
     let members: Set<string>;
     if (segment === 'new_7d') {

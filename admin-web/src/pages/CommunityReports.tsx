@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { useToast } from '../context/ToastContext';
 import { useConfirm } from '../context/ConfirmContext';
+import { usePreviewRole } from '../context/PreviewRoleContext';
 import { logAction } from '../lib/auditLog';
 
 type ReportRow = {
@@ -26,6 +27,9 @@ type Group = {
   reported_user_name?: string;
   message_text?: string;
   message_from_name?: string;
+  /** The reported member, or whoever wrote the reported message. */
+  member_id: string | null;
+  member_name?: string;
   reportIds: string[];
   reasons: { reporter_name: string; reason: string; created_at: string }[];
   earliestCreatedAt: string;
@@ -73,6 +77,9 @@ export default function CommunityReports() {
   const [now, setNow] = useState(() => Date.now());
   const { showToast } = useToast();
   const confirm = useConfirm();
+  const { displayRole } = usePreviewRole();
+  // Same roles as the policy in 0084_release_safety.sql.
+  const canRemoveMembers = displayRole === 'owner' || displayRole === 'mod';
 
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 60_000);
@@ -101,6 +108,11 @@ export default function CommunityReports() {
 
     const names: Record<string, string> = {};
     (profiles ?? []).forEach((p: any) => (names[p.id] = p.name));
+    const authorIds = Array.from(new Set((messages ?? []).map((m: any) => m.from_id as string))).filter((id) => !names[id]);
+    if (authorIds.length) {
+      const { data: authors } = await supabase.from('profiles').select('id,name').in('id', authorIds);
+      (authors ?? []).forEach((p: any) => (names[p.id] = p.name));
+    }
     const communityNames: Record<string, string> = {};
     (communitiesData ?? []).forEach((c: any) => (communityNames[c.id] = c.name));
     const messageById: Record<string, { text: string; from_id: string }> = {};
@@ -118,6 +130,7 @@ export default function CommunityReports() {
         if (r.created_at < existing.earliestCreatedAt) existing.earliestCreatedAt = r.created_at;
       } else {
         const msg = r.reported_message_id ? messageById[r.reported_message_id] : undefined;
+        const memberId = r.reported_user_id ?? msg?.from_id ?? null;
         byTarget.set(key, {
           targetKey: key,
           community_id: r.community_id,
@@ -127,6 +140,8 @@ export default function CommunityReports() {
           reported_user_name: r.reported_user_id ? names[r.reported_user_id] : undefined,
           message_text: msg?.text,
           message_from_name: msg ? names[msg.from_id] ?? msg.from_id : undefined,
+          member_id: memberId,
+          member_name: memberId ? names[memberId] : undefined,
           reportIds: [r.id],
           reasons: [reason],
           earliestCreatedAt: r.created_at,
@@ -195,6 +210,48 @@ export default function CommunityReports() {
     load();
   };
 
+  const removeMember = async (group: Group) => {
+    if (!group.member_id) return;
+    const name = group.member_name ?? 'العضو';
+    if (
+      !(await confirm({
+        title: `إزالة ${name} من مجتمع ${group.community_name}؟`,
+        description: 'رسائله السابقة تبقى، ويقدر ينضم مرة ثانية من التطبيق.',
+        confirmLabel: 'إزالة',
+        destructive: true,
+      }))
+    )
+      return;
+    setBusyKey(group.targetKey);
+    const { data: removed, error } = await supabase
+      .from('community_members')
+      .delete()
+      .eq('community_id', group.community_id)
+      .eq('profile_id', group.member_id)
+      .select('profile_id');
+    // Nothing removed and no error: either they already left, or 0084 hasn't
+    // been run and the database ignored the request.
+    const { count: stillMember } =
+      error || removed?.length
+        ? { count: 0 }
+        : await supabase
+            .from('community_members')
+            .select('profile_id', { count: 'exact', head: true })
+            .eq('community_id', group.community_id)
+            .eq('profile_id', group.member_id);
+    setBusyKey(null);
+    if (error || stillMember) {
+      showToast(`تعذّرت إزالة العضو: ${error?.message ?? 'شغّل ملف 0084 في Supabase أول'}`);
+      return;
+    }
+    if (!removed?.length) {
+      showToast(`${name} مو عضو في هذا المجتمع`);
+      return;
+    }
+    showToast(`تمت إزالة ${name} من المجتمع`);
+    logAction({ type: 'mod', action: 'إزالة عضو من مجتمع', target: `${group.community_name} — ${name}` });
+  };
+
   const groupsWithMeta = useMemo(
     () =>
       groups.map((g) => {
@@ -259,6 +316,15 @@ export default function CommunityReports() {
                     className="rounded-full whitespace-nowrap border border-destructive px-4 py-1.5 text-xs font-bold text-destructive transition-colors hover:bg-destructive/10 disabled:opacity-50"
                   >
                     حذف الرسالة
+                  </button>
+                ) : null}
+                {canRemoveMembers && g.member_id ? (
+                  <button
+                    onClick={() => removeMember(g)}
+                    disabled={busyKey === g.targetKey}
+                    className="rounded-full whitespace-nowrap border border-destructive px-4 py-1.5 text-xs font-bold text-destructive transition-colors hover:bg-destructive/10 disabled:opacity-50"
+                  >
+                    إزالة العضو
                   </button>
                 ) : null}
                 <button

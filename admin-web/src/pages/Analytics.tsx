@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { fetchAll } from '../lib/fetchAll';
+import { fetchCheckInActivity } from '../lib/adminActivity';
 import { bucketByDay, lastNDays, startOfLastNDays } from '../lib/riyadhDays';
 import TrendChart from '../components/TrendChart';
+import FeedbackList from '../components/FeedbackList';
 import RankedBarList from '../components/RankedBarList';
 import KpiTile from '../components/KpiTile';
 import DataTable, { type DataTableColumn } from '../components/DataTable';
@@ -66,29 +68,24 @@ export default function Analytics() {
   // below (they're lifetime/cohort metrics, not "last N days" counters).
   useEffect(() => {
     (async () => {
-      const [profiles, trips, checkIns, guideMsgs] = await Promise.all([
+      const [profiles, trips, checkIns] = await Promise.all([
         fetchAll<any>((from, to) => supabase.from('profiles').select('id,created_at').order('id').range(from, to)),
         fetchAll<any>((from, to) => supabase.from('trips').select('owner_id,created_at').order('id').range(from, to)),
-        fetchAll<any>((from, to) => supabase.from('check_ins').select('user_id,created_at').order('id').range(from, to)),
-        fetchAll<any>((from, to) =>
-          supabase.from('guide_messages').select('profile_id,at').eq('from_id', 'me').order('id').range(from, to)
-        ),
+        fetchCheckInActivity(),
       ]);
 
       const allUsers = profiles;
       const tripUsers = new Set(trips.map((t: any) => t.owner_id));
       const checkInUsers = new Set(checkIns.map((c: any) => c.user_id));
-      const guideUsers = new Set(guideMsgs.map((g: any) => g.profile_id));
 
       setFunnel([
         { label: 'سجّلوا حساب', count: allUsers.length },
         { label: 'أنشأوا رحلة', count: allUsers.filter((u: any) => tripUsers.has(u.id)).length },
         { label: 'سجّلوا حضور', count: allUsers.filter((u: any) => checkInUsers.has(u.id)).length },
-        { label: 'استخدموا سند', count: allUsers.filter((u: any) => guideUsers.has(u.id)).length },
       ]);
 
-      // Real retention: does a user have at least one real action (trip,
-      // check-in, or guide message) timestamped at or after signup+7d /
+      // Real retention: does a user have at least one real action (trip or
+      // check-in) timestamped at or after signup+7d /
       // signup+30d? Only users old enough for the window to have fully
       // elapsed count in that window's denominator — someone who signed up
       // yesterday can't fail the 30-day check yet, so they're excluded
@@ -102,7 +99,6 @@ export default function Analytics() {
       };
       trips.forEach((t: any) => t.owner_id && addAction(t.owner_id, t.created_at));
       checkIns.forEach((c: any) => c.user_id && addAction(c.user_id, c.created_at));
-      guideMsgs.forEach((g: any) => g.profile_id && addAction(g.profile_id, g.at));
 
       const now = Date.now();
       const isActiveAfter = (userId: string, signupMs: number, windowMs: number) => {
@@ -201,7 +197,7 @@ export default function Analytics() {
     <div>
       <h1 className="mb-1 text-xl font-bold text-foreground">التحليلات</h1>
       <p className="mb-6 text-sm text-muted-foreground">
-        قمع تفعيل حقيقي محسوب من بيانات فعلية (تسجيل، رحلات، تسجيلات حضور، سند)، بالإضافة لتحليل سلوك المستخدمين من
+        قمع تفعيل حقيقي محسوب من بيانات فعلية (تسجيل، رحلات، تسجيلات حضور)، بالإضافة لتحليل سلوك المستخدمين من
         الأحداث الخفيفة المسجّلة (analytics_events) لمتابعة هل الميزات الجديدة فعليًا تُستخدم.
       </p>
 
@@ -320,6 +316,11 @@ export default function Analytics() {
             تقدير جزئي وليس تتبّع كامل للشاشات.
           </p>
         </div>
+      </div>
+
+      <h2 className="mb-3 text-sm font-bold text-foreground">تقييمات المستخدمين للتطبيق (آخر 30)</h2>
+      <div className="mb-8">
+        <FeedbackList />
       </div>
 
       <h2 className="mb-3 text-sm font-bold text-foreground">كل أنواع الأحداث (آخر {rangeDays} يوم)</h2>

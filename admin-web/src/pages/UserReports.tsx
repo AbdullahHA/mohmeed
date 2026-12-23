@@ -1,7 +1,17 @@
 import { useEffect, useMemo, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { useToast } from '../context/ToastContext';
+import { useConfirm } from '../context/ConfirmContext';
+import { usePreviewRole } from '../context/PreviewRoleContext';
 import { logAction } from '../lib/auditLog';
+import {
+  contentAction,
+  contentKey,
+  contentLabel,
+  loadStoredContent,
+  moderateContent,
+  type StoredContent,
+} from '../lib/reportedContent';
 
 type ReportRow = {
   id: string;
@@ -10,13 +20,17 @@ type ReportRow = {
   reason: string;
   status: 'open' | 'reviewed';
   created_at: string;
+  // Missing until 0084_release_safety.sql is run, and empty on older reports.
+  content_kind?: string | null;
+  content_id?: string | null;
+  content_text?: string | null;
 };
 
 type Group = {
   reported_user_id: string;
   reported_user_name: string;
   reportIds: string[];
-  reasons: { reporter_name: string; reason: string; created_at: string }[];
+  reports: { row: ReportRow; reporter_name: string }[];
   earliestCreatedAt: string;
 };
 
@@ -33,43 +47,109 @@ const SEVERITY_CLASS = {
   low: 'bg-muted text-muted-foreground',
 } as const;
 
+function ReportedContent({
+  report,
+  content,
+  checked,
+  action,
+  busy,
+  onChange,
+}: {
+  report: ReportRow;
+  content: StoredContent | undefined;
+  checked: boolean;
+  action: 'hide' | 'delete' | null;
+  busy: boolean;
+  onChange: (change: 'hide' | 'show' | 'delete') => void;
+}) {
+  // The report's own text comes from the reporter's phone and can be edited
+  // there, so it is shown only when the stored content isn't available.
+  const text = content ? content.text : report.content_text;
+  return (
+    <div className="mt-1 flex flex-wrap items-center gap-2 rounded-md bg-secondary p-2 text-xs text-foreground">
+      {content?.imageUrl ? (
+        <a href={content.imageUrl} target="_blank" rel="noreferrer" className="shrink-0">
+          <img src={content.imageUrl} alt="صورة المنشور" className="h-12 w-12 rounded-md object-cover" />
+        </a>
+      ) : null}
+      <div className="min-w-0 flex-1">
+        <span className="font-bold">{contentLabel(report.content_kind ?? '')}</span>
+        {text ? <span className="break-words">: «{text}»</span> : null}
+        {content ? null : (
+          <div className="mt-0.5 text-muted-foreground">
+            {checked ? 'ما لقينا هذا المحتوى عند المُبلَّغ عنه، يمكن انحذف أو انخفى. ' : ''}
+            {text ? 'النص مثل ما وصل من المُبلِّغ.' : ''}
+          </div>
+        )}
+      </div>
+      {content?.hidden ? <span className="badge bg-destructive-soft text-destructive-ink">مخفي</span> : null}
+      {content && action === 'hide' ? (
+        <button
+          onClick={() => onChange(content.hidden ? 'show' : 'hide')}
+          disabled={busy}
+          className="rounded-full whitespace-nowrap border border-border bg-card px-2.5 py-1 text-xs font-bold text-foreground transition-colors hover:bg-muted disabled:opacity-50"
+        >
+          {content.hidden ? 'إظهار' : 'إخفاء'}
+        </button>
+      ) : null}
+      {content && action === 'delete' ? (
+        <button
+          onClick={() => onChange('delete')}
+          disabled={busy}
+          className="rounded-full whitespace-nowrap border border-destructive bg-card px-2.5 py-1 text-xs font-bold text-destructive transition-colors hover:bg-destructive/10 disabled:opacity-50"
+        >
+          حذف
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
 export default function UserReports() {
   const [rows, setRows] = useState<ReportRow[] | null>(null);
   const [groups, setGroups] = useState<Group[]>([]);
   const [reviewedRows, setReviewedRows] = useState<(ReportRow & { reported_user_name?: string })[]>([]);
   const [busyKey, setBusyKey] = useState<string | null>(null);
+  const [stored, setStored] = useState<{ found: Map<string, StoredContent>; checked: Set<string> }>({
+    found: new Map(),
+    checked: new Set(),
+  });
   const { showToast } = useToast();
+  const confirm = useConfirm();
+  const { displayRole } = usePreviewRole();
 
   const load = async () => {
     const { data } = await supabase
       .from('user_reports')
-      .select('id,reporter_id,reported_user_id,reason,status,created_at')
+      .select('*')
       .order('created_at', { ascending: true });
-    const rowsData = data ?? [];
+    const rowsData: ReportRow[] = data ?? [];
     setRows(rowsData);
 
     const profileIds = Array.from(new Set(rowsData.flatMap((r) => [r.reporter_id, r.reported_user_id])));
-    const { data: profiles } = profileIds.length
-      ? await supabase.from('profiles').select('id,name').in('id', profileIds)
-      : { data: [] };
+    const [{ data: profiles }, storedContent] = await Promise.all([
+      profileIds.length ? supabase.from('profiles').select('id,name').in('id', profileIds) : Promise.resolve({ data: [] }),
+      loadStoredContent(rowsData.filter((r) => r.status === 'open')),
+    ]);
+    setStored(storedContent);
     const names: Record<string, string> = {};
     (profiles ?? []).forEach((p: any) => (names[p.id] = p.name));
 
     const open = rowsData.filter((r) => r.status === 'open');
     const byUser = new Map<string, Group>();
     for (const r of open) {
-      const reason = { reporter_name: names[r.reporter_id] ?? r.reporter_id, reason: r.reason, created_at: r.created_at };
+      const report = { row: r, reporter_name: names[r.reporter_id] ?? r.reporter_id };
       const existing = byUser.get(r.reported_user_id);
       if (existing) {
         existing.reportIds.push(r.id);
-        existing.reasons.push(reason);
+        existing.reports.push(report);
         if (r.created_at < existing.earliestCreatedAt) existing.earliestCreatedAt = r.created_at;
       } else {
         byUser.set(r.reported_user_id, {
           reported_user_id: r.reported_user_id,
           reported_user_name: names[r.reported_user_id] ?? r.reported_user_id,
           reportIds: [r.id],
-          reasons: [reason],
+          reports: [report],
           earliestCreatedAt: r.created_at,
         });
       }
@@ -108,6 +188,32 @@ export default function UserReports() {
     load();
   };
 
+  const changeContent = async (report: ReportRow, userName: string, change: 'hide' | 'show' | 'delete') => {
+    const label = contentLabel(report.content_kind ?? '');
+    const text = stored.found.get(contentKey(report))?.text;
+    if (
+      change === 'delete' &&
+      !(await confirm({
+        title: 'حذف هذا المحتوى نهائيًا؟',
+        description: `${label} من ${userName}${text ? `: «${text}»` : ''}`,
+        confirmLabel: 'حذف',
+        destructive: true,
+      }))
+    )
+      return;
+    setBusyKey(report.id);
+    const error = await moderateContent(report, change);
+    setBusyKey(null);
+    if (error) {
+      showToast(`تعذّر تنفيذ الإجراء: ${error}`);
+      return;
+    }
+    const done = { hide: 'إخفاء', show: 'إظهار', delete: 'حذف' }[change];
+    showToast(`تم ${done} المحتوى`);
+    logAction({ type: 'mod', action: `${done} محتوى مُبلَّغ عنه`, target: `${label} — ${userName}`, note: text });
+    load();
+  };
+
   const groupsWithSeverity = useMemo(
     () => groups.map((g) => ({ group: g, severity: severityOf(g.reportIds.length) })),
     [groups]
@@ -141,10 +247,20 @@ export default function UserReports() {
                     شدة {SEVERITY_LABEL[severity]}
                   </span>
                 </div>
-                <div className="mt-1.5 flex flex-col gap-0.5">
-                  {g.reasons.map((r, i) => (
-                    <div key={i} className="text-xs text-muted-foreground">
-                      {r.reporter_name}: {r.reason} · {new Date(r.created_at).toLocaleDateString('ar-SA-u-ca-gregory-nu-latn')}
+                <div className="mt-1.5 flex flex-col gap-1.5">
+                  {g.reports.map(({ row: r, reporter_name }) => (
+                    <div key={r.id} className="text-xs text-muted-foreground">
+                      {reporter_name}: {r.reason} · {new Date(r.created_at).toLocaleDateString('ar-SA-u-ca-gregory-nu-latn')}
+                      {r.content_kind ? (
+                        <ReportedContent
+                          report={r}
+                          content={stored.found.get(contentKey(r))}
+                          checked={stored.checked.has(r.content_kind)}
+                          action={contentAction(r.content_kind, displayRole)}
+                          busy={busyKey === r.id}
+                          onChange={(change) => changeContent(r, g.reported_user_name, change)}
+                        />
+                      ) : null}
                     </div>
                   ))}
                 </div>
@@ -170,6 +286,7 @@ export default function UserReports() {
             {reviewedRows.map((r) => (
               <div key={r.id} className="p-3 text-xs text-muted-foreground">
                 {r.reported_user_name} — {r.reason}
+                {r.content_kind ? ` · ${contentLabel(r.content_kind)}` : ''}
               </div>
             ))}
           </div>

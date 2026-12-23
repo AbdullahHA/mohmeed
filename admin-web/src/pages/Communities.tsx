@@ -7,9 +7,9 @@ import { useConfirm } from '../context/ConfirmContext';
 import { friendlyDbError } from '../lib/friendlyError';
 import { missingFields } from '../lib/missingFields';
 
-type Row = { id: string; name: string; tagline: string; emoji: string; color: string; base_member_count: number };
+type Row = { id: string; name: string; tagline: string; emoji: string; color: string };
 
-const EMPTY: Row = { id: '', name: '', tagline: '', emoji: '🧭', color: '#0151e3', base_member_count: 0 };
+const EMPTY: Row = { id: '', name: '', tagline: '', emoji: '🧭', color: '#0151e3' };
 
 export default function Communities() {
   const [rows, setRows] = useState<Row[] | null>(null);
@@ -21,7 +21,7 @@ export default function Communities() {
   const confirm = useConfirm();
 
   const load = async () => {
-    const { data } = await supabase.from('communities').select('id,name,tagline,emoji,color,base_member_count');
+    const { data } = await supabase.from('communities').select('id,name,tagline,emoji,color');
     setRows(data ?? []);
     const members = await fetchAll<{ community_id: string }>((from, to) =>
       supabase.from('community_members').select('community_id').order('community_id').order('profile_id').range(from, to)
@@ -58,7 +58,6 @@ export default function Communities() {
       tagline: editing.tagline.trim(),
       emoji: editing.emoji.trim() || '🧭',
       color: editing.color.trim() || '#0151e3',
-      base_member_count: Number(editing.base_member_count) || 0,
     };
     const { error: saveError } = isNew
       ? await supabase.from('communities').insert({ id: editing.id.trim(), ...payload })
@@ -104,7 +103,7 @@ export default function Communities() {
       key: 'members',
       label: 'الأعضاء',
       className: 'num',
-      render: (c) => `${(counts[c.id] ?? 0) + c.base_member_count} عضو`,
+      render: (c) => `${counts[c.id] ?? 0} عضو`,
     },
     {
       key: 'actions',
@@ -165,14 +164,6 @@ export default function Communities() {
               <input value={editing.color} onChange={(e) => setEditing({ ...editing, color: e.target.value })} dir="ltr" className="input" />
             </Field>
           </div>
-          <Field label="عدد أعضاء أساسي (base_member_count)">
-            <input
-              value={String(editing.base_member_count)}
-              onChange={(e) => setEditing({ ...editing, base_member_count: Number(e.target.value) || 0 })}
-              dir="ltr"
-              className="input"
-            />
-          </Field>
           {error ? <p className="text-sm text-destructive">{error}</p> : null}
           <div className="flex items-center gap-3 pt-2">
             <button onClick={handleSave} disabled={saving} className="rounded-full whitespace-nowrap bg-primary px-5 py-2 text-sm font-bold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50">

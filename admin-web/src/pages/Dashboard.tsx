@@ -2,9 +2,9 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { fetchAll } from '../lib/fetchAll';
+import { fetchCheckInActivity, fetchPushDevices } from '../lib/adminActivity';
 import { bucketByDay, lastNDays, startOfLastNDays } from '../lib/riyadhDays';
 import TrendChart from '../components/TrendChart';
-import Gauge from '../components/Gauge';
 import WeekdayBarChart from '../components/WeekdayBarChart';
 import KpiTile from '../components/KpiTile';
 import RankedBarList from '../components/RankedBarList';
@@ -14,7 +14,7 @@ import { UsersIcon, RouteIcon, PinIcon, BellIcon } from '../components/icons';
 const TREND_DAYS = 30;
 const WEEKDAY_LABELS = ['أحد', 'اثنين', 'ثلاثاء', 'أربعاء', 'خميس', 'جمعة', 'سبت'];
 
-async function createdSince(table: 'profiles' | 'trips' | 'check_ins' | 'push_tokens', since: Date): Promise<string[]> {
+async function createdSince(table: 'profiles' | 'trips', since: Date): Promise<string[]> {
   const rows = await fetchAll<{ created_at: string }>((from, to) =>
     supabase.from(table).select('created_at').gte('created_at', since.toISOString()).order('created_at').order('id').range(from, to)
   );
@@ -60,20 +60,13 @@ type Kpis = {
   pushTokens: { curr: number; prev: number; trend: number[] };
 };
 
-type TopPlace = { id: string; name: string; rating: number; recommendCount: number };
-
-type GuideUsage = { messages: number; uniqueUsers: number };
-
 export default function Dashboard() {
   const [counts, setCounts] = useState<Counts | null>(null);
   const [pending, setPending] = useState<PendingCounts | null>(null);
   const [userTrend, setUserTrend] = useState<{ date: string; value: number }[] | null>(null);
   const [tripTrend, setTripTrend] = useState<{ date: string; value: number }[] | null>(null);
   const [kpis, setKpis] = useState<Kpis | null>(null);
-  const [satisfaction, setSatisfaction] = useState<{ percent: number; total: number } | null>(null);
   const [weekdayActivity, setWeekdayActivity] = useState<{ label: string; value: number }[] | null>(null);
-  const [topPlaces, setTopPlaces] = useState<TopPlace[] | null>(null);
-  const [guideUsage, setGuideUsage] = useState<GuideUsage | null>(null);
   const [topDestinations, setTopDestinations] = useState<{ label: string; value: number }[] | null>(null);
 
   useEffect(() => {
@@ -92,7 +85,7 @@ export default function Dashboard() {
         supabase.from('profiles').select('id', { count: 'exact', head: true }),
         supabase.from('trips').select('id', { count: 'exact', head: true }),
         supabase.from('communities').select('id', { count: 'exact', head: true }),
-        supabase.from('push_tokens').select('id', { count: 'exact', head: true }),
+        fetchPushDevices(),
       ]);
       setCounts({
         destinations: destinations.count ?? 0,
@@ -100,7 +93,7 @@ export default function Dashboard() {
         users: users.count ?? 0,
         trips: trips.count ?? 0,
         communities: communities.count ?? 0,
-        pushTokens: pushTokens.count ?? 0,
+        pushTokens: pushTokens.length,
       });
     })();
 
@@ -122,11 +115,11 @@ export default function Dashboard() {
       const start7 = new Date(now);
       start7.setDate(start7.getDate() - 7);
 
-      const [userTimes, tripTimes, checkInTimes, pushTimes] = await Promise.all([
+      const [userTimes, tripTimes, checkIns, devices] = await Promise.all([
         createdSince('profiles', start14),
         createdSince('trips', start14),
-        createdSince('check_ins', start14),
-        createdSince('push_tokens', start14),
+        fetchCheckInActivity(),
+        fetchPushDevices(),
       ]);
 
       const days14 = lastNDays(14);
@@ -141,17 +134,9 @@ export default function Dashboard() {
       setKpis({
         users: makeWindowCounts(userTimes),
         trips: makeWindowCounts(tripTimes),
-        checkIns: makeWindowCounts(checkInTimes),
-        pushTokens: makeWindowCounts(pushTimes),
+        checkIns: makeWindowCounts(checkIns.map((c) => c.created_at)),
+        pushTokens: makeWindowCounts(devices.map((d) => d.created_at)),
       });
-    })();
-
-    (async () => {
-      const { data } = await supabase.from('feedback').select('rating');
-      const rows = data ?? [];
-      const total = rows.length;
-      const loved = rows.filter((r) => r.rating === 'loved').length;
-      setSatisfaction({ percent: total > 0 ? (loved / total) * 100 : 0, total });
     })();
 
     (async () => {
@@ -171,45 +156,6 @@ export default function Dashboard() {
           .sort((a, b) => b[1] - a[1])
           .slice(0, 6)
           .map(([label, value]) => ({ label, value }))
-      );
-    })();
-
-    (async () => {
-      const since30 = new Date();
-      since30.setDate(since30.getDate() - 30);
-      const rows = await fetchAll<{ profile_id: string }>((from, to) =>
-        supabase
-          .from('guide_messages')
-          .select('profile_id')
-          .eq('from_id', 'me')
-          .gte('at', since30.toISOString())
-          .order('id')
-          .range(from, to)
-      );
-      setGuideUsage({ messages: rows.length, uniqueUsers: new Set(rows.map((r) => r.profile_id)).size });
-    })();
-
-    (async () => {
-      const recs = await fetchAll<{ place_id: string }>((from, to) =>
-        supabase.from('recommended_places').select('place_id').order('place_id').order('profile_id').range(from, to)
-      );
-      const tally: Record<string, number> = {};
-      for (const r of recs) tally[r.place_id] = (tally[r.place_id] ?? 0) + 1;
-      const topIds = Object.entries(tally)
-        .sort((a, b) => b[1] - a[1])
-        .slice(0, 5)
-        .map(([id]) => id);
-      if (topIds.length === 0) {
-        setTopPlaces([]);
-        return;
-      }
-      const { data: places } = await supabase.from('places').select('id,name,rating').in('id', topIds);
-      const byId: Record<string, { name: string; rating: number }> = {};
-      for (const p of places ?? []) byId[p.id] = { name: p.name, rating: p.rating };
-      setTopPlaces(
-        topIds
-          .filter((id) => byId[id])
-          .map((id) => ({ id, name: byId[id].name, rating: byId[id].rating, recommendCount: tally[id] }))
       );
     })();
   }, []);
@@ -298,50 +244,9 @@ export default function Dashboard() {
       ) : null}
 
       <div className="mb-6 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-        {satisfaction ? (
-          <Gauge
-            percent={satisfaction.percent}
-            label="نسبة الرضا"
-            sublabel={satisfaction.total > 0 ? `من ${satisfaction.total} تقييم` : 'ما فيه تقييمات بعد'}
-          />
-        ) : null}
         {weekdayActivity ? <WeekdayBarChart title="أكثر أيام الأسبوع نشاطًا (رحلات آخر 90 يوم)" data={weekdayActivity} /> : null}
         {topDestinations ? <RankedBarList title="أكثر الوجهات تخطيطًا" items={topDestinations} /> : null}
         <SystemStatusStrip />
-      </div>
-
-      <h2 className="mb-3 text-sm font-bold text-foreground">استخدام سند (آخر 30 يوم)</h2>
-      <div className="surface-card mb-6 grid grid-cols-2 divide-x divide-x-reverse divide-border">
-        <div className="p-4">
-          <div className="num text-2xl font-bold text-foreground">{guideUsage?.messages ?? '—'}</div>
-          <div className="mt-1 text-sm text-muted-foreground">رسالة أُرسلت</div>
-        </div>
-        <div className="p-4">
-          <div className="num text-2xl font-bold text-foreground">{guideUsage?.uniqueUsers ?? '—'}</div>
-          <div className="mt-1 text-sm text-muted-foreground">مستخدم استخدمه</div>
-        </div>
-      </div>
-
-      <h2 className="mb-3 text-sm font-bold text-foreground">الأماكن الأكثر إعجابًا</h2>
-      <div className="surface-card mb-6 divide-y divide-border">
-        {topPlaces === null ? (
-          <div className="p-4 text-sm text-muted-foreground">جاري التحميل...</div>
-        ) : topPlaces.length === 0 ? (
-          <div className="p-4 text-sm text-muted-foreground">ما فيه إعجابات على الأماكن بعد</div>
-        ) : (
-          topPlaces.map((p, i) => (
-            <div key={p.id} className="flex items-center gap-3 p-3">
-              <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-secondary text-xs font-bold text-primary-ink">
-                {i + 1}
-              </div>
-              <div className="flex-1 text-sm font-bold text-foreground">{p.name}</div>
-              <div className="flex items-center gap-1 text-xs text-muted-foreground">
-                <span className="num">{p.rating}</span>★
-              </div>
-              <div className="num text-sm font-bold text-foreground">{p.recommendCount} إعجاب</div>
-            </div>
-          ))
-        )}
       </div>
 
       <h2 className="mb-3 text-sm font-bold text-foreground">إجمالي المحتوى</h2>

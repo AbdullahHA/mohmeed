@@ -8,7 +8,7 @@ import DataTable, { type DataTableColumn } from '../components/DataTable';
 
 type Row = { id: string; name: string; username: string; emoji: string; is_admin: boolean; created_at: string };
 
-type UserStats = { trips: number; recommendations: number; checkIns: number };
+type UserStats = { trips: number; checkIns: number };
 
 export default function Users() {
   const [rows, setRows] = useState<Row[] | null>(null);
@@ -21,12 +21,11 @@ export default function Users() {
   const openUser = async (u: Row) => {
     setSelected(u);
     setStats(null);
-    const [trips, recs, checkIns] = await Promise.all([
+    const [trips, checkIns] = await Promise.all([
       supabase.from('trips').select('id', { count: 'exact', head: true }).eq('owner_id', u.id),
-      supabase.from('recommended_places').select('place_id', { count: 'exact', head: true }).eq('profile_id', u.id),
       supabase.from('check_ins').select('id', { count: 'exact', head: true }).eq('user_id', u.id),
     ]);
-    setStats({ trips: trips.count ?? 0, recommendations: recs.count ?? 0, checkIns: checkIns.count ?? 0 });
+    setStats({ trips: trips.count ?? 0, checkIns: checkIns.count ?? 0 });
   };
 
   useEffect(() => {
@@ -141,14 +140,10 @@ export default function Users() {
             </div>
 
             <h3 className="mb-2 text-xs font-bold text-muted-foreground">النشاط</h3>
-            <div className="grid grid-cols-3 gap-3">
+            <div className="grid grid-cols-2 gap-3">
               <div className="surface-card p-3 text-center">
                 <div className="num text-lg font-bold text-foreground">{stats?.trips ?? '—'}</div>
                 <div className="mt-0.5 text-xs text-muted-foreground">رحلة أنشأها</div>
-              </div>
-              <div className="surface-card p-3 text-center">
-                <div className="num text-lg font-bold text-foreground">{stats?.recommendations ?? '—'}</div>
-                <div className="mt-0.5 text-xs text-muted-foreground">مكان أعجبه</div>
               </div>
               <div className="surface-card p-3 text-center">
                 <div className="num text-lg font-bold text-foreground">{stats?.checkIns ?? '—'}</div>
