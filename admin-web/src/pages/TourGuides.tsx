@@ -18,7 +18,7 @@ type Row = {
   photo_url: string | null;
   status: Status;
   applicant?: { username: string } | null;
-  contact?: { phone: string } | null;
+  contact?: { phone: string; license_number: string | null } | null;
   submitted_at: string;
   reviewed_at: string | null;
   rating_avg: number;
@@ -69,7 +69,7 @@ export default function TourGuides() {
     // Falls back to the older columns until migration 0076 has been run.
     const withAccount = await supabase
       .from('tour_guides')
-      .select(`${BASE_COLUMNS},applicant:profiles!applicant_id(username),contact:tour_guide_contacts(phone)`)
+      .select(`${BASE_COLUMNS},applicant:profiles!applicant_id(username),contact:tour_guide_contacts(phone,license_number)`)
       .order('submitted_at', { ascending: false });
     const result = withAccount.error
       ? await supabase.from('tour_guides').select(BASE_COLUMNS).order('submitted_at', { ascending: false })
@@ -98,7 +98,7 @@ export default function TourGuides() {
     const ok = await confirm({
       title: `${confirmLabel} "${row.full_name}"؟`,
       description: approve
-        ? 'بيظهر في دليل المرشدين، ويقدر أي مستخدم يراسله من التطبيق. بيوصله إشعار داخل التطبيق.'
+        ? `${row.contact?.license_number ? 'تأكدت من رقم رخصته؟' : 'تنبيه: ما كتب رقم رخصة إرشاد سياحي.'} بيظهر في دليل المرشدين، ويقدر أي مستخدم يراسله من التطبيق، وبيوصله إشعار بالقبول.`
         : 'بيوصله إشعار داخل التطبيق، ويقدر يعدّل بياناته ويقدّم مرة ثانية.',
       confirmLabel,
       destructive: !approve,
@@ -192,6 +192,17 @@ export default function TourGuides() {
           </a>
         ) : (
           <span className="text-muted-foreground">—</span>
+        ),
+    },
+    {
+      key: 'license',
+      label: 'رقم الرخصة',
+      className: 'text-xs',
+      render: (r) =>
+        r.contact?.license_number ? (
+          <bdi className="font-bold text-foreground">{r.contact.license_number}</bdi>
+        ) : (
+          <span className="text-destructive">بدون رخصة</span>
         ),
     },
     {

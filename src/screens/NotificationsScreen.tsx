@@ -9,6 +9,7 @@ import { fontSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import { useAppState } from '../context/AppState';
 import EmptyState from '../components/EmptyState';
+import { openNotification } from '../navigation/openNotification';
 import type { AppNotification, NotificationType } from '../types';
 import type { RootStackParamList } from '../navigation/types';
 
@@ -102,27 +103,7 @@ export default function NotificationsScreen() {
 
   const handlePress = (item: AppNotification) => {
     if (!item.read) markNotificationRead(item.id);
-    if (item.type === 'friend_request' || item.type === 'friend_request_accepted') {
-      navigation.navigate('Friends');
-    } else if (item.type === 'trip_joined' || item.type === 'trip_added') {
-      const tripId = (item.data as { tripId?: string } | null)?.tripId;
-      if (tripId) navigation.navigate('TripDetail', { tripId });
-    } else if (item.type === 'new_follower') {
-      const followerId = (item.data as { followerId?: string } | null)?.followerId;
-      if (followerId) navigation.navigate('UserProfile', { userId: followerId });
-    } else if (item.type === 'guide_application') {
-      navigation.navigate('TourGuideApply');
-    } else if (item.type === 'guide_message') {
-      const chat = item.data as { conversationId?: string; guideId?: string; name?: string; asGuide?: boolean } | null;
-      if (chat?.conversationId && chat.guideId) {
-        navigation.navigate('TourGuideChat', {
-          conversationId: chat.conversationId,
-          guideId: chat.guideId,
-          guideName: chat.name ?? '',
-          asGuide: chat.asGuide,
-        });
-      }
-    }
+    openNotification((name, params) => (navigation.navigate as any)(name, params), item.type, item.data);
   };
 
   const handleRespond = async (item: AppNotification, accept: boolean) => {

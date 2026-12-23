@@ -15,13 +15,22 @@ create unique index if not exists tour_guides_applicant_id_idx
 -- signed-in user.
 create table if not exists public.tour_guide_contacts (
   guide_id uuid primary key references public.tour_guides (id) on delete cascade,
-  phone text not null
+  phone text not null,
+  -- Guiding in Saudi Arabia needs a Ministry of Tourism licence; staff check
+  -- this number before accepting.
+  license_number text
 );
 alter table public.tour_guide_contacts enable row level security;
 drop policy if exists "admins read guide contacts" on public.tour_guide_contacts;
 create policy "admins read guide contacts" on public.tour_guide_contacts for select
   to authenticated
   using (public.admin_has_role(array['owner', 'mod']));
+drop policy if exists "applicant reads own contact" on public.tour_guide_contacts;
+create policy "applicant reads own contact" on public.tour_guide_contacts for select
+  to authenticated
+  using (exists (
+    select 1 from public.tour_guides g where g.id = guide_id and g.applicant_id = auth.uid()
+  ));
 
 drop policy if exists "applicant reads own application" on public.tour_guides;
 create policy "applicant reads own application" on public.tour_guides for select
@@ -38,6 +47,7 @@ drop policy if exists "anyone can submit a guide photo" on storage.objects;
 create or replace function public.submit_tour_guide_application(
   _full_name text,
   _phone text,
+  _license_number text,
   _destination_id text,
   _bio text,
   _languages text[],
@@ -59,6 +69,7 @@ begin
   end if;
   if length(trim(coalesce(_full_name, ''))) not between 3 and 80
     or coalesce(_phone, '') !~ '^\+?[0-9]{8,15}$'
+    or length(coalesce(_license_number, '')) > 40
     or length(coalesce(_bio, '')) > 1000
     or length(coalesce(_price_label, '')) > 80
     or cardinality(coalesce(_languages, '{}')) not between 1 and 10
@@ -102,13 +113,15 @@ begin
     returning id into result_id;
   end if;
 
-  insert into public.tour_guide_contacts (guide_id, phone) values (result_id, _phone)
-  on conflict (guide_id) do update set phone = excluded.phone;
+  insert into public.tour_guide_contacts (guide_id, phone, license_number)
+  values (result_id, _phone, nullif(trim(coalesce(_license_number, '')), ''))
+  on conflict (guide_id) do update
+    set phone = excluded.phone, license_number = excluded.license_number;
   return result_id;
 end;
 $$;
-revoke all on function public.submit_tour_guide_application(text, text, text, text, text[], text[], text) from public, anon;
-grant execute on function public.submit_tour_guide_application(text, text, text, text, text[], text[], text) to authenticated;
+revoke all on function public.submit_tour_guide_application(text, text, text, text, text, text[], text[], text) from public, anon;
+grant execute on function public.submit_tour_guide_application(text, text, text, text, text, text[], text[], text) to authenticated;
 
 -- ── Reviewing ──────────────────────────────────────────────────────────────
 

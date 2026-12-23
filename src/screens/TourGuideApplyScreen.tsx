@@ -20,6 +20,7 @@ import { useAuth } from '../context/AuthContext';
 import { useContent } from '../context/ContentContext';
 import FilterChip from '../components/FilterChip';
 import { supabase } from '../lib/supabase';
+import { maybeRequestPushPermission } from '../lib/pushNotifications';
 import {
   isValidPhone,
   loadMyGuideApplication,
@@ -71,6 +72,7 @@ export default function TourGuideApplyScreen() {
   const [guideId, setGuideId] = useState<string | null>(null);
   const [fullName, setFullName] = useState(profile?.name ?? '');
   const [phone, setPhone] = useState('');
+  const [license, setLicense] = useState('');
   const [destinationId, setDestinationId] = useState<string | null>(null);
   const [languages, setLanguages] = useState<string[]>(['العربية']);
   const [specialties, setSpecialties] = useState<string[]>([]);
@@ -91,6 +93,8 @@ export default function TourGuideApplyScreen() {
           setStatus(application.status);
           setGuideId(application.id);
           setFullName(application.full_name);
+          setPhone(application.contact?.phone ?? '');
+          setLicense(application.contact?.license_number ?? '');
           setDestinationId(application.destination_id);
           setLanguages(application.languages);
           setSpecialties(application.specialties);
@@ -109,6 +113,8 @@ export default function TourGuideApplyScreen() {
     };
   }, [userId, retryTick]);
 
+  const inSaudi = destinations.find((d) => d.id === destinationId)?.country === 'السعودية';
+
   const toggle = (list: string[], value: string) =>
     list.includes(value) ? list.filter((v) => v !== value) : [...list, value];
 
@@ -117,12 +123,14 @@ export default function TourGuideApplyScreen() {
     if (fullName.trim().length < 3) return setError('اكتب اسمك الكامل');
     if (!isValidPhone(cleanPhone)) return setError('اكتب رقم جوال صحيح، مثل 05xxxxxxxx');
     if (!destinationId) return setError('اختر الوجهة اللي ترشد فيها');
+    if (inSaudi && !license.trim()) return setError('اكتب رقم رخصة الإرشاد السياحي من وزارة السياحة');
     if (languages.length === 0) return setError('اختر لغة وحدة على الأقل');
     setSaving(true);
     setError(null);
     const { error: submitError } = await supabase.rpc('submit_tour_guide_application', {
       _full_name: fullName.trim(),
       _phone: cleanPhone,
+      _license_number: license.trim(),
       _destination_id: destinationId,
       _bio: bio.trim(),
       _languages: languages,
@@ -134,7 +142,7 @@ export default function TourGuideApplyScreen() {
       setError('تعذّر إرسال الطلب. تأكد من الاتصال وحاول مرة ثانية.');
       return;
     }
-    setPhone('');
+    if (userId) maybeRequestPushPermission(userId, 'وصلنا طلبك. فعّل الإشعارات عشان يوصلك قرارنا ورسائل المسافرين.');
     setRetryTick((t) => t + 1);
   };
 
@@ -224,9 +232,7 @@ export default function TourGuideApplyScreen() {
                   placeholder="05xxxxxxxx"
                   placeholderTextColor={colors.textFaint}
                 />
-                <Text style={styles.fieldNote}>
-                  {status ? 'اكتبه مرة ثانية لتأكيد التعديل. ' : ''}يشوفه فريق يلا نسافر فقط، وما يظهر للمسافرين.
-                </Text>
+                <Text style={styles.fieldNote}>يشوفه فريق يلا نسافر فقط، وما يظهر للمسافرين.</Text>
 
                 <Text style={styles.label}>الوجهة اللي ترشد فيها</Text>
                 <View style={styles.chips}>
@@ -239,6 +245,23 @@ export default function TourGuideApplyScreen() {
                     />
                   ))}
                 </View>
+
+                <Text style={styles.label}>{inSaudi ? 'رقم رخصة الإرشاد السياحي' : 'رقم رخصة الإرشاد (إذا عندك)'}</Text>
+                <TextInput
+                  style={styles.input}
+                  value={license}
+                  onChangeText={setLicense}
+                  maxLength={40}
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  placeholder="من وزارة السياحة"
+                  placeholderTextColor={colors.textFaint}
+                />
+                <Text style={styles.fieldNote}>
+                  {inSaudi
+                    ? 'الإرشاد السياحي بالسعودية يحتاج رخصة. نتأكد منها قبل القبول، وما تظهر للمسافرين.'
+                    : 'تساعدنا نقبل طلبك أسرع، وما تظهر للمسافرين.'}
+                </Text>
 
                 <Text style={styles.label}>اللغات</Text>
                 <View style={styles.chips}>
@@ -271,7 +294,7 @@ export default function TourGuideApplyScreen() {
                   onChangeText={setBio}
                   multiline
                   maxLength={1000}
-                  placeholder="خبرتك، ورخصة الإرشاد إذا عندك، وكيف تكون جولاتك"
+                  placeholder="خبرتك وكيف تكون جولاتك"
                   placeholderTextColor={colors.textFaint}
                 />
 

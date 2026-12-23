@@ -44,9 +44,14 @@ export async function registerForPushNotifications(
   try {
     const { data } = await Notifications.getExpoPushTokenAsync({ projectId });
     const token = data;
-    const { error } = await supabase
-      .from('push_tokens')
-      .upsert({ profile_id: profileId, expo_push_token: token }, { onConflict: 'expo_push_token' });
+    // The function can take over a token another account left on this phone.
+    // The plain upsert covers a database without migration 0077.
+    let { error } = await supabase.rpc('register_push_token', { _token: token });
+    if (error) {
+      ({ error } = await supabase
+        .from('push_tokens')
+        .upsert({ profile_id: profileId, expo_push_token: token }, { onConflict: 'expo_push_token' }));
+    }
     if (error) return { granted: true };
     return { granted: true, token };
   } catch {
@@ -63,7 +68,7 @@ export async function registerForPushNotifications(
 // good. Shows a short explainer first, only the very first time (status
 // "undetermined"); a returning user who already decided isn't interrupted
 // again.
-export async function maybeRequestPushPermission(profileId: string, context: string) {
+export async function maybeRequestPushPermission(profileId: string, message: string) {
   if (Platform.OS === 'web') return;
   const { status } = await Notifications.getPermissionsAsync();
   if (status === 'granted') {
@@ -72,10 +77,24 @@ export async function maybeRequestPushPermission(profileId: string, context: str
   }
   if (status !== 'undetermined') return;
 
-  Alert.alert('فعّل الإشعارات؟', `${context} فعّل الإشعارات عشان نذكّرك بتحديثات رحلتك ورسائل أعضائها.`, [
+  Alert.alert('فعّل الإشعارات؟', message, [
     { text: 'لاحقًا', style: 'cancel' },
     { text: 'تفعيل', onPress: () => registerForPushNotifications(profileId) },
   ]);
+}
+
+/** Keeps the phone's token current for users who already allowed notifications. */
+export async function refreshPushToken(profileId: string): Promise<void> {
+  if ((await getNotificationPermissionStatus()) === 'granted') await registerForPushNotifications(profileId);
+}
+
+/** Call before signing out, so this phone stops getting the account's messages. */
+export async function removePushToken(): Promise<void> {
+  if ((await getNotificationPermissionStatus()) !== 'granted') return;
+  const projectId = Constants.expoConfig?.extra?.eas?.projectId;
+  if (!projectId) return;
+  const { data: token } = await Notifications.getExpoPushTokenAsync({ projectId });
+  await supabase.from('push_tokens').delete().eq('expo_push_token', token);
 }
 
 let deliveryListenersAttached = false;

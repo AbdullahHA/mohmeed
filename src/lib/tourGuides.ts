@@ -11,17 +11,18 @@ export type MyGuideApplication = {
   languages: string[];
   specialties: string[];
   price_label: string;
+  contact: { phone: string; license_number: string | null } | null;
 };
 
 /** The signed-in user's own guide application, or null if they never applied. */
 export async function loadMyGuideApplication(userId: string): Promise<MyGuideApplication | null> {
   const { data, error } = await supabase
     .from('tour_guides')
-    .select('id,status,full_name,bio,destination_id,languages,specialties,price_label')
+    .select('id,status,full_name,bio,destination_id,languages,specialties,price_label,contact:tour_guide_contacts(phone,license_number)')
     .eq('applicant_id', userId)
     .maybeSingle();
   if (error) throw error;
-  return data as MyGuideApplication | null;
+  return data as unknown as MyGuideApplication | null;
 }
 
 /** The approved guide listing behind a user's profile, if they are a guide. */

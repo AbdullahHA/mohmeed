@@ -18,7 +18,10 @@ import { fontSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/AuthContext';
 import { supabase } from '../lib/supabase';
+import { maybeRequestPushPermission } from '../lib/pushNotifications';
+import { useAppState } from '../context/AppState';
 import { Alert } from '../lib/alert';
+import ReportSheet from '../components/ReportSheet';
 import type { RootStackParamList } from '../navigation/types';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
@@ -39,6 +42,9 @@ export default function TourGuideChatScreen() {
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { session } = useAuth();
   const myRole = route.params.asGuide ? 'guide' : 'tourist';
+  const { notifications, markNotificationRead, blockUser, reportUser } = useAppState();
+  const [otherUserId, setOtherUserId] = useState<string | null>(null);
+  const [reportOpen, setReportOpen] = useState(false);
   const [messages, setMessages] = useState<GuideMessage[]>([]);
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
@@ -91,6 +97,65 @@ export default function TourGuideChatScreen() {
     };
   }, [route.params.conversationId]);
 
+  useEffect(() => {
+    let active = true;
+    supabase
+      .from('tour_guide_conversations')
+      .select('tourist_user_id,guide:tour_guides(applicant_id)')
+      .eq('id', route.params.conversationId)
+      .maybeSingle()
+      .then(({ data }) => {
+        const row = data as unknown as { tourist_user_id: string; guide: { applicant_id: string | null } | null } | null;
+        if (active) setOtherUserId((route.params.asGuide ? row?.tourist_user_id : row?.guide?.applicant_id) ?? null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [route.params.conversationId, route.params.asGuide]);
+
+  const openOptions = () => {
+    if (!otherUserId) return;
+    Alert.alert(route.params.guideName, undefined, [
+      { text: 'إبلاغ', onPress: () => setReportOpen(true) },
+      {
+        text: 'حظر',
+        style: 'destructive',
+        onPress: () =>
+          Alert.alert(`حظر ${route.params.guideName}؟`, 'ما بيقدر يراسلك ولا تراسله بعد الحظر.', [
+            { text: 'إلغاء', style: 'cancel' },
+            {
+              text: 'حظر',
+              style: 'destructive',
+              onPress: async () => {
+                const { error } = await blockUser(otherUserId);
+                if (error) Alert.alert('صار خطأ', error);
+                else navigation.goBack();
+              },
+            },
+          ]),
+      },
+      { text: 'إلغاء', style: 'cancel' },
+    ]);
+  };
+
+  const submitReport = async (reason: string) => {
+    setReportOpen(false);
+    if (!otherUserId) return;
+    const { error } = await reportUser(otherUserId, `محادثة مرشد: ${reason}`);
+    Alert.alert(error ? 'صار خطأ' : 'تم الإرسال', error ?? 'وصل بلاغك، بنراجعه قريبًا.');
+  };
+
+  // The server sends one notification per conversation until it is read, so
+  // having the chat open has to count as reading it.
+  useEffect(() => {
+    notifications.forEach((n) => {
+      if (n.type === 'guide_message' && !n.read && n.data?.conversationId === route.params.conversationId) {
+        markNotificationRead(n.id);
+      }
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [notifications, route.params.conversationId]);
+
   const send = async () => {
     const text = input.trim();
     if (!text || !session?.user.id || sending) return;
@@ -117,6 +182,9 @@ export default function TourGuideChatScreen() {
       return;
     }
     setMessages((prev) => (prev.some((m) => m.id === data.id) ? prev : [...prev, data as GuideMessage]));
+    if (!route.params.asGuide) {
+      maybeRequestPushPermission(session.user.id, 'انرسلت رسالتك. فعّل الإشعارات عشان يوصلك رد المرشد.');
+    }
   };
 
   return (
@@ -129,7 +197,13 @@ export default function TourGuideChatScreen() {
           <Text style={styles.headerTitle} numberOfLines={1}>{route.params.guideName}</Text>
           <Text style={styles.headerSubtitle}>{route.params.asGuide ? 'مسافر' : 'مرشد سياحي'}</Text>
         </View>
-        <View style={{ width: 20 }} />
+        {otherUserId ? (
+          <TouchableOpacity onPress={openOptions} activeOpacity={0.8} hitSlop={12} accessibilityLabel="خيارات المحادثة">
+            <Ionicons name="ellipsis-horizontal" size={20} color={colors.text} />
+          </TouchableOpacity>
+        ) : (
+          <View style={{ width: 20 }} />
+        )}
       </View>
 
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
@@ -193,6 +267,12 @@ export default function TourGuideChatScreen() {
           />
         </View>
       </KeyboardAvoidingView>
+      <ReportSheet
+        visible={reportOpen}
+        title={`إبلاغ عن ${route.params.guideName}`}
+        onClose={() => setReportOpen(false)}
+        onSubmit={submitReport}
+      />
     </SafeAreaView>
   );
 }

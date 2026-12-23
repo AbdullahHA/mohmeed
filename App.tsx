@@ -1,6 +1,6 @@
 import { Component, useEffect, useRef, useState, type ReactNode } from 'react';
 import { StatusBar } from 'expo-status-bar';
-import { ActivityIndicator, I18nManager, Linking, View } from 'react-native';
+import { ActivityIndicator, I18nManager, Linking, Platform, View } from 'react-native';
 import * as Sentry from '@sentry/react-native';
 import * as SplashScreen from 'expo-splash-screen';
 import * as SystemUI from 'expo-system-ui';
@@ -11,7 +11,13 @@ import {
   IBMPlexSansArabic_700Bold,
   useFonts,
 } from '@expo-google-fonts/ibm-plex-sans-arabic';
-import { NavigationContainer, DefaultTheme, DarkTheme, type LinkingOptions } from '@react-navigation/native';
+import {
+  NavigationContainer,
+  DefaultTheme,
+  DarkTheme,
+  createNavigationContainerRef,
+  type LinkingOptions,
+} from '@react-navigation/native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import RootNavigator from './src/navigation/RootNavigator';
 import { AppStateProvider } from './src/context/AppState';
@@ -23,6 +29,7 @@ import AuthGateScreen from './src/screens/AuthGateScreen';
 import AppIntro from './src/components/AppIntro';
 import BiometricLockGate from './src/components/BiometricLockGate';
 import AlertHost from './src/components/AlertHost';
+import NotificationTapHandler from './src/components/NotificationTapHandler';
 import type { RootStackParamList } from './src/navigation/types';
 import { Alert } from './src/lib/alert';
 import {
@@ -93,6 +100,8 @@ const linking: LinkingOptions<RootStackParamList> = {
   },
 };
 
+const navigationRef = createNavigationContainerRef<RootStackParamList>();
+
 const sentryDsn = process.env.EXPO_PUBLIC_SENTRY_DSN;
 if (sentryDsn) {
   Sentry.init({
@@ -143,9 +152,16 @@ class CrashDiagnosticBoundary extends Component<{ children: ReactNode }, { error
 function Gate() {
   const { session, guestMode, loading } = useAuth();
   const { colors, scheme } = useTheme();
+  const [navigationReady, setNavigationReady] = useState(false);
 
   const loggedOutRef = useRef(!session && !guestMode);
   loggedOutRef.current = !session && !guestMode;
+
+  // The navigator is gone while the auth screen shows; the next one reports
+  // ready again on its own.
+  useEffect(() => {
+    if (!session && !guestMode) setNavigationReady(false);
+  }, [session, guestMode]);
 
   useEffect(() => {
     // Only persist while the auth gate is actually showing — once a
@@ -197,9 +213,15 @@ function Gate() {
     <CrashDiagnosticBoundary>
       <ContentProvider>
         <AppStateProvider>
-          <NavigationContainer theme={navigationTheme} linking={linking}>
+          <NavigationContainer
+            ref={navigationRef}
+            theme={navigationTheme}
+            linking={linking}
+            onReady={() => setNavigationReady(true)}
+          >
             <RootNavigator />
           </NavigationContainer>
+          {navigationReady && Platform.OS !== 'web' ? <NotificationTapHandler navigationRef={navigationRef} /> : null}
         </AppStateProvider>
       </ContentProvider>
     </CrashDiagnosticBoundary>

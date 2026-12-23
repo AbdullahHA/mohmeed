@@ -8,7 +8,7 @@ import { heroDestination, type Destination } from '../data/destinations';
 import { useContent } from './ContentContext';
 import { useAuth } from './AuthContext';
 import { supabase } from '../lib/supabase';
-import { maybeRequestPushPermission } from '../lib/pushNotifications';
+import { maybeRequestPushPermission, refreshPushToken } from '../lib/pushNotifications';
 import { logEvent } from '../lib/analytics';
 import { colors } from '../theme/colors';
 import { useTheme } from './ThemeContext';
@@ -1231,6 +1231,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     loadUserLists();
     loadPersonalDocuments();
     if (profile) logEvent('app_opened');
+    if (profile) refreshPushToken(profile.id).catch(() => {});
     loadFriendRequests();
     loadNotifications();
     loadMyCheckIns();
@@ -1445,7 +1446,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     setTrips((prev) => [trip, ...prev]);
     mirrorTripWindow(trip);
     logEvent('trip_created', { tripId: trip.id });
-    maybeRequestPushPermission(profile.id, 'أنشأت رحلة جديدة —');
+    maybeRequestPushPermission(profile.id, 'أنشأت رحلة جديدة. فعّل الإشعارات عشان نذكّرك بتحديثات رحلتك ورسائل أعضائها.');
     return trip;
   };
 
@@ -1520,7 +1521,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     if (!data) return { tripId: null, error: 'ما لقينا رحلة بهذا الرمز. تأكد منه مع اللي أرسل لك الدعوة.' };
     await loadTrips();
     logEvent('trip_joined', { tripId: data as string, code: trimmed });
-    maybeRequestPushPermission(profile.id, 'انضميت لرحلة —');
+    maybeRequestPushPermission(profile.id, 'انضميت لرحلة. فعّل الإشعارات عشان نذكّرك بتحديثات رحلتك ورسائل أعضائها.');
     return { tripId: data as string, error: null };
   };
 

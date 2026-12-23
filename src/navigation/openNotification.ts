@@ -1,0 +1,46 @@
+import type { RootStackParamList } from './types';
+
+type Navigate = <Name extends keyof RootStackParamList>(name: Name, params?: RootStackParamList[Name]) => void;
+
+/**
+ * Opens the screen a notification is about. Shared by the in-app list and by
+ * taps on phone notifications. Returns false when there is nothing to open.
+ */
+export function openNotification(navigate: Navigate, type: string, data: Record<string, unknown> | null): boolean {
+  const text = (key: string) => (typeof data?.[key] === 'string' ? (data[key] as string) : undefined);
+
+  if (type === 'friend_request' || type === 'friend_request_accepted') {
+    navigate('Friends');
+    return true;
+  }
+  if (type === 'new_follower') {
+    const userId = text('followerId');
+    if (userId) navigate('UserProfile', { userId });
+    return Boolean(userId);
+  }
+  if (type === 'guide_application') {
+    navigate('TourGuideApply');
+    return true;
+  }
+  if (type === 'guide_message') {
+    const conversationId = text('conversationId');
+    const guideId = text('guideId');
+    if (!conversationId || !guideId) return false;
+    navigate('TourGuideChat', {
+      conversationId,
+      guideId,
+      guideName: text('name') ?? '',
+      asGuide: data?.asGuide === true,
+    });
+    return true;
+  }
+  if (type === 'support_reply') {
+    const ticketId = text('ticketId');
+    if (ticketId) navigate('SupportTicket', { ticketId });
+    return Boolean(ticketId);
+  }
+  // Trip notifications, and the trip reminders scheduled on the phone itself.
+  const tripId = text('tripId');
+  if (tripId) navigate('TripDetail', { tripId });
+  return Boolean(tripId);
+}

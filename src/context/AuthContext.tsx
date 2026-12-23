@@ -7,6 +7,7 @@ import { makeRedirectUri } from 'expo-auth-session';
 import * as AppleAuthentication from 'expo-apple-authentication';
 import * as Crypto from 'expo-crypto';
 import { supabase } from '../lib/supabase';
+import { removePushToken } from '../lib/pushNotifications';
 import { logEvent } from '../lib/analytics';
 
 // Lets the web auth tab/window close itself and hand control back to the app
@@ -300,6 +301,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const signOut = async () => {
+    // Offline, the sign-out must still go through.
+    await Promise.race([
+      removePushToken().catch(() => {}),
+      new Promise((resolve) => setTimeout(resolve, 2500)),
+    ]);
     await supabase.auth.signOut();
     setGuestMode(false);
     AsyncStorage.removeItem(GUEST_MODE_KEY).catch(() => {});
