@@ -1,3 +1,9 @@
+// NOT LOADED BY THE APP. Build 80 crashed at launch because of it: a null prop
+// reaches UserDefaults as NSNull, which iOS answers with an exception that
+// JavaScript can't catch. Before turning it back on: restore the expo-widgets
+// plugin in app.json, never pass null or undefined in props, and try it on a
+// real iPhone first.
+//
 // Home screen widget: shows the user's next upcoming trip and how many days
 // are left until it starts. Rendered natively by WidgetKit via `expo-widgets`
 // (SwiftUI-in-TypeScript) — this is NOT a React Native screen.
@@ -26,8 +32,8 @@ export type TripCountdownWidgetProps = {
   destination: string;
   /** Days until the trip starts. 0 means "starts today". Meaningless when destination is empty. */
   daysRemaining: number;
-  /** Title of the first itinerary item on the trip's first day, if any. */
-  nextItineraryPreview: string | null;
+  /** Title of the first itinerary item on the trip's first day. Empty when there is none; never null (see above). */
+  nextItineraryPreview: string;
 };
 
 function TripCountdownWidgetLayout(
@@ -118,7 +124,7 @@ function TripCountdownWidgetLayout(
 export const TripCountdownWidget = createWidget<TripCountdownWidgetProps>(
   'TripCountdownWidget',
   TripCountdownWidgetLayout,
-  { destination: '', daysRemaining: 0, nextItineraryPreview: null }
+  { destination: '', daysRemaining: 0, nextItineraryPreview: '' }
 );
 
 export default TripCountdownWidget;

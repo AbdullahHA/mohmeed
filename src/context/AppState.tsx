@@ -4,7 +4,6 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Crypto from 'expo-crypto';
 import { Alert } from '../lib/alert';
 import { seedTripTemplates } from '../data/tripTemplates';
-import { tripDateRange, formatIsoDate } from '../components/DayPicker';
 import { heroDestination, type Destination } from '../data/destinations';
 import { useContent } from './ContentContext';
 import { useAuth } from './AuthContext';
@@ -49,23 +48,6 @@ import type {
 } from '../types';
 
 const STORAGE_KEY = 'yalla-nsafer:state:v1';
-
-// Lazily (and defensively) loads the trip-countdown home screen widget.
-// `expo-widgets` resolves its native module at import time, which throws on
-// any build compiled before this feature was added (every build running on
-// a device right now, until the next EAS build ships it) — so this must be a
-// dynamic `require` inside a try/catch, never a static top-level `import`,
-// or every existing install would crash on launch the moment this file loads.
-let tripCountdownWidgetModule: typeof import('../widgets/TripCountdownWidget').TripCountdownWidget | null | undefined;
-const getTripCountdownWidget = () => {
-  if (tripCountdownWidgetModule !== undefined) return tripCountdownWidgetModule;
-  try {
-    tripCountdownWidgetModule = require('../widgets/TripCountdownWidget').default;
-  } catch {
-    tripCountdownWidgetModule = null;
-  }
-  return tripCountdownWidgetModule;
-};
 
 const WELCOME_MESSAGE: ChatMessage = {
   id: 'guide-welcome',
@@ -1107,48 +1089,6 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     // network drops right after — not just whatever the last full reload saw.
     AsyncStorage.setItem(tripsCacheKey(profile.id), JSON.stringify(trips)).catch(() => {});
   }, [trips, tripsLoading, tripsOffline, profile?.id]);
-
-  // Keeps the trip-countdown home screen widget in sync with the nearest
-  // upcoming trip (same "days remaining" logic as TripDetailScreen's
-  // countdownLabel: real dates, strictly in the future, closest one wins).
-  useEffect(() => {
-    if (tripsLoading) return;
-    const widget = getTripCountdownWidget();
-    if (!widget) return;
-
-    const today = formatIsoDate(new Date());
-    let nearestTrip: Trip | null = null;
-    let nearestDaysRemaining = Infinity;
-    for (const trip of trips) {
-      const tripDays = tripDateRange(trip.startDate, trip.endDate);
-      if (tripDays.length === 0) continue; // no real dates set yet
-      const daysUntil = Math.ceil((tripDays[0].getTime() - new Date(today).getTime()) / 86400000);
-      if (daysUntil <= 0) continue; // already started/ongoing/finished — not "upcoming"
-      if (daysUntil < nearestDaysRemaining) {
-        nearestTrip = trip;
-        nearestDaysRemaining = daysUntil;
-      }
-    }
-
-    try {
-      if (!nearestTrip) {
-        widget.updateSnapshot({ destination: '', daysRemaining: 0, nextItineraryPreview: null });
-        return;
-      }
-      const firstDayIso = formatIsoDate(tripDateRange(nearestTrip.startDate, nearestTrip.endDate)[0]);
-      const firstDayItems = nearestTrip.itinerary
-        .filter((item) => item.itemDate === firstDayIso)
-        .slice()
-        .sort((a, b) => a.time.localeCompare(b.time));
-      widget.updateSnapshot({
-        destination: nearestTrip.destination,
-        daysRemaining: nearestDaysRemaining,
-        nextItineraryPreview: firstDayItems[0]?.title ?? null,
-      });
-    } catch {
-      // Native widget module unavailable or failed — never let this break the app.
-    }
-  }, [trips, tripsLoading]);
 
   const pendingMutationsKey = (userId: string) => `yalla-nsafer:pending-trip-writes:${userId}`;
   // Every write waits here while it's being sent. Only one still here after a

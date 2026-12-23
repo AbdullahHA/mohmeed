@@ -38,8 +38,7 @@ const FLOATING_SIZE = 56;
 
 // Lazily (and defensively) loads expo-glass-effect. A static top-level
 // `import` resolves the native module at import time, which would throw on
-// any build compiled before this feature shipped — same reasoning as
-// getTripCountdownWidget() in src/context/AppState.tsx — so this is a
+// any build compiled before this feature shipped, so this is a
 // dynamic `require` inside a try/catch, called from inside the component
 // (never at module-eval time), and cached after the first call.
 type GlassEffectModule = {
