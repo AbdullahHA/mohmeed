@@ -36,6 +36,10 @@ export function friendlyDbError(err: DbErrorLike): string {
   if (code === 'PGRST116' || /multiple \(or no\) rows returned/i.test(message)) {
     return 'العنصر غير موجود أو تم حذفه.';
   }
+  // The page shipped before its database update was run.
+  if (['PGRST205', 'PGRST202', 'PGRST204', '42P01', '42883', '42703'].includes(code) || /in the schema cache/i.test(message)) {
+    return 'هذي الميزة تحتاج تحديث قاعدة البيانات. شغّل آخر ملف SQL في Supabase ثم أعد التحميل.';
+  }
   if (/failed to fetch|networkerror|network request failed/i.test(message)) {
     return 'تعذّر الاتصال بالخادم — تحقق من الإنترنت وحاول مرة ثانية.';
   }
