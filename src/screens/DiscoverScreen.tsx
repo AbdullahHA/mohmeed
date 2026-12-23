@@ -59,7 +59,11 @@ export default function DiscoverScreen() {
   const [query, setQuery] = useState('');
   const [refreshing, setRefreshing] = useState(false);
 
+  // Places whose own photo is dead all show the same city photo, so the
+  // picks skip them.
+  const [brokenPhotoIds, setBrokenPhotoIds] = useState<string[]>([]);
   const onRefresh = async () => {
+    setBrokenPhotoIds([]);
     setRefreshing(true);
     await refresh();
     setRefreshing(false);
@@ -140,12 +144,27 @@ export default function DiscoverScreen() {
   }, [query, activeType, cityPlaces]);
 
   const pickedForYou = useMemo(() => {
-    const scored = [...cityPlaces].sort((a, b) => b.rating - a.rating).slice(0, 6);
+    const withPhoto = cityPlaces.filter(
+      (place) =>
+        !brokenPhotoIds.includes(place.id) &&
+        !(typeof place.image === 'object' && 'uri' in place.image && !place.image.uri)
+    );
+    // Several bundled places share one city picture; show each picture once.
+    const seen = new Set<string>();
+    const scored = withPhoto
+      .sort((a, b) => b.rating - a.rating)
+      .filter((place) => {
+        const picture = JSON.stringify(place.image);
+        if (seen.has(picture)) return false;
+        seen.add(picture);
+        return true;
+      })
+      .slice(0, 6);
     return scored.map((place) => ({
       place,
       why: recommendedPlaceIds.includes(place.id) ? 'من مفضلاتك' : 'الأعلى تقييمًا',
     }));
-  }, [cityPlaces, recommendedPlaceIds]);
+  }, [cityPlaces, recommendedPlaceIds, brokenPhotoIds]);
 
   const experiences = useMemo(() => cityPlaces.filter((p) => p.type === 'experiences').slice(0, 4), [cityPlaces]);
 
@@ -284,50 +303,57 @@ export default function DiscoverScreen() {
               </View>
             ) : null}
 
-            <View style={styles.sec}>
-              <View style={styles.secTitle}>
-                <Text style={styles.secTitleText}>مختارة لك يا {firstName}</Text>
-              </View>
-              <View style={styles.pgrid}>
-                {pickedForYou.map(({ place, why }) => {
-                  const isRecommended = recommendedPlaceIds.includes(place.id);
-                  return (
-                    <TouchableOpacity
-                      key={place.id}
-                      style={[styles.pcard, { width: placeWidth }]}
-                      activeOpacity={0.9}
-                      onPress={() => navigation.navigate('PlaceDetail', { placeId: place.id })}
-                    >
-                      <View style={styles.pcardImageWrap}>
-                        <PlaceImage source={place.image} destinationId={place.destinationId} style={styles.pcardImage} />
-                        <TouchableOpacity
-                          style={styles.pcardHeart}
-                          hitSlop={8}
-                          activeOpacity={0.7}
-                          onPress={() => requireAccount('recommend', () => toggleRecommended(place.id))}
-                          accessibilityLabel={isRecommended ? 'إزالة من المفضلة' : 'إضافة للمفضلة'}
-                        >
-                          <Ionicons
-                            name={isRecommended ? 'heart' : 'heart-outline'}
-                            size={iconSize.sm}
-                            color={isRecommended ? colors.heart : '#fff'}
+            {pickedForYou.length > 0 ? (
+              <View style={styles.sec}>
+                <View style={styles.secTitle}>
+                  <Text style={styles.secTitleText}>مختارة لك يا {firstName}</Text>
+                </View>
+                <View style={styles.pgrid}>
+                  {pickedForYou.map(({ place, why }) => {
+                    const isRecommended = recommendedPlaceIds.includes(place.id);
+                    return (
+                      <TouchableOpacity
+                        key={place.id}
+                        style={[styles.pcard, { width: placeWidth }]}
+                        activeOpacity={0.9}
+                        onPress={() => navigation.navigate('PlaceDetail', { placeId: place.id })}
+                      >
+                        <View style={styles.pcardImageWrap}>
+                          <PlaceImage
+                            source={place.image}
+                            destinationId={place.destinationId}
+                            onFail={() => setBrokenPhotoIds((ids) => (ids.includes(place.id) ? ids : [...ids, place.id]))}
+                            style={styles.pcardImage}
                           />
-                        </TouchableOpacity>
-                        <View style={styles.pcardWhy}>
-                          <Text style={styles.pcardWhyText}>{why}</Text>
+                          <TouchableOpacity
+                            style={styles.pcardHeart}
+                            hitSlop={8}
+                            activeOpacity={0.7}
+                            onPress={() => requireAccount('recommend', () => toggleRecommended(place.id))}
+                            accessibilityLabel={isRecommended ? 'إزالة من المفضلة' : 'إضافة للمفضلة'}
+                          >
+                            <Ionicons
+                              name={isRecommended ? 'heart' : 'heart-outline'}
+                              size={iconSize.sm}
+                              color={isRecommended ? colors.heart : '#fff'}
+                            />
+                          </TouchableOpacity>
+                          <View style={styles.pcardWhy}>
+                            <Text style={styles.pcardWhyText}>{why}</Text>
+                          </View>
                         </View>
-                      </View>
-                      <Text style={styles.pcardName} numberOfLines={1}>{place.name}</Text>
-                      <View style={styles.pcardMeta}>
-                        <Ionicons name="star" size={iconSize.xs} color={colors.accent} />
-                        <Text style={styles.pcardMetaText}>{place.rating.toFixed(1)}</Text>
-                        <Text style={styles.pcardMetaText}>· {PLACE_TYPE_LABELS[place.type]}</Text>
-                      </View>
-                    </TouchableOpacity>
-                  );
-                })}
+                        <Text style={styles.pcardName} numberOfLines={1}>{place.name}</Text>
+                        <View style={styles.pcardMeta}>
+                          <Ionicons name="star" size={iconSize.xs} color={colors.accent} />
+                          <Text style={styles.pcardMetaText}>{place.rating.toFixed(1)}</Text>
+                          <Text style={styles.pcardMetaText}>· {PLACE_TYPE_LABELS[place.type]}</Text>
+                        </View>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
               </View>
-            </View>
+            ) : null}
 
             {experiences.length > 0 ? (
               <View style={styles.sec}>

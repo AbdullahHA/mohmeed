@@ -3,7 +3,7 @@ export type LegalSection = { heading: string; body: string };
 // Change the date whenever the text changes.
 export const LEGAL_UPDATED = 'آخر تحديث: 23 ديسمبر 2026';
 
-export const PRIVACY_INTRO = 'نوضح هنا وش البيانات اللي يجمعها تطبيق «يلا نسافر»، ووش نسوي فيها، ومين توصله.';
+export const PRIVACY_INTRO = 'تطبيق «يلا نسافر» تملكه وتديره شركة يلا للتسويق، وهي المسؤولة عن بياناتك. نوضح هنا وش البيانات اللي نجمعها، ووش نسوي فيها، ومين توصله.';
 
 export const PRIVACY_SECTIONS: LegalSection[] = [
   {
@@ -59,7 +59,7 @@ export const PRIVACY_SECTIONS: LegalSection[] = [
   },
 ];
 
-export const TERMS_INTRO = 'استخدامك لتطبيق «يلا نسافر» يعني موافقتك على الشروط التالية.';
+export const TERMS_INTRO = 'تطبيق «يلا نسافر» تملكه وتديره شركة يلا للتسويق، واستخدامك له يعني موافقتك على الشروط التالية.';
 
 export const TERMS_SECTIONS: LegalSection[] = [
   {
