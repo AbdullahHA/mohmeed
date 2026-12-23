@@ -61,6 +61,22 @@ function mapPlaceRow(row: any): Place {
   };
 }
 
+// The server answers with 1,000 rows at most, however many there are.
+const PAGE = 1000;
+async function fetchAllPlaces(): Promise<any[]> {
+  const rows: any[] = [];
+  for (;;) {
+    const { data, error } = await supabase
+      .from('places')
+      .select('*')
+      .order('id')
+      .range(rows.length, rows.length + PAGE - 1);
+    if (error) throw error;
+    rows.push(...(data ?? []));
+    if (!data || data.length < PAGE) return rows;
+  }
+}
+
 export function ContentProvider({ children }: { children: React.ReactNode }) {
   const [destinations, setDestinations] = useState<Destination[]>(localDestinations);
   const [places, setPlaces] = useState<Place[]>(localPlaces);
@@ -72,30 +88,28 @@ export function ContentProvider({ children }: { children: React.ReactNode }) {
 
   const refresh = useCallback(async () => {
     try {
-      const [destRes, placeRes] = await Promise.all([
+      const [destRes, placeRows] = await Promise.all([
         supabase.from('destinations').select('*').order('sort_order', { ascending: true }),
-        supabase.from('places').select('*'),
+        fetchAllPlaces(),
       ]);
       if (destRes.error) throw destRes.error;
-      if (placeRes.error) throw placeRes.error;
       let nextDestinations = latestRef.current.destinations;
       let nextPlaces = latestRef.current.places;
       if (destRes.data && destRes.data.length > 0) {
-        // Merge rather than replace: a destination only seeded locally (not
-        // yet synced to the DB) must not vanish just because other rows exist.
-        const liveDestinations = destRes.data.map(mapDestinationRow);
-        const liveIds = new Set(liveDestinations.map((d) => d.id));
-        nextDestinations = [...liveDestinations, ...localDestinations.filter((d) => !liveIds.has(d.id))];
+        // Every bundled destination is in the table too, so one that's missing
+        // here was deleted from the dashboard.
+        nextDestinations = destRes.data.map(mapDestinationRow);
         setDestinations(nextDestinations);
       }
-      if (placeRes.data && placeRes.data.length > 0) {
-        // Same merge: the `places` table only holds what's been admin-seeded
+      if (placeRows.length > 0) {
+        // Merge rather than replace: the `places` table only holds what's been admin-seeded
         // or cached from a live Google search, so most bundled places (e.g.
         // a destination nobody has searched in yet) have no DB row at all —
         // replacing the whole list would silently drop them from the app.
-        const livePlaces = placeRes.data.map(mapPlaceRow);
+        const destinationIds = new Set(nextDestinations.map((d) => d.id));
+        const livePlaces = placeRows.map(mapPlaceRow);
         const liveIds = new Set(livePlaces.map((p) => p.id));
-        nextPlaces = [...livePlaces, ...localPlaces.filter((p) => !liveIds.has(p.id))];
+        nextPlaces = [...livePlaces, ...localPlaces.filter((p) => !liveIds.has(p.id) && destinationIds.has(p.destinationId))];
         setPlaces(nextPlaces);
       }
       setSynced(true);

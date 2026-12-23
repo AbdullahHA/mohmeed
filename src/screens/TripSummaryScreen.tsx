@@ -21,6 +21,7 @@ import { useContent } from '../context/ContentContext';
 import { supabase } from '../lib/supabase';
 import { getTripStats } from '../lib/tripStats';
 import type { RootStackParamList } from '../navigation/types';
+import { TripNotFound } from '../components/NotFound';
 
 type Route = RouteProp<RootStackParamList, 'TripSummary'>;
 type Nav = NativeStackNavigationProp<RootStackParamList>;
@@ -56,11 +57,7 @@ export default function TripSummaryScreen() {
   }, [trip?.id, profile?.id]);
 
   if (!trip) {
-    return (
-      <SafeAreaView style={styles.container}>
-        <Text style={styles.notFound}>لم يتم العثور على الرحلة</Text>
-      </SafeAreaView>
-    );
+    return <TripNotFound />;
   }
 
   const { dayCount, placeCount, km: totalKm } = getTripStats(trip, places);
@@ -156,7 +153,6 @@ export default function TripSummaryScreen() {
 
 const createStyles = (colors: ThemeColors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
-  notFound: { color: colors.textMuted, textAlign: 'center', marginTop: spacing.xxl },
   header: {
     flexDirection: 'row-reverse',
     alignItems: 'center',

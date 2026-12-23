@@ -29,8 +29,10 @@ export default function BiometricLockGate({ children }: { children: React.ReactN
   useEffect(() => {
     checkLockPreference();
     const subscription = RNAppState.addEventListener('change', (nextState) => {
-      if (appStateRef.current?.match(/active/) && nextState === 'background' && lockEnabled) {
-        setUnlocked(false);
+      if (appStateRef.current?.match(/active/) && nextState === 'background') {
+        if (lockEnabled) setUnlocked(false);
+        // The switch in Settings may have changed since the app opened.
+        void checkLockPreference();
       }
       appStateRef.current = nextState;
     });
@@ -48,7 +50,7 @@ export default function BiometricLockGate({ children }: { children: React.ReactN
   useEffect(() => {
     if (lockEnabled && !unlocked) {
       void hideSplash();
-      tryUnlock();
+      if (RNAppState.currentState !== 'background') tryUnlock();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lockEnabled]);

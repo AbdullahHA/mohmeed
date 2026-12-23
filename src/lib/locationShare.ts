@@ -1,3 +1,5 @@
+import * as Crypto from 'expo-crypto';
+
 // §22.16 location sharing is intentionally ephemeral: positions travel only
 // over a live Supabase Realtime broadcast channel and are never written to
 // the database, so no location history is ever kept. The only thing that
@@ -5,9 +7,10 @@
 // until when, which channel) — never a coordinate.
 const SHARE_PREFIX = '__LOCATION_SHARE__';
 
-export function buildShareChannelName(userIdA: string, userIdB: string): string {
-  const [a, b] = [userIdA, userIdB].sort();
-  return `loc-share-${a}-${b}-${Date.now()}`;
+// Whoever knows the name can listen, so it can't be worked out from who is
+// sharing with whom. It only travels inside their private message.
+export function buildShareChannelName(): string {
+  return `loc-share-${Crypto.randomUUID()}`;
 }
 
 export function encodeLocationShareMessage(channel: string, expiresAtMs: number): string {

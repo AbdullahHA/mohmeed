@@ -97,7 +97,7 @@ export default function NotificationsScreen() {
 
   const handlePress = (item: AppNotification) => {
     if (!item.read) markNotificationRead(item.id);
-    openNotification((name, params) => (navigation.navigate as any)(name, params), item.type, item.data);
+    openNotification((name, params) => (navigation.navigate as any)(name, params, { pop: true }), item.type, item.data);
   };
 
   const handleRespond = async (item: AppNotification, accept: boolean) => {

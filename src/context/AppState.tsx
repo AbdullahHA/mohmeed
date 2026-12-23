@@ -50,6 +50,7 @@ import type {
   TripDateVote,
   AppNotification,
 } from '../types';
+import { ensureAiConsent } from '../lib/aiConsent';
 
 const STORAGE_KEY = 'yalla-nsafer:state:v1';
 
@@ -71,7 +72,13 @@ type PersistedState = {
   // whatever's already in STORAGE_KEY on disk (see LegacyLocalLists) purely
   // to migrate any pre-existing local-only data into Supabase once.
   tripTemplates: TripTemplate[];
-  myCheckIn: string | null;
+};
+
+/** The post, message or comment a report is about. */
+export type ReportedContent = {
+  kind: 'post' | 'trip_message' | 'check_in_comment' | 'place_rating' | 'guide_review' | 'community_message';
+  id: string;
+  text?: string;
 };
 
 type LegacyLocalLists = {
@@ -131,7 +138,6 @@ type AppStateValue = {
   wishlist: WishlistItem[];
   manualVisitedPlaces: ManualVisitedPlace[];
   tripTemplates: TripTemplate[];
-  myCheckIn: string | null;
   personalDocuments: PersonalDocument[];
   friendsLoading: boolean;
   blockedUserIds: string[];
@@ -179,8 +185,8 @@ type AppStateValue = {
   submitCommunityRequest: (input: NewCommunityRequestInput) => Promise<{ error: string | null }>;
   reportCommunityMessage: (communityId: string, messageId: string, reason: string) => Promise<{ error: string | null }>;
   reportCommunityMember: (communityId: string, memberId: string, reason: string) => Promise<{ error: string | null }>;
-  reportUser: (userId: string, reason: string) => Promise<{ error: string | null }>;
-  setFeedback: (value: Feedback | null) => void;
+  reportUser: (userId: string, reason: string, content?: ReportedContent) => Promise<{ error: string | null }>;
+  sendFeedback: (value: Feedback) => Promise<{ error: string | null }>;
   toggleVisited: (destinationId: string) => Promise<void>;
   toggleRecommended: (placeId: string) => void;
   toggleFavoriteDestination: (destinationId: string) => Promise<void>;
@@ -196,8 +202,6 @@ type AppStateValue = {
   addTripTemplate: (input: NewTripTemplateInput) => TripTemplate;
   removeTripTemplate: (id: string) => void;
   applyTripTemplate: (templateId: string) => Promise<Trip | null>;
-  checkIn: (destinationId: string) => void;
-  checkOut: () => void;
   myCheckIns: CheckInRecord[];
   myCheckInsLoading: boolean;
   searchVenues: (query: string) => Promise<PlaceSearchResult[]>;
@@ -293,6 +297,7 @@ function buildGuideReply(question: string, destinations: Destination[], failure:
   }
 
   if (failure === 'guest') return GUEST_GUIDE_HINT;
+  if (failure === 'consent') return 'أحتاج موافقتك قبل ما أجاوبك. اسألني مرة ثانية واضغط «موافق»، أو فعّلها من الإعدادات.';
   if (failure === 'L1') return 'وصلت الحد اليومي للأسئلة. ارجع لي بكرة وأكمل معك.';
   if (failure === 'L2') return 'الأسئلة كثيرة علي اليوم ووصلت حدي. ارجع لي بكرة وأكمل معك.';
   // The code tells support what broke when a user sends a screenshot.
@@ -368,7 +373,6 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   const [personalDocuments, setPersonalDocuments] = useState<PersonalDocument[]>([]);
   const [manualVisitedPlaces, setManualVisitedPlaces] = useState<ManualVisitedPlace[]>([]);
   const [tripTemplates, setTripTemplates] = useState<TripTemplate[]>(seedTripTemplates);
-  const [myCheckIn, setMyCheckIn] = useState<string | null>(null);
   const [hydrated, setHydrated] = useState(false);
   // This state is kept on the phone, one copy per account, so the next person
   // to sign in doesn't see someone else's chat with سند or saved places. The
@@ -412,7 +416,6 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       );
       setRecommendedPlaceIds(Array.isArray(parsed.recommendedPlaceIds) ? parsed.recommendedPlaceIds : []);
       setTripTemplates(Array.isArray(parsed.tripTemplates) ? parsed.tripTemplates : seedTripTemplates);
-      setMyCheckIn(typeof parsed.myCheckIn === 'string' ? parsed.myCheckIn : null);
       // Favourites, loyalty cards and the wishlist used to live here. They are
       // in Supabase now, so an old local copy is only kept for the one-time
       // migration (see migrateLegacyLocalListsIfNeeded).
@@ -444,7 +447,6 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       feedback,
       recommendedPlaceIds,
       tripTemplates,
-      myCheckIn,
     };
     AsyncStorage.setItem(storageKey, JSON.stringify(payload)).catch(() => {});
   }, [
@@ -452,7 +454,6 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     feedback,
     recommendedPlaceIds,
     tripTemplates,
-    myCheckIn,
   ]);
 
   const loadFriends = async () => {
@@ -1915,6 +1916,10 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
           failure = 'guest';
           throw new Error('guest');
         }
+        if (!(await ensureAiConsent(session.user.id))) {
+          failure = 'consent';
+          throw new Error('consent');
+        }
         // Only the signed-in user's own profile fields (never another
         // user's) so سند can tailor tone/suggestions to them — e.g. visa
         // notes for a non-Saudi, or pacing for the traveler's age. Never
@@ -1984,7 +1989,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   const loadCommunities = async () => {
     setCommunitiesLoading(true);
     const [{ data: communityRows }, { data: memberRows }] = await Promise.all([
-      supabase.from('communities').select('id,name,tagline,emoji,color,base_member_count'),
+      supabase.from('communities').select('id,name,tagline,emoji,color'),
       supabase.from('community_members').select('community_id,profile_id,role'),
     ]);
     const memberCounts: Record<string, number> = {};
@@ -2001,7 +2006,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       tagline: c.tagline,
       emoji: c.emoji,
       color: c.color,
-      memberCount: (c.base_member_count ?? 0) + (memberCounts[c.id] ?? 0),
+      memberCount: memberCounts[c.id] ?? 0,
       joined: Boolean(myMemberships[c.id]),
       myRole: myMemberships[c.id] ?? null,
     }));
@@ -2100,19 +2105,48 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     return { error: null };
   };
 
-  const reportUser = async (userId: string, reason: string): Promise<{ error: string | null }> => {
+  const reportUser = async (
+    userId: string,
+    reason: string,
+    content?: ReportedContent
+  ): Promise<{ error: string | null }> => {
     if (!profile) return { error: 'سجّل دخولك أولاً' };
-    const { error } = await supabase.from('user_reports').insert({
-      reporter_id: profile.id,
-      reported_user_id: userId,
-      reason: reason.trim() || 'غير محدد',
-    });
+    const why = reason.trim() || 'غير محدد';
+    const report = { reporter_id: profile.id, reported_user_id: userId, reason: why };
+    let { error } = content
+      ? await supabase.from('user_reports').insert({
+          ...report,
+          content_kind: content.kind,
+          content_id: content.id,
+          content_text: content.text?.slice(0, 300) || null,
+        })
+      : await supabase.from('user_reports').insert(report);
+    if (error && content) {
+      // Before migration 0084 the table has no room for the content itself.
+      ({ error } = await supabase.from('user_reports').insert({
+        ...report,
+        reason: `${why} (${content.kind} ${content.id}) ${content.text ?? ''}`.trim().slice(0, 500),
+      }));
+    }
     if (error) return { error: 'تعذّر إرسال البلاغ' };
     return { error: null };
   };
 
-  const setFeedback = (value: Feedback | null) => {
+  const sendFeedback = async (value: Feedback): Promise<{ error: string | null }> => {
+    if (!profile) return { error: 'سجّل دخولك عشان يوصلنا تقييمك.' };
+    const row = {
+      profile_id: profile.id,
+      rating: value.rating >= 4 ? 'loved' : value.rating === 3 ? 'ok' : 'bad',
+      submitted_at: new Date().toISOString(),
+    };
+    let { error } = await supabase
+      .from('feedback')
+      .upsert({ ...row, stars: value.rating, reasons: value.reasons, note: value.note || null });
+    // PGRST204: the server doesn't have the detail columns yet (0084).
+    if (error?.code === 'PGRST204') ({ error } = await supabase.from('feedback').upsert(row));
+    if (error) return { error: 'تأكد من اتصالك بالإنترنت وحاول مرة ثانية.' };
     setFeedbackState(value);
+    return { error: null };
   };
 
   const toggleVisited = async (destinationId: string) => {
@@ -2392,14 +2426,6 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     return trip;
   };
 
-  const checkIn = (destinationId: string) => {
-    setMyCheckIn(destinationId);
-  };
-
-  const checkOut = () => {
-    setMyCheckIn(null);
-  };
-
   const searchVenues = async (query: string): Promise<PlaceSearchResult[]> => {
     const trimmed = query.trim();
     if (!trimmed) return [];
@@ -2554,7 +2580,6 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       wishlist,
       manualVisitedPlaces,
       tripTemplates,
-      myCheckIn,
       personalDocuments,
       addFriend,
       removeFriend,
@@ -2591,7 +2616,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       reportCommunityMessage,
       reportCommunityMember,
       reportUser,
-      setFeedback,
+      sendFeedback,
       toggleVisited,
       toggleRecommended,
       toggleFavoriteDestination,
@@ -2607,8 +2632,6 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       addTripTemplate,
       removeTripTemplate,
       applyTripTemplate,
-      checkIn,
-      checkOut,
       myCheckIns,
       myCheckInsLoading,
       searchVenues,
@@ -2663,7 +2686,6 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       wishlist,
       manualVisitedPlaces,
       tripTemplates,
-      myCheckIn,
       personalDocuments,
       myCheckIns,
       myCheckInsLoading,

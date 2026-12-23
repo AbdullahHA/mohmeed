@@ -106,7 +106,7 @@ export default function TripPackagesScreen() {
         <EmptyState
           icon="bag-handle-outline"
           title="ما فيه باقات جاهزة حاليًا"
-          subtitle="نجهّز لك باقات تجارب متكاملة — فندق، مطاعم، ومواصلات بخطة وحدة. ترقّب أول باقة قريبًا."
+          subtitle="نجهّز لك باقات تجارب متكاملة — فندق، مطاعم، ومواصلات بخطة وحدة."
         />
       ) : (
         <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.list}>

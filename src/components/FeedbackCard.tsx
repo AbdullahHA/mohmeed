@@ -10,11 +10,12 @@ import * as StoreReview from 'expo-store-review';
 import { Ionicons } from '@expo/vector-icons';
 import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
+import { Alert } from '../lib/alert';
 import type { Feedback } from '../types';
 
 type Props = {
   feedback: Feedback | null;
-  onSubmit: (feedback: Feedback) => void;
+  onSubmit: (feedback: Feedback) => Promise<{ error: string | null }>;
 };
 
 const POSITIVE_REASONS = ['سرعة تجاوب التطبيق', 'الأداء العام', 'تجربة المستخدم', 'المحتوى', 'التنقل بين الصفحات', 'أخرى'];
@@ -26,6 +27,7 @@ export default function FeedbackCard({ feedback, onSubmit }: Props) {
   const [rating, setRating] = useState(feedback?.rating ?? 0);
   const [reasons, setReasons] = useState<string[]>(feedback?.reasons ?? []);
   const [note, setNote] = useState(feedback?.note ?? '');
+  const [sending, setSending] = useState(false);
   const [submitted, setSubmitted] = useState(Boolean(feedback));
 
   const isPositive = rating >= 3;
@@ -42,9 +44,16 @@ export default function FeedbackCard({ feedback, onSubmit }: Props) {
     setReasons((prev) => (prev.includes(reason) ? prev.filter((r) => r !== reason) : [...prev, reason]));
   };
 
-  const handleSubmit = () => {
-    if (rating < 1) return;
-    onSubmit({ rating: rating as Feedback['rating'], reasons, note: note.trim() });
+  const handleSubmit = async () => {
+    if (rating < 1 || sending) return;
+    setSending(true);
+    const { error } = await onSubmit({ rating: rating as Feedback['rating'], reasons, note: note.trim() });
+    setSending(false);
+    if (error) {
+      Alert.alert('ما وصل تقييمك', error);
+      return;
+    }
+    Alert.alert('شكرًا لك', 'وصل تقييمك لفريقنا.');
     setSubmitted(true);
     // A happy user telling us so, in the app, is exactly the moment Apple's
     // own guidance recommends asking for an App Store rating — the native
@@ -84,7 +93,7 @@ export default function FeedbackCard({ feedback, onSubmit }: Props) {
       </View>
 
       {rating === 0 ? (
-        <Text style={styles.subtitle}>يُحفظ على جهازك فقط حاليًا، ما يُرسل لأي مكان</Text>
+        <Text style={styles.subtitle}>يوصل لفريقنا ونحسّن التطبيق على أساسه</Text>
       ) : (
         <>
           {rating >= 4 ? <Text style={styles.subtitle}>أنت رائع! 🎉</Text> : null}
@@ -111,10 +120,11 @@ export default function FeedbackCard({ feedback, onSubmit }: Props) {
             value={note}
             onChangeText={setNote}
             multiline
+            maxLength={1000}
             textAlign="right"
           />
-          <TouchableOpacity style={styles.submitButton} activeOpacity={0.85} onPress={handleSubmit}>
-            <Text style={styles.submitText}>إرسال</Text>
+          <TouchableOpacity style={styles.submitButton} activeOpacity={0.85} disabled={sending} onPress={handleSubmit}>
+            <Text style={styles.submitText}>{sending ? 'جاري الإرسال...' : 'إرسال'}</Text>
           </TouchableOpacity>
         </>
       )}

@@ -12,6 +12,8 @@
       "bundleIdentifier": "com.yallansafer.app",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
+        "NSCameraUsageDescription": "يحتاج يلا نسافر الكاميرا لو اخترت تصوّر صورة وترفعها.",
+        "NSMicrophoneUsageDescription": "يحتاج يلا نسافر المايك لو اخترت تصوّر مقطع وترفعه.",
         "NSPhotoLibraryUsageDescription": "يحتاج يلا نسافر صورك عشان تختار منها صورة لحسابك أو رحلتك أو مدوناتك.",
         "NSPhotoLibraryAddUsageDescription": "يستخدم يلا نسافر هذا الإذن عشان يحفظ بطاقة رحلتك في صورك لما تختار حفظ الصورة."
       }
@@ -48,8 +50,11 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "يستخدم يلا نسافر موقعك عشان يحسب المسافة للأماكن ويرتّبها بالأقرب، وعشان تسجيل الوصول.",
-          "locationAlwaysAndWhenInUsePermission": "يستخدم يلا نسافر موقعك عشان يحسب المسافة للأماكن ويرتّبها بالأقرب، وعشان تسجيل الوصول."
+          "locationWhenInUsePermission": "يستخدم يلا نسافر موقعك عشان يرتّب لك الأماكن بالأقرب، ويعرض الطقس ومواقيت الصلاة وأقرب مستشفى لك، ويشارك موقعك مع صديق إذا شغّلت المشاركة بنفسك.",
+          "locationAlwaysAndWhenInUsePermission": false,
+          "locationAlwaysPermission": false,
+          "motionUsagePermission": false,
+          "locationFullAccuracyPermission": false
         }
       ],
       [

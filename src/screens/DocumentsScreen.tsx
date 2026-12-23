@@ -28,6 +28,7 @@ import { TRIP_DOCUMENT_KIND_LABELS, type TripDocument, type TripDocumentKind, ty
 import { formatTripDate, parseIsoDate, toIsoDate } from '../lib/tripDates';
 import type { ImagePickerAsset } from 'expo-image-picker';
 import type { RootStackParamList } from '../navigation/types';
+import { TripNotFound } from '../components/NotFound';
 
 type Route = RouteProp<RootStackParamList, 'Documents'>;
 type Nav = NativeStackNavigationProp<RootStackParamList>;
@@ -89,11 +90,7 @@ export default function DocumentsScreen() {
   }, [trip?.id]);
 
   if (!trip || !profile) {
-    return (
-      <SafeAreaView style={styles.container}>
-        <Text style={styles.notFound}>لم يتم العثور على الرحلة</Text>
-      </SafeAreaView>
-    );
+    return <TripNotFound />;
   }
 
   const resetForm = () => {
@@ -368,7 +365,6 @@ export default function DocumentsScreen() {
 const createStyles = (colors: ThemeColors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
   flex: { flex: 1 },
-  notFound: { color: colors.textMuted, textAlign: 'center', marginTop: spacing.xxl },
   header: {
     flexDirection: 'row-reverse',
     alignItems: 'center',

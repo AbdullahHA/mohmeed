@@ -22,6 +22,7 @@ import { supabase } from '../lib/supabase';
 import { logEvent } from '../lib/analytics';
 import { BUDGET_CATEGORY_LABELS, type BudgetCategory } from '../types';
 import type { RootStackParamList } from '../navigation/types';
+import NotFound from '../components/NotFound';
 
 type Route = RouteProp<RootStackParamList, 'PublishedTrip'>;
 type Nav = NativeStackNavigationProp<RootStackParamList>;
@@ -98,13 +99,7 @@ export default function PublishedTripScreen() {
   }
 
   if (notFound || !header) {
-    return (
-      <SafeAreaView style={styles.container}>
-        <View style={styles.center}>
-          <Text style={styles.notFound}>هذه الرحلة غير منشورة أو ما عادت متوفرة</Text>
-        </View>
-      </SafeAreaView>
-    );
+    return <NotFound title="الرحلة مو متوفرة" subtitle="يمكن صاحبها ألغى نشرها" />;
   }
 
   const days = Array.from(new Set(items.map((i) => i.day)));
@@ -174,7 +169,6 @@ export default function PublishedTripScreen() {
 const createStyles = (colors: ThemeColors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  notFound: { color: colors.textMuted, textAlign: 'center', paddingHorizontal: spacing.xl },
   header: {
     flexDirection: 'row-reverse',
     alignItems: 'center',

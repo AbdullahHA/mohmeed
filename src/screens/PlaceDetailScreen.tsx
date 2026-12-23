@@ -38,6 +38,9 @@ import type { Trip, ItinerarySlot, PlaceQuickRating, QuickRateTag } from '../typ
 import type { RootStackParamList } from '../navigation/types';
 import PlaceImage from '../components/PlaceImage';
 import { openLink } from '../lib/openLink';
+import NotFound from '../components/NotFound';
+import ReportButton from '../components/ReportButton';
+import { useContentReport } from '../hooks/useContentReport';
 
 type Route = RouteProp<RootStackParamList, 'PlaceDetail'>;
 type Nav = NativeStackNavigationProp<RootStackParamList>;
@@ -69,6 +72,8 @@ export default function PlaceDetailScreen() {
   const [ratings, setRatings] = useState<PlaceQuickRating[]>([]);
   const [myRating, setMyRating] = useState<PlaceQuickRating | null>(null);
   const [statusFlag, setStatusFlag] = useState<PlaceStatusFlag | null>(null);
+  const report = useContentReport();
+  const shownRatings = ratings.filter((r) => !report.isBlocked(r.userId));
 
   useEffect(() => {
     if (!place) {
@@ -135,11 +140,7 @@ export default function PlaceDetailScreen() {
   };
 
   if (!place) {
-    return (
-      <SafeAreaView style={styles.container}>
-        <Text style={styles.notFound}>لم يتم العثور على المكان</Text>
-      </SafeAreaView>
-    );
+    return <NotFound title="ما لقينا المكان" />;
   }
 
   const mapsUrl = getMapsUrl(place.coordinate);
@@ -322,11 +323,11 @@ export default function PlaceDetailScreen() {
             </TouchableOpacity>
           </View>
 
-          {ratings.length === 0 ? (
+          {shownRatings.length === 0 ? (
             <Text style={styles.emptyRatings}>ما فيه تقييمات بعد — كن أول من يقيّم</Text>
           ) : (
             <View style={styles.ratingsList}>
-              {ratings.map((r) => (
+              {shownRatings.map((r) => (
                 <View key={r.id} style={styles.ratingRow}>
                   <PersonAvatar avatarUrl={r.user?.avatarUrl ?? null} size={32} />
                   <View style={styles.ratingTextWrap}>
@@ -337,6 +338,18 @@ export default function PlaceDetailScreen() {
                           <Ionicons key={i} name={i < r.stars ? 'star' : 'star-outline'} size={iconSize.xs} color={colors.accent} />
                         ))}
                       </View>
+                      {r.userId !== profile?.id ? (
+                        <ReportButton
+                          onPress={() =>
+                            report.open({
+                              userId: r.userId,
+                              name: r.user?.name ?? 'مستخدم',
+                              label: 'التقييم',
+                              content: { kind: 'place_rating', id: r.id, text: r.note ?? undefined },
+                            })
+                          }
+                        />
+                      ) : null}
                     </View>
                     {r.tags.length > 0 ? (
                       <View style={styles.ratingTagsRow}>
@@ -356,6 +369,7 @@ export default function PlaceDetailScreen() {
         </View>
       </ScrollView>
       {topImage.statusBar}
+      {report.sheet}
 
       <View style={styles.footer}>
         <TouchableOpacity style={[styles.footerBtn, styles.footerGhost]} activeOpacity={0.85} onPress={() => openLink(mapsUrl)}>
@@ -389,7 +403,7 @@ export default function PlaceDetailScreen() {
             setToast(null);
           }}
           onViewSchedule={() => {
-            navigation.navigate('TripDetail', { tripId: toast.tripId });
+            navigation.navigate('TripDetail', { tripId: toast.tripId }, { pop: true });
             setToast(null);
           }}
         />
@@ -415,7 +429,6 @@ export default function PlaceDetailScreen() {
 const createStyles = (colors: ThemeColors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
   scrollContent: { paddingBottom: 110 },
-  notFound: { color: colors.textMuted, textAlign: 'center', marginTop: spacing.xxl },
   imageWrap: { width: '100%' },
   image: { width: '100%', height: '100%' },
   imageHeader: {

@@ -49,7 +49,7 @@ export default function ChatScreen() {
   const styles = React.useMemo(() => createStyles(colors), [colors]);
   const onTabBarScroll = useTabBarScroll();
   const { profile } = useAuth();
-  const { guideMessages, sendGuideMessage, trips, friends, communities, communityRequests, notifications } = useAppState();
+  const { guideMessages, sendGuideMessage, trips, friends, communities, communityRequests, notifications, blockedUserIds } = useAppState();
   const [lastTripMessages, setLastTripMessages] = useState<Record<string, { text: string; at: number }>>({});
   const [lastCommunityMessages, setLastCommunityMessages] = useState<Record<string, { text: string; at: number }>>({});
   const [lastDirectMessages, setLastDirectMessages] = useState<Record<string, { text: string; at: number; fromMe: boolean }>>({});
@@ -117,6 +117,7 @@ export default function ChatScreen() {
         if (cancelled || !data) return;
         const latest: Record<string, { text: string; at: number }> = {};
         for (const row of data as any[]) {
+          if (blockedUserIds.includes(row.from_id)) continue;
           if (!latest[row.community_id]) latest[row.community_id] = { text: row.text, at: new Date(row.at).getTime() };
         }
         setLastCommunityMessages(latest);
@@ -125,7 +126,7 @@ export default function ChatScreen() {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [joinedCommunities.map((c) => c.id).join(',')]));
+  }, [joinedCommunities.map((c) => c.id).join(','), blockedUserIds.length]));
 
   useFocusEffect(useCallback(() => {
     if (!profile || friends.length === 0) {
@@ -174,9 +175,9 @@ export default function ChatScreen() {
       key: `trip-${trip.id}`,
       kind: 'trip',
       title: trip.title,
-      subtitle: last ? last.text : otherMembers > 0 ? `مع ${countOf(otherMembers, MEMBERS)}` : 'لسا محد انضم',
+      subtitle: last ? messagePreview(last.text) : otherMembers > 0 ? `مع ${countOf(otherMembers, MEMBERS)}` : 'لسا محد انضم',
       at: last?.at ?? null,
-      onPress: () => navigation.navigate('GroupChat', { tripId: trip.id }),
+      onPress: () => navigation.navigate('GroupChat', { tripId: trip.id }, { pop: true }),
     };
   });
 

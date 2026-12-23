@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   View,
   StyleSheet,
@@ -20,6 +20,7 @@ import { useTheme } from '../context/ThemeContext';
 import { useAppState } from '../context/AppState';
 import { useTabBarScroll } from '../context/TabBarScrollContext';
 import { useRequireAccount } from '../hooks/useRequireAccount';
+import { supabase } from '../lib/supabase';
 import type { Trip } from '../types';
 import type { RootStackParamList } from '../navigation/types';
 import { formatTripDateRange, tripCountdownLabel, tripPhase } from '../lib/tripDates';
@@ -38,6 +39,17 @@ export default function TripsScreen() {
   const onTabBarScroll = useTabBarScroll();
   const [activeTab, setActiveTab] = useState<TripTab>('upcoming');
   const [refreshing, setRefreshing] = useState(false);
+  const [hasPackages, setHasPackages] = useState(false);
+
+  // The packages row only shows once the team has added one.
+  useEffect(() => {
+    supabase
+      .from('trip_packages')
+      .select('id')
+      .eq('is_active', true)
+      .limit(1)
+      .then(({ data }) => setHasPackages(Boolean(data?.length)));
+  }, []);
 
   const onRefresh = async () => {
     setRefreshing(true);
@@ -65,7 +77,7 @@ export default function TripsScreen() {
         key={item.id}
         style={styles.card}
         activeOpacity={0.9}
-        onPress={() => navigation.navigate('TripDetail', { tripId: item.id })}
+        onPress={() => navigation.navigate('TripDetail', { tripId: item.id }, { pop: true })}
       >
         <View style={styles.cardImageWrap}>
           <Image source={item.coverImage} style={styles.cardImage} />
@@ -100,7 +112,7 @@ export default function TripsScreen() {
             <TouchableOpacity
               style={styles.datePrompt}
               activeOpacity={0.85}
-              onPress={() => navigation.navigate('TripDetail', { tripId: item.id })}
+              onPress={() => navigation.navigate('TripDetail', { tripId: item.id }, { pop: true })}
             >
               <Text style={styles.datePromptText}>حدد التواريخ عشان نقترح لك أماكن وجدول</Text>
               <Ionicons name="chevron-back" size={iconSize.xs} color={colors.accentDark} />
@@ -167,20 +179,22 @@ export default function TripsScreen() {
         </View>
         <Ionicons name="chevron-back" size={iconSize.md} color={colors.primaryInk} />
       </TouchableOpacity>
-      <TouchableOpacity
-        style={styles.templatesBanner}
-        activeOpacity={0.85}
-        onPress={() => navigation.navigate('TripPackages')}
-      >
-        <View style={styles.templatesBannerIcon}>
-          <Ionicons name="bag-handle-outline" size={iconSize.md} color={colors.primaryInk} />
-        </View>
-        <View style={{ flex: 1 }}>
-          <Text style={styles.templatesBannerTitle}>باقات تجارب جاهزة</Text>
-          <Text style={styles.templatesBannerSubtitle}>خطط متكاملة (فندق، مطعم، مواصلات) لمناسبات ووجهات مختارة</Text>
-        </View>
-        <Ionicons name="chevron-back" size={iconSize.md} color={colors.primaryInk} />
-      </TouchableOpacity>
+      {hasPackages ? (
+        <TouchableOpacity
+          style={styles.templatesBanner}
+          activeOpacity={0.85}
+          onPress={() => navigation.navigate('TripPackages')}
+        >
+          <View style={styles.templatesBannerIcon}>
+            <Ionicons name="bag-handle-outline" size={iconSize.md} color={colors.primaryInk} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.templatesBannerTitle}>باقات تجارب جاهزة</Text>
+            <Text style={styles.templatesBannerSubtitle}>خطط متكاملة (فندق، مطعم، مواصلات) لمناسبات ووجهات مختارة</Text>
+          </View>
+          <Ionicons name="chevron-back" size={iconSize.md} color={colors.primaryInk} />
+        </TouchableOpacity>
+      ) : null}
     </View>
   );
 

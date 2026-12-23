@@ -518,7 +518,11 @@ export default function UserProfileScreen() {
       </ScrollView>
       {topImage.statusBar}
 
-      <PostViewer post={openPost} onClose={() => setOpenPost(null)} />
+      <PostViewer
+        post={openPost}
+        author={isMe ? undefined : { id: profile.id, name: profile.name }}
+        onClose={() => setOpenPost(null)}
+      />
       <ReportSheet
         visible={reportOpen}
         title={`إبلاغ عن ${profile.name}`}

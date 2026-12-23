@@ -181,7 +181,7 @@ export default function PlaceCard({ place, onPress }: Props) {
             setToast(null);
           }}
           onViewSchedule={() => {
-            navigation.navigate('TripDetail', { tripId: toast.tripId });
+            navigation.navigate('TripDetail', { tripId: toast.tripId }, { pop: true });
             setToast(null);
           }}
         />

@@ -21,6 +21,7 @@ import { useTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/AuthContext';
 import type { AuthResult } from '../context/AuthContext';
 import { sanitizeUsernameInput, isValidUsername, USERNAME_RULE_MESSAGE } from '../lib/username';
+import LegalConsent from '../components/LegalConsent';
 
 type Mode = 'landing' | 'signIn' | 'signUp' | 'forgotPassword';
 type ResetStep = 'request' | 'confirm';
@@ -32,10 +33,7 @@ function isRateLimitError(message: string) {
 function friendlyAuthError(result: AuthResult, fallback: string) {
   const rawMessage = result.error ?? '';
   if (result.errorKind === 'network') {
-    // Include the raw browser error so it's visible in a screenshot —
-    // Safari's fetch failure wording differs from Chrome's and this is
-    // the only way to see it without devtools access.
-    return `تعذّر الاتصال بالخادم — تأكد من اتصالك بالإنترنت وحاول مرة ثانية.\n(${rawMessage})`;
+    return 'تعذّر الاتصال بالخادم. تأكد من اتصالك بالإنترنت وحاول مرة ثانية.';
   }
   if (isRateLimitError(rawMessage)) {
     return 'طلبات كثيرة بوقت قصير — انتظر دقيقة وحاول مرة ثانية.';
@@ -107,7 +105,7 @@ export default function AuthGateScreen() {
               ? 'اسم المستخدم هذا محجوز من قبل، جرّب اسمًا آخر.'
               : result.error.includes('already registered')
                 ? 'هذا البريد مسجّل من قبل — جرّب تسجيل الدخول.'
-                : `تعذّر إنشاء الحساب، تأكد من البيانات وحاول مرة ثانية.\n(${result.error})`
+                : 'تعذّر إنشاء الحساب، تأكد من البيانات وحاول مرة ثانية.'
         )
       );
     }
@@ -238,7 +236,7 @@ export default function AuthGateScreen() {
                     أو <Text style={styles.heroGuestUnderline}>تصفح كزائر</Text> بدون تسجيل
                   </Text>
                 </TouchableOpacity>
-                <Text style={styles.heroLegal}>بالمتابعة توافق على الشروط وسياسة الخصوصية</Text>
+                <LegalConsent style={styles.heroLegal} linkStyle={styles.heroLegalLink} />
               </View>
             </ScrollView>
           </KeyboardAvoidingView>
@@ -476,6 +474,7 @@ export default function AuthGateScreen() {
               <Text style={styles.submitText}>{mode === 'signIn' ? 'دخول' : 'إنشاء حساب'}</Text>
             )}
           </TouchableOpacity>
+          {mode === 'signUp' ? <LegalConsent style={styles.legal} linkStyle={styles.legalLink} /> : null}
 
           <TouchableOpacity
             style={styles.switchModeButton}
@@ -548,7 +547,10 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   ssoMailText: { color: '#fff', fontWeight: '600', fontSize: fontSize.subtitle },
   heroGuest: { textAlign: 'center', fontSize: fontSize.body, color: 'rgba(255,255,255,0.8)', paddingTop: spacing.xs },
   heroGuestUnderline: { color: '#fff', textDecorationLine: 'underline' },
-  heroLegal: { textAlign: 'center', fontSize: fontSize.small, color: 'rgba(255,255,255,0.55)', marginTop: spacing.xs },
+  heroLegal: { color: 'rgba(255,255,255,0.75)', marginTop: spacing.xs },
+  heroLegalLink: { color: '#fff' },
+  legal: { color: colors.textMuted, marginTop: spacing.md },
+  legalLink: { color: colors.primaryInk },
   badge: {
     alignSelf: 'center',
     width: 64,

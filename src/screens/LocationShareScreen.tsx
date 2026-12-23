@@ -84,7 +84,7 @@ export default function LocationShareScreen() {
       return;
     }
     try {
-      const channelName = buildShareChannelName(profile.id, friend.id);
+      const channelName = buildShareChannelName();
       const channel = supabase.channel(channelName);
       channelRef.current = channel;
       const subscribed = await new Promise<boolean>((resolve) => {

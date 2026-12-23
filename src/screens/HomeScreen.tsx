@@ -274,7 +274,7 @@ export default function HomeScreen() {
           <TouchableOpacity
             style={styles.nextTripWrap}
             activeOpacity={0.9}
-            onPress={() => navigation.navigate('TripDetail', { tripId: nextTrip.id })}
+            onPress={() => navigation.navigate('TripDetail', { tripId: nextTrip.id }, { pop: true })}
           >
             <DesertHero dark style={styles.nextTripBg}>
               {nextTripPhase === 'upcoming' && daysToNextTrip !== null ? (

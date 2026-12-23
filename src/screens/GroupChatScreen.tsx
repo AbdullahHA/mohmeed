@@ -41,6 +41,10 @@ import {
 } from '../lib/tripChatMedia';
 import { countOf, MEMBERS } from '../lib/arabicCount';
 import SendIcon from '../components/SendIcon';
+import { TripNotFound } from '../components/NotFound';
+import ReportButton from '../components/ReportButton';
+import { useContentReport } from '../hooks/useContentReport';
+import { messagePreview } from '../lib/messagePreview';
 
 type Route = RouteProp<RootStackParamList, 'GroupChat'>;
 type Nav = NativeStackNavigationProp<RootStackParamList>;
@@ -84,6 +88,7 @@ export default function GroupChatScreen() {
   const [expenseSheetVisible, setExpenseSheetVisible] = useState(false);
   const [pollSheetVisible, setPollSheetVisible] = useState(false);
   const [uploadingImage, setUploadingImage] = useState(false);
+  const report = useContentReport();
   const [imageUrls, setImageUrls] = useState<Record<string, string>>({});
   const listRef = useRef<FlatList<TripMessage>>(null);
 
@@ -140,11 +145,7 @@ export default function GroupChatScreen() {
   }, [messages]);
 
   if (!trip) {
-    return (
-      <SafeAreaView style={styles.container}>
-        <Text style={styles.notFound}>لم يتم العثور على المحادثة</Text>
-      </SafeAreaView>
-    );
+    return <TripNotFound />;
   }
 
   const senderName = (fromId: string) => (fromId === meId ? 'أنت' : memberNames[fromId] ?? 'عضو');
@@ -275,7 +276,7 @@ export default function GroupChatScreen() {
         <TouchableOpacity
           style={styles.headerTextWrap}
           activeOpacity={0.8}
-          onPress={() => navigation.navigate('TripDetail', { tripId: trip.id })}
+          onPress={() => navigation.navigate('TripDetail', { tripId: trip.id }, { pop: true })}
         >
           <Text style={styles.headerTitle} numberOfLines={1}>{trip.title}</Text>
           <Text style={styles.headerSubtitle} numberOfLines={1}>{headerSubtitle || countOf(trip.memberIds.length, MEMBERS)}</Text>
@@ -287,7 +288,7 @@ export default function GroupChatScreen() {
         <TouchableOpacity
           style={styles.pinnedBar}
           activeOpacity={0.85}
-          onPress={() => navigation.navigate('TripDetail', { tripId: trip.id })}
+          onPress={() => navigation.navigate('TripDetail', { tripId: trip.id }, { pop: true })}
         >
           <Ionicons name="pin" size={iconSize.xs} color={colors.primaryInk} />
           <Text style={styles.pinnedBarText} numberOfLines={1}>
@@ -316,11 +317,29 @@ export default function GroupChatScreen() {
             }
             renderItem={({ item }) => {
               const mine = item.fromId === meId;
+              if (report.isBlocked(item.fromId)) {
+                return <Text style={styles.blockedNote}>رسالة من شخص حظرته</Text>;
+              }
+              const sender = mine ? null : (
+                <View style={styles.senderRow}>
+                  <Text style={styles.senderName}>{senderName(item.fromId)}</Text>
+                  <ReportButton
+                    onPress={() =>
+                      report.open({
+                        userId: item.fromId,
+                        name: senderName(item.fromId),
+                        label: 'الرسالة',
+                        content: { kind: 'trip_message', id: item.id, text: messagePreview(item.text) },
+                      })
+                    }
+                  />
+                </View>
+              );
               const pollRef = parsePollMessage(item.text);
               if (pollRef) {
                 return (
                   <View style={[styles.pollWrap, mine && styles.pollWrapMine]}>
-                    <Text style={styles.senderName}>{senderName(item.fromId)}</Text>
+                    {sender ?? <Text style={styles.senderName}>{senderName(item.fromId)}</Text>}
                     <PollMessageCard pollId={pollRef.pollId} meId={meId ?? ''} />
                   </View>
                 );
@@ -330,7 +349,7 @@ export default function GroupChatScreen() {
                 const url = imageUrls[imageRef.path];
                 return (
                   <View style={[styles.imageBubbleWrap, mine && styles.imageBubbleWrapMine]}>
-                    {!mine ? <Text style={styles.senderName}>{senderName(item.fromId)}</Text> : null}
+                    {sender}
                     {url ? (
                       <Image source={{ uri: url }} style={styles.chatImage} resizeMode="cover" />
                     ) : (
@@ -343,7 +362,7 @@ export default function GroupChatScreen() {
               }
               return (
                 <View style={[styles.bubble, mine ? styles.bubbleMe : styles.bubbleOther]}>
-                  {!mine ? <Text style={styles.senderName}>{senderName(item.fromId)}</Text> : null}
+                  {sender}
                   <Text style={[styles.bubbleText, mine && styles.bubbleTextMe]}>{item.text}</Text>
                 </View>
               );
@@ -400,6 +419,7 @@ export default function GroupChatScreen() {
         onClose={() => setPollSheetVisible(false)}
         onSubmit={sendPoll}
       />
+      {report.sheet}
     </SafeAreaView>
   );
 }
@@ -407,7 +427,6 @@ export default function GroupChatScreen() {
 const createStyles = (colors: ThemeColors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
   flex: { flex: 1 },
-  notFound: { color: colors.textMuted, textAlign: 'center', marginTop: spacing.xxl },
   loadingWrap: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   header: {
     flexDirection: 'row-reverse',
@@ -436,6 +455,8 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   bubble: { maxWidth: '80%', padding: spacing.md, borderRadius: radius.md, marginBottom: spacing.sm },
   bubbleOther: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, alignSelf: 'flex-start' },
   bubbleMe: { backgroundColor: colors.primary, alignSelf: 'flex-end' },
+  senderRow: { flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md },
+  blockedNote: { color: colors.textFaint, fontSize: fontSize.small, textAlign: 'center', marginBottom: spacing.sm },
   senderName: { color: colors.primaryInk, fontSize: fontSize.small, fontWeight: '700', textAlign: 'right', marginBottom: 2 },
   bubbleText: { color: colors.text, fontSize: fontSize.bodyLg, textAlign: 'right', lineHeight: 20 },
   bubbleTextMe: { color: colors.textOnPrimary },

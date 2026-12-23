@@ -24,6 +24,7 @@ import { uniqueTopic } from '../lib/realtimeTopic';
 import { Alert } from '../lib/alert';
 import type { RootStackParamList } from '../navigation/types';
 import SendIcon from '../components/SendIcon';
+import NotFound from '../components/NotFound';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 type Route = RouteProp<RootStackParamList, 'SupportTicket'>;
@@ -131,22 +132,12 @@ export default function SupportTicketScreen() {
 
   if (!ticket) {
     return (
-      <SafeAreaView style={styles.container}>
-        {loading ? (
-          <View style={styles.centerState}>
-            <ActivityIndicator color={colors.primaryInk} />
-          </View>
-        ) : (
-          <View style={styles.centerState}>
-            <Text style={styles.loading}>{loadError ? 'تعذّر تحميل التذكرة' : 'ما لقينا هذي التذكرة'}</Text>
-            {loadError ? (
-              <TouchableOpacity style={styles.retryBtn} activeOpacity={0.85} onPress={load}>
-                <Text style={styles.retryBtnText}>إعادة المحاولة</Text>
-              </TouchableOpacity>
-            ) : null}
-          </View>
-        )}
-      </SafeAreaView>
+      <NotFound
+        title={loadError ? 'ما قدرنا نحمّل التذكرة' : 'ما لقينا التذكرة'}
+        subtitle={loadError ? 'تأكد من اتصالك بالإنترنت وحاول مرة ثانية' : undefined}
+        loading={loading}
+        onRetry={loadError ? load : undefined}
+      />
     );
   }
 
@@ -220,15 +211,6 @@ export default function SupportTicketScreen() {
 const createStyles = (colors: ThemeColors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
   flex: { flex: 1 },
-  loading: { color: colors.textMuted, textAlign: 'center' },
-  centerState: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.md, paddingHorizontal: spacing.xl },
-  retryBtn: {
-    backgroundColor: colors.primary,
-    borderRadius: radius.pill,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.sm,
-  },
-  retryBtnText: { color: colors.textOnPrimary, fontSize: fontSize.body, fontWeight: '700' },
   header: {
     flexDirection: 'row-reverse',
     alignItems: 'center',

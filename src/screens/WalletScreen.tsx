@@ -84,9 +84,6 @@ export default function WalletScreen() {
       <ScrollView contentContainerStyle={styles.list}>
         <View style={styles.sectionHeaderRow}>
           <Text style={styles.sectionTitle}>تسوية مصاريف الرحلات</Text>
-          <View style={styles.soonBadge}>
-            <Text style={styles.soonBadgeText}>التسديد قريبًا</Text>
-          </View>
         </View>
 
         <View style={styles.balanceCard}>
@@ -103,7 +100,7 @@ export default function WalletScreen() {
                 key={trip.id}
                 style={styles.row}
                 activeOpacity={0.8}
-                onPress={() => navigation.navigate('TripDetail', { tripId: trip.id })}
+                onPress={() => navigation.navigate('TripDetail', { tripId: trip.id }, { pop: true })}
               >
                 <View style={styles.textWrap}>
                   <Text style={styles.airline}>{trip.title}</Text>
@@ -191,13 +188,6 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     marginBottom: spacing.sm,
   },
   sectionTitle: { color: colors.text, fontSize: fontSize.bodyLg, fontWeight: '700', textAlign: 'right' },
-  soonBadge: {
-    backgroundColor: colors.surfaceAlt,
-    borderRadius: radius.pill,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: spacing.xxs,
-  },
-  soonBadgeText: { color: colors.textFaint, fontSize: fontSize.small, fontWeight: '600' },
   balanceCard: {
     backgroundColor: colors.primaryDark,
     borderRadius: radius.lg,

@@ -275,7 +275,7 @@ export default function GuideChatScreen() {
         onClose={() => setShareMessage(null)}
         onShared={(tripId) => {
           setShareMessage(null);
-          navigation.navigate('GroupChat', { tripId });
+          navigation.navigate('GroupChat', { tripId }, { pop: true });
         }}
         message={shareMessage}
         meId={profile?.id ?? ''}
@@ -288,7 +288,7 @@ export default function GuideChatScreen() {
         onClose={() => setConvertMessage(null)}
         onConverted={(tripId) => {
           setConvertMessage(null);
-          navigation.navigate('TripDetail', { tripId });
+          navigation.navigate('TripDetail', { tripId }, { pop: true });
         }}
         addItineraryItem={addItineraryItem}
       />

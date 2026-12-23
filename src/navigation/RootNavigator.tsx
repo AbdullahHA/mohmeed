@@ -138,7 +138,8 @@ export default function RootNavigator() {
       <Stack.Screen name="PlaceDetail" component={PlaceDetailScreen} />
       <Stack.Screen name="DestinationDetail" component={DestinationDetailScreen} />
       <Stack.Screen name="Results" component={ResultsScreen} />
-      <Stack.Screen name="TripDetail" component={TripDetailScreen} />
+      {/* One open copy per trip: with `pop`, going to it again returns to it. */}
+      <Stack.Screen name="TripDetail" component={TripDetailScreen} getId={({ params }) => params.tripId} />
       <Stack.Screen name="CreateTrip" component={CreateTripScreen} />
       <Stack.Screen name="TripDatesVote" component={TripDatesVoteScreen} />
       <Stack.Screen name="TripSummary" component={TripSummaryScreen} />
@@ -147,7 +148,7 @@ export default function RootNavigator() {
       <Stack.Screen name="Documents" component={DocumentsScreen} />
       <Stack.Screen name="DocumentView" component={DocumentViewScreen} />
       <Stack.Screen name="JoinTrip" component={JoinTripScreen} />
-      <Stack.Screen name="GroupChat" component={GroupChatScreen} />
+      <Stack.Screen name="GroupChat" component={GroupChatScreen} getId={({ params }) => params.tripId} />
       <Stack.Screen name="GuideChat" component={GuideChatScreen} />
       <Stack.Screen name="CommunityChat" component={CommunityChatScreen} />
       <Stack.Screen name="CommunityRequest" component={CommunityRequestScreen} />

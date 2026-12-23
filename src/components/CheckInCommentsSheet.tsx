@@ -9,6 +9,8 @@ import { uniqueTopic } from '../lib/realtimeTopic';
 import PersonAvatar from './PersonAvatar';
 import { timeAgo } from '../lib/arabicCount';
 import SendIcon from './SendIcon';
+import ReportButton from './ReportButton';
+import { useContentReport } from '../hooks/useContentReport';
 
 type Comment = {
   id: string;
@@ -40,6 +42,8 @@ export default function CheckInCommentsSheet({ visible, checkInId, meId, onClose
   const [loading, setLoading] = useState(true);
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
+  const report = useContentReport();
+  const shown = comments.filter((c) => !report.isBlocked(c.user?.id));
 
   useEffect(() => {
     if (!visible || !checkInId) return;
@@ -108,12 +112,12 @@ export default function CheckInCommentsSheet({ visible, checkInId, meId, onClose
 
           {loading ? (
             <ActivityIndicator color={colors.primaryInk} style={{ marginVertical: spacing.xl }} />
-          ) : comments.length === 0 ? (
+          ) : shown.length === 0 ? (
             <Text style={styles.empty}>ولا تعليق بعد — كن أول وحد يعلّق</Text>
           ) : (
             <FlatList
               keyboardShouldPersistTaps="handled"
-              data={comments}
+              data={shown}
               keyExtractor={(c) => c.id}
               style={styles.list}
               renderItem={({ item }) => (
@@ -124,6 +128,18 @@ export default function CheckInCommentsSheet({ visible, checkInId, meId, onClose
                     <Text style={styles.commentText}>{item.text}</Text>
                     <Text style={styles.commentTime}>{timeAgo(item.createdAt)}</Text>
                   </View>
+                  {item.user && item.user.id !== meId ? (
+                    <ReportButton
+                      onPress={() =>
+                        report.open({
+                          userId: item.user!.id,
+                          name: item.user!.name,
+                          label: 'التعليق',
+                          content: { kind: 'check_in_comment', id: item.id, text: item.text },
+                        })
+                      }
+                    />
+                  ) : null}
                 </View>
               )}
             />
@@ -146,6 +162,7 @@ export default function CheckInCommentsSheet({ visible, checkInId, meId, onClose
           </Pressable>
         </Pressable>
       </KeyboardAvoidingView>
+      {report.sheet}
     </Modal>
   );
 }

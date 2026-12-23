@@ -91,7 +91,7 @@ export default function ProfileScreen() {
     friends,
     trips,
     feedback,
-    setFeedback,
+    sendFeedback,
     visitedStamps,
     recommendedPlaceIds,
     favoriteDestinationIds,
@@ -570,7 +570,7 @@ export default function ProfileScreen() {
                     key={trip.id}
                     style={styles.upcomingCard}
                     activeOpacity={0.85}
-                    onPress={() => navigation.navigate('TripDetail', { tripId: trip.id })}
+                    onPress={() => navigation.navigate('TripDetail', { tripId: trip.id }, { pop: true })}
                   >
                     <View style={styles.upcomingThumb}>
                       <Ionicons name="airplane-outline" size={iconSize.lg} color={colors.primaryInk} />
@@ -836,9 +836,11 @@ hitSlop={12}
           </TouchableOpacity>
         )}
 
-        <View style={styles.feedbackWrap}>
-          <FeedbackCard feedback={feedback} onSubmit={setFeedback} />
-        </View>
+        {profile ? (
+          <View style={styles.feedbackWrap}>
+            <FeedbackCard feedback={feedback} onSubmit={sendFeedback} />
+          </View>
+        ) : null}
 
         {profile?.isAdmin ? (
           <TouchableOpacity

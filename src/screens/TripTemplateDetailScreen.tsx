@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   View,
   Image,
@@ -23,6 +23,7 @@ import { useRequireAccount } from '../hooks/useRequireAccount';
 import { BUDGET_CATEGORY_LABELS } from '../types';
 import type { RootStackParamList } from '../navigation/types';
 import { countDays } from '../lib/tripDates';
+import NotFound from '../components/NotFound';
 
 type Route = RouteProp<RootStackParamList, 'TripTemplateDetail'>;
 type Nav = NativeStackNavigationProp<RootStackParamList>;
@@ -44,21 +45,21 @@ export default function TripTemplateDetailScreen() {
   const { tripTemplates, applyTripTemplate, removeTripTemplate } = useAppState();
   const { destinations } = useContent();
   const { requireAccount } = useRequireAccount();
+  const [copying, setCopying] = useState(false);
   const template = tripTemplates.find((t) => t.id === route.params.templateId);
 
   if (!template) {
-    return (
-      <SafeAreaView style={styles.container}>
-        <Text style={styles.notFound}>لم يتم العثور على القالب</Text>
-      </SafeAreaView>
-    );
+    return <NotFound title="ما لقينا القالب" />;
   }
 
   const destination = destinations.find((d) => d.id === template.destinationId);
 
   const handleUse = () => {
     requireAccount('trip', async () => {
+      if (copying) return;
+      setCopying(true);
       const trip = await applyTripTemplate(template.id);
+      setCopying(false);
       if (!trip) {
         Alert.alert('تعذّر إنشاء الرحلة', 'حاول مرة ثانية.');
         return;
@@ -97,7 +98,7 @@ export default function TripTemplateDetailScreen() {
             ))}
           </View>
 
-          <TouchableOpacity style={styles.useButton} activeOpacity={0.85} onPress={handleUse}>
+          <TouchableOpacity style={[styles.useButton, copying && { opacity: 0.6 }]} activeOpacity={0.85} disabled={copying} onPress={handleUse}>
             <Ionicons name="add-circle-outline" size={iconSize.sm} color={colors.textOnPrimary} />
             <Text style={styles.useButtonText}>استخدم القالب لرحلتي</Text>
           </TouchableOpacity>
@@ -117,7 +118,6 @@ export default function TripTemplateDetailScreen() {
 
 const createStyles = (colors: ThemeColors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
-  notFound: { color: colors.textMuted, textAlign: 'center', marginTop: spacing.xxl },
   imageWrap: { width: '100%' },
   image: { width: '100%', height: '100%' },
   backButton: { position: 'absolute', top: spacing.xl, right: spacing.lg },

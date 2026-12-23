@@ -29,6 +29,7 @@ import AuthGateScreen from './src/screens/AuthGateScreen';
 import { hideSplash } from './src/lib/splash';
 import BiometricLockGate from './src/components/BiometricLockGate';
 import AlertHost from './src/components/AlertHost';
+import EmptyState from './src/components/EmptyState';
 import NotificationTapHandler from './src/components/NotificationTapHandler';
 import type { RootStackParamList } from './src/navigation/types';
 import { Alert } from './src/lib/alert';
@@ -130,32 +131,35 @@ I18nManager.forceRTL(false);
 
 void SplashScreen.preventAutoHideAsync();
 
-// Temporary diagnostic (2026-12-22): the app exits instantly the moment this
-// gate swaps the auth screen for the authenticated shell below, with nothing
-// surfacing in Sentry/Observe — meaning either it's a native crash JS can't
-// catch at all, or something here throws during render and something else is
-// swallowing it before Sentry sees it. This boundary rules the second case
-// in or out: if it ever fires, the alert shows the real error on-device
-// without needing a debugger or logs. Remove once the real cause is found.
-class CrashDiagnosticBoundary extends Component<{ children: ReactNode }, { error: Error | null }> {
-  state: { error: Error | null } = { error: null };
-  static getDerivedStateFromError(error: Error) {
-    return { error };
+// Anything that throws while drawing the signed-in app lands here instead of
+// on a blank page, and is sent to Sentry.
+class CrashBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
   }
   componentDidCatch(error: Error, info: { componentStack?: string | null }) {
-    Alert.alert(
-      'تشخيص: خطأ أثناء العرض',
-      `${error.message}\n\n${(info.componentStack ?? '').slice(0, 500)}`
-    );
+    Sentry.captureException(error, { contexts: { react: { componentStack: info.componentStack ?? '' } } });
   }
   render() {
-    if (this.state.error) {
-      return (
-        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 }} />
-      );
-    }
+    if (this.state.failed) return <CrashScreen onRetry={() => this.setState({ failed: false })} />;
     return this.props.children;
   }
+}
+
+function CrashScreen({ onRetry }: { onRetry: () => void }) {
+  const { colors } = useTheme();
+  return (
+    <View style={{ flex: 1, justifyContent: 'center', backgroundColor: colors.background }}>
+      <EmptyState
+        icon="refresh-outline"
+        title="صار خطأ غير متوقع"
+        subtitle="وصلنا الخطأ وبنصلحه. اضغط إعادة المحاولة عشان ترجع للتطبيق"
+        actionLabel="إعادة المحاولة"
+        onAction={onRetry}
+      />
+    </View>
+  );
 }
 
 function Gate() {
@@ -223,7 +227,7 @@ function Gate() {
   }
 
   return (
-    <CrashDiagnosticBoundary>
+    <CrashBoundary>
       <ContentProvider>
         <AppStateProvider>
           <NavigationContainer
@@ -237,7 +241,7 @@ function Gate() {
           {navigationReady && Platform.OS !== 'web' ? <NotificationTapHandler navigationRef={navigationRef} /> : null}
         </AppStateProvider>
       </ContentProvider>
-    </CrashDiagnosticBoundary>
+    </CrashBoundary>
   );
 }
 

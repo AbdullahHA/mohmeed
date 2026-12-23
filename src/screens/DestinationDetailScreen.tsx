@@ -39,8 +39,10 @@ import { loadApprovedGuides, type TourGuideRow } from '../lib/tourGuides';
 import { fetchWeatherNow, type WeatherNow } from '../lib/weather';
 import { estimateFlightMinutes, formatFlightDuration } from '../lib/geo';
 import type { RootStackParamList } from '../navigation/types';
-import type { CheckInRecord } from '../types';
+import type { CheckInRecord, TravelPost } from '../types';
 import PlaceImage from '../components/PlaceImage';
+import NotFound from '../components/NotFound';
+import PostViewer from '../components/PostViewer';
 
 type Route = RouteProp<RootStackParamList, 'DestinationDetail'>;
 type Nav = NativeStackNavigationProp<RootStackParamList>;
@@ -58,10 +60,7 @@ const MONTH_NAMES = [
 const MONTH_SHORT = ['ينا', 'فبر', 'مار', 'أبر', 'ماي', 'يون', 'يول', 'أغس', 'سبت', 'أكت', 'نوف', 'ديس'];
 const RIYADH_COORDINATE = { latitude: 24.7136, longitude: 46.6753 };
 
-type CityPost = {
-  id: string;
-  imageUrl: string;
-  caption: string;
+type CityPost = TravelPost & {
   authorName: string;
   authorAvatarUrl: string | null;
 };
@@ -80,12 +79,11 @@ export default function DestinationDetailScreen() {
     toggleVisited,
     favoriteDestinationIds,
     toggleFavoriteDestination,
-    myCheckIn,
-    checkIn,
-    checkOut,
     sendGuideMessage,
     wishlist,
     addWishlistItem,
+    removeWishlistItem,
+    blockedUserIds,
     loadDestinationCheckIns,
   } = useAppState();
   const { destinations, places, refresh } = useContent();
@@ -95,6 +93,8 @@ export default function DestinationDetailScreen() {
   const [activeTab, setActiveTab] = useState<CityTab>('places');
   const [posts, setPosts] = useState<CityPost[]>([]);
   const [postsLoading, setPostsLoading] = useState(false);
+  const [openPost, setOpenPost] = useState<CityPost | null>(null);
+  const shownPosts = posts.filter((p) => !blockedUserIds.includes(p.userId));
   const [googleQuery, setGoogleQuery] = useState('');
   const [googleResults, setGoogleResults] = useState<GooglePlaceResult[] | null>(null);
   const [googleSearching, setGoogleSearching] = useState(false);
@@ -160,7 +160,7 @@ export default function DestinationDetailScreen() {
     setPostsLoading(true);
     supabase
       .from('travel_posts')
-      .select('id,image_url,caption,profiles(name,avatar_url)')
+      .select('id,user_id,image_url,caption,destination_id,created_at,profiles(name,avatar_url)')
       .eq('destination_id', destination.id)
       .order('created_at', { ascending: false })
       .limit(30)
@@ -169,8 +169,11 @@ export default function DestinationDetailScreen() {
         setPosts(
           (data ?? []).map((row: any) => ({
             id: row.id,
+            userId: row.user_id,
             imageUrl: row.image_url,
-            caption: row.caption,
+            caption: row.caption ?? '',
+            destinationId: row.destination_id,
+            createdAt: new Date(row.created_at).getTime(),
             authorName: row.profiles?.name ?? '',
             authorAvatarUrl: row.profiles?.avatar_url ?? null,
           }))
@@ -192,16 +195,11 @@ export default function DestinationDetailScreen() {
   );
 
   if (!destination) {
-    return (
-      <SafeAreaView style={styles.container}>
-        <Text style={styles.notFound}>لم يتم العثور على الوجهة</Text>
-      </SafeAreaView>
-    );
+    return <NotFound title="ما لقينا الوجهة" />;
   }
 
   const isVisited = visitedStamps.some((s) => s.destinationId === destination.id);
   const isFavorite = favoriteDestinationIds.includes(destination.id);
-  const isCheckedInHere = myCheckIn === destination.id;
 
   const flightMinutes =
     destination.id !== 'riyadh' && destination.latitude != null && destination.longitude != null
@@ -253,12 +251,13 @@ export default function DestinationDetailScreen() {
     Share.share({ message: `${destination.name} — ${destination.tagline}` });
   };
 
-  const wishlisted = wishlist.some((item) => item.name === destination.name);
+  const wishlistItem = wishlist.find((item) => item.name === destination.name);
+  const wishlisted = Boolean(wishlistItem);
 
   const handleWishlist = () => {
-    if (wishlisted) return;
-    requireAccount('trip', () => {
-      addWishlistItem(destination.name);
+    requireAccount('wishlist', () => {
+      if (wishlistItem) removeWishlistItem(wishlistItem.id);
+      else addWishlistItem(destination.name);
     });
   };
 
@@ -509,18 +508,25 @@ export default function DestinationDetailScreen() {
                 </View>
               )}
             </>
-          ) : postsLoading ? null : posts.length === 0 ? (
+          ) : postsLoading ? null : shownPosts.length === 0 ? (
             <Text style={styles.emptyPlacesText}>لسا ما فيه مدونات عن {destination.name}</Text>
           ) : (
             <View style={styles.postsGrid}>
-              {posts.map((post) => (
-                <View key={post.id} style={[styles.postTile, { width: postWidth }]}>
+              {shownPosts.map((post) => (
+                <TouchableOpacity
+                  key={post.id}
+                  style={[styles.postTile, { width: postWidth }]}
+                  activeOpacity={0.85}
+                  accessibilityRole="button"
+                  accessibilityLabel={`مدونة ${post.authorName}`}
+                  onPress={() => setOpenPost(post)}
+                >
                   <Image source={{ uri: post.imageUrl }} style={styles.postImage} />
                   <View style={styles.postAuthorRow}>
                     <PersonAvatar avatarUrl={post.authorAvatarUrl ?? undefined} size={18} />
                     <Text style={styles.postAuthorName} numberOfLines={1}>{post.authorName}</Text>
                   </View>
-                </View>
+                </TouchableOpacity>
               ))}
             </View>
           )}
@@ -529,39 +535,25 @@ export default function DestinationDetailScreen() {
             <View style={styles.checkInHeader}>
               <Text style={styles.sectionTitle}>أصدقاؤك هنا الحين</Text>
             </View>
-            {friendCheckIns.length === 0 && !isCheckedInHere ? (
+            {friendCheckIns.length === 0 ? (
               <Text style={styles.checkInEmpty}>ولا أحد من أصدقائك سجّل وصوله هنا بآخر يوم</Text>
             ) : (
               <View style={styles.checkInPeersRow}>
-                {isCheckedInHere ? (
-                  <View style={styles.checkInPeer}>
-                    <PersonAvatar avatarUrl={currentUser.avatarUrl} size={40} style={styles.checkInAvatarMargin} />
-                    <Text style={styles.checkInName}>أنت</Text>
-                  </View>
-                ) : null}
                 {Array.from(new Map(friendCheckIns.map((c) => [c.user?.id ?? c.id, c])).values()).map((peer) => (
                   <View key={peer.id} style={styles.checkInPeer}>
                     <PersonAvatar avatarUrl={peer.user?.avatarUrl ?? undefined} size={40} style={styles.checkInAvatarMargin} />
-                    <Text style={styles.checkInName}>{peer.user?.name ?? 'صديق'}</Text>
+                    <Text style={styles.checkInName}>{peer.user?.id === currentUser.id ? 'أنت' : peer.user?.name ?? 'صديق'}</Text>
                   </View>
                 ))}
               </View>
             )}
             <TouchableOpacity
-              style={[styles.checkInButton, isCheckedInHere && styles.checkInButtonActive]}
+              style={styles.checkInButton}
               activeOpacity={0.85}
-              onPress={() =>
-                isCheckedInHere ? checkOut() : requireAccount('checkIn', () => checkIn(destination.id))
-              }
+              onPress={() => requireAccount('checkIn', () => navigation.navigate('CheckInSearch'))}
             >
-              <Ionicons
-                name={isCheckedInHere ? 'close-circle-outline' : 'location-outline'}
-                size={iconSize.sm}
-                color={isCheckedInHere ? colors.textOnSoft : colors.textOnPrimary}
-              />
-              <Text style={[styles.checkInButtonText, isCheckedInHere && styles.checkInButtonTextActive]}>
-                {isCheckedInHere ? 'إلغاء تسجيل الوصول' : 'سجّل وصولك هنا'}
-              </Text>
+              <Ionicons name="location-outline" size={iconSize.sm} color={colors.textOnPrimary} />
+              <Text style={styles.checkInButtonText}>سجّل وصولك</Text>
             </TouchableOpacity>
           </View>
 
@@ -572,6 +564,16 @@ export default function DestinationDetailScreen() {
         </View>
       </ScrollView>
       {topImage.statusBar}
+      <PostViewer
+        post={openPost}
+        author={openPost && openPost.userId !== currentUser.id ? { id: openPost.userId, name: openPost.authorName } : undefined}
+        onAuthorPress={() => {
+          if (!openPost) return;
+          setOpenPost(null);
+          navigation.navigate('UserProfile', { userId: openPost.userId });
+        }}
+        onClose={() => setOpenPost(null)}
+      />
 
       <View style={styles.stickyBar}>
         <TouchableOpacity
@@ -602,7 +604,6 @@ export default function DestinationDetailScreen() {
 const createStyles = (colors: ThemeColors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
   flex: { flex: 1 },
-  notFound: { color: colors.textMuted, textAlign: 'center', marginTop: spacing.xxl },
   scrollContent: { paddingBottom: 100 },
   imageWrap: { width: '100%' },
   image: { width: '100%', height: '100%' },
@@ -850,11 +851,5 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     borderRadius: radius.pill,
     paddingVertical: spacing.sm,
   },
-  checkInButtonActive: {
-    backgroundColor: colors.primarySoft,
-    borderWidth: 1,
-    borderColor: colors.primary,
-  },
   checkInButtonText: { color: colors.textOnPrimary, fontSize: fontSize.base, fontWeight: '700' },
-  checkInButtonTextActive: { color: colors.textOnSoft },
 });

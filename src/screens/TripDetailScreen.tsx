@@ -44,6 +44,7 @@ import type { RootStackParamList } from '../navigation/types';
 import DonutChart from '../components/DonutChart';
 import TripDatesSheet from '../components/TripDatesSheet';
 import { parseNumber } from '../lib/parseNumber';
+import { TripNotFound } from '../components/NotFound';
 
 const BUDGET_CATEGORY_COLORS: Record<BudgetCategory, string> = {
   hotels: '#2a55d8',
@@ -306,11 +307,7 @@ export default function TripDetailScreen() {
   };
 
   if (!trip) {
-    return (
-      <SafeAreaView style={styles.container}>
-        <Text style={styles.notFound}>لم يتم العثور على الرحلة</Text>
-      </SafeAreaView>
-    );
+    return <TripNotFound />;
   }
 
   const tripDays = tripDateRange(trip.startDate, trip.endDate);
@@ -642,7 +639,7 @@ export default function TripDetailScreen() {
             <TouchableOpacity
               style={styles.tabButton}
               activeOpacity={0.8}
-              onPress={() => navigation.navigate('GroupChat', { tripId: trip.id })}
+              onPress={() => navigation.navigate('GroupChat', { tripId: trip.id }, { pop: true })}
             >
               <Ionicons name="chatbubble-ellipses-outline" size={iconSize.sm} color={colors.text} />
               <Text style={styles.tabText} maxFontSizeMultiplier={1.4}>الشلة</Text>
@@ -871,7 +868,7 @@ export default function TripDetailScreen() {
                   <TouchableOpacity
                     style={styles.settleReminderButton}
                     activeOpacity={0.85}
-                    onPress={() => navigation.navigate('GroupChat', { tripId: trip.id })}
+                    onPress={() => navigation.navigate('GroupChat', { tripId: trip.id }, { pop: true })}
                   >
                     <Text style={styles.settleReminderText}>ذكّرهم في محادثة الشلة</Text>
                   </TouchableOpacity>
@@ -1119,7 +1116,6 @@ export default function TripDetailScreen() {
 const createStyles = (colors: ThemeColors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
   flex: { flex: 1 },
-  notFound: { color: colors.textMuted, textAlign: 'center', marginTop: spacing.xxl },
   imageWrap: { width: '100%' },
   image: { width: '100%', height: '100%' },
   headerRow: {

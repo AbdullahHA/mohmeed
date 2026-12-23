@@ -20,6 +20,9 @@ import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/
 import { useTheme } from '../context/ThemeContext';
 import { supabase } from '../lib/supabase';
 import type { RootStackParamList } from '../navigation/types';
+import { useAuth } from '../context/AuthContext';
+import { useRequireAccount } from '../hooks/useRequireAccount';
+import { ensureAiConsent } from '../lib/aiConsent';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 
@@ -39,6 +42,8 @@ const LANGUAGES: { code: string; label: string; promptName: string }[] = [
 
 export default function TranslateScreen() {
   const navigation = useNavigation<Nav>();
+  const { session } = useAuth();
+  const { requireAccount } = useRequireAccount();
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
 
@@ -52,7 +57,8 @@ export default function TranslateScreen() {
   const canTranslate = sourceText.trim().length > 0 && !loading;
 
   const handleTranslate = async () => {
-    if (!canTranslate) return;
+    if (!canTranslate || !session) return;
+    if (!(await ensureAiConsent(session.user.id))) return;
     const targetLanguage = LANGUAGES.find((l) => l.code === targetCode)?.promptName ?? 'English';
     setLoading(true);
     setError(null);
@@ -129,7 +135,7 @@ export default function TranslateScreen() {
             style={[styles.translateButton, !canTranslate && styles.translateButtonDisabled]}
             activeOpacity={0.85}
             disabled={!canTranslate}
-            onPress={handleTranslate}
+            onPress={() => requireAccount('translate', handleTranslate)}
           >
             {loading ? (
               <ActivityIndicator color={colors.textOnPrimary} />

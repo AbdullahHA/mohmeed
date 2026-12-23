@@ -10,6 +10,7 @@ import * as Crypto from 'expo-crypto';
 import { readStoredSession, supabase } from '../lib/supabase';
 import { removePushToken } from '../lib/pushNotifications';
 import { logEvent } from '../lib/analytics';
+import { Alert } from '../lib/alert';
 
 // Lets the web auth tab/window close itself and hand control back to the app
 // once Google redirects back with a session — a no-op on native.
@@ -413,8 +414,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         type: 'recovery',
       });
       if (verifyError) return { error: verifyError.message, errorKind: 'auth' };
-      const { error: updateError } = await supabase.auth.updateUser({ password: newPassword });
-      return { error: updateError?.message ?? null, errorKind: 'auth' };
+      // The code already signed them in, so this screen is gone by now and an
+      // error returned from here would never be seen.
+      const { error: updateError } = await supabase.auth
+        .updateUser({ password: newPassword })
+        .catch((e) => ({ error: e as { message?: string; code?: string } }));
+      if (updateError && updateError.code !== 'same_password') {
+        await supabase.auth.signOut({ scope: 'local' }).catch(() => {});
+        Alert.alert(
+          'ما انحفظت كلمة المرور الجديدة',
+          updateError.code === 'weak_password'
+            ? 'الكلمة سهلة التخمين. اختر كلمة أقوى، واطلب رمز جديد من «نسيت كلمة المرور؟».'
+            : 'تأكد من اتصالك بالإنترنت، واطلب رمز جديد من «نسيت كلمة المرور؟».'
+        );
+      }
+      return { error: null };
     } catch (e: any) {
       return { error: e?.message ?? 'network error', errorKind: 'network' };
     }

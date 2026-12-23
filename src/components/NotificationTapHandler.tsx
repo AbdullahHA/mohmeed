@@ -27,7 +27,7 @@ export default function NotificationTapHandler({
     const data = (response.notification.request.content.data ?? {}) as Record<string, unknown>;
     if (typeof data.notificationId === 'string') markNotificationRead(data.notificationId);
     if (typeof data.type === 'string') {
-      openNotification((name, params) => (navigationRef.navigate as any)(name, params), data.type, data);
+      openNotification((name, params) => (navigationRef.navigate as any)(name, params, { pop: true }), data.type, data);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [response, session]);

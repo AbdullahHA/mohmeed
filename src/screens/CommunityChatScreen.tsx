@@ -24,11 +24,13 @@ import { useRequireAccount } from '../hooks/useRequireAccount';
 import { supabase } from '../lib/supabase';
 import { uniqueTopic } from '../lib/realtimeTopic';
 import { Alert } from '../lib/alert';
-import ReportSheet from '../components/ReportSheet';
+import ReportButton from '../components/ReportButton';
+import { useContentReport } from '../hooks/useContentReport';
 import type { CommunityMessage } from '../types';
 import type { RootStackParamList } from '../navigation/types';
 import { countOf, MEMBERS } from '../lib/arabicCount';
 import SendIcon from '../components/SendIcon';
+import NotFound from '../components/NotFound';
 
 type Route = RouteProp<RootStackParamList, 'CommunityChat'>;
 type Nav = NativeStackNavigationProp<RootStackParamList>;
@@ -50,6 +52,7 @@ export default function CommunityChatScreen() {
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { communities, joinCommunity, leaveCommunity, reportCommunityMessage, reportCommunityMember } = useAppState();
+  const report = useContentReport();
   const { profile } = useAuth();
   const meId = profile?.id;
   const { requireAccount } = useRequireAccount();
@@ -59,7 +62,6 @@ export default function CommunityChatScreen() {
   const [memberNames, setMemberNames] = useState<Record<string, string>>({});
   const [members, setMembers] = useState<{ id: string; name: string }[]>([]);
   const [menuOpen, setMenuOpen] = useState(false);
-  const [reportTarget, setReportTarget] = useState<{ kind: 'message' | 'member'; id: string; label: string } | null>(null);
   const namesRef = useRef<Record<string, string>>({});
 
   const community = communities.find((c) => c.id === route.params.communityId);
@@ -110,14 +112,11 @@ export default function CommunityChatScreen() {
       cancelled = true;
       supabase.removeChannel(channel);
     };
-  }, [community?.id]);
+    // Members only see the conversation, so joining has to load it.
+  }, [community?.id, community?.joined]);
 
   if (!community) {
-    return (
-      <SafeAreaView style={styles.container}>
-        <Text style={styles.notFound}>لم يتم العثور على المجتمع</Text>
-      </SafeAreaView>
-    );
+    return <NotFound title="ما لقينا المجتمع" />;
   }
 
   const send = async () => {
@@ -144,15 +143,23 @@ export default function CommunityChatScreen() {
     if (error) Alert.alert('صار خطأ', error);
   };
 
-  const submitReport = async (reason: string) => {
-    if (!reportTarget) return;
-    const { error } =
-      reportTarget.kind === 'message'
-        ? await reportCommunityMessage(community.id, reportTarget.id, reason)
-        : await reportCommunityMember(community.id, reportTarget.id, reason);
-    setReportTarget(null);
-    Alert.alert(error ? 'صار خطأ' : 'تم الإرسال', error ?? 'وصل بلاغك، بنراجعه قريبًا.');
-  };
+  const shown = messages.filter((m) => !report.isBlocked(m.fromId));
+
+  const reportMessage = (message: CommunityMessage) =>
+    report.open({
+      userId: message.fromId,
+      name: message.fromName,
+      label: 'الرسالة',
+      submit: (reason) => reportCommunityMessage(community.id, message.id, reason),
+    });
+
+  const reportMember = (member: { id: string; name: string }) =>
+    report.open({
+      userId: member.id,
+      name: member.name,
+      label: member.name,
+      submit: (reason) => reportCommunityMember(community.id, member.id, reason),
+    });
 
   return (
     <SafeAreaView style={styles.container}>
@@ -186,23 +193,26 @@ export default function CommunityChatScreen() {
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <FlatList
           keyboardShouldPersistTaps="handled"
-          data={[...messages].reverse()}
+          data={[...shown].reverse()}
           keyExtractor={(item) => item.id}
           inverted
           contentContainerStyle={styles.list}
-          ListEmptyComponent={<Text style={styles.emptyText}>كن أول من يبدأ النقاش بهذا المجتمع</Text>}
+          ListEmptyComponent={<Text style={styles.emptyText}>
+              {community.joined ? 'كن أول من يبدأ النقاش بهذا المجتمع' : 'انضم للمجتمع عشان تشوف النقاش'}
+            </Text>}
           renderItem={({ item }) => {
             const isMe = item.fromId === meId;
             return (
               <Pressable
                 style={[styles.bubble, isMe ? styles.bubbleMe : styles.bubbleOther]}
-                onLongPress={() =>
-                  requireAccount('chat', () =>
-                    setReportTarget({ kind: 'message', id: item.id, label: `بلاغ عن رسالة ${item.fromName}` })
-                  )
-                }
+                onLongPress={isMe ? undefined : () => reportMessage(item)}
               >
-                {!isMe ? <Text style={styles.senderName}>{item.fromName}</Text> : null}
+                {!isMe ? (
+                  <View style={styles.senderRow}>
+                    <Text style={styles.senderName}>{item.fromName}</Text>
+                    <ReportButton onPress={() => reportMessage(item)} />
+                  </View>
+                ) : null}
                 <Text style={[styles.bubbleText, isMe && styles.bubbleTextMe]}>{item.text}</Text>
               </Pressable>
             );
@@ -238,7 +248,7 @@ export default function CommunityChatScreen() {
       <Modal visible={menuOpen} transparent animationType="fade" onRequestClose={() => setMenuOpen(false)}>
         <Pressable style={styles.menuBackdrop} onPress={() => setMenuOpen(false)}>
           <Pressable style={styles.menuSheet} onPress={(e) => e.stopPropagation()}>
-            <Text style={styles.menuTitle}>إبلاغ عن عضو</Text>
+            <Text style={styles.menuTitle}>إبلاغ عن عضو أو حظره</Text>
             {members.length === 0 ? (
               <Text style={styles.emptyText}>ما فيه أعضاء بعد</Text>
             ) : (
@@ -250,9 +260,7 @@ export default function CommunityChatScreen() {
                     style={styles.memberRow}
                     onPress={() => {
                       setMenuOpen(false);
-                      requireAccount('chat', () =>
-                        setReportTarget({ kind: 'member', id: m.id, label: `بلاغ عن ${m.name}` })
-                      );
+                      reportMember(m);
                     }}
                   >
                     <Text style={styles.memberName}>{m.name}</Text>
@@ -264,12 +272,7 @@ export default function CommunityChatScreen() {
         </Pressable>
       </Modal>
 
-      <ReportSheet
-        visible={!!reportTarget}
-        title={reportTarget?.label ?? ''}
-        onClose={() => setReportTarget(null)}
-        onSubmit={submitReport}
-      />
+      {report.sheet}
     </SafeAreaView>
   );
 }
@@ -277,7 +280,6 @@ export default function CommunityChatScreen() {
 const createStyles = (colors: ThemeColors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
   flex: { flex: 1 },
-  notFound: { color: colors.textMuted, textAlign: 'center', marginTop: spacing.xxl },
   header: {
     flexDirection: 'row-reverse',
     alignItems: 'center',
@@ -325,6 +327,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   bubble: { maxWidth: '80%', padding: spacing.md, borderRadius: radius.md, marginBottom: spacing.sm },
   bubbleOther: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, alignSelf: 'flex-start' },
   bubbleMe: { backgroundColor: colors.primary, alignSelf: 'flex-end' },
+  senderRow: { flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md },
   senderName: { color: colors.primaryInk, fontSize: fontSize.small, fontWeight: '700', textAlign: 'right', marginBottom: 2 },
   bubbleText: { color: colors.text, fontSize: fontSize.bodyLg, textAlign: 'right', lineHeight: 20 },
   bubbleTextMe: { color: colors.textOnPrimary },

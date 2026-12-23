@@ -558,7 +558,7 @@ export default function FriendChatScreen() {
             setToast(null);
           }}
           onViewSchedule={() => {
-            navigation.navigate('TripDetail', { tripId: toast.tripId });
+            navigation.navigate('TripDetail', { tripId: toast.tripId }, { pop: true });
             setToast(null);
           }}
         />

@@ -61,7 +61,6 @@ export default function TravelPreferencesScreen() {
             </React.Fragment>
           ))}
         </View>
-        <Text style={styles.hint}>قريبًا: مطار بلد الإقامة، شركات الطيران، وسلاسل الفنادق المفضلة.</Text>
       </View>
     </SafeAreaView>
   );
@@ -87,5 +86,4 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     borderRadius: radius.card,
     overflow: 'hidden',
   },
-  hint: { color: colors.textFaint, fontSize: fontSize.base, textAlign: 'right', lineHeight: 18, marginTop: spacing.lg },
 });

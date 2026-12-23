@@ -44,6 +44,7 @@ import {
   type MarketingChannel,
 } from '../lib/marketingConsent';
 import type { RootStackParamList } from '../navigation/types';
+import { ensureAiConsent, getAiConsent, setAiConsent } from '../lib/aiConsent';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 
@@ -68,12 +69,6 @@ const MARKETING_CHANNELS: MarketingChannelConfig[] = [
     label: 'رسائل SMS / واتساب',
     hint: 'تنبيهات وعروض عبر رسالة نصية أو واتساب',
   },
-  {
-    key: 'adTargeting',
-    icon: 'megaphone-outline',
-    label: 'إعلانات مخصصة',
-    hint: 'نستخدم اهتماماتك لعرض إعلانات أنسب لك',
-  },
 ];
 
 export default function SettingsScreen() {
@@ -93,6 +88,7 @@ export default function SettingsScreen() {
   const [reminderSettings, setReminderSettingsState] = useState<Record<ReminderType, boolean> | null>(null);
   const [marketingConsent, setMarketingConsentState] = useState<MarketingConsent>(DEFAULT_MARKETING_CONSENT);
   const [marketingLoading, setMarketingLoading] = useState(true);
+  const [aiConsent, setAiConsentState] = useState(false);
 
   useEffect(() => {
     (async () => {
@@ -116,6 +112,21 @@ export default function SettingsScreen() {
       setMarketingLoading(false);
     });
   }, [profile?.id]);
+
+  useEffect(() => {
+    if (profile) getAiConsent(profile.id).then(setAiConsentState);
+    else setAiConsentState(false);
+  }, [profile?.id]);
+
+  const handleToggleAi = async (value: boolean) => {
+    if (!profile) return;
+    if (value) {
+      setAiConsentState(await ensureAiConsent(profile.id));
+      return;
+    }
+    setAiConsentState(false);
+    await setAiConsent(profile.id, false);
+  };
 
   const handleToggleBiometric = async (value: boolean) => {
     setBiometricEnabled(value);
@@ -344,18 +355,6 @@ export default function SettingsScreen() {
               trackColor={{ false: colors.border, true: colors.primary }}
             />
           </View>
-          <RowDivider full />
-          <View style={styles.preferenceBlock}>
-            <Text style={styles.preferenceLabel}>لغة التطبيق</Text>
-            <View style={styles.chipsRow}>
-              <View style={[styles.chip, styles.chipActive]}>
-                <Text style={[styles.chipText, styles.chipTextActive]}>العربية</Text>
-              </View>
-              <View style={[styles.chip, styles.chipDisabled]}>
-                <Text style={styles.chipTextDisabled}>English — قريبًا</Text>
-              </View>
-            </View>
-          </View>
         </View>
 
         {profile && reminderSettings ? (
@@ -439,6 +438,19 @@ export default function SettingsScreen() {
           <>
             <Text style={styles.sectionTitle}>الخصوصية والأمور القانونية</Text>
             <View style={styles.card}>
+              <View style={styles.switchRow}>
+                <Ionicons name="sparkles-outline" size={iconSize.lg} color={colors.text} />
+                <View style={styles.switchTextWrap}>
+                  <Text style={styles.switchLabel}>سند والترجمة بالذكاء الاصطناعي</Text>
+                  <Text style={styles.switchHint}>إرسال اللي تكتبه لهم إلى شركة Anthropic عشان يجاوبونك</Text>
+                </View>
+                <Switch
+                  value={aiConsent}
+                  onValueChange={handleToggleAi}
+                  trackColor={{ false: colors.border, true: colors.primary }}
+                />
+              </View>
+              <RowDivider />
               {deleting ? (
                 <View style={styles.deletingRow}>
                   <ActivityIndicator color={colors.red} />
@@ -559,19 +571,4 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     textAlign: 'right',
     padding: spacing.lg,
   },
-  preferenceBlock: { padding: spacing.lg },
-  preferenceLabel: { color: colors.text, fontSize: fontSize.bodyLg, fontWeight: '600', textAlign: 'right', marginBottom: spacing.sm },
-  chipsRow: { flexDirection: 'row-reverse', flexWrap: 'wrap', gap: spacing.sm },
-  chip: {
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.pill,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.sm,
-  },
-  chipActive: { backgroundColor: colors.primarySoft, borderColor: colors.primary },
-  chipText: { color: colors.text, fontSize: fontSize.body, fontWeight: '600' },
-  chipTextActive: { color: colors.primaryInk },
-  chipDisabled: { backgroundColor: colors.surfaceAlt, opacity: 0.7 },
-  chipTextDisabled: { color: colors.textFaint, fontSize: fontSize.body, fontWeight: '600' },
 });
