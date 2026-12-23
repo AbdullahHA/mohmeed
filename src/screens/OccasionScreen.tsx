@@ -7,7 +7,8 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import Text from '../components/Text';
 import BackButton from '../components/BackButton';
 import DestinationCard from '../components/DestinationCard';
-import OccasionArt from '../components/OccasionArt';
+import OccasionArt, { useOccasionArtHeight } from '../components/OccasionArt';
+import { useTopImage } from '../components/useTopImage';
 import RtlScrollRow from '../components/RtlScrollRow';
 import SectionHeader from '../components/SectionHeader';
 import EmptyState from '../components/EmptyState';
@@ -28,6 +29,7 @@ export default function OccasionScreen() {
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { sendGuideMessage } = useAppState();
   const { destinations } = useContent();
+  const topImage = useTopImage(useOccasionArtHeight());
   // Kept for the whole visit, even past midnight.
   const occasion = useMemo(() => getActiveOccasion(), []);
 
@@ -58,7 +60,7 @@ export default function OccasionScreen() {
 
   return (
     <View style={styles.container}>
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: insets.bottom + spacing.xl }}>
+      <ScrollView {...topImage.scrollProps} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: insets.bottom + spacing.xl }}>
         <OccasionArt id={occasion.id} topInset={insets.top} />
         <View style={styles.body}>
           <Text style={styles.countdown}>{occasion.subtitle}</Text>
@@ -95,6 +97,7 @@ export default function OccasionScreen() {
           </>
         ) : null}
       </ScrollView>
+      {topImage.statusBar}
       {back}
     </View>
   );

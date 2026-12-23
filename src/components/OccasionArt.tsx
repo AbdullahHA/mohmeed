@@ -1,5 +1,5 @@
 import React from 'react';
-import { StyleSheet, View } from 'react-native';
+import { View, useWindowDimensions } from 'react-native';
 import Svg, { Circle, ClipPath, Defs, Ellipse, G, Line, LinearGradient, Path, Polygon, Rect, Stop } from 'react-native-svg';
 import type { OccasionId } from '../lib/occasions';
 
@@ -368,18 +368,28 @@ const SCENES: Record<OccasionId, () => React.JSX.Element> = {
   'national-day': NationalDay,
 };
 
+/** Height of the drawing on this screen: its own shape, but never most of a tablet or a sideways phone. */
+export function useOccasionArtHeight() {
+  const { width } = useWindowDimensions();
+  return Math.round(Math.min((width * H) / W, 340));
+}
+
 /** The picture at the top of an occasion's page. Drawn, so it needs no photo or licence. */
 export default function OccasionArt({ id, topInset = 0 }: { id: OccasionId; topInset?: number }) {
+  const { width } = useWindowDimensions();
+  // In points, not percentages: on iPhone "100%" of a scrolling page let the
+  // drawing grow until it filled the screen.
+  const height = useOccasionArtHeight();
   const Scene = SCENES[id];
   const [top, bottom] = SKY[id];
   return (
     <View
-      style={[styles.wrap, { backgroundColor: top, paddingTop: topInset }]}
+      style={{ width, height: height + topInset, paddingTop: topInset, backgroundColor: top, overflow: 'hidden' }}
       accessible
       accessibilityRole="image"
       accessibilityLabel="رسمة المناسبة"
     >
-      <Svg width="100%" height="100%" viewBox={`0 0 ${W} ${H}`} style={styles.art}>
+      <Svg width={width} height={height} viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMax slice">
         <Defs>
           <LinearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
             <Stop offset="0" stopColor={top} />
@@ -392,8 +402,3 @@ export default function OccasionArt({ id, topInset = 0 }: { id: OccasionId; topI
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  wrap: { width: '100%' },
-  art: { width: '100%', aspectRatio: W / H },
-});
