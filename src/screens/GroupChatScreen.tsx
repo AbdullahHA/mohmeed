@@ -279,7 +279,7 @@ export default function GroupChatScreen() {
           <Text style={styles.headerTitle} numberOfLines={1}>{trip.title}</Text>
           <Text style={styles.headerSubtitle} numberOfLines={1}>{headerSubtitle || countOf(trip.memberIds.length, MEMBERS)}</Text>
         </TouchableOpacity>
-        <HeaderButton icon="wallet-outline" label="المحفظة" color={colors.primary} onPress={() => setExpenseSheetVisible(true)} />
+        <HeaderButton icon="wallet-outline" label="المحفظة" color={colors.primaryInk} onPress={() => setExpenseSheetVisible(true)} />
       </View>
 
       {pinnedDayIso && pinnedDayItems.length > 0 ? (
@@ -288,19 +288,19 @@ export default function GroupChatScreen() {
           activeOpacity={0.85}
           onPress={() => navigation.navigate('TripDetail', { tripId: trip.id })}
         >
-          <Ionicons name="pin" size={iconSize.xs} color={colors.primary} />
+          <Ionicons name="pin" size={iconSize.xs} color={colors.primaryInk} />
           <Text style={styles.pinnedBarText} numberOfLines={1}>
             <Text style={styles.pinnedBarDay}>{pinnedDayLabel}: </Text>
             {pinnedDayItems.map((i) => i.title).join('  ←  ')}
           </Text>
-          <Ionicons name="chevron-back" size={iconSize.md} color={colors.primary} />
+          <Ionicons name="chevron-back" size={iconSize.md} color={colors.primaryInk} />
         </TouchableOpacity>
       ) : null}
 
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         {loading ? (
           <View style={styles.loadingWrap}>
-            <ActivityIndicator color={colors.primary} />
+            <ActivityIndicator color={colors.primaryInk} />
           </View>
         ) : (
           <FlatList
@@ -334,7 +334,7 @@ export default function GroupChatScreen() {
                       <Image source={{ uri: url }} style={styles.chatImage} resizeMode="cover" />
                     ) : (
                       <View style={styles.chatImagePlaceholder}>
-                        <ActivityIndicator color={colors.primary} />
+                        <ActivityIndicator color={colors.primaryInk} />
                       </View>
                     )}
                   </View>
@@ -378,7 +378,7 @@ export default function GroupChatScreen() {
             accessibilityLabel="إرسال صورة"
           >
             {uploadingImage ? (
-              <ActivityIndicator size="small" color={colors.primary} />
+              <ActivityIndicator size="small" color={colors.primaryInk} />
             ) : (
               <Ionicons name="image-outline" size={iconSize.md} color={colors.textMuted} />
             )}
@@ -435,7 +435,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   bubble: { maxWidth: '80%', padding: spacing.md, borderRadius: radius.md, marginBottom: spacing.sm },
   bubbleOther: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, alignSelf: 'flex-start' },
   bubbleMe: { backgroundColor: colors.primary, alignSelf: 'flex-end' },
-  senderName: { color: colors.primary, fontSize: fontSize.small, fontWeight: '700', textAlign: 'right', marginBottom: 2 },
+  senderName: { color: colors.primaryInk, fontSize: fontSize.small, fontWeight: '700', textAlign: 'right', marginBottom: 2 },
   bubbleText: { color: colors.text, fontSize: fontSize.bodyLg, textAlign: 'right', lineHeight: 20 },
   bubbleTextMe: { color: colors.textOnPrimary },
   pollWrap: { alignItems: 'flex-start', marginBottom: spacing.sm },

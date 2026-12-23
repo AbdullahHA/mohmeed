@@ -102,7 +102,7 @@ export default function EventsScreen() {
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.list}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primaryInk} />}
       >
           {filtered.map((e) => (
             <TouchableOpacity
@@ -112,7 +112,7 @@ export default function EventsScreen() {
               onPress={() => navigation.navigate('EventDetail', { eventId: e.id })}
             >
               <View style={styles.rowIcon}>
-                <Ionicons name="calendar-outline" size={iconSize.md} color={colors.primary} />
+                <Ionicons name="calendar-outline" size={iconSize.md} color={colors.primaryInk} />
               </View>
               <View style={styles.rowBody}>
                 <Text style={styles.rowTitle} numberOfLines={1}>{e.name}</Text>
@@ -120,7 +120,7 @@ export default function EventsScreen() {
                   {e.city} · {e.category} · {fmtRange(e.starts_at, e.ends_at)}
                 </Text>
               </View>
-              <Ionicons name="chevron-back" size={iconSize.md} color={colors.primary} />
+              <Ionicons name="chevron-back" size={iconSize.md} color={colors.primaryInk} />
             </TouchableOpacity>
           ))}
       </ScrollView>

@@ -29,7 +29,7 @@ export default function ShareToFriendSheet({ visible, friends, onClose, onPick }
       <Pressable style={styles.backdrop} onPress={onClose}>
         <Pressable style={styles.sheet} onPress={(e) => e.stopPropagation()}>
           <View style={styles.headerRow}>
-            <Pressable onPress={onClose} hitSlop={10} accessibilityLabel="إغلاق">
+            <Pressable onPress={onClose} hitSlop={12} accessibilityLabel="إغلاق">
               <Ionicons name="close" size={iconSize.md} color={colors.textMuted} />
             </Pressable>
             <Text style={styles.title}>شارك مع صديق</Text>
@@ -41,7 +41,7 @@ export default function ShareToFriendSheet({ visible, friends, onClose, onPick }
             <ScrollView style={styles.scroll} showsVerticalScrollIndicator={false}>
               {friends.map((f) => (
                 <Pressable key={f.id} style={styles.friendRow} onPress={() => onPick(f)}>
-                  <Ionicons name="chevron-back" size={iconSize.md} color={colors.primary} />
+                  <Ionicons name="chevron-back" size={iconSize.md} color={colors.primaryInk} />
                   <Text style={styles.friendName}>{f.name}</Text>
                   <PersonAvatar avatarUrl={f.avatarUrl ?? null} size={36} />
                 </Pressable>

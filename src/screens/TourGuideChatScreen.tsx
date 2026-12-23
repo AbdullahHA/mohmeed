@@ -209,7 +209,7 @@ export default function TourGuideChatScreen() {
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         {loading ? (
           <View style={styles.loadingWrap}>
-            <ActivityIndicator color={colors.primary} />
+            <ActivityIndicator color={colors.primaryInk} />
           </View>
         ) : loadError ? (
           <View style={styles.loadingWrap}>

@@ -159,7 +159,7 @@ export default function DiscoverScreen() {
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scroll}
         stickyHeaderIndices={[0]}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primaryInk} />}
         onScroll={onTabBarScroll}
         scrollEventThrottle={16}
       >
@@ -302,6 +302,7 @@ export default function DiscoverScreen() {
                         <PlaceImage source={place.image} destinationId={place.destinationId} style={styles.pcardImage} />
                         <TouchableOpacity
                           style={styles.pcardHeart}
+                          hitSlop={8}
                           activeOpacity={0.7}
                           onPress={() => requireAccount('recommend', () => toggleRecommended(place.id))}
                           accessibilityLabel={isRecommended ? 'إزالة من المفضلة' : 'إضافة للمفضلة'}
@@ -419,7 +420,7 @@ export default function DiscoverScreen() {
           <Pressable style={styles.citySheet} onPress={(e) => e.stopPropagation()}>
             <Text style={styles.citySheetTitle}>اختر مدينتك</Text>
             <TouchableOpacity style={styles.cityOption} activeOpacity={0.8} onPress={useMyLocation}>
-              <Ionicons name="locate-outline" size={iconSize.sm} color={colors.primary} />
+              <Ionicons name="locate-outline" size={iconSize.sm} color={colors.primaryInk} />
               <Text style={styles.cityOptionTextPrimary}>استخدم موقعي الحالي</Text>
             </TouchableOpacity>
             <ScrollView keyboardShouldPersistTaps="handled" style={styles.cityList}>
@@ -433,7 +434,7 @@ export default function DiscoverScreen() {
                   <Ionicons
                     name={currentCityId === d.id ? 'radio-button-on' : 'radio-button-off'}
                     size={iconSize.sm}
-                    color={currentCityId === d.id ? colors.primary : colors.textFaint}
+                    color={currentCityId === d.id ? colors.primaryInk : colors.textFaint}
                   />
                   <Text style={styles.cityOptionText}>{d.name}</Text>
                 </TouchableOpacity>
@@ -483,7 +484,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     borderBottomColor: colors.border,
   },
   cityOptionText: { color: colors.text, fontSize: fontSize.bodyLg, fontWeight: '600' },
-  cityOptionTextPrimary: { color: colors.primary, fontSize: fontSize.bodyLg, fontWeight: '700' },
+  cityOptionTextPrimary: { color: colors.primaryInk, fontSize: fontSize.bodyLg, fontWeight: '700' },
   iconBtn: {
     width: 36,
     height: 36,
@@ -577,7 +578,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   rowSubtitle: { color: colors.textMuted, fontSize: fontSize.base, textAlign: 'right' },
   rowRating: { flexDirection: 'row-reverse', alignItems: 'center', gap: 3 },
   rowRatingText: { color: colors.accentDark, fontSize: fontSize.base, fontWeight: '700' },
-  rowPrice: { color: colors.primary, fontSize: fontSize.base, fontWeight: '700' },
+  rowPrice: { color: colors.primaryInk, fontSize: fontSize.base, fontWeight: '700' },
   dgrid: { flexDirection: 'row-reverse', flexWrap: 'wrap', gap: spacing.sm },
   dtile: { aspectRatio: 0.75, borderRadius: radius.md, overflow: 'hidden', justifyContent: 'flex-end' },
   dtileImage: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, width: '100%', height: '100%' },

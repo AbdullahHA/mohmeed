@@ -62,7 +62,7 @@ export default function SupportScreen() {
       <View style={styles.header}>
         <BackButton onPress={() => navigation.goBack()} />
         <Text style={styles.headerTitle}>الدعم</Text>
-        <HeaderButton icon="add-circle-outline" label="تذكرة جديدة" color={colors.primary} onPress={() => requireAccount('support', () => navigation.navigate('NewSupportTicket'))} />
+        <HeaderButton icon="add-circle-outline" label="تذكرة جديدة" color={colors.primaryInk} onPress={() => requireAccount('support', () => navigation.navigate('NewSupportTicket'))} />
       </View>
 
       {tickets === null ? (
@@ -79,7 +79,7 @@ export default function SupportScreen() {
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.list}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primaryInk} />}
       >
           {tickets.map((t) => (
             <TouchableOpacity
@@ -93,7 +93,7 @@ export default function SupportScreen() {
                 <Text style={styles.rowSubtitle}>{new Date(t.updated_at).toLocaleDateString('ar-SA-u-ca-gregory-nu-latn')}</Text>
               </View>
               <StatusPill tone={t.status === 'closed' ? 'done' : 'waiting'} label={STATUS_LABEL[t.status]} />
-              <Ionicons name="chevron-back" size={iconSize.md} color={colors.primary} />
+              <Ionicons name="chevron-back" size={iconSize.md} color={colors.primaryInk} />
             </TouchableOpacity>
           ))}
       </ScrollView>

@@ -149,7 +149,7 @@ export default function TourGuideProfileScreen() {
     return (
       <SafeAreaView style={styles.container}>
         <View style={styles.centerState}>
-          <ActivityIndicator color={colors.primary} />
+          <ActivityIndicator color={colors.primaryInk} />
         </View>
       </SafeAreaView>
     );
@@ -245,7 +245,7 @@ export default function TourGuideProfileScreen() {
 
         {guide.price_label ? (
           <View style={styles.priceCard}>
-            <Ionicons name="pricetag-outline" size={iconSize.md} color={colors.primary} />
+            <Ionicons name="pricetag-outline" size={iconSize.md} color={colors.primaryInk} />
             <View style={{ flex: 1 }}>
               <Text style={styles.priceLabel}>{guide.price_label}</Text>
               <Text style={styles.priceNote}>سعر استرشادي يحدده المرشد — بدون دفع داخل التطبيق</Text>
@@ -342,7 +342,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.xs,
   },
-  chipText: { color: colors.primary, fontSize: fontSize.small, fontWeight: '600' },
+  chipText: { color: colors.primaryInk, fontSize: fontSize.small, fontWeight: '600' },
   bio: { color: colors.text, fontSize: fontSize.body, textAlign: 'right', lineHeight: 21 },
   priceCard: {
     flexDirection: 'row-reverse',

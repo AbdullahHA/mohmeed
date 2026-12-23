@@ -32,7 +32,28 @@ import type { MainTabParamList } from './types';
 // own require — see getGlassEffectModule() below. BlurView is still the
 // fallback for every case where either check fails, so nothing changes
 // there.
-const INACTIVE = '#3A4352';
+// Each mode has its own glass. The light one in dark mode turned into a gray
+// slab where neither the icons nor the blue tab could be read.
+const GLASS = {
+  light: {
+    blur: 'systemThinMaterialLight',
+    inactive: '#3A4352',
+    fill: Platform.OS === 'android' ? 'rgba(255,255,255,0.88)' : 'rgba(255,255,255,0.12)',
+    sheen: ['rgba(255,255,255,0.55)', 'rgba(255,255,255,0)'],
+    rim: 'rgba(255,255,255,0.7)',
+    pill: 'rgba(19,89,211,0.12)',
+    pillRim: 'rgba(255,255,255,0.8)',
+  },
+  dark: {
+    blur: 'systemThinMaterialDark',
+    inactive: '#c3cadc',
+    fill: Platform.OS === 'android' ? 'rgba(24,32,58,0.94)' : 'rgba(24,32,58,0.6)',
+    sheen: ['rgba(255,255,255,0.08)', 'rgba(255,255,255,0)'],
+    rim: 'rgba(255,255,255,0.16)',
+    pill: 'rgba(131,176,255,0.18)',
+    pillRim: 'rgba(131,176,255,0.3)',
+  },
+} as const;
 const PILL_INSET = 4;
 const FLOATING_SIZE = 56;
 
@@ -87,8 +108,9 @@ const TAB_LABELS: Record<keyof MainTabParamList, string> = {
 };
 
 export default function CustomTabBar({ state, navigation }: BottomTabBarProps) {
-  const { colors } = useTheme();
-  const styles = useMemo(() => createStyles(colors), [colors]);
+  const { colors, scheme } = useTheme();
+  const glass = GLASS[scheme];
+  const styles = useMemo(() => createStyles(colors, GLASS[scheme]), [colors, scheme]);
   const insets = useSafeAreaInsets();
   const layoutsRef = useRef<Array<{ x: number; width: number } | undefined>>([]);
   const [pillReady, setPillReady] = useState(false);
@@ -205,7 +227,7 @@ export default function CustomTabBar({ state, navigation }: BottomTabBarProps) {
       <View pointerEvents="none" style={styles.tint} />
       <LinearGradient
         pointerEvents="none"
-        colors={['rgba(255,255,255,0.55)', 'rgba(255,255,255,0)']}
+        colors={glass.sheen}
         locations={[0, 0.55]}
         style={StyleSheet.absoluteFill}
       />
@@ -237,7 +259,7 @@ export default function CustomTabBar({ state, navigation }: BottomTabBarProps) {
             <Ionicons
               name={isFocused ? TAB_ACTIVE_ICONS[name] : TAB_ICONS[name]}
               size={iconSize.lg}
-              color={isFocused ? colors.primary : INACTIVE}
+              color={isFocused ? colors.primaryInk : glass.inactive}
             />
             <Text numberOfLines={1} style={[styles.label, isFocused && styles.activeLabel]}>
               {TAB_LABELS[name]}
@@ -256,7 +278,7 @@ export default function CustomTabBar({ state, navigation }: BottomTabBarProps) {
             {barInner}
           </GlassView>
         ) : (
-          <BlurView intensity={80} tint="systemThinMaterialLight" style={styles.bar}>
+          <BlurView intensity={80} tint={glass.blur} style={styles.bar}>
             {barInner}
           </BlurView>
         )}
@@ -272,11 +294,11 @@ export default function CustomTabBar({ state, navigation }: BottomTabBarProps) {
         <TouchableOpacity activeOpacity={0.8} onPress={handleCollapsedPress} style={styles.floatingTouchable}>
           {GlassView ? (
             <GlassView glassEffectStyle="regular" style={styles.floatingButton}>
-              <Ionicons name={TAB_ACTIVE_ICONS[activeName]} size={iconSize.lg} color={colors.primary} />
+              <Ionicons name={TAB_ACTIVE_ICONS[activeName]} size={iconSize.lg} color={colors.primaryInk} />
             </GlassView>
           ) : (
-            <BlurView intensity={80} tint="systemThinMaterialLight" style={styles.floatingButton}>
-              <Ionicons name={TAB_ACTIVE_ICONS[activeName]} size={iconSize.lg} color={colors.primary} />
+            <BlurView intensity={80} tint={glass.blur} style={styles.floatingButton}>
+              <Ionicons name={TAB_ACTIVE_ICONS[activeName]} size={iconSize.lg} color={colors.primaryInk} />
             </BlurView>
           )}
         </TouchableOpacity>
@@ -285,7 +307,7 @@ export default function CustomTabBar({ state, navigation }: BottomTabBarProps) {
   );
 }
 
-const createStyles = (colors: ThemeColors) => StyleSheet.create({
+const createStyles = (colors: ThemeColors, glass: (typeof GLASS)[keyof typeof GLASS]) => StyleSheet.create({
   wrapper: {
     position: 'absolute',
     left: 0,
@@ -319,7 +341,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     paddingVertical: spacing.xs + 2,
     paddingHorizontal: spacing.xs,
     borderWidth: StyleSheet.hairlineWidth * 2,
-    borderColor: 'rgba(255,255,255,0.7)',
+    borderColor: glass.rim,
   },
   // Android's BlurView doesn't blur without a blur target, so give it a
   // denser frosted fill there; iOS/web keep it light so content shows through.
@@ -329,7 +351,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    backgroundColor: Platform.OS === 'android' ? 'rgba(255,255,255,0.88)' : 'rgba(255,255,255,0.12)',
+    backgroundColor: glass.fill,
   },
   activePill: {
     position: 'absolute',
@@ -337,9 +359,9 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     top: PILL_INSET + 2,
     bottom: PILL_INSET + 2,
     borderRadius: radius.pill,
-    backgroundColor: 'rgba(19,89,211,0.12)',
+    backgroundColor: glass.pill,
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: 'rgba(255,255,255,0.8)',
+    borderColor: glass.pillRim,
   },
   tabItem: {
     flex: 1,
@@ -351,10 +373,10 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   label: {
     fontSize: fontSize.small,
     fontWeight: '600',
-    color: INACTIVE,
+    color: glass.inactive,
   },
   activeLabel: {
-    color: colors.primary,
+    color: colors.primaryInk,
     fontWeight: '700',
   },
   // The collapsed single-icon button. Absolute children ignore the wrapper's
@@ -381,7 +403,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: StyleSheet.hairlineWidth * 2,
-    borderColor: 'rgba(255,255,255,0.7)',
-    backgroundColor: Platform.OS === 'android' ? 'rgba(255,255,255,0.88)' : 'rgba(255,255,255,0.12)',
+    borderColor: glass.rim,
+    backgroundColor: glass.fill,
   },
 });

@@ -121,7 +121,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   fieldActive: { borderColor: colors.primary, backgroundColor: colors.primarySoft },
   fieldLabel: { color: colors.textMuted, fontSize: fontSize.small, textAlign: 'right' },
   fieldValue: { color: colors.text, fontSize: fontSize.body, fontWeight: '700', textAlign: 'right' },
-  error: { color: colors.red, fontSize: fontSize.base, textAlign: 'right' },
+  error: { color: colors.redDark, fontSize: fontSize.base, textAlign: 'right' },
   save: { backgroundColor: colors.primary, borderRadius: radius.pill, paddingVertical: spacing.md, alignItems: 'center' },
   saveText: { color: colors.textOnPrimary, fontSize: fontSize.body, fontWeight: '700' },
 });

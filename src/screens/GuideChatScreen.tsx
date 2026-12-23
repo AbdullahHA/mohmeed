@@ -181,7 +181,7 @@ export default function GuideChatScreen() {
                                   {[PLACE_TYPE_LABELS[place.type], city].filter(Boolean).join(' · ')}
                                 </Text>
                               </View>
-                              <Ionicons name="chevron-back" size={iconSize.md} color={colors.primary} />
+                              <Ionicons name="chevron-back" size={iconSize.md} color={colors.primaryInk} />
                             </TouchableOpacity>
                           );
                         })}
@@ -213,7 +213,7 @@ export default function GuideChatScreen() {
                   onPress={() => send(s.text)}
                 >
                   <Text style={styles.suggestionText}>{s.text}</Text>
-                  <Ionicons name={s.icon} size={iconSize.md} color={colors.primary} />
+                  <Ionicons name={s.icon} size={iconSize.md} color={colors.primaryInk} />
                 </TouchableOpacity>
               ))}
             </View>
@@ -239,7 +239,7 @@ export default function GuideChatScreen() {
                   activeOpacity={0.8}
                   onPress={() => setShareMessage(lastGuideMessage)}
                 >
-                  <Ionicons name="people-outline" size={iconSize.xs} color={colors.primary} />
+                  <Ionicons name="people-outline" size={iconSize.xs} color={colors.primaryInk} />
                   <Text style={styles.shareChipText}>شاركها مع الشلة</Text>
                 </TouchableOpacity>
               </View>
@@ -350,7 +350,7 @@ function ShareReplySheet({
                   disabled={sending}
                   onPress={() => handlePick(trip.id)}
                 >
-                  <Ionicons name="chevron-back" size={iconSize.md} color={colors.primary} />
+                  <Ionicons name="chevron-back" size={iconSize.md} color={colors.primaryInk} />
                   <View style={styles.sheetRowTextWrap}>
                     <Text style={styles.sheetRowTitle}>{trip.title}</Text>
                     <Text style={styles.sheetRowMeta}>{trip.destination}</Text>
@@ -435,7 +435,7 @@ function ConvertToTripSheet({
                   disabled={converting}
                   onPress={() => handlePick(trip)}
                 >
-                  <Ionicons name="chevron-back" size={iconSize.md} color={colors.primary} />
+                  <Ionicons name="chevron-back" size={iconSize.md} color={colors.primaryInk} />
                   <View style={styles.sheetRowTextWrap}>
                     <Text style={styles.sheetRowTitle}>{trip.title}</Text>
                     <Text style={styles.sheetRowMeta}>{trip.destination}</Text>
@@ -495,7 +495,7 @@ const createStyles = (colors: ThemeColors) =>
       borderRadius: radius.md,
       padding: spacing.md,
     },
-    dayCardLabel: { color: colors.primary, fontSize: fontSize.body, fontWeight: '700', textAlign: 'right', marginBottom: spacing.xs },
+    dayCardLabel: { color: colors.primaryInk, fontSize: fontSize.body, fontWeight: '700', textAlign: 'right', marginBottom: spacing.xs },
     dayCardActivityRow: { flexDirection: 'row-reverse', gap: 6, marginTop: 3 },
     dayCardBullet: { color: colors.textFaint, fontSize: fontSize.body },
     dayCardActivity: { flex: 1, color: colors.text, fontSize: fontSize.body, textAlign: 'right', lineHeight: 19 },
@@ -580,7 +580,7 @@ const createStyles = (colors: ThemeColors) =>
       paddingHorizontal: spacing.md,
       paddingVertical: spacing.xs,
     },
-    shareChipText: { color: colors.primary, fontSize: fontSize.base, fontWeight: '700' },
+    shareChipText: { color: colors.primaryInk, fontSize: fontSize.base, fontWeight: '700' },
     convertChip: {
       flexDirection: 'row-reverse',
       alignItems: 'center',

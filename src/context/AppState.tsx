@@ -332,7 +332,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         avatarUrl: profile.avatarUrl,
       }
     : authLoading
-      ? { id: 'me', name: '...', username: '', emoji: '🧳', color: colors.primary }
+      ? { id: 'me', name: '...', username: '', emoji: '🧳', color: colors.primaryInk }
       : { id: 'me', name: 'ضيف', username: 'guest', emoji: '🧳', color: colors.textFaint };
   const [friends, setFriends] = useState<Friend[]>([]);
   const [friendsLoading, setFriendsLoading] = useState(true);

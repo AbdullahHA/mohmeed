@@ -382,7 +382,7 @@ export default function DestinationDetailScreen() {
                   <View style={styles.googleSearchBar}>
                     <TouchableOpacity activeOpacity={0.8} onPress={handleGoogleSearch} disabled={googleSearching}>
                       {googleSearching ? (
-                        <ActivityIndicator size="small" color={colors.primary} />
+                        <ActivityIndicator size="small" color={colors.primaryInk} />
                       ) : (
                         <Ionicons name="search" size={iconSize.sm} color={colors.textMuted} />
                       )}
@@ -436,9 +436,9 @@ export default function DestinationDetailScreen() {
                               ) : null}
                             </View>
                             {openingResultId === result.id ? (
-                              <ActivityIndicator size="small" color={colors.primary} />
+                              <ActivityIndicator size="small" color={colors.primaryInk} />
                             ) : (
-                              <Ionicons name="add-circle-outline" size={iconSize.lg} color={colors.primary} />
+                              <Ionicons name="add-circle-outline" size={iconSize.lg} color={colors.primaryInk} />
                             )}
                           </TouchableOpacity>
                         ))}
@@ -520,7 +520,7 @@ export default function DestinationDetailScreen() {
             </TouchableOpacity>
           </View>
 
-          <TouchableOpacity style={styles.guideLink} activeOpacity={0.8} onPress={askGuide}>
+          <TouchableOpacity style={styles.guideLink} hitSlop={12} activeOpacity={0.8} onPress={askGuide}>
             <Ionicons name="chatbubble-outline" size={iconSize.sm} color={colors.textOnSoft} />
             <Text style={styles.guideLinkText}>اسأل سند عن {destination.name}</Text>
           </TouchableOpacity>
@@ -537,7 +537,7 @@ export default function DestinationDetailScreen() {
           <Ionicons
             name={wishlisted ? 'bookmark' : 'bookmark-outline'}
             size={iconSize.md}
-            color={wishlisted ? colors.primary : colors.text}
+            color={wishlisted ? colors.primaryInk : colors.text}
           />
         </TouchableOpacity>
         <TouchableOpacity

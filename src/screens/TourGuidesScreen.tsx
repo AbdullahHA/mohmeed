@@ -134,7 +134,7 @@ export default function TourGuidesScreen() {
         activeOpacity={0.85}
         onPress={() => requireAccount('guideApply', () => navigation.navigate('TourGuideApply'))}
       >
-        <Ionicons name="ribbon-outline" size={iconSize.md} color={colors.primary} />
+        <Ionicons name="ribbon-outline" size={iconSize.md} color={colors.primaryInk} />
         <View style={styles.applyTextWrap}>
           <Text style={styles.applyTitle}>
             {myStatus === 'approved'
@@ -147,7 +147,7 @@ export default function TourGuidesScreen() {
             {myStatus === 'approved' ? 'ملفك ورسائل المسافرين' : 'بحسابك الحالي، والمسافرين يراسلونك من التطبيق'}
           </Text>
         </View>
-        <Ionicons name="chevron-back" size={iconSize.md} color={colors.primary} />
+        <Ionicons name="chevron-back" size={iconSize.md} color={colors.primaryInk} />
       </TouchableOpacity>
 
       {loadError ? (
@@ -159,7 +159,7 @@ export default function TourGuidesScreen() {
         </View>
       ) : guides === null ? (
         <View style={styles.centerState}>
-          <ActivityIndicator color={colors.primary} />
+          <ActivityIndicator color={colors.primaryInk} />
         </View>
       ) : guides.length === 0 ? (
         <EmptyState
@@ -319,5 +319,5 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   ratingGroup: { flexDirection: 'row-reverse', alignItems: 'center', gap: 4 },
   ratingText: { color: colors.text, fontSize: fontSize.body, fontWeight: '700' },
   ratingCount: { color: colors.textFaint, fontSize: fontSize.small },
-  priceText: { color: colors.primary, fontSize: fontSize.body, fontWeight: '600' },
+  priceText: { color: colors.primaryInk, fontSize: fontSize.body, fontWeight: '600' },
 });

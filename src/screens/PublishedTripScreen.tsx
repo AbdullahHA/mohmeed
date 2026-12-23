@@ -91,7 +91,7 @@ export default function PublishedTripScreen() {
     return (
       <SafeAreaView style={styles.container}>
         <View style={styles.center}>
-          <ActivityIndicator color={colors.primary} />
+          <ActivityIndicator color={colors.primaryInk} />
         </View>
       </SafeAreaView>
     );
@@ -191,7 +191,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   subtitle: { color: colors.textMuted, fontSize: fontSize.base, textAlign: 'right', marginTop: spacing.xs, marginBottom: spacing.lg },
   emptyText: { color: colors.textMuted, textAlign: 'center', marginTop: spacing.xl },
   daySection: { marginBottom: spacing.lg },
-  dayLabel: { color: colors.primary, fontSize: fontSize.body, fontWeight: '700', textAlign: 'right', marginBottom: spacing.sm },
+  dayLabel: { color: colors.primaryInk, fontSize: fontSize.body, fontWeight: '700', textAlign: 'right', marginBottom: spacing.sm },
   itemRow: {
     flexDirection: 'row-reverse',
     gap: spacing.md,
@@ -215,7 +215,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
   },
-  budgetPercent: { color: colors.primary, fontSize: fontSize.body, fontWeight: '700', minWidth: 44 },
+  budgetPercent: { color: colors.primaryInk, fontSize: fontSize.body, fontWeight: '700', minWidth: 44 },
   budgetLabel: { color: colors.text, fontSize: fontSize.body },
   footer: { padding: spacing.lg, borderTopWidth: 1, borderTopColor: colors.border },
   copyButton: { backgroundColor: colors.primary, borderRadius: radius.pill, paddingVertical: spacing.md, alignItems: 'center' },

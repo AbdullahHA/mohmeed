@@ -56,7 +56,7 @@ export default function FollowListScreen() {
 
       {loading ? (
         <View style={styles.centerState}>
-          <ActivityIndicator color={colors.primary} />
+          <ActivityIndicator color={colors.primaryInk} />
         </View>
       ) : list.length === 0 ? (
         <EmptyState

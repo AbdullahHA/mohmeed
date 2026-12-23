@@ -118,7 +118,7 @@ export default function TrendingScreen() {
       <TouchableOpacity style={styles.cityRow} activeOpacity={0.8} onPress={() => setCityPickerVisible(true)}>
         <Ionicons name="chevron-down" size={iconSize.xs} color={colors.textFaint} />
         <Text style={styles.cityText}>{currentCity ? currentCity.name : 'اختر مدينة'}</Text>
-        <Ionicons name="location-outline" size={iconSize.xs} color={colors.primary} />
+        <Ionicons name="location-outline" size={iconSize.xs} color={colors.primaryInk} />
       </TouchableOpacity>
 
       <RtlScrollRow contentContainerStyle={styles.chipsRow}>
@@ -135,7 +135,7 @@ export default function TrendingScreen() {
       </RtlScrollRow>
 
       {loading ? (
-        <ActivityIndicator color={colors.primary} style={{ marginTop: spacing.xl }} />
+        <ActivityIndicator color={colors.primaryInk} style={{ marginTop: spacing.xl }} />
       ) : results.length === 0 ? (
         <EmptyState
           icon="flame-outline"
@@ -194,7 +194,7 @@ export default function TrendingScreen() {
               }}
             >
               <Text style={styles.cityOptionText}>موقعي الحالي</Text>
-              <Ionicons name="navigate-outline" size={iconSize.sm} color={colors.primary} />
+              <Ionicons name="navigate-outline" size={iconSize.sm} color={colors.primaryInk} />
             </TouchableOpacity>
             <ScrollView style={{ maxHeight: 320 }}>
               {citiesWithCoords.map((d) => (
@@ -211,7 +211,7 @@ export default function TrendingScreen() {
                   <Ionicons
                     name={currentCityId === d.id ? 'radio-button-on' : 'radio-button-off'}
                     size={iconSize.sm}
-                    color={currentCityId === d.id ? colors.primary : colors.textFaint}
+                    color={currentCityId === d.id ? colors.primaryInk : colors.textFaint}
                   />
                 </TouchableOpacity>
               ))}

@@ -147,5 +147,5 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     backgroundColor: colors.primarySoft,
     paddingHorizontal: spacing.md,
   },
-  unblockText: { color: colors.primary, fontSize: fontSize.base, fontWeight: '700' },
+  unblockText: { color: colors.primaryInk, fontSize: fontSize.base, fontWeight: '700' },
 });

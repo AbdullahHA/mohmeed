@@ -144,7 +144,7 @@ export default function TripSummaryScreen() {
               size={iconSize.sm}
               color={trip.isPublished ? colors.success : colors.text}
             />
-            <Text style={[styles.secondaryButtonText, trip.isPublished && { color: colors.success }]}>
+            <Text style={[styles.secondaryButtonText, trip.isPublished && { color: colors.successDark }]}>
               {trip.isPublished ? 'الجدول منشور — غيّر إلى خاص' : 'انشر الجدول عشان الناس تنسخ خطتك'}
             </Text>
           </TouchableOpacity>
@@ -180,7 +180,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     paddingVertical: spacing.lg,
     alignItems: 'center',
   },
-  statValue: { color: colors.primary, fontSize: fontSize.heading, fontWeight: '700' },
+  statValue: { color: colors.primaryInk, fontSize: fontSize.heading, fontWeight: '700' },
   statLabel: { color: colors.textMuted, fontSize: fontSize.base, marginTop: 4 },
   budgetCard: {
     flexDirection: 'row-reverse',

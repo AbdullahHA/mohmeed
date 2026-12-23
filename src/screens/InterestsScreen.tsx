@@ -1,11 +1,12 @@
 import React, { useMemo, useState } from 'react';
-import { SafeAreaView, View, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator } from 'react-native';
+import { SafeAreaView, View, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
 import Text from '../components/Text';
 import BackButton, { HeaderSpacer } from '../components/BackButton';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { fontSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
+import FormFooter from '../components/FormFooter';
 import { useAuth } from '../context/AuthContext';
 import { useRequireAccount } from '../hooks/useRequireAccount';
 import { INTEREST_TAGS } from '../data/destinations';
@@ -63,16 +64,9 @@ export default function InterestsScreen() {
             );
           })}
         </View>
-
-        <TouchableOpacity
-          style={[styles.submitButton, (!changed || saving) && styles.submitDisabled]}
-          activeOpacity={0.85}
-          disabled={!changed || saving}
-          onPress={handleSave}
-        >
-          {saving ? <ActivityIndicator color={colors.textOnPrimary} /> : <Text style={styles.submitText}>حفظ</Text>}
-        </TouchableOpacity>
       </ScrollView>
+
+      <FormFooter label="حفظ" loading={saving} disabled={!changed} onPress={handleSave} />
     </SafeAreaView>
   );
 }
@@ -103,13 +97,4 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   chipActive: { backgroundColor: colors.primary, borderColor: colors.primary },
   chipText: { color: colors.text, fontSize: fontSize.bodyLg, fontWeight: '600' },
   chipTextActive: { color: colors.textOnPrimary },
-  submitButton: {
-    backgroundColor: colors.primary,
-    borderRadius: radius.pill,
-    paddingVertical: spacing.md,
-    alignItems: 'center',
-    marginTop: spacing.xxl,
-  },
-  submitDisabled: { opacity: 0.5 },
-  submitText: { color: colors.textOnPrimary, fontWeight: '700', fontSize: fontSize.bodyLg },
 });

@@ -253,7 +253,7 @@ export default function AuthGateScreen() {
         <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
           <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
             <View style={styles.badge}>
-              <Ionicons name="key-outline" size={iconSize.xl} color={colors.primary} />
+              <Ionicons name="key-outline" size={iconSize.xl} color={colors.primaryInk} />
             </View>
             <Text style={styles.title}>استرجاع كلمة المرور</Text>
             <Text style={styles.subtitle}>
@@ -612,10 +612,10 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     padding: spacing.xs,
   },
   usernameHint: { color: colors.textFaint, fontSize: fontSize.small, textAlign: 'right', marginTop: spacing.xs, lineHeight: 16 },
-  error: { color: colors.red, fontSize: fontSize.base, textAlign: 'right', marginTop: spacing.sm },
-  info: { color: colors.success, fontSize: fontSize.base, textAlign: 'right', marginTop: spacing.sm },
+  error: { color: colors.redDark, fontSize: fontSize.base, textAlign: 'right', marginTop: spacing.sm },
+  info: { color: colors.successDark, fontSize: fontSize.base, textAlign: 'right', marginTop: spacing.sm },
   forgotLink: { alignItems: 'flex-end', marginTop: spacing.sm },
-  forgotLinkText: { color: colors.primary, fontSize: fontSize.base, fontWeight: '600' },
+  forgotLinkText: { color: colors.primaryInk, fontSize: fontSize.base, fontWeight: '600' },
   submitButton: {
     backgroundColor: colors.primary,
     borderRadius: radius.pill,
@@ -626,7 +626,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   submitDisabled: { opacity: 0.5 },
   submitText: { color: colors.textOnPrimary, fontWeight: '700', fontSize: fontSize.bodyLg },
   switchModeButton: { alignItems: 'center', marginTop: spacing.lg, paddingVertical: spacing.sm },
-  switchModeText: { color: colors.primary, fontSize: fontSize.body, fontWeight: '600' },
+  switchModeText: { color: colors.primaryInk, fontSize: fontSize.body, fontWeight: '600' },
   divider: {
     flexDirection: 'row',
     alignItems: 'center',

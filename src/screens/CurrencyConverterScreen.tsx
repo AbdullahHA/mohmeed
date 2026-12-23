@@ -117,7 +117,7 @@ export default function CurrencyConverterScreen() {
         </View>
 
         <TouchableOpacity style={styles.swapButton} activeOpacity={0.8} onPress={swap} accessibilityLabel="تبديل الاتجاه" hitSlop={8}>
-          <Ionicons name="swap-vertical" size={iconSize.md} color={colors.primary} />
+          <Ionicons name="swap-vertical" size={iconSize.md} color={colors.primaryInk} />
         </TouchableOpacity>
 
         <View style={styles.card}>
@@ -127,7 +127,7 @@ export default function CurrencyConverterScreen() {
             <Ionicons name="chevron-down" size={iconSize.xs} color={colors.textMuted} />
           </TouchableOpacity>
           {loading ? (
-            <ActivityIndicator color={colors.primary} />
+            <ActivityIndicator color={colors.primaryInk} />
           ) : (
             <Text style={styles.amountResult} numberOfLines={1}>
               {converted != null ? converted.toLocaleString('en-US', { maximumFractionDigits: 2 }) : '—'}
@@ -212,7 +212,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   currencyFlag: { fontSize: fontSize.title },
   currencyCode: { color: colors.text, fontSize: fontSize.bodyLg, fontWeight: '700' },
   amountInput: { flex: 1, minWidth: 0, color: colors.text, fontSize: fontSize.heading, fontWeight: '700' },
-  amountResult: { flex: 1, minWidth: 0, color: colors.primary, fontSize: fontSize.heading, fontWeight: '700', textAlign: 'right' },
+  amountResult: { flex: 1, minWidth: 0, color: colors.primaryInk, fontSize: fontSize.heading, fontWeight: '700', textAlign: 'right' },
   swapButton: {
     alignSelf: 'center',
     width: 40,
@@ -226,7 +226,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   footerInfo: { marginTop: spacing.lg, alignItems: 'center', gap: 4 },
   rateText: { color: colors.textMuted, fontSize: fontSize.body, fontWeight: '600' },
   updatedText: { color: colors.textFaint, fontSize: fontSize.small },
-  errorText: { color: colors.red, fontSize: fontSize.body, textAlign: 'center', marginTop: spacing.lg, lineHeight: 18 },
+  errorText: { color: colors.redDark, fontSize: fontSize.body, textAlign: 'center', marginTop: spacing.lg, lineHeight: 18 },
   backdrop: { flex: 1, backgroundColor: colors.overlay, justifyContent: 'flex-end' },
   sheet: {
     backgroundColor: colors.surface,

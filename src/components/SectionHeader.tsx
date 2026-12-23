@@ -21,7 +21,7 @@ export default function SectionHeader({ title, actionLabel, onActionPress }: Pro
     <View style={styles.row}>
       <Text style={styles.title}>{title}</Text>
       {actionLabel ? (
-        <TouchableOpacity onPress={onActionPress} activeOpacity={0.7}>
+        <TouchableOpacity onPress={onActionPress} hitSlop={12} activeOpacity={0.7}>
           <Text style={styles.action}>{actionLabel}</Text>
         </TouchableOpacity>
       ) : null}
@@ -43,7 +43,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     fontWeight: '700',
   },
   action: {
-    color: colors.primary,
+    color: colors.primaryInk,
     fontSize: fontSize.body,
     fontWeight: '600',
   },

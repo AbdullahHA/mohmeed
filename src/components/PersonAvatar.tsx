@@ -24,7 +24,7 @@ export default function PersonAvatar({ avatarUrl, size = 44, style }: Props) {
   }
   return (
     <View style={[styles.fallback, dimension, style]}>
-      <Ionicons name="person" size={size * 0.52} color={colors.primary} />
+      <Ionicons name="person" size={size * 0.52} color={colors.primaryInk} />
     </View>
   );
 }

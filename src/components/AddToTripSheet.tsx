@@ -101,7 +101,7 @@ export default function AddToTripSheet({ visible, placeName, isRestaurant, trips
       <Pressable style={styles.backdrop} onPress={onClose}>
         <Pressable style={styles.sheet} onPress={(e) => e.stopPropagation()}>
           <View style={styles.headerRow}>
-            <Pressable onPress={onClose} hitSlop={10} accessibilityLabel="إغلاق">
+            <Pressable onPress={onClose} hitSlop={12} accessibilityLabel="إغلاق">
               <Ionicons name="close" size={iconSize.md} color={colors.textMuted} />
             </Pressable>
             <View style={styles.headerTextWrap}>
@@ -128,7 +128,7 @@ export default function AddToTripSheet({ visible, placeName, isRestaurant, trips
                     <Ionicons
                       name={active ? 'radio-button-on' : 'radio-button-off'}
                       size={iconSize.md}
-                      color={active ? colors.primary : colors.textFaint}
+                      color={active ? colors.primaryInk : colors.textFaint}
                     />
                     <View style={styles.tripRowTextWrap}>
                       <Text style={styles.tripRowTitle}>{trip.title}</Text>
@@ -141,7 +141,7 @@ export default function AddToTripSheet({ visible, placeName, isRestaurant, trips
                 );
               })}
               <Pressable style={styles.newTripRow} onPress={onNewTrip}>
-                <Ionicons name="add-circle-outline" size={iconSize.md} color={colors.primary} />
+                <Ionicons name="add-circle-outline" size={iconSize.md} color={colors.primaryInk} />
                 <Text style={styles.newTripText}>رحلة جديدة</Text>
               </Pressable>
             </View>
@@ -228,7 +228,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     borderRadius: radius.md,
     padding: spacing.md,
   },
-  newTripText: { color: colors.primary, fontSize: fontSize.body, fontWeight: '700' },
+  newTripText: { color: colors.primaryInk, fontSize: fontSize.body, fontWeight: '700' },
   noDaysHint: { color: colors.textMuted, fontSize: fontSize.base, textAlign: 'right' },
   notifyRow: {
     flexDirection: 'row-reverse',

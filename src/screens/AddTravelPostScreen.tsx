@@ -19,6 +19,7 @@ import { useNavigation, useRoute, type RouteProp } from '@react-navigation/nativ
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
+import FormFooter from '../components/FormFooter';
 import { useAppState } from '../context/AppState';
 import { useAuth } from '../context/AuthContext';
 import { useContent } from '../context/ContentContext';
@@ -98,7 +99,7 @@ export default function AddTravelPostScreen() {
           disabled={uploading}
         >
           {uploading ? (
-            <ActivityIndicator color={colors.primary} />
+            <ActivityIndicator color={colors.primaryInk} />
           ) : imageUrl ? (
             <Image source={{ uri: imageUrl }} style={styles.imagePreview} />
           ) : (
@@ -142,16 +143,9 @@ export default function AddTravelPostScreen() {
             </TouchableOpacity>
           ))}
         </RtlScrollRow>
-
-        <TouchableOpacity
-          style={[styles.submitButton, (!imageUrl || submitting) && styles.submitDisabled]}
-          activeOpacity={0.85}
-          disabled={!imageUrl || submitting}
-          onPress={handleSubmit}
-        >
-          {submitting ? <ActivityIndicator color={colors.textOnPrimary} /> : <Text style={styles.submitText}>نشر</Text>}
-        </TouchableOpacity>
       </ScrollView>
+
+      <FormFooter label="نشر" loading={submitting} disabled={!imageUrl} onPress={handleSubmit} />
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
@@ -217,13 +211,4 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   destChipActive: { backgroundColor: colors.primary, borderColor: colors.primary },
   destChipText: { color: colors.text, fontSize: fontSize.base, fontWeight: '600' },
   destChipTextActive: { color: colors.textOnPrimary },
-  submitButton: {
-    backgroundColor: colors.primary,
-    borderRadius: radius.pill,
-    paddingVertical: spacing.md,
-    alignItems: 'center',
-    marginTop: spacing.xl,
-  },
-  submitDisabled: { opacity: 0.5 },
-  submitText: { color: colors.textOnPrimary, fontWeight: '700', fontSize: fontSize.bodyLg },
 });

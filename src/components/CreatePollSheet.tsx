@@ -63,8 +63,8 @@ export default function CreatePollSheet({ visible, onClose, onSubmit }: Props) {
                 {options.length > 2 ? (
                   <Pressable
                     onPress={() => setOptions((prev) => prev.filter((_, idx) => idx !== i))}
-                    hitSlop={8}
-                   accessibilityLabel="حذف الخيار">
+                    hitSlop={12}
+                    accessibilityLabel="حذف الخيار">
                     <Ionicons name="close-circle" size={iconSize.md} color={colors.textFaint} />
                   </Pressable>
                 ) : (
@@ -86,7 +86,7 @@ export default function CreatePollSheet({ visible, onClose, onSubmit }: Props) {
 
           {options.length < MAX_OPTIONS ? (
             <Pressable style={styles.addOption} onPress={() => setOptions((prev) => [...prev, ''])}>
-              <Ionicons name="add" size={iconSize.sm} color={colors.primary} />
+              <Ionicons name="add" size={iconSize.sm} color={colors.primaryInk} />
               <Text style={styles.addOptionText}>إضافة خيار</Text>
             </Pressable>
           ) : null}
@@ -142,7 +142,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     alignSelf: 'flex-end',
     paddingVertical: spacing.sm,
   },
-  addOptionText: { color: colors.primary, fontSize: fontSize.body, fontWeight: '600' },
+  addOptionText: { color: colors.primaryInk, fontSize: fontSize.body, fontWeight: '600' },
   toggleRow: {
     flexDirection: 'row-reverse',
     alignItems: 'center',

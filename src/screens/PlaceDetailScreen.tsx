@@ -263,12 +263,12 @@ export default function PlaceDetailScreen() {
 
           <View style={styles.qaRow}>
             <TouchableOpacity style={styles.qaItem} activeOpacity={0.8} onPress={() => openLink(mapsUrl)}>
-              <Ionicons name="navigate-outline" size={iconSize.md} color={colors.primary} />
+              <Ionicons name="navigate-outline" size={iconSize.md} color={colors.primaryInk} />
               <Text style={styles.qaText}>الاتجاهات</Text>
             </TouchableOpacity>
             {place.website ? (
               <TouchableOpacity style={styles.qaItem} activeOpacity={0.8} onPress={() => openLink(place.website!)}>
-                <Ionicons name="globe-outline" size={iconSize.md} color={colors.primary} />
+                <Ionicons name="globe-outline" size={iconSize.md} color={colors.primaryInk} />
                 <Text style={styles.qaText}>الموقع</Text>
               </TouchableOpacity>
             ) : null}
@@ -277,7 +277,7 @@ export default function PlaceDetailScreen() {
               activeOpacity={0.8}
               onPress={() => requireAccount('recommend', () => toggleRecommended(place.id))}
             >
-              <Ionicons name={isRecommended ? 'heart' : 'heart-outline'} size={iconSize.md} color={isRecommended ? colors.heart : colors.primary} />
+              <Ionicons name={isRecommended ? 'heart' : 'heart-outline'} size={iconSize.md} color={isRecommended ? colors.heart : colors.primaryInk} />
               <Text style={styles.qaText}>{isRecommended ? 'محفوظ' : 'احفظه'}</Text>
             </TouchableOpacity>
           </View>
@@ -301,7 +301,7 @@ export default function PlaceDetailScreen() {
           </View>
           {locationLabel ? (
             <View style={styles.locationCard}>
-              <Ionicons name="location-outline" size={iconSize.md} color={colors.primary} />
+              <Ionicons name="location-outline" size={iconSize.md} color={colors.primaryInk} />
               <Text style={styles.locationText}>{locationLabel}</Text>
             </View>
           ) : null}
@@ -313,6 +313,7 @@ export default function PlaceDetailScreen() {
             <Text style={styles.sectionTitle}>آراء المسافرين</Text>
             <TouchableOpacity
               activeOpacity={0.8}
+              hitSlop={12}
               onPress={() => requireAccount('recommend', () => setRateSheetVisible(true))}
             >
               <Text style={styles.rateLink}>{myRating ? 'عدّل تقييمك' : 'قيّم تجربتك'}</Text>
@@ -484,7 +485,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   locationText: { color: colors.textMuted, fontSize: fontSize.body },
   description: { color: colors.textMuted, fontSize: fontSize.bodyLg, lineHeight: 22, textAlign: 'right' },
   ratingsSectionHeader: { flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between', marginTop: spacing.lg },
-  rateLink: { color: colors.primary, fontSize: fontSize.body, fontWeight: '700' },
+  rateLink: { color: colors.primaryInk, fontSize: fontSize.body, fontWeight: '700' },
   emptyRatings: { color: colors.textFaint, fontSize: fontSize.body, textAlign: 'center', paddingVertical: spacing.md },
   ratingsList: { gap: spacing.md, marginTop: spacing.sm },
   ratingRow: { flexDirection: 'row-reverse', gap: spacing.sm, alignItems: 'flex-start' },

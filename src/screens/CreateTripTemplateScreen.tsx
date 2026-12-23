@@ -17,6 +17,7 @@ import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
+import FormFooter from '../components/FormFooter';
 import { parseNumber } from '../lib/parseNumber';
 import { useAppState } from '../context/AppState';
 import { useContent } from '../context/ContentContext';
@@ -148,19 +149,14 @@ export default function CreateTripTemplateScreen() {
             textAlign="right"
           />
         </View>
-
-        <TouchableOpacity
-          style={[styles.submitButton, !canSubmit && styles.submitDisabled]}
-          activeOpacity={0.85}
-          disabled={!canSubmit}
-          onPress={handlePublish}
-        >
-          <Text style={styles.submitText}>نشر القالب</Text>
-        </TouchableOpacity>
-        {!canSubmit ? (
-          <Text style={styles.hint}>أضف عنوان وعنصر واحد على الأقل عشان تقدر تنشر</Text>
-        ) : null}
       </ScrollView>
+
+      <FormFooter
+        label="نشر القالب"
+        disabled={!canSubmit}
+        hint={canSubmit ? null : 'أضف عنوان وعنصر واحد على الأقل عشان تقدر تنشر'}
+        onPress={handlePublish}
+      />
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
@@ -221,7 +217,8 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
     borderRadius: radius.md,
-    padding: spacing.sm,
+    paddingHorizontal: spacing.md,
+    minHeight: 44,
     marginBottom: spacing.sm,
   },
   itemText: { color: colors.text, fontSize: fontSize.body, textAlign: 'right', flex: 1 },
@@ -236,14 +233,4 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     justifyContent: 'center',
   },
   flex1: { flex: 1 },
-  submitButton: {
-    backgroundColor: colors.primary,
-    borderRadius: radius.pill,
-    paddingVertical: spacing.md,
-    alignItems: 'center',
-    marginTop: spacing.xl,
-  },
-  submitDisabled: { opacity: 0.5 },
-  submitText: { color: colors.textOnPrimary, fontWeight: '700', fontSize: fontSize.bodyLg },
-  hint: { color: colors.textFaint, fontSize: fontSize.small, textAlign: 'center', marginTop: spacing.sm },
 });

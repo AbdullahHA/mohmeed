@@ -208,10 +208,11 @@ export default function PassportScreen() {
           <Text style={styles.sectionTitle}>كل الأختام ({combinedStamps.length})</Text>
           <TouchableOpacity
             style={styles.linkButton}
+            hitSlop={12}
             activeOpacity={0.85}
             onPress={() => requireAccount('visitedPlace', () => navigation.navigate('AddVisitedPlace'))}
           >
-            <Ionicons name="add" size={iconSize.xs} color={colors.primary} />
+            <Ionicons name="add" size={iconSize.xs} color={colors.primaryInk} />
             <Text style={styles.linkButtonText}>أضف ختم</Text>
           </TouchableOpacity>
         </View>
@@ -319,7 +320,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   },
   sectionTitle: { color: colors.text, fontSize: fontSize.subtitle, fontWeight: '700' },
   linkButton: { flexDirection: 'row-reverse', alignItems: 'center', gap: 2 },
-  linkButtonText: { color: colors.primary, fontSize: fontSize.base, fontWeight: '700' },
+  linkButtonText: { color: colors.primaryInk, fontSize: fontSize.base, fontWeight: '700' },
   emptyMuted: { color: colors.textFaint, fontSize: fontSize.base, textAlign: 'center', paddingVertical: spacing.lg },
   grid: { flexDirection: 'row-reverse', flexWrap: 'wrap', gap: spacing.md, paddingHorizontal: spacing.lg },
   gridCell: { width: '29%', alignItems: 'center' },

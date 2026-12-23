@@ -264,6 +264,7 @@ export default function ProfileScreen() {
               onPress={handlePickCover}
               disabled={coverUploading}
               hitSlop={8}
+              accessibilityLabel="تغيير صورة الغلاف"
             >
               <Ionicons name={coverUploading ? 'hourglass-outline' : 'camera-outline'} size={iconSize.sm} color="#fff" />
             </TouchableOpacity>
@@ -297,7 +298,7 @@ export default function ProfileScreen() {
           </View>
 
           <Text style={styles.name}>{currentUser.name}</Text>
-          <TouchableOpacity style={styles.usernameRow} activeOpacity={0.6} onPress={handleCopyUsername}>
+          <TouchableOpacity style={styles.usernameRow} hitSlop={12} accessibilityLabel="نسخ اسم المستخدم" activeOpacity={0.6} onPress={handleCopyUsername}>
             <Text style={styles.username}>@{currentUser.username}</Text>
             <Ionicons name="copy-outline" size={iconSize.xs} color={colors.textFaint} />
           </TouchableOpacity>
@@ -405,7 +406,7 @@ export default function ProfileScreen() {
             </View>
           ) : (
             <TouchableOpacity style={styles.guestBanner} activeOpacity={0.8} onPress={() => exitGuestMode()}>
-              <Ionicons name="person-add-outline" size={iconSize.sm} color={colors.primary} />
+              <Ionicons name="person-add-outline" size={iconSize.sm} color={colors.primaryInk} />
               <Text style={styles.guestBannerText}>
                 أنت تتصفح كضيف — سجّل دخول أو أنشئ حساب عشان تضيف أصدقاء وتحفظ بياناتك
               </Text>
@@ -461,7 +462,7 @@ export default function ProfileScreen() {
 
         <View style={[styles.sectionHeaderRow, styles.sectionHeaderRowTight]}>
           <Text style={styles.sectionTitle}>أختامي</Text>
-          <TouchableOpacity style={styles.linkButton} activeOpacity={0.85} onPress={() => navigation.navigate('Passport')}>
+          <TouchableOpacity style={styles.linkButton} hitSlop={12} activeOpacity={0.85} onPress={() => navigation.navigate('Passport')}>
             <Text style={styles.linkButtonText}>الكل ({combinedStamps.length})</Text>
           </TouchableOpacity>
         </View>
@@ -525,7 +526,7 @@ export default function ProfileScreen() {
             </View>
             <View style={styles.meetupBottomRow}>
               <Text style={styles.meetupGo}>نلتقي؟</Text>
-              <Ionicons name="chevron-back" size={iconSize.xs} color={colors.primary} />
+              <Ionicons name="chevron-back" size={iconSize.xs} color={colors.primaryInk} />
             </View>
           </TouchableOpacity>
         ) : null}
@@ -564,7 +565,7 @@ export default function ProfileScreen() {
                     onPress={() => navigation.navigate('TripDetail', { tripId: trip.id })}
                   >
                     <View style={styles.upcomingThumb}>
-                      <Ionicons name="airplane-outline" size={iconSize.lg} color={colors.primary} />
+                      <Ionicons name="airplane-outline" size={iconSize.lg} color={colors.primaryInk} />
                     </View>
                     <View style={styles.upcomingBody}>
                       <Text style={styles.upcomingTitle} numberOfLines={1}>{trip.title}</Text>
@@ -573,7 +574,7 @@ export default function ProfileScreen() {
                       </Text>
                       {ended ? (
                         <View style={styles.upcomingChip}>
-                          <Ionicons name="create-outline" size={iconSize.xs} color={colors.primary} />
+                          <Ionicons name="create-outline" size={iconSize.xs} color={colors.primaryInk} />
                           <Text style={styles.upcomingChipText}>اكتب عنها مدونة</Text>
                         </View>
                       ) : countdown ? (
@@ -592,11 +593,12 @@ export default function ProfileScreen() {
               <Text style={styles.sectionTitle}>قوالب رحلاتي</Text>
               <TouchableOpacity
                 style={styles.linkButton}
+hitSlop={12}
                 activeOpacity={0.85}
                 onPress={() => navigation.navigate('TripTemplates')}
               >
                 <Text style={styles.linkButtonText}>تصفح كل القوالب</Text>
-                <Ionicons name="chevron-back" size={iconSize.xs} color={colors.primary} />
+                <Ionicons name="chevron-back" size={iconSize.xs} color={colors.primaryInk} />
               </TouchableOpacity>
             </View>
             {myTemplates.length === 0 ? (
@@ -605,7 +607,7 @@ export default function ProfileScreen() {
                 activeOpacity={0.85}
                 onPress={() => requireAccount('template', () => navigation.navigate('CreateTripTemplate'))}
               >
-                <Ionicons name="document-text-outline" size={iconSize.md} color={colors.primary} />
+                <Ionicons name="document-text-outline" size={iconSize.md} color={colors.primaryInk} />
                 <Text style={styles.ctaCardText}>أنشئ قالب رحلة كامل وشاركه مع الآخرين</Text>
               </TouchableOpacity>
             ) : (
@@ -618,14 +620,14 @@ export default function ProfileScreen() {
                     activeOpacity={0.8}
                     onPress={() => navigation.navigate('TripTemplateDetail', { templateId: template.id })}
                   >
-                    <Ionicons name="document-text-outline" size={iconSize.md} color={colors.primary} />
+                    <Ionicons name="document-text-outline" size={iconSize.md} color={colors.primaryInk} />
                     <View style={styles.tripTextWrap}>
                       <Text style={styles.tripTitle}>{template.title}</Text>
                       <Text style={styles.tripSubtitle}>
                         {destination?.name} · {countDays(template.days)}
                       </Text>
                     </View>
-                    <Ionicons name="chevron-back" size={iconSize.md} color={colors.primary} />
+                    <Ionicons name="chevron-back" size={iconSize.md} color={colors.primaryInk} />
                   </TouchableOpacity>
                 );
               })
@@ -639,10 +641,11 @@ export default function ProfileScreen() {
               <Text style={styles.sectionTitle}>مدوناتي</Text>
               <TouchableOpacity
                 style={styles.linkButton}
+hitSlop={12}
                 activeOpacity={0.85}
                 onPress={() => requireAccount('travelPost', () => navigation.navigate('AddTravelPost'))}
               >
-                <Ionicons name="add" size={iconSize.xs} color={colors.primary} />
+                <Ionicons name="add" size={iconSize.xs} color={colors.primaryInk} />
                 <Text style={styles.linkButtonText}>أضف مدونة</Text>
               </TouchableOpacity>
             </View>
@@ -733,10 +736,11 @@ export default function ProfileScreen() {
               <Text style={styles.sectionTitle}>وجهاتي المفضلة</Text>
               <TouchableOpacity
                 style={styles.linkButton}
+hitSlop={12}
                 activeOpacity={0.85}
                 onPress={() => navigation.navigate('FavoriteDestinations')}
               >
-                <Ionicons name="add" size={iconSize.xs} color={colors.primary} />
+                <Ionicons name="add" size={iconSize.xs} color={colors.primaryInk} />
                 <Text style={styles.linkButtonText}>أضف</Text>
               </TouchableOpacity>
             </View>
@@ -764,10 +768,11 @@ export default function ProfileScreen() {
               <Text style={styles.sectionTitle}>قائمة أمنياتي</Text>
               <TouchableOpacity
                 style={styles.linkButton}
+hitSlop={12}
                 activeOpacity={0.85}
                 onPress={() => requireAccount('wishlist', () => navigation.navigate('AddWishlistItem'))}
               >
-                <Ionicons name="add" size={iconSize.xs} color={colors.primary} />
+                <Ionicons name="add" size={iconSize.xs} color={colors.primaryInk} />
                 <Text style={styles.linkButtonText}>أضف</Text>
               </TouchableOpacity>
             </View>
@@ -780,7 +785,7 @@ export default function ProfileScreen() {
                 {wishlist.map((item) => (
                   <View key={item.id} style={styles.favoriteDestChip}>
                     <Text style={styles.favoriteDestText}>{item.name}</Text>
-                    <TouchableOpacity activeOpacity={0.7} onPress={() => removeWishlistItem(item.id)} accessibilityLabel="حذف" hitSlop={8}>
+                    <TouchableOpacity activeOpacity={0.7} onPress={() => removeWishlistItem(item.id)} accessibilityLabel="حذف" hitSlop={{ top: 14, bottom: 14, left: 12, right: 10 }}>
                       <Ionicons name="close-circle-outline" size={iconSize.xs} color={colors.textFaint} />
                     </TouchableOpacity>
                   </View>
@@ -817,7 +822,7 @@ export default function ProfileScreen() {
             <Text style={styles.friendsSummaryText}>
               {friends.length} {friends.length === 1 ? 'صديق' : 'أصدقاء'} — شوفهم وراسلهم
             </Text>
-            <Ionicons name="chevron-back" size={iconSize.md} color={colors.primary} />
+            <Ionicons name="chevron-back" size={iconSize.md} color={colors.primaryInk} />
           </TouchableOpacity>
         )}
 
@@ -921,7 +926,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     paddingHorizontal: spacing.sm,
     paddingVertical: 4,
   },
-  chipText: { color: colors.primary, fontSize: fontSize.small, fontWeight: '600' },
+  chipText: { color: colors.primaryInk, fontSize: fontSize.small, fontWeight: '600' },
   chipGold: { backgroundColor: colors.accentSoft },
   chipGoldText: { color: colors.accentDark, fontSize: fontSize.small, fontWeight: '700' },
   bio: { color: colors.text, fontSize: fontSize.body, textAlign: 'right', lineHeight: 20, marginTop: spacing.sm },
@@ -1027,7 +1032,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     marginHorizontal: spacing.lg,
   },
   linkButton: { flexDirection: 'row-reverse', alignItems: 'center', gap: 2 },
-  linkButtonText: { color: colors.primary, fontSize: fontSize.base, fontWeight: '700' },
+  linkButtonText: { color: colors.primaryInk, fontSize: fontSize.base, fontWeight: '700' },
   stampGrid: {
     flexDirection: 'row-reverse',
     flexWrap: 'wrap',
@@ -1070,7 +1075,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   meetupTitle: { color: colors.text, fontSize: fontSize.body, fontWeight: '700', textAlign: 'right' },
   meetupSubtitle: { color: colors.textMuted, fontSize: fontSize.small, textAlign: 'right', marginTop: 2 },
   meetupBottomRow: { flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'flex-end', gap: 4 },
-  meetupGo: { color: colors.primary, fontSize: fontSize.base, fontWeight: '700' },
+  meetupGo: { color: colors.primaryInk, fontSize: fontSize.base, fontWeight: '700' },
   postsGrid: { flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 2, paddingHorizontal: spacing.lg },
   postTile: { aspectRatio: 1 },
   postImage: { width: '100%', height: '100%', borderRadius: radius.sm },
@@ -1143,7 +1148,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     paddingHorizontal: spacing.sm,
     paddingVertical: 2,
   },
-  upcomingChipText: { color: colors.primary, fontSize: fontSize.small, fontWeight: '700' },
+  upcomingChipText: { color: colors.primaryInk, fontSize: fontSize.small, fontWeight: '700' },
   tripRow: {
     flexDirection: 'row-reverse',
     alignItems: 'center',
@@ -1234,5 +1239,5 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     marginTop: spacing.lg,
     marginHorizontal: spacing.lg,
   },
-  signOutText: { color: colors.red, fontSize: fontSize.bodyLg, fontWeight: '700' },
+  signOutText: { color: colors.redDark, fontSize: fontSize.bodyLg, fontWeight: '700' },
 });

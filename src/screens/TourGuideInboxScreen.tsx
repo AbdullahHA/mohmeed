@@ -102,7 +102,7 @@ export default function TourGuideInboxScreen() {
         />
       ) : rows === null ? (
         <View style={styles.center}>
-          <ActivityIndicator color={colors.primary} />
+          <ActivityIndicator color={colors.primaryInk} />
         </View>
       ) : rows.length === 0 ? (
         <EmptyState
@@ -177,5 +177,5 @@ const createStyles = (colors: ThemeColors) =>
     last: { color: colors.textMuted, fontSize: fontSize.body, textAlign: 'right', marginTop: spacing.xxs },
     meta: { alignItems: 'flex-start', gap: spacing.xxs },
     date: { color: colors.textFaint, fontSize: fontSize.small },
-    role: { color: colors.primary, fontSize: fontSize.small, fontWeight: '700' },
+    role: { color: colors.primaryInk, fontSize: fontSize.small, fontWeight: '700' },
   });

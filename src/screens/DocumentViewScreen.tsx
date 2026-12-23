@@ -65,7 +65,7 @@ export default function DocumentViewScreen() {
       </View>
 
       {loading ? (
-        <ActivityIndicator color={colors.primary} style={{ marginTop: spacing.xxl }} />
+        <ActivityIndicator color={colors.primaryInk} style={{ marginTop: spacing.xxl }} />
       ) : !doc ? (
         <Text style={styles.notFound}>تعذّر العثور على المستند</Text>
       ) : (
@@ -106,7 +106,7 @@ export default function DocumentViewScreen() {
           {signedUrl ? (
             <Image source={{ uri: signedUrl }} style={styles.fullImage} resizeMode="contain" />
           ) : doc.fileUrl ? (
-            <ActivityIndicator color={colors.primary} />
+            <ActivityIndicator color={colors.primaryInk} />
           ) : (
             <Text style={styles.noImageHint}>ما فيه صورة مرفقة</Text>
           )}

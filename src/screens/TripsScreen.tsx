@@ -145,13 +145,13 @@ export default function TripsScreen() {
         onPress={() => navigation.navigate('TripTemplates')}
       >
         <View style={styles.templatesBannerIcon}>
-          <Ionicons name="book-outline" size={iconSize.md} color={colors.primary} />
+          <Ionicons name="book-outline" size={iconSize.md} color={colors.primaryInk} />
         </View>
         <View style={{ flex: 1 }}>
           <Text style={styles.templatesBannerTitle}>قوالب رحلات جاهزة</Text>
           <Text style={styles.templatesBannerSubtitle}>خطط مجرّبة من مسافرين ثانين، انسخها وعدّل</Text>
         </View>
-        <Ionicons name="chevron-back" size={iconSize.md} color={colors.primary} />
+        <Ionicons name="chevron-back" size={iconSize.md} color={colors.primaryInk} />
       </TouchableOpacity>
       <TouchableOpacity
         style={styles.templatesBanner}
@@ -159,13 +159,13 @@ export default function TripsScreen() {
         onPress={() => navigation.navigate('DiscoverTrips')}
       >
         <View style={styles.templatesBannerIcon}>
-          <Ionicons name="compass-outline" size={iconSize.md} color={colors.primary} />
+          <Ionicons name="compass-outline" size={iconSize.md} color={colors.primaryInk} />
         </View>
         <View style={{ flex: 1 }}>
           <Text style={styles.templatesBannerTitle}>اكتشف رحلات الآخرين</Text>
           <Text style={styles.templatesBannerSubtitle}>رحلات نشرها مسافرون ثانون، تصفّحها وانسخها كاملة</Text>
         </View>
-        <Ionicons name="chevron-back" size={iconSize.md} color={colors.primary} />
+        <Ionicons name="chevron-back" size={iconSize.md} color={colors.primaryInk} />
       </TouchableOpacity>
       <TouchableOpacity
         style={styles.templatesBanner}
@@ -173,13 +173,13 @@ export default function TripsScreen() {
         onPress={() => navigation.navigate('TripPackages')}
       >
         <View style={styles.templatesBannerIcon}>
-          <Ionicons name="bag-handle-outline" size={iconSize.md} color={colors.primary} />
+          <Ionicons name="bag-handle-outline" size={iconSize.md} color={colors.primaryInk} />
         </View>
         <View style={{ flex: 1 }}>
           <Text style={styles.templatesBannerTitle}>باقات تجارب جاهزة</Text>
           <Text style={styles.templatesBannerSubtitle}>خطط متكاملة (فندق، مطعم، مواصلات) لمناسبات ووجهات مختارة</Text>
         </View>
-        <Ionicons name="chevron-back" size={iconSize.md} color={colors.primary} />
+        <Ionicons name="chevron-back" size={iconSize.md} color={colors.primaryInk} />
       </TouchableOpacity>
     </View>
   );
@@ -211,7 +211,7 @@ export default function TripsScreen() {
 
       {tripsLoading ? (
         <View style={styles.loadingWrap}>
-          <ActivityIndicator color={colors.primary} />
+          <ActivityIndicator color={colors.primaryInk} />
         </View>
       ) : trips.length === 0 ? (
         // The tab bar floats over the bottom, so this scrolls clear of it.
@@ -268,7 +268,7 @@ export default function TripsScreen() {
               keyExtractor={(item) => item.id}
               contentContainerStyle={styles.list}
               showsVerticalScrollIndicator={false}
-              refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />}
+              refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primaryInk} />}
               onScroll={onTabBarScroll}
               scrollEventThrottle={16}
               renderItem={({ item }) => renderCard(item)}
@@ -336,7 +336,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   segN: { minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4, backgroundColor: colors.border, alignItems: 'center', justifyContent: 'center' },
   segNActive: { backgroundColor: colors.primarySoft },
   segNText: { color: colors.textMuted, fontSize: fontSize.tiny, fontWeight: '700' },
-  segNTextActive: { color: colors.primary },
+  segNTextActive: { color: colors.primaryInk },
   list: { paddingHorizontal: spacing.lg, paddingBottom: 140 },
   emptyBody: { flexGrow: 1, gap: spacing.xl, paddingBottom: 140 },
   card: {
@@ -394,7 +394,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   progTop: { flexDirection: 'row-reverse', justifyContent: 'space-between' },
   progLabel: { color: colors.textMuted, fontSize: fontSize.small },
   progValue: { color: colors.text, fontSize: fontSize.base, fontWeight: '700' },
-  progValueWarn: { color: colors.red },
+  progValueWarn: { color: colors.redDark },
   progTrack: { height: 5, borderRadius: radius.pill, backgroundColor: colors.surfaceAlt, overflow: 'hidden' },
   progFill: { height: '100%', borderRadius: radius.pill, backgroundColor: colors.primary },
   progFillGold: { backgroundColor: colors.accent },

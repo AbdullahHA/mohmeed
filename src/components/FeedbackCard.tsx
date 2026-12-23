@@ -166,7 +166,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     backgroundColor: colors.primarySoft,
   },
   reasonText: { color: colors.textMuted, fontSize: fontSize.base, fontWeight: '600' },
-  reasonTextSelected: { color: colors.primary },
+  reasonTextSelected: { color: colors.primaryInk },
   noteInput: {
     width: '100%',
     minHeight: 44,

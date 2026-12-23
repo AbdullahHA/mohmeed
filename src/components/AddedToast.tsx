@@ -61,5 +61,5 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   text: { color: colors.text, fontSize: fontSize.body, fontWeight: '700', flexShrink: 1 },
   actions: { flexDirection: 'row-reverse', gap: spacing.md },
   undoText: { color: colors.textMuted, fontSize: fontSize.base, fontWeight: '700' },
-  viewText: { color: colors.primary, fontSize: fontSize.base, fontWeight: '700' },
+  viewText: { color: colors.primaryInk, fontSize: fontSize.base, fontWeight: '700' },
 });

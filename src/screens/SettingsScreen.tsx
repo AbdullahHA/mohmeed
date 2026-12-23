@@ -192,7 +192,7 @@ export default function SettingsScreen() {
                 <Text style={styles.profileName} numberOfLines={1}>{profile.name}</Text>
                 <Text style={styles.profileMeta} numberOfLines={1}>تعديل الملف · @{profile.username}</Text>
               </View>
-              <Ionicons name="chevron-back" size={iconSize.md} color={colors.primary} />
+              <Ionicons name="chevron-back" size={iconSize.md} color={colors.primaryInk} />
             </TouchableOpacity>
 
             <Text style={styles.sectionTitle}>الحساب</Text>
@@ -206,7 +206,7 @@ export default function SettingsScreen() {
               </TouchableOpacity>
               <TouchableOpacity style={styles.tile} activeOpacity={0.85} onPress={() => navigation.navigate('TravelPreferences')}>
                 <View style={[styles.tileIconWrap, { backgroundColor: colors.primarySoft }]}>
-                  <Ionicons name="heart-outline" size={iconSize.md} color={colors.primary} />
+                  <Ionicons name="heart-outline" size={iconSize.md} color={colors.primaryInk} />
                 </View>
                 <Text style={styles.tileValue}>{profile.interests.length} من {INTEREST_TAGS.length}</Text>
                 <Text style={styles.tileLabel}>تفضيلات السفر</Text>
@@ -295,12 +295,12 @@ export default function SettingsScreen() {
           </>
         ) : (
           <TouchableOpacity style={styles.guestCard} activeOpacity={0.85} onPress={() => exitGuestMode()}>
-            <Ionicons name="log-in-outline" size={iconSize.md} color={colors.primary} />
+            <Ionicons name="log-in-outline" size={iconSize.md} color={colors.primaryInk} />
             <View style={styles.guestCardTextWrap}>
               <Text style={styles.guestCardTitle}>سجّل دخول أو أنشئ حساب</Text>
               <Text style={styles.guestCardSubtitle}>عشان تقدر تعدّل معلومات حسابك وتحفظ بياناتك</Text>
             </View>
-            <Ionicons name="chevron-back" size={iconSize.sm} color={colors.primary} />
+            <Ionicons name="chevron-back" size={iconSize.sm} color={colors.primaryInk} />
           </TouchableOpacity>
         )}
 
@@ -505,7 +505,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   },
   appearanceFrameActive: { borderColor: colors.primary },
   appearanceLabel: { color: colors.textMuted, fontSize: fontSize.base, fontWeight: '600' },
-  appearanceLabelActive: { color: colors.primary, fontWeight: '700' },
+  appearanceLabelActive: { color: colors.primaryInk, fontWeight: '700' },
   tileRow: { flexDirection: 'row-reverse', gap: spacing.sm, marginBottom: spacing.xl },
   tile: {
     flex: 1,

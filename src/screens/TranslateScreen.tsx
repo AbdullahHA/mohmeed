@@ -142,11 +142,11 @@ export default function TranslateScreen() {
             <View style={styles.resultBox}>
               <View style={styles.resultHeader}>
                 <Text style={styles.resultLabel}>الترجمة</Text>
-                <TouchableOpacity onPress={handleCopy} activeOpacity={0.8} style={styles.copyButton}>
+                <TouchableOpacity onPress={handleCopy} hitSlop={12} activeOpacity={0.8} style={styles.copyButton}>
                   <Ionicons
                     name={copied ? 'checkmark' : 'copy-outline'}
                     size={iconSize.sm}
-                    color={copied ? colors.success : colors.primary}
+                    color={copied ? colors.success : colors.primaryInk}
                   />
                   <Text style={[styles.copyButtonText, copied && styles.copyButtonTextDone]}>
                     {copied ? 'تم النسخ' : 'نسخ'}
@@ -213,7 +213,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   chipActive: { backgroundColor: colors.primary, borderColor: colors.primary },
   chipText: { color: colors.text, fontSize: fontSize.body, fontWeight: '600' },
   chipTextActive: { color: colors.textOnPrimary },
-  error: { color: colors.red, fontSize: fontSize.base, textAlign: 'right', marginTop: spacing.md },
+  error: { color: colors.redDark, fontSize: fontSize.base, textAlign: 'right', marginTop: spacing.md },
   translateButton: {
     backgroundColor: colors.primary,
     borderRadius: radius.pill,
@@ -237,7 +237,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   },
   resultLabel: { color: colors.textMuted, fontSize: fontSize.body, fontWeight: '600' },
   copyButton: { flexDirection: 'row-reverse', alignItems: 'center', gap: spacing.xxs },
-  copyButtonText: { color: colors.primary, fontSize: fontSize.base, fontWeight: '600' },
-  copyButtonTextDone: { color: colors.success },
+  copyButtonText: { color: colors.primaryInk, fontSize: fontSize.base, fontWeight: '600' },
+  copyButtonTextDone: { color: colors.successDark },
   resultText: { color: colors.text, fontSize: fontSize.bodyLg, textAlign: 'right', lineHeight: 22 },
 });

@@ -125,13 +125,13 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     alignItems: 'flex-end',
   },
   nameAr: {
-    color: colors.primary,
+    color: colors.primaryInk,
     fontSize: fontSize.hero,
     fontWeight: '700',
     lineHeight: 42,
   },
   nameEn: {
-    color: colors.primary,
+    color: colors.primaryInk,
     fontSize: fontSize.subtitle,
     fontWeight: '700',
     letterSpacing: 1,

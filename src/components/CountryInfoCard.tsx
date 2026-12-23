@@ -66,7 +66,7 @@ export default function CountryInfoCard({ country, onInfoLoaded }: Props) {
   return (
     <View style={styles.card}>
       <View style={styles.headerRow}>
-        <Ionicons name="earth-outline" size={iconSize.sm} color={colors.primary} />
+        <Ionicons name="earth-outline" size={iconSize.sm} color={colors.primaryInk} />
         <Text style={styles.headerTitle}>معلومات الدخول لـ{country}</Text>
       </View>
 
@@ -122,6 +122,6 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   embassyBox: { backgroundColor: colors.surfaceAlt, borderRadius: radius.sm, padding: spacing.sm, marginTop: spacing.sm },
   embassyTitle: { color: colors.text, fontSize: fontSize.base, fontWeight: '700', textAlign: 'right' },
   embassyText: { color: colors.textMuted, fontSize: fontSize.base, textAlign: 'right', marginTop: 2 },
-  embassyPhone: { color: colors.primary, fontSize: fontSize.base, fontWeight: '700', textAlign: 'right', marginTop: 4 },
+  embassyPhone: { color: colors.primaryInk, fontSize: fontSize.base, fontWeight: '700', textAlign: 'right', marginTop: 4 },
   sourceLink: { color: colors.textFaint, fontSize: fontSize.small, textAlign: 'right', marginTop: spacing.sm, textDecorationLine: 'underline' },
 });

@@ -324,7 +324,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   bubble: { maxWidth: '80%', padding: spacing.md, borderRadius: radius.md, marginBottom: spacing.sm },
   bubbleOther: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, alignSelf: 'flex-start' },
   bubbleMe: { backgroundColor: colors.primary, alignSelf: 'flex-end' },
-  senderName: { color: colors.primary, fontSize: fontSize.small, fontWeight: '700', textAlign: 'right', marginBottom: 2 },
+  senderName: { color: colors.primaryInk, fontSize: fontSize.small, fontWeight: '700', textAlign: 'right', marginBottom: 2 },
   bubbleText: { color: colors.text, fontSize: fontSize.bodyLg, textAlign: 'right', lineHeight: 20 },
   bubbleTextMe: { color: colors.textOnPrimary },
   inputRow: {

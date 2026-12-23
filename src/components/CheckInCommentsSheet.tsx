@@ -106,7 +106,7 @@ export default function CheckInCommentsSheet({ visible, checkInId, meId, onClose
             <Text style={styles.title}>التعليقات</Text>
 
           {loading ? (
-            <ActivityIndicator color={colors.primary} style={{ marginVertical: spacing.xl }} />
+            <ActivityIndicator color={colors.primaryInk} style={{ marginVertical: spacing.xl }} />
           ) : comments.length === 0 ? (
             <Text style={styles.empty}>ولا تعليق بعد — كن أول وحد يعلّق</Text>
           ) : (

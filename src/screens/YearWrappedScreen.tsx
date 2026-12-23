@@ -175,7 +175,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     paddingVertical: spacing.lg,
     alignItems: 'center',
   },
-  statValue: { color: colors.primary, fontSize: fontSize.heading, fontWeight: '700' },
+  statValue: { color: colors.primaryInk, fontSize: fontSize.heading, fontWeight: '700' },
   statLabel: { color: colors.textMuted, fontSize: fontSize.small, marginTop: spacing.xs, textAlign: 'center' },
   destList: {
     backgroundColor: colors.surfaceAlt,
@@ -217,7 +217,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     minHeight: 70,
     textAlignVertical: 'top',
   },
-  savedText: { color: colors.success, fontSize: fontSize.small, textAlign: 'right' },
+  savedText: { color: colors.successDark, fontSize: fontSize.small, textAlign: 'right' },
   saveButton: {
     backgroundColor: colors.primary,
     borderRadius: radius.pill,

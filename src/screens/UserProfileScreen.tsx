@@ -196,7 +196,7 @@ export default function UserProfileScreen() {
     return (
       <SafeAreaView style={styles.container}>
         <View style={styles.centerState}>
-          <ActivityIndicator color={colors.primary} />
+          <ActivityIndicator color={colors.primaryInk} />
         </View>
       </SafeAreaView>
     );
@@ -255,7 +255,7 @@ export default function UserProfileScreen() {
           >
             <Ionicons name="earth-outline" size={iconSize.xs} color={colors.textMuted} />
             <Text style={styles.travelStatsText}>{countOf(countriesVisited, COUNTRIES)} · {countOf(citiesVisited, CITIES)}</Text>
-            <Ionicons name="chevron-back" size={iconSize.md} color={colors.primary} />
+            <Ionicons name="chevron-back" size={iconSize.md} color={colors.primaryInk} />
           </TouchableOpacity>
           {profile.bio ? <Text style={styles.bio}>{profile.bio}</Text> : null}
 
@@ -400,7 +400,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     paddingHorizontal: spacing.md,
     paddingVertical: 4,
   },
-  interestChipText: { color: colors.primary, fontSize: fontSize.small, fontWeight: '700' },
+  interestChipText: { color: colors.primaryInk, fontSize: fontSize.small, fontWeight: '700' },
   statsRow: {
     flexDirection: 'row-reverse',
     alignItems: 'center',

@@ -173,7 +173,7 @@ export default function LocationShareScreen() {
       </View>
 
       <View style={styles.body}>
-        <Ionicons name="location" size={40} color={colors.primary} />
+        <Ionicons name="location" size={40} color={colors.primaryInk} />
         <Text style={styles.title}>شارك موقعك الحين مع {friend.name}</Text>
         <Text style={styles.subtitle}>ما يُحفظ أي سجل لمواقعك — يوقف تلقائيًا بعد المدة اللي تحددها</Text>
 
@@ -245,5 +245,5 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   activeText: { color: colors.successDark, fontSize: fontSize.body, fontWeight: '700', textAlign: 'center' },
   stopButton: { backgroundColor: colors.red, borderRadius: radius.pill, paddingHorizontal: spacing.xl, paddingVertical: spacing.sm },
   stopButtonText: { color: colors.textOnPrimary, fontSize: fontSize.body, fontWeight: '700' },
-  errorText: { color: colors.red, fontSize: fontSize.body, textAlign: 'center' },
+  errorText: { color: colors.redDark, fontSize: fontSize.body, textAlign: 'center' },
 });

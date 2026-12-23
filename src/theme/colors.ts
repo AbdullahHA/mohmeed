@@ -9,6 +9,9 @@ export const colors = {
   surfaceAlt: '#eef1f7',
   border: '#e3e7f0',
   primary: '#0151e3',
+  // Blue text and icons. `primary` itself is for fills: in dark mode it's too
+  // dark to read as text. Same as the dashboard's `--primary-ink`.
+  primaryInk: '#0151e3',
   primaryDark: '#16245c',
   primarySoft: '#ddecff',
   // Text and icons on `primarySoft`. Not `primaryDark`: that one stays navy in
@@ -22,7 +25,7 @@ export const colors = {
   redSoft: '#fdeceb',
   text: '#141a2b',
   textMuted: '#5b6378',
-  textFaint: '#8891a6',
+  textFaint: '#646d84',
   textOnPrimary: '#ffffff',
   overlay: 'rgba(8,10,20,0.5)',
   success: '#1f9d63',
@@ -44,6 +47,7 @@ export const darkColors: typeof colors = {
   surfaceAlt: '#1d2644',
   border: '#263052',
   primary: '#2c6be7',
+  primaryInk: '#83b0ff',
   primaryDark: '#22337a',
   primarySoft: '#162c55',
   textOnSoft: '#83b0ff',
@@ -55,7 +59,7 @@ export const darkColors: typeof colors = {
   redSoft: '#40201f',
   text: '#eef1fa',
   textMuted: '#98a1ba',
-  textFaint: '#6c7692',
+  textFaint: '#8590ae',
   textOnPrimary: '#ffffff',
   overlay: 'rgba(0,0,0,0.6)',
   success: '#3fbf85',

@@ -88,7 +88,7 @@ export default function TripTemplateDetailScreen() {
           <View style={styles.itemsCard}>
             {template.items.map((item) => (
               <View key={item.id} style={styles.itemRow}>
-                <Ionicons name={CATEGORY_ICONS[item.category]} size={iconSize.sm} color={colors.primary} />
+                <Ionicons name={CATEGORY_ICONS[item.category]} size={iconSize.sm} color={colors.primaryInk} />
                 <Text style={styles.itemText}>{item.label}</Text>
                 <Text style={styles.itemCategory}>{BUDGET_CATEGORY_LABELS[item.category]}</Text>
               </View>
@@ -152,5 +152,5 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     marginTop: spacing.lg,
     paddingVertical: spacing.sm,
   },
-  deleteButtonText: { color: colors.red, fontSize: fontSize.base, fontWeight: '700' },
+  deleteButtonText: { color: colors.redDark, fontSize: fontSize.base, fontWeight: '700' },
 });

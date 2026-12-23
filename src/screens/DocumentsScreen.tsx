@@ -203,8 +203,9 @@ export default function DocumentsScreen() {
                     resetForm();
                     setAddingKind(next);
                   }}
-                    hitSlop={12}>
-                  <Ionicons name={addingKind === kind ? 'close-circle' : 'add-circle-outline'} size={iconSize.lg} color={colors.primary} />
+                    hitSlop={12}
+                    accessibilityLabel={addingKind === kind ? 'إغلاق' : 'إضافة مستند'}>
+                  <Ionicons name={addingKind === kind ? 'close-circle' : 'add-circle-outline'} size={iconSize.lg} color={colors.primaryInk} />
                 </TouchableOpacity>
               </View>
 
@@ -341,7 +342,7 @@ export default function DocumentsScreen() {
                   )}
 
                   <TouchableOpacity style={styles.imagePickButton} activeOpacity={0.8} onPress={handlePickImage} disabled={saving}>
-                    <Ionicons name="image-outline" size={iconSize.sm} color={colors.primary} />
+                    <Ionicons name="image-outline" size={iconSize.sm} color={colors.primaryInk} />
                     <Text style={styles.imagePickText}>{image ? 'تم اختيار صورة' : 'أضف صورة'}</Text>
                   </TouchableOpacity>
 
@@ -432,7 +433,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   visChipTextActive: { color: colors.textOnPrimary },
   lockedHint: { color: colors.textFaint, fontSize: fontSize.small, textAlign: 'right' },
   imagePickButton: { flexDirection: 'row-reverse', alignItems: 'center', gap: spacing.xs, alignSelf: 'flex-end' },
-  imagePickText: { color: colors.primary, fontSize: fontSize.base, fontWeight: '700' },
+  imagePickText: { color: colors.primaryInk, fontSize: fontSize.base, fontWeight: '700' },
   saveButton: { backgroundColor: colors.primary, borderRadius: radius.pill, paddingVertical: spacing.sm, alignItems: 'center' },
   saveDisabled: { opacity: 0.5 },
   saveButtonText: { color: colors.textOnPrimary, fontSize: fontSize.body, fontWeight: '700' },

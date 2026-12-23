@@ -181,7 +181,7 @@ export default function CreateTripScreen() {
 
           {destination && step !== 1 ? (
             <View style={styles.summaryChip}>
-              <Ionicons name="location" size={iconSize.xs} color={colors.primary} />
+              <Ionicons name="location" size={iconSize.xs} color={colors.primaryInk} />
               <Text style={styles.summaryChipText}>{destination.name}</Text>
             </View>
           ) : (
@@ -234,10 +234,11 @@ export default function CreateTripScreen() {
               )}
               <TouchableOpacity
                 style={styles.helpLink}
+                hitSlop={12}
                 activeOpacity={0.7}
                 onPress={() => navigation.navigate('GuideChat')}
               >
-                <Ionicons name="chatbubble-ellipses-outline" size={iconSize.xs} color={colors.primary} />
+                <Ionicons name="chatbubble-ellipses-outline" size={iconSize.xs} color={colors.primaryInk} />
                 <Text style={styles.helpLinkText}>مو متأكد، ساعدني</Text>
               </TouchableOpacity>
             </>
@@ -258,7 +259,7 @@ export default function CreateTripScreen() {
 
             {datesMode && step !== 2 ? (
               <View style={styles.summaryChip}>
-                <Ionicons name="calendar" size={iconSize.xs} color={colors.primary} />
+                <Ionicons name="calendar" size={iconSize.xs} color={colors.primaryInk} />
                 <Text style={styles.summaryChipText}>{dateSummary}</Text>
               </View>
             ) : (
@@ -398,7 +399,7 @@ export default function CreateTripScreen() {
 
             {travelerType && step !== 3 ? (
               <View style={styles.summaryChip}>
-                <Ionicons name="people" size={iconSize.xs} color={colors.primary} />
+                <Ionicons name="people" size={iconSize.xs} color={colors.primaryInk} />
                 <Text style={styles.summaryChipText}>{whoSummary}</Text>
               </View>
             ) : (
@@ -440,10 +441,11 @@ export default function CreateTripScreen() {
                   <>
                     <TouchableOpacity
                       style={styles.helpLink}
+                hitSlop={12}
                       activeOpacity={0.7}
                       onPress={() => setShowInviteList((v) => !v)}
                     >
-                      <Ionicons name="person-add-outline" size={iconSize.xs} color={colors.primary} />
+                      <Ionicons name="person-add-outline" size={iconSize.xs} color={colors.primaryInk} />
                       <Text style={styles.helpLinkText}>ادعُ الشلة الحين</Text>
                     </TouchableOpacity>
                     {showInviteList ? (
@@ -465,7 +467,7 @@ export default function CreateTripScreen() {
                                 <Ionicons
                                   name={selected ? 'checkmark-circle' : 'ellipse-outline'}
                                   size={iconSize.md}
-                                  color={selected ? colors.primary : colors.textFaint}
+                                  color={selected ? colors.primaryInk : colors.textFaint}
                                 />
                               </TouchableOpacity>
                             );
@@ -488,8 +490,8 @@ export default function CreateTripScreen() {
       </ScrollView>
 
       <View style={styles.footer}>
-        <TouchableOpacity style={styles.suggestRow} activeOpacity={0.8} onPress={() => setSuggestItinerary((v) => !v)}>
-          <Ionicons name={suggestItinerary ? 'checkbox' : 'square-outline'} size={iconSize.md} color={colors.primary} />
+        <TouchableOpacity style={styles.suggestRow} hitSlop={8} activeOpacity={0.8} onPress={() => setSuggestItinerary((v) => !v)}>
+          <Ionicons name={suggestItinerary ? 'checkbox' : 'square-outline'} size={iconSize.md} color={colors.primaryInk} />
           <Text style={styles.suggestText}>خل سند يقترح جدول مبدئي</Text>
         </TouchableOpacity>
         <TouchableOpacity
@@ -540,7 +542,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
   },
-  summaryChipText: { color: colors.primary, fontSize: fontSize.body, fontWeight: '700' },
+  summaryChipText: { color: colors.primaryInk, fontSize: fontSize.body, fontWeight: '700' },
   input: {
     backgroundColor: colors.surfaceAlt,
     borderWidth: 1,
@@ -571,7 +573,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   chipText: { color: colors.text, fontSize: fontSize.base, fontWeight: '600' },
   chipTextActive: { color: colors.textOnPrimary },
   helpLink: { flexDirection: 'row-reverse', alignItems: 'center', gap: spacing.xs, marginTop: spacing.md, alignSelf: 'flex-end' },
-  helpLinkText: { color: colors.primary, fontSize: fontSize.body, fontWeight: '700' },
+  helpLinkText: { color: colors.primaryInk, fontSize: fontSize.body, fontWeight: '700' },
   optionsRow: { flexDirection: 'row-reverse', gap: spacing.sm, marginBottom: spacing.sm },
   optionCard: {
     flex: 1,

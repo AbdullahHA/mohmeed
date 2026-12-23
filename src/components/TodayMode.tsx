@@ -206,7 +206,7 @@ export default function TodayMode({ trip, navigation }: Props) {
                 activeOpacity={0.85}
                 onPress={() => openDirections(nextPlace.coordinate)}
               >
-                <Ionicons name="navigate-outline" size={iconSize.xs} color={colors.primary} />
+                <Ionicons name="navigate-outline" size={iconSize.xs} color={colors.primaryInk} />
                 <Text style={styles.nextActionText}>الاتجاهات</Text>
               </TouchableOpacity>
             ) : null}
@@ -222,14 +222,14 @@ export default function TodayMode({ trip, navigation }: Props) {
         </View>
       ) : (
         <View style={styles.doneCard}>
-          <Ionicons name="checkmark-circle" size={iconSize.lg} color={colors.primary} />
+          <Ionicons name="checkmark-circle" size={iconSize.lg} color={colors.primaryInk} />
           <Text style={styles.doneCardText}>خلصت برنامج اليوم 🎉</Text>
         </View>
       )}
 
       <View style={styles.cardsGrid}>
         <View style={styles.infoCard}>
-          <Ionicons name="moon-outline" size={iconSize.sm} color={colors.primary} />
+          <Ionicons name="moon-outline" size={iconSize.sm} color={colors.primaryInk} />
           <Text style={styles.infoCardTitle}>الصلاة</Text>
           {nextPrayer ? (
             <>
@@ -242,7 +242,7 @@ export default function TodayMode({ trip, navigation }: Props) {
         </View>
 
         <View style={styles.infoCard}>
-          <Ionicons name="partly-sunny-outline" size={iconSize.sm} color={colors.primary} />
+          <Ionicons name="partly-sunny-outline" size={iconSize.sm} color={colors.primaryInk} />
           <Text style={styles.infoCardTitle}>الطقس الحين</Text>
           {weather ? (
             <>
@@ -263,7 +263,7 @@ export default function TodayMode({ trip, navigation }: Props) {
           activeOpacity={0.85}
           onPress={() => navigation.navigate('Documents', { tripId: trip.id })}
         >
-          <Ionicons name="document-text-outline" size={iconSize.sm} color={colors.primary} />
+          <Ionicons name="document-text-outline" size={iconSize.sm} color={colors.primaryInk} />
           <Text style={styles.infoCardTitle}>مستنداتي</Text>
           <Text style={styles.infoCardMain}>{docCount ?? '—'}</Text>
           <Text style={styles.infoCardSub}>{docCount ? 'مستند محفوظ' : 'ولا مستند'}</Text>
@@ -320,7 +320,7 @@ export default function TodayMode({ trip, navigation }: Props) {
             .map((item) => (
               <View key={item.id} style={styles.restRow}>
                 <TouchableOpacity onPress={() => toggleItineraryItemDone(trip.id, item.id)} accessibilityLabel="إلغاء الإنجاز" hitSlop={12}>
-                  <Ionicons name="checkmark-circle" size={iconSize.md} color={colors.primary} />
+                  <Ionicons name="checkmark-circle" size={iconSize.md} color={colors.primaryInk} />
                 </TouchableOpacity>
                 <Text style={[styles.restRowTitle, styles.restRowDone]} numberOfLines={1}>{item.title}</Text>
               </View>
@@ -355,7 +355,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     padding: spacing.lg,
     gap: 4,
   },
-  nextLabel: { color: colors.primary, fontSize: fontSize.small, fontWeight: '700', textAlign: 'right' },
+  nextLabel: { color: colors.primaryInk, fontSize: fontSize.small, fontWeight: '700', textAlign: 'right' },
   nextTitle: { color: colors.text, fontSize: fontSize.title, fontWeight: '700', textAlign: 'right' },
   nextSlot: { color: colors.textMuted, fontSize: fontSize.body, textAlign: 'right', marginBottom: spacing.sm },
   nextActions: { flexDirection: 'row-reverse', gap: spacing.sm, marginTop: spacing.xs },
@@ -393,7 +393,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   infoCardTitle: { color: colors.textMuted, fontSize: fontSize.small, fontWeight: '600', textAlign: 'right', marginTop: 4 },
   infoCardMain: { color: colors.text, fontSize: fontSize.subtitle, fontWeight: '700', textAlign: 'right' },
   infoCardSub: { color: colors.textMuted, fontSize: fontSize.small, textAlign: 'right' },
-  infoCardLink: { color: colors.primary, fontSize: fontSize.body, fontWeight: '700', textAlign: 'right' },
+  infoCardLink: { color: colors.primaryInk, fontSize: fontSize.body, fontWeight: '700', textAlign: 'right' },
   infoCardHospital: { color: colors.textMuted, fontSize: fontSize.small, textAlign: 'right' },
   restSection: { gap: spacing.xs },
   restTitle: { color: colors.text, fontSize: fontSize.body, fontWeight: '700', textAlign: 'right', marginBottom: 2 },

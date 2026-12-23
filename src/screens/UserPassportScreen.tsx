@@ -140,7 +140,7 @@ export default function UserPassportScreen() {
 
       {loading ? (
         <View style={styles.centerState}>
-          <ActivityIndicator color={colors.primary} />
+          <ActivityIndicator color={colors.primaryInk} />
         </View>
       ) : (
         <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>

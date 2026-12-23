@@ -12,9 +12,10 @@ import { Ionicons } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
+import { darkColors, fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import { useAppState } from '../context/AppState';
+import { Alert } from '../lib/alert';
 import { useAuth } from '../context/AuthContext';
 import { useRegion } from '../context/RegionContext';
 import { useRequireAccount } from '../hooks/useRequireAccount';
@@ -37,6 +38,13 @@ export default function WalletScreen() {
     await Clipboard.setStringAsync(number);
     setCopiedMembershipId(id);
     setTimeout(() => setCopiedMembershipId((prev) => (prev === id ? null : prev)), 1500);
+  };
+
+  const handleRemoveMembership = (id: string, airline: string) => {
+    Alert.alert('حذف العضوية؟', `بتُحذف عضوية "${airline}" من محفظتك.`, [
+      { text: 'إلغاء', style: 'cancel' },
+      { text: 'حذف', style: 'destructive', onPress: () => removeLoyaltyMembership(id) },
+    ]);
   };
 
   // Real per-trip settlement balance — same math TripDetailScreen's budget
@@ -135,9 +143,9 @@ export default function WalletScreen() {
                 </Text>
               </View>
               <TouchableOpacity
+                style={styles.rowAction}
                 onPress={() => handleCopyMembership(membership.id, membership.memberNumber)}
                 activeOpacity={0.7}
-                hitSlop={6}
                 accessibilityLabel="نسخ رقم العضوية"
               >
                 <Ionicons
@@ -146,7 +154,7 @@ export default function WalletScreen() {
                   color={colors.textFaint}
                 />
               </TouchableOpacity>
-              <TouchableOpacity onPress={() => removeLoyaltyMembership(membership.id)} activeOpacity={0.7} accessibilityLabel="حذف" hitSlop={12}>
+              <TouchableOpacity style={styles.rowAction} onPress={() => handleRemoveMembership(membership.id, membership.airline)} activeOpacity={0.7} accessibilityLabel="حذف العضوية">
                 <Ionicons name="close-circle-outline" size={iconSize.md} color={colors.textFaint} />
               </TouchableOpacity>
             </View>
@@ -198,10 +206,11 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     gap: spacing.xs,
   },
   balanceLabel: { color: 'rgba(255,255,255,0.8)', fontSize: fontSize.base, fontWeight: '600' },
-  balanceValue: { color: colors.success, fontSize: fontSize.heading, fontWeight: '700' },
-  balanceValueNegative: { color: colors.red },
-  tripNet: { color: colors.success, fontSize: fontSize.body, fontWeight: '700' },
-  tripNetNegative: { color: colors.red },
+  // The card is navy in both modes, so its numbers use the dark-mode shades.
+  balanceValue: { color: darkColors.successDark, fontSize: fontSize.heading, fontWeight: '700' },
+  balanceValueNegative: { color: darkColors.redDark },
+  tripNet: { color: colors.successDark, fontSize: fontSize.body, fontWeight: '700' },
+  tripNetNegative: { color: colors.redDark },
   emptyNote: { color: colors.textFaint, fontSize: fontSize.base, textAlign: 'center', marginTop: spacing.sm },
   row: {
     flexDirection: 'row-reverse',
@@ -214,6 +223,8 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     padding: spacing.md,
     marginBottom: spacing.sm,
   },
+  // Copy and delete sit side by side, so each gets its own full-size area.
+  rowAction: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginVertical: -spacing.sm, marginLeft: -spacing.sm },
   textWrap: { flex: 1 },
   airline: { color: colors.text, fontSize: fontSize.body, fontWeight: '700', textAlign: 'right' },
   number: { color: colors.textMuted, fontSize: fontSize.base, textAlign: 'right', marginTop: 1 },

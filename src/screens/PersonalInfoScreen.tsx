@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   SafeAreaView,
   View,
@@ -7,7 +7,6 @@ import {
   TouchableOpacity,
   TextInput,
   Platform,
-  ActivityIndicator,
   KeyboardAvoidingView,
 } from 'react-native';
 import Text from '../components/Text';
@@ -17,6 +16,7 @@ import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { fontSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
+import FormFooter from '../components/FormFooter';
 import { useAuth } from '../context/AuthContext';
 import CountryPickerModal from '../components/CountryPickerModal';
 import { parseIsoDate, toIsoDate as formatDate } from '../lib/tripDates';
@@ -50,6 +50,11 @@ export default function PersonalInfoScreen() {
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [savedTick, setSavedTick] = useState(false);
+
+  // The save bar is always on screen, so its ✓ has to go once something changes.
+  useEffect(() => {
+    setSavedTick(false);
+  }, [phone, title, firstName, lastName, gender, birthDate, nationality, countryOfResidence, maritalStatus]);
 
   const handleSaveInfo = async () => {
     if (!profile || saving) return;
@@ -213,19 +218,15 @@ export default function PersonalInfoScreen() {
             </TouchableOpacity>
           ))}
         </View>
-
-        {saveError ? <Text style={styles.error}>{saveError}</Text> : null}
-        {savedTick ? <Text style={styles.savedText}>تم الحفظ ✓</Text> : null}
-
-        <TouchableOpacity
-          style={[styles.saveButton, saving && styles.saveButtonDisabled]}
-          activeOpacity={0.85}
-          disabled={saving}
-          onPress={handleSaveInfo}
-        >
-          {saving ? <ActivityIndicator color={colors.textOnPrimary} /> : <Text style={styles.saveButtonText}>حفظ المعلومات</Text>}
-        </TouchableOpacity>
       </ScrollView>
+
+      <FormFooter
+        label="حفظ المعلومات"
+        loading={saving}
+        error={saveError}
+        success={savedTick ? 'تم الحفظ ✓' : null}
+        onPress={handleSaveInfo}
+      />
 
       <CountryPickerModal
         visible={pickerOpen !== null}
@@ -290,7 +291,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   dateValue: { color: colors.text, fontSize: fontSize.bodyLg, textAlign: 'right' },
   datePlaceholder: { color: colors.textFaint, fontSize: fontSize.bodyLg, textAlign: 'right' },
   pickerDoneButton: { alignSelf: 'flex-end', paddingVertical: spacing.sm, paddingHorizontal: spacing.md },
-  pickerDoneText: { color: colors.primary, fontSize: fontSize.bodyLg, fontWeight: '700' },
+  pickerDoneText: { color: colors.primaryInk, fontSize: fontSize.bodyLg, fontWeight: '700' },
   chipsRow: { flexDirection: 'row-reverse', flexWrap: 'wrap', gap: spacing.sm },
   chip: {
     borderWidth: 1,
@@ -302,15 +303,4 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   chipActive: { backgroundColor: colors.primary, borderColor: colors.primary },
   chipText: { color: colors.text, fontSize: fontSize.body, fontWeight: '600' },
   chipTextActive: { color: colors.textOnPrimary },
-  error: { color: colors.red, fontSize: fontSize.base, textAlign: 'right', marginTop: spacing.md },
-  savedText: { color: colors.success, fontSize: fontSize.base, fontWeight: '700', textAlign: 'right', marginTop: spacing.md },
-  saveButton: {
-    backgroundColor: colors.primary,
-    borderRadius: radius.pill,
-    paddingVertical: spacing.md,
-    alignItems: 'center',
-    marginTop: spacing.lg,
-  },
-  saveButtonDisabled: { opacity: 0.6 },
-  saveButtonText: { color: colors.textOnPrimary, fontWeight: '700', fontSize: fontSize.bodyLg },
 });

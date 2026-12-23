@@ -134,7 +134,7 @@ export default function CheckInVenueScreen() {
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body}>
         <View style={styles.venueCard}>
           <View style={styles.venueIcon}>
-            <Ionicons name={VENUE_CATEGORY_ICON[venue.category]} size={iconSize.lg} color={colors.primary} />
+            <Ionicons name={VENUE_CATEGORY_ICON[venue.category]} size={iconSize.lg} color={colors.primaryInk} />
           </View>
           <Text style={styles.venueName}>{venue.name}</Text>
           <Text style={styles.venueMeta}>{VENUE_CATEGORY_LABEL[venue.category]}</Text>
@@ -173,7 +173,7 @@ export default function CheckInVenueScreen() {
         ) : (
           <TouchableOpacity style={styles.addPhotoButton} activeOpacity={0.8} onPress={handlePickPhoto} disabled={uploadingPhoto}>
             {uploadingPhoto ? (
-              <ActivityIndicator color={colors.primary} />
+              <ActivityIndicator color={colors.primaryInk} />
             ) : (
               <>
                 <Ionicons name="add" size={iconSize.sm} color={colors.text} />
@@ -214,7 +214,7 @@ export default function CheckInVenueScreen() {
 
         <Text style={styles.sectionTitle}>مين سجّل وصوله هنا من أصدقائك</Text>
         {peersLoading ? (
-          <ActivityIndicator color={colors.primary} style={{ marginTop: spacing.lg }} />
+          <ActivityIndicator color={colors.primaryInk} style={{ marginTop: spacing.lg }} />
         ) : peers.length === 0 ? (
           <Text style={styles.emptyPeers}>محد من أصدقائك سجّل وصوله هنا لين الحين</Text>
         ) : (
@@ -298,7 +298,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     marginBottom: spacing.sm,
   },
   venueName: { color: colors.text, fontSize: fontSize.subtitle, fontWeight: '700', textAlign: 'center' },
-  venueMeta: { color: colors.primary, fontSize: fontSize.base, fontWeight: '600', marginTop: 4 },
+  venueMeta: { color: colors.primaryInk, fontSize: fontSize.base, fontWeight: '600', marginTop: 4 },
   venueAddress: { color: colors.textMuted, fontSize: fontSize.base, textAlign: 'center', marginTop: spacing.xs },
   mayorBadge: {
     flexDirection: 'row-reverse',

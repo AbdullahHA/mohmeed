@@ -344,7 +344,7 @@ export default function HomeScreen() {
             activeOpacity={0.85}
             onPress={() => requireAccount('trip', () => navigation.navigate('CreateTrip'))}
           >
-            <View style={styles.qactIcon}><Ionicons name="add" size={iconSize.lg} color={colors.primary} /></View>
+            <View style={styles.qactIcon}><Ionicons name="add" size={iconSize.lg} color={colors.primaryInk} /></View>
             <Text style={styles.qactText}>خطط رحلة</Text>
           </TouchableOpacity>
           <TouchableOpacity
@@ -352,7 +352,7 @@ export default function HomeScreen() {
             activeOpacity={0.85}
             onPress={() => navigation.navigate('Trending')}
           >
-            <View style={styles.qactIcon}><Ionicons name="flame-outline" size={iconSize.md} color={colors.primary} /></View>
+            <View style={styles.qactIcon}><Ionicons name="flame-outline" size={iconSize.md} color={colors.primaryInk} /></View>
             <Text style={styles.qactText}>الأكثر طلبًا</Text>
           </TouchableOpacity>
           <TouchableOpacity
@@ -360,7 +360,7 @@ export default function HomeScreen() {
             activeOpacity={0.85}
             onPress={() => requireAccount('trip', () => navigation.navigate('JoinTrip'))}
           >
-            <View style={styles.qactIcon}><Ionicons name="key-outline" size={iconSize.md} color={colors.primary} /></View>
+            <View style={styles.qactIcon}><Ionicons name="key-outline" size={iconSize.md} color={colors.primaryInk} /></View>
             <Text style={styles.qactText}>رمز دعوة</Text>
           </TouchableOpacity>
           <TouchableOpacity
@@ -368,7 +368,7 @@ export default function HomeScreen() {
             activeOpacity={0.85}
             onPress={() => requireAccount('checkIn', () => navigation.navigate('CheckInSearch'))}
           >
-            <View style={styles.qactIcon}><Ionicons name="location-outline" size={iconSize.md} color={colors.primary} /></View>
+            <View style={styles.qactIcon}><Ionicons name="location-outline" size={iconSize.md} color={colors.primaryInk} /></View>
             <Text style={styles.qactText}>سجّل وصول</Text>
           </TouchableOpacity>
         </View>
@@ -485,13 +485,13 @@ export default function HomeScreen() {
           onPress={() => requireAccount('trip', () => navigation.navigate('CreateTrip'))}
         >
           <View style={styles.bannerIcon}>
-            <Ionicons name="people-outline" size={iconSize.md} color={colors.primary} />
+            <Ionicons name="people-outline" size={iconSize.md} color={colors.primaryInk} />
           </View>
           <View style={styles.bannerTextWrap}>
             <Text style={styles.bannerTitle}>خطط رحلتك مع أصدقائك</Text>
             <Text style={styles.bannerSubtitle}>ميزانية، جدول، ومحادثة جماعية بمكان واحد</Text>
           </View>
-          <Ionicons name="chevron-back" size={iconSize.md} color={colors.primary} />
+          <Ionicons name="chevron-back" size={iconSize.md} color={colors.primaryInk} />
         </TouchableOpacity>
 
         <TouchableOpacity
@@ -500,7 +500,7 @@ export default function HomeScreen() {
           onPress={() => navigation.navigate('TourGuides')}
         >
           <View style={styles.bannerIcon}>
-            <Ionicons name="person-outline" size={iconSize.md} color={colors.primary} />
+            <Ionicons name="person-outline" size={iconSize.md} color={colors.primaryInk} />
             <View style={styles.bannerIconBadge}>
               <Ionicons name="checkmark-circle" size={iconSize.xs} color={colors.success} />
             </View>
@@ -509,7 +509,7 @@ export default function HomeScreen() {
             <Text style={styles.bannerTitle}>المرشدون السياحيون</Text>
             <Text style={styles.bannerSubtitle}>تصفّح دليل مرشدين معتمدين وابدأ محادثة معهم</Text>
           </View>
-          <Ionicons name="chevron-back" size={iconSize.md} color={colors.primary} />
+          <Ionicons name="chevron-back" size={iconSize.md} color={colors.primaryInk} />
         </TouchableOpacity>
       </ScrollView>
       </KeyboardAvoidingView>
@@ -553,7 +553,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     marginBottom: spacing.md,
     padding: spacing.md,
   },
-  documentBannerText: { flex: 1, color: colors.red, fontSize: fontSize.body, fontWeight: '700', textAlign: 'right' },
+  documentBannerText: { flex: 1, color: colors.redDark, fontSize: fontSize.body, fontWeight: '700', textAlign: 'right' },
   apphead: {
     flexDirection: 'row-reverse',
     justifyContent: 'space-between',

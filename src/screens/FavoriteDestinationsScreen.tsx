@@ -76,7 +76,8 @@ export default function FavoriteDestinationsScreen() {
               </View>
               <TouchableOpacity
                 activeOpacity={0.7}
-                hitSlop={8}
+                hitSlop={10}
+                accessibilityLabel={active ? 'إزالة من المفضلة' : 'إضافة للمفضلة'}
                 onPress={() => requireAccount('favoriteDestination', () => toggleFavoriteDestination(item.id))}
               >
                 <Ionicons name={active ? 'heart' : 'heart-outline'} size={iconSize.lg} color={colors.heart} />

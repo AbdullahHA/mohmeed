@@ -101,7 +101,7 @@ export default function ContactScreen() {
           ) : null}
         </View>
 
-        {channels === null ? <ActivityIndicator color={colors.primary} style={styles.loading} /> : null}
+        {channels === null ? <ActivityIndicator color={colors.primaryInk} style={styles.loading} /> : null}
 
         {socials.length > 0 ? (
           <>

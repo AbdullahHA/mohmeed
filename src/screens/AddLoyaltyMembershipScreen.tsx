@@ -17,6 +17,7 @@ import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
+import FormFooter from '../components/FormFooter';
 import { useAppState } from '../context/AppState';
 import type { RootStackParamList } from '../navigation/types';
 
@@ -102,16 +103,9 @@ export default function AddLoyaltyMembershipScreen() {
           textAlign="right"
         />
         <Text style={styles.hint}>يُحفظ عندك كمرجع شخصي فقط — بدون أي ربط أو تحقق فعلي مع شركة الطيران</Text>
-
-        <TouchableOpacity
-          style={[styles.submitButton, !canSubmit && styles.submitDisabled]}
-          activeOpacity={0.85}
-          disabled={!canSubmit}
-          onPress={handleSubmit}
-        >
-          <Text style={styles.submitText}>حفظ</Text>
-        </TouchableOpacity>
       </ScrollView>
+
+      <FormFooter label="حفظ" disabled={!canSubmit} onPress={handleSubmit} />
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
@@ -178,13 +172,4 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     textAlign: 'right',
   },
   hint: { color: colors.textFaint, fontSize: fontSize.small, textAlign: 'right', marginTop: spacing.xs },
-  submitButton: {
-    backgroundColor: colors.primary,
-    borderRadius: radius.pill,
-    paddingVertical: spacing.md,
-    alignItems: 'center',
-    marginTop: spacing.xl,
-  },
-  submitDisabled: { opacity: 0.5 },
-  submitText: { color: colors.textOnPrimary, fontWeight: '700', fontSize: fontSize.bodyLg },
 });

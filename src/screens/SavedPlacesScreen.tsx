@@ -68,7 +68,7 @@ export default function SavedPlacesScreen() {
               <TouchableOpacity
                 activeOpacity={0.7}
                 onPress={() => toggleRecommended(place.id)}
-                hitSlop={8}
+                hitSlop={12}
                 accessibilityLabel="إزالة من المفضلة"
               >
                 <Ionicons name="heart" size={iconSize.md} color={colors.heart} />

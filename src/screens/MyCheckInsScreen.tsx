@@ -126,7 +126,7 @@ export default function MyCheckInsScreen() {
 
       {myCheckInsLoading ? (
         <View style={styles.centerState}>
-          <ActivityIndicator color={colors.primary} />
+          <ActivityIndicator color={colors.primaryInk} />
         </View>
       ) : (
         <>
@@ -178,7 +178,7 @@ export default function MyCheckInsScreen() {
           {viewMode === 'friends' ? (
             friendFeedLoading ? (
               <View style={styles.centerState}>
-                <ActivityIndicator color={colors.primary} />
+                <ActivityIndicator color={colors.primaryInk} />
               </View>
             ) : !friendFeed || friendFeed.length === 0 ? (
               <Text style={styles.emptyMapText}>ما فيه نشاط من أصدقائك لين الحين</Text>
@@ -204,7 +204,7 @@ export default function MyCheckInsScreen() {
                         <Image source={{ uri: item.photoUrl }} style={styles.feedPhoto} resizeMode="cover" />
                       ) : (
                         <View style={styles.feedIcon}>
-                          <Ionicons name={VENUE_CATEGORY_ICON[item.category]} size={iconSize.md} color={colors.primary} />
+                          <Ionicons name={VENUE_CATEGORY_ICON[item.category]} size={iconSize.md} color={colors.primaryInk} />
                         </View>
                       )}
                     </View>
@@ -221,7 +221,7 @@ export default function MyCheckInsScreen() {
           ) : viewMode === 'leaderboard' ? (
             leaderboardLoading ? (
               <View style={styles.centerState}>
-                <ActivityIndicator color={colors.primary} />
+                <ActivityIndicator color={colors.primaryInk} />
               </View>
             ) : !leaderboard || leaderboard.every((e) => e.count === 0) ? (
               <Text style={styles.emptyMapText}>ما فيه تسجيلات وصول هالأسبوع — ابدأها إنت!</Text>
@@ -296,7 +296,7 @@ export default function MyCheckInsScreen() {
                       <Image source={{ uri: item.photoUrl }} style={styles.rowPhoto} resizeMode="cover" />
                     ) : (
                       <View style={styles.rowIcon}>
-                        <Ionicons name={VENUE_CATEGORY_ICON[item.category]} size={iconSize.md} color={colors.primary} />
+                        <Ionicons name={VENUE_CATEGORY_ICON[item.category]} size={iconSize.md} color={colors.primaryInk} />
                       </View>
                     )}
                     <View style={styles.rowTextWrap}>
@@ -464,7 +464,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     gap: spacing.md,
     marginTop: 2,
   },
-  feedActorName: { color: colors.primary, fontWeight: '700' },
+  feedActorName: { color: colors.primaryInk, fontWeight: '700' },
   feedNote: { color: colors.textMuted, fontSize: fontSize.base, textAlign: 'right', marginTop: 2 },
   feedIcon: {
     width: 32,
@@ -490,5 +490,5 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   rankRowMine: { borderColor: colors.primary, backgroundColor: colors.primarySoft },
   rankBadge: { width: 32, alignItems: 'center' },
   rankBadgeText: { color: colors.textMuted, fontSize: fontSize.subtitle, fontWeight: '700' },
-  rankPoints: { color: colors.primary, fontSize: fontSize.title, fontWeight: '700' },
+  rankPoints: { color: colors.primaryInk, fontSize: fontSize.title, fontWeight: '700' },
 });

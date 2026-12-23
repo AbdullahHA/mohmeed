@@ -17,7 +17,7 @@ export default function PlaceMarker({ selected }: Props) {
   const styles = useMemo(() => createStyles(colors), [colors]);
   return (
     <View style={[styles.pin, selected && styles.pinSelected]}>
-      <Ionicons name="location" size={iconSize.xs} color={selected ? colors.textOnPrimary : colors.primary} />
+      <Ionicons name="location" size={iconSize.xs} color={selected ? colors.textOnPrimary : colors.primaryInk} />
     </View>
   );
 }

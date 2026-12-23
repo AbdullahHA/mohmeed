@@ -97,7 +97,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   body: { padding: spacing.lg },
   label: { color: colors.textMuted, fontSize: fontSize.body, fontWeight: '600', textAlign: 'right', marginBottom: spacing.xs },
   hint: { color: colors.textFaint, fontSize: fontSize.small, textAlign: 'right', marginTop: spacing.xs },
-  error: { color: colors.red, fontSize: fontSize.base, textAlign: 'right', marginTop: spacing.sm },
+  error: { color: colors.redDark, fontSize: fontSize.base, textAlign: 'right', marginTop: spacing.sm },
   input: {
     backgroundColor: colors.surface,
     borderWidth: 1,

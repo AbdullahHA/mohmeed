@@ -154,7 +154,7 @@ export default function JoinTripScreen() {
         <View style={styles.body}>
           {looking ? (
             <View style={styles.lookingCard}>
-              <ActivityIndicator color={colors.primary} />
+              <ActivityIndicator color={colors.primaryInk} />
             </View>
           ) : preview ? (
             <View style={styles.previewCard}>
@@ -288,7 +288,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   },
   codeBoxFilled: { borderColor: colors.primary },
   error: {
-    color: colors.red,
+    color: colors.redDark,
     fontSize: fontSize.base,
     textAlign: 'center',
     marginTop: spacing.sm,
@@ -328,5 +328,5 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     marginTop: spacing.xl,
   },
   submitText: { color: colors.textOnPrimary, fontWeight: '700', fontSize: fontSize.bodyLg },
-  changeCodeText: { color: colors.primary, fontSize: fontSize.body, fontWeight: '600', textAlign: 'center', marginTop: spacing.md },
+  changeCodeText: { color: colors.primaryInk, fontSize: fontSize.body, fontWeight: '600', textAlign: 'center', marginTop: spacing.md },
 });

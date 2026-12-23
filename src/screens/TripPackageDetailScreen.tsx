@@ -127,7 +127,7 @@ export default function TripPackageDetailScreen() {
     return (
       <SafeAreaView style={styles.container}>
         <View style={styles.centerState}>
-          <ActivityIndicator color={colors.primary} />
+          <ActivityIndicator color={colors.primaryInk} />
         </View>
       </SafeAreaView>
     );
@@ -284,7 +284,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  stepBadgeText: { color: colors.primary, fontSize: fontSize.small, fontWeight: '700' },
+  stepBadgeText: { color: colors.primaryInk, fontSize: fontSize.small, fontWeight: '700' },
   stepBody: { flex: 1, gap: 2 },
   stepTitle: { color: colors.text, fontSize: fontSize.bodyLg, fontWeight: '700', textAlign: 'right' },
   stepTime: { color: colors.accentDark, fontSize: fontSize.small, fontWeight: '600', textAlign: 'right' },

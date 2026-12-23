@@ -170,7 +170,7 @@ export default function AddVisitedPlaceScreen() {
                 </Text>
               </View>
             ) : citySearching ? (
-              <ActivityIndicator color={colors.primary} style={{ marginTop: spacing.lg }} />
+              <ActivityIndicator color={colors.primaryInk} style={{ marginTop: spacing.lg }} />
             ) : cityResults.length > 0 ? (
               <FlatList
                 style={styles.resultsList}

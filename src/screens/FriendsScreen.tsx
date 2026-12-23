@@ -86,7 +86,7 @@ export default function FriendsScreen() {
       <View style={styles.header}>
         <BackButton onPress={() => navigation.goBack()} />
         <Text style={styles.headerTitle}>أصدقائي</Text>
-        <HeaderButton icon="person-add-outline" label="إضافة صديق" color={colors.primary} onPress={() => navigation.navigate('AddFriend')} />
+        <HeaderButton icon="person-add-outline" label="إضافة صديق" color={colors.primaryInk} onPress={() => navigation.navigate('AddFriend')} />
       </View>
 
       <View style={styles.statsRow}>
@@ -107,12 +107,12 @@ export default function FriendsScreen() {
       </View>
 
       {friendsLoading ? (
-        <ActivityIndicator color={colors.primary} style={styles.loading} />
+        <ActivityIndicator color={colors.primaryInk} style={styles.loading} />
       ) : (
         <ScrollView
           contentContainerStyle={styles.list}
           showsVerticalScrollIndicator={false}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primaryInk} />}
         >
           {incomingRequests.length > 0 ? (
             <>
@@ -122,7 +122,7 @@ export default function FriendsScreen() {
                   <PersonAvatar avatarUrl={req.avatarUrl} />
                   <View style={styles.textWrap}>
                     <Text style={styles.name}>{req.name}</Text>
-                    <Text style={styles.username}>@{req.username}</Text>
+                    <Text style={styles.username} numberOfLines={1}>@{req.username}</Text>
                   </View>
                   <View style={styles.requestActions}>
                     <TouchableOpacity
@@ -133,7 +133,7 @@ export default function FriendsScreen() {
                         if (error) Alert.alert('صار خطأ', error);
                       }}
                      accessibilityLabel="قبول الطلب"
-                      hitSlop={8}>
+                      hitSlop={4}>
                       <Ionicons name="checkmark" size={iconSize.sm} color={colors.textOnPrimary} />
                     </TouchableOpacity>
                     <TouchableOpacity
@@ -144,7 +144,7 @@ export default function FriendsScreen() {
                         if (error) Alert.alert('صار خطأ', error);
                       }}
                      accessibilityLabel="رفض الطلب"
-                      hitSlop={8}>
+                      hitSlop={4}>
                       <Ionicons name="close" size={iconSize.sm} color={colors.textMuted} />
                     </TouchableOpacity>
                   </View>
@@ -161,7 +161,7 @@ export default function FriendsScreen() {
                   <PersonAvatar avatarUrl={req.avatarUrl} />
                   <View style={styles.textWrap}>
                     <Text style={styles.name}>{req.name}</Text>
-                    <Text style={styles.username}>@{req.username}</Text>
+                    <Text style={styles.username} numberOfLines={1}>@{req.username}</Text>
                   </View>
                   <StatusPill tone="waiting" label="بانتظار الموافقة" />
                   <TouchableOpacity
@@ -171,8 +171,7 @@ export default function FriendsScreen() {
                       const { error } = await cancelFriendRequest(req.id);
                       if (error) Alert.alert('صار خطأ', error);
                     }}
-                   accessibilityLabel="إلغاء الطلب"
-                    hitSlop={8}>
+                   accessibilityLabel="إلغاء الطلب">
                     <Ionicons name="close-circle-outline" size={iconSize.md} color={colors.textFaint} />
                   </TouchableOpacity>
                 </View>
@@ -194,7 +193,7 @@ export default function FriendsScreen() {
                   <PersonAvatar avatarUrl={friend.avatarUrl} />
                   <View style={styles.textWrap}>
                     <Text style={styles.name}>{friend.name}</Text>
-                    <Text style={styles.username}>@{friend.username}</Text>
+                    <Text style={styles.username} numberOfLines={1}>@{friend.username}</Text>
                   </View>
                 </TouchableOpacity>
                 <View style={styles.actions}>
@@ -202,14 +201,13 @@ export default function FriendsScreen() {
                     style={styles.actionButton}
                     activeOpacity={0.7}
                     onPress={() => navigation.navigate('FriendChat', { friendId: friend.id })}
-                   accessibilityLabel="محادثة"
-                    hitSlop={8}>
-                    <Ionicons name="chatbubble-outline" size={iconSize.md} color={colors.primary} />
+                   accessibilityLabel="محادثة">
+                    <Ionicons name="chatbubble-outline" size={iconSize.md} color={colors.primaryInk} />
                   </TouchableOpacity>
-                  <TouchableOpacity style={styles.actionButton} activeOpacity={0.7} onPress={() => handleBlock(friend)} accessibilityLabel="حظر" hitSlop={8}>
+                  <TouchableOpacity style={styles.actionButton} activeOpacity={0.7} onPress={() => handleBlock(friend)} accessibilityLabel="حظر">
                     <Ionicons name="hand-left-outline" size={iconSize.md} color={colors.textMuted} />
                   </TouchableOpacity>
-                  <TouchableOpacity style={styles.actionButton} activeOpacity={0.7} onPress={() => handleDelete(friend)} accessibilityLabel="حذف" hitSlop={8}>
+                  <TouchableOpacity style={styles.actionButton} activeOpacity={0.7} onPress={() => handleDelete(friend)} accessibilityLabel="حذف">
                     <Ionicons name="trash-outline" size={iconSize.md} color={colors.red} />
                   </TouchableOpacity>
                 </View>
@@ -243,7 +241,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     borderBottomColor: colors.border,
   },
   statItem: { alignItems: 'center', paddingHorizontal: spacing.lg },
-  statValue: { color: colors.primary, fontSize: fontSize.title, fontWeight: '700' },
+  statValue: { color: colors.primaryInk, fontSize: fontSize.title, fontWeight: '700' },
   statLabel: { color: colors.textMuted, fontSize: fontSize.small, marginTop: 2 },
   statDivider: { width: 1, height: 28, backgroundColor: colors.border },
   loading: { marginTop: spacing.xxl },
@@ -272,19 +270,19 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   name: { color: colors.text, fontSize: fontSize.bodyLg, fontWeight: '700', textAlign: 'right' },
   username: { color: colors.textFaint, fontSize: fontSize.small, textAlign: 'right', marginTop: 1 },
   actions: { flexDirection: 'row-reverse', alignItems: 'center', gap: 2 },
-  actionButton: { width: 34, height: 34, alignItems: 'center', justifyContent: 'center' },
-  requestActions: { flexDirection: 'row-reverse', alignItems: 'center', gap: spacing.xs },
+  actionButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  requestActions: { flexDirection: 'row-reverse', alignItems: 'center', gap: spacing.sm },
   acceptButton: {
-    width: 32,
-    height: 32,
+    width: 40,
+    height: 40,
     borderRadius: radius.pill,
     backgroundColor: colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
   },
   declineButton: {
-    width: 32,
-    height: 32,
+    width: 40,
+    height: 40,
     borderRadius: radius.pill,
     borderWidth: 1,
     borderColor: colors.border,

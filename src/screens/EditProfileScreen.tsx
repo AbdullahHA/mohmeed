@@ -17,6 +17,7 @@ import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
+import FormFooter from '../components/FormFooter';
 import { useAuth } from '../context/AuthContext';
 import PersonAvatar from '../components/PersonAvatar';
 import type { RootStackParamList } from '../navigation/types';
@@ -150,18 +151,15 @@ export default function EditProfileScreen() {
           multiline
           maxLength={160}
         />
-
-        {error ? <Text style={styles.error}>{error}</Text> : null}
-
-        <TouchableOpacity
-          style={[styles.submitButton, (!name.trim() || !username.trim() || !hasChanges || loading) && styles.submitDisabled]}
-          activeOpacity={0.85}
-          disabled={!name.trim() || !username.trim() || !hasChanges || loading}
-          onPress={handleSave}
-        >
-          {loading ? <ActivityIndicator color={colors.textOnPrimary} /> : <Text style={styles.submitText}>حفظ</Text>}
-        </TouchableOpacity>
       </ScrollView>
+
+      <FormFooter
+        label="حفظ"
+        loading={loading}
+        disabled={!name.trim() || !username.trim() || !hasChanges}
+        error={error}
+        onPress={handleSave}
+      />
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
@@ -197,7 +195,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     justifyContent: 'center',
   },
   avatarHint: { color: colors.textFaint, fontSize: fontSize.small, textAlign: 'center', marginTop: -spacing.lg, marginBottom: spacing.sm },
-  avatarRemoveLink: { color: colors.red, fontSize: fontSize.base, fontWeight: '600', textAlign: 'center', marginBottom: spacing.sm },
+  avatarRemoveLink: { color: colors.redDark, fontSize: fontSize.base, fontWeight: '600', textAlign: 'center', marginBottom: spacing.sm },
   label: {
     color: colors.textMuted,
     fontSize: fontSize.body,
@@ -219,14 +217,5 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   },
   usernameHint: { color: colors.textFaint, fontSize: fontSize.small, textAlign: 'right', marginTop: spacing.xs, lineHeight: 16 },
   bioInput: { minHeight: 70, textAlignVertical: 'top', paddingTop: spacing.md },
-  error: { color: colors.red, fontSize: fontSize.base, textAlign: 'right', marginTop: spacing.lg },
-  submitButton: {
-    backgroundColor: colors.primary,
-    borderRadius: radius.pill,
-    paddingVertical: spacing.md,
-    alignItems: 'center',
-    marginTop: spacing.xl,
-  },
-  submitDisabled: { opacity: 0.5 },
-  submitText: { color: colors.textOnPrimary, fontWeight: '700', fontSize: fontSize.bodyLg },
+  error: { color: colors.redDark, fontSize: fontSize.base, textAlign: 'right', marginTop: spacing.lg },
 });

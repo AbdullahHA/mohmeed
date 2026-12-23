@@ -502,8 +502,8 @@ export default function TripDetailScreen() {
               {hasRealDates ? ` · ${formatTripDateRange(trip.startDate, trip.endDate)}` : ''}
             </Text>
             {isOwner && hasRealDates ? (
-              <TouchableOpacity onPress={() => setShowDates(true)} hitSlop={12} activeOpacity={0.7} accessibilityLabel="تعديل تواريخ الرحلة">
-                <Ionicons name="pencil" size={iconSize.xs} color={colors.primary} />
+              <TouchableOpacity onPress={() => setShowDates(true)} hitSlop={15} activeOpacity={0.7} accessibilityLabel="تعديل تواريخ الرحلة">
+                <Ionicons name="pencil" size={iconSize.xs} color={colors.primaryInk} />
               </TouchableOpacity>
             ) : null}
             {countdownLabel ? (
@@ -560,7 +560,7 @@ export default function TripDetailScreen() {
                   {canLeave ? (
                     <View style={styles.memberLeaveRow}>
                       <Ionicons name="exit-outline" size={iconSize.xs} color={colors.red} />
-                      <Text style={[styles.memberRoleText, { color: colors.red }]}>اخرج</Text>
+                      <Text style={[styles.memberRoleText, { color: colors.redDark }]}>اخرج</Text>
                     </View>
                   ) : (
                     <Text style={styles.memberRoleText}>{ROLE_LABELS[role] ?? ROLE_LABELS.member}</Text>
@@ -588,7 +588,7 @@ export default function TripDetailScreen() {
                     onPress={() => handleInvite(friend.id)}
                   >
                     <Text style={styles.inviteRowName}>{friend.name}</Text>
-                    <Ionicons name={invitingId === friend.id ? 'hourglass-outline' : 'add-circle-outline'} size={iconSize.md} color={colors.primary} />
+                    <Ionicons name={invitingId === friend.id ? 'hourglass-outline' : 'add-circle-outline'} size={iconSize.md} color={colors.primaryInk} />
                   </TouchableOpacity>
                 ))
               )}
@@ -601,11 +601,11 @@ export default function TripDetailScreen() {
                   setTimeout(() => setShareCodeCopied(false), 1500);
                 }}
               >
-                <Ionicons name="key-outline" size={iconSize.sm} color={colors.primary} />
+                <Ionicons name="key-outline" size={iconSize.sm} color={colors.primaryInk} />
                 <Text style={styles.shareCodeText}>
                   {shareCodeCopied ? 'تم نسخ رمز الدعوة' : `رمز دعوة الرحلة: ${trip.shareCode}`}
                 </Text>
-                <Ionicons name={shareCodeCopied ? 'checkmark' : 'copy-outline'} size={iconSize.sm} color={colors.primary} />
+                <Ionicons name={shareCodeCopied ? 'checkmark' : 'copy-outline'} size={iconSize.sm} color={colors.primaryInk} />
               </TouchableOpacity>
             </View>
           ) : null}
@@ -657,7 +657,7 @@ export default function TripDetailScreen() {
                     onPress={() => navigation.navigate('DayMap', { tripId: trip.id, day: selectedDay ?? undefined })}
                    accessibilityLabel="الخريطة"
                     hitSlop={8}>
-                    <Ionicons name="map-outline" size={iconSize.md} color={colors.primary} />
+                    <Ionicons name="map-outline" size={iconSize.md} color={colors.primaryInk} />
                   </TouchableOpacity>
                 </View>
               ) : trip.datesMode === 'vote' ? (
@@ -698,8 +698,8 @@ export default function TripDetailScreen() {
                               <TouchableOpacity
                                 onPress={() => handleRemoveItineraryItem(item.id, item.title)}
                                 activeOpacity={0.7}
-                                hitSlop={8}
-                               accessibilityLabel="حذف">
+                                hitSlop={12}
+                              accessibilityLabel="حذف">
                                 <Ionicons name="close-circle-outline" size={iconSize.md} color={colors.textFaint} />
                               </TouchableOpacity>
                             ) : null}
@@ -721,8 +721,8 @@ export default function TripDetailScreen() {
                       <TouchableOpacity
                         onPress={() => handleRemoveItineraryItem(item.id, item.title)}
                         activeOpacity={0.7}
-                        hitSlop={8}
-                       accessibilityLabel="حذف">
+                        hitSlop={12}
+                      accessibilityLabel="حذف">
                         <Ionicons name="close-circle-outline" size={iconSize.md} color={colors.textFaint} />
                       </TouchableOpacity>
                     ) : null}
@@ -815,7 +815,7 @@ export default function TripDetailScreen() {
                   activeOpacity={0.8}
                   onPress={() => setBudgetTotalText(trip.budgetTotal > 0 ? String(trip.budgetTotal) : '')}
                 >
-                  <Ionicons name="pencil" size={iconSize.xs} color={colors.primary} />
+                  <Ionicons name="pencil" size={iconSize.xs} color={colors.primaryInk} />
                   <Text style={styles.budgetTotalButtonText}>
                     {trip.budgetTotal > 0 ? 'عدّل ميزانية الرحلة' : 'حدد ميزانية للرحلة'}
                   </Text>
@@ -877,8 +877,8 @@ export default function TripDetailScreen() {
                     <TouchableOpacity
                       onPress={() => handleRemoveBudgetItem(item.id, item.label)}
                       activeOpacity={0.7}
-                      hitSlop={8}
-                     accessibilityLabel="حذف">
+                      hitSlop={12}
+                    accessibilityLabel="حذف">
                       <Ionicons name="close-circle-outline" size={iconSize.md} color={colors.textFaint} />
                     </TouchableOpacity>
                   ) : null}
@@ -1031,8 +1031,8 @@ export default function TripDetailScreen() {
                           <TouchableOpacity
                             onPress={() => handleRemoveChecklistItem(item.id, item.title)}
                             activeOpacity={0.7}
-                            hitSlop={8}
-                           accessibilityLabel="حذف">
+                            hitSlop={12}
+                          accessibilityLabel="حذف">
                             <Ionicons name="close" size={iconSize.xs} color={colors.textFaint} />
                           </TouchableOpacity>
                         ) : null}
@@ -1201,7 +1201,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     minHeight: 44,
     marginTop: spacing.xl,
   },
-  deleteTripText: { color: colors.red, fontSize: fontSize.body, fontWeight: '700' },
+  deleteTripText: { color: colors.redDark, fontSize: fontSize.body, fontWeight: '700' },
   budgetTotalButton: {
     flexDirection: 'row-reverse',
     alignItems: 'center',
@@ -1209,7 +1209,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     gap: spacing.xs,
     minHeight: 40,
   },
-  budgetTotalButtonText: { color: colors.primary, fontSize: fontSize.base, fontWeight: '700' },
+  budgetTotalButtonText: { color: colors.primaryInk, fontSize: fontSize.base, fontWeight: '700' },
   budgetTotalRow: { marginVertical: spacing.sm },
   noDatesBanner: {
     flexDirection: 'row-reverse',
@@ -1281,6 +1281,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     flexDirection: 'row-reverse',
     alignItems: 'center',
     gap: spacing.sm,
+    minHeight: 44,
     paddingVertical: spacing.xs,
     borderTopWidth: 1,
     borderTopColor: colors.border,
@@ -1329,7 +1330,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     borderRadius: radius.md,
     padding: spacing.md,
   },
-  itineraryRow: { flexDirection: 'row-reverse', alignItems: 'center', gap: spacing.sm, paddingVertical: 4 },
+  itineraryRow: { flexDirection: 'row-reverse', alignItems: 'center', gap: spacing.sm, minHeight: 44, paddingVertical: 4 },
   itineraryTextWrap: { flex: 1 },
   itineraryTitle: { color: colors.text, fontSize: fontSize.body, fontWeight: '600', textAlign: 'right' },
   itineraryMeta: { color: colors.textFaint, fontSize: fontSize.small, textAlign: 'right' },
@@ -1371,6 +1372,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     flexDirection: 'row-reverse',
     alignItems: 'center',
     gap: spacing.sm,
+    minHeight: 44,
     paddingVertical: spacing.sm,
     borderTopWidth: 1,
     borderTopColor: colors.border,

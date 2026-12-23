@@ -100,7 +100,7 @@ export default function TripPackagesScreen() {
         </View>
       ) : packages === null ? (
         <View style={styles.centerState}>
-          <ActivityIndicator color={colors.primary} />
+          <ActivityIndicator color={colors.primaryInk} />
         </View>
       ) : packages.length === 0 ? (
         <EmptyState
@@ -135,7 +135,7 @@ export default function TripPackagesScreen() {
               ) : (
                 <View style={[styles.cardImage, styles.cardFallback]}>
                   <View style={styles.cardFallbackTop}>
-                    <Ionicons name="map-outline" size={iconSize.xl} color={colors.primary} />
+                    <Ionicons name="map-outline" size={iconSize.xl} color={colors.primaryInk} />
                     {pkg.category ? (
                       <View style={styles.badgeFallback}>
                         <Text style={styles.badgeFallbackText}>{pkg.category}</Text>
@@ -223,7 +223,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     paddingHorizontal: spacing.sm,
     paddingVertical: 3,
   },
-  badgeFallbackText: { color: colors.primary, fontSize: fontSize.small, fontWeight: '700' },
+  badgeFallbackText: { color: colors.primaryInk, fontSize: fontSize.small, fontWeight: '700' },
   cardTextWrap: { padding: spacing.md },
   cardTitle: { color: colors.textOnPrimary, fontSize: fontSize.subtitle, fontWeight: '700', textAlign: 'right' },
   cardSubtitle: { color: 'rgba(255,255,255,0.88)', fontSize: fontSize.small, textAlign: 'right', marginTop: 4 },

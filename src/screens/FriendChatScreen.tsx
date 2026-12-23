@@ -179,7 +179,7 @@ export default function FriendChatScreen() {
 
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         {loading ? (
-          <ActivityIndicator color={colors.primary} style={styles.loading} />
+          <ActivityIndicator color={colors.primaryInk} style={styles.loading} />
         ) : (
           <FlatList
             keyboardShouldPersistTaps="handled"
@@ -242,7 +242,7 @@ export default function FriendChatScreen() {
                         })
                       }
                     >
-                      <Ionicons name="add-circle-outline" size={iconSize.sm} color={colors.primary} />
+                      <Ionicons name="add-circle-outline" size={iconSize.sm} color={colors.primaryInk} />
                       <Text style={styles.placeCardAddText}>أضف لجدولي</Text>
                     </TouchableOpacity>
                   </View>
@@ -264,7 +264,7 @@ export default function FriendChatScreen() {
                       })
                     }
                   >
-                    <Ionicons name="location" size={iconSize.sm} color={item.senderId === meId ? colors.textOnPrimary : colors.primary} />
+                    <Ionicons name="location" size={iconSize.sm} color={item.senderId === meId ? colors.textOnPrimary : colors.primaryInk} />
                     <Text style={[styles.bubbleText, item.senderId === meId && styles.bubbleTextMe]}>
                       {expired ? 'انتهت مشاركة الموقع' : item.senderId === meId ? 'تشارك موقعك' : 'شارك موقعه معك — اضغط للتتبع'}
                     </Text>
@@ -376,7 +376,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     borderRadius: radius.pill,
     paddingVertical: spacing.xs,
   },
-  placeCardAddText: { color: colors.primary, fontSize: fontSize.base, fontWeight: '700' },
+  placeCardAddText: { color: colors.primaryInk, fontSize: fontSize.base, fontWeight: '700' },
   inputRow: {
     flexDirection: 'row-reverse',
     alignItems: 'center',

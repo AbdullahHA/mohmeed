@@ -155,7 +155,7 @@ export default function PersonalDocumentsScreen() {
                 onPress={() => openEditForm(doc)}
               >
                 <View style={styles.rowIcon}>
-                  <Ionicons name={meta.icon} size={iconSize.md} color={colors.primary} />
+                  <Ionicons name={meta.icon} size={iconSize.md} color={colors.primaryInk} />
                 </View>
                 <View style={styles.textWrap}>
                   <Text style={styles.title}>{doc.title}</Text>
@@ -165,7 +165,7 @@ export default function PersonalDocumentsScreen() {
                 <TouchableOpacity
                   onPress={() => handleDelete(doc)}
                   activeOpacity={0.7}
-                  hitSlop={6}
+                  hitSlop={14}
                   accessibilityLabel="حذف"
                 >
                   <Ionicons name="trash-outline" size={iconSize.sm} color={colors.textFaint} />
@@ -377,7 +377,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   dateValue: { color: colors.text, fontSize: fontSize.bodyLg, textAlign: 'right' },
   datePlaceholder: { color: colors.textFaint, fontSize: fontSize.bodyLg, textAlign: 'right' },
   pickerDoneButton: { alignSelf: 'flex-end', paddingVertical: spacing.sm, paddingHorizontal: spacing.md },
-  pickerDoneText: { color: colors.primary, fontWeight: '700', fontSize: fontSize.body },
+  pickerDoneText: { color: colors.primaryInk, fontWeight: '700', fontSize: fontSize.body },
   submitButton: {
     backgroundColor: colors.primary,
     borderRadius: radius.pill,

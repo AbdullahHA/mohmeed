@@ -118,7 +118,7 @@ export default function NotificationsScreen() {
         <BackButton onPress={() => navigation.goBack()} />
         <Text style={styles.headerTitle}>الإشعارات</Text>
         {notifications.some((n) => !n.read) ? (
-          <TouchableOpacity onPress={() => markAllNotificationsRead()} activeOpacity={0.8}>
+          <TouchableOpacity onPress={() => markAllNotificationsRead()} hitSlop={12} activeOpacity={0.8}>
             <Text style={styles.markAllText}>قراءة الكل</Text>
           </TouchableOpacity>
         ) : (
@@ -153,7 +153,7 @@ export default function NotificationsScreen() {
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.list}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primaryInk} />}
       >
           {groups.map((group) => (
             <View key={group.label}>
@@ -226,7 +226,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     borderBottomColor: colors.border,
   },
   headerTitle: { flex: 1, color: colors.text, fontSize: fontSize.subtitle, fontWeight: '700', textAlign: 'center' },
-  markAllText: { color: colors.primary, fontSize: fontSize.body, fontWeight: '700' },
+  markAllText: { color: colors.primaryInk, fontSize: fontSize.body, fontWeight: '700' },
   filterRow: { flexDirection: 'row-reverse', gap: spacing.sm, paddingHorizontal: spacing.lg, marginBottom: spacing.md },
   filterChip: {
     paddingHorizontal: spacing.lg,
@@ -273,7 +273,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   textWrap: { flex: 1, gap: 2 },
   title: { color: colors.text, fontSize: fontSize.bodyLg, fontWeight: '700', textAlign: 'right' },
   body: { color: colors.textMuted, fontSize: fontSize.base, textAlign: 'right', lineHeight: 18 },
-  time: { color: colors.textFaint, fontSize: fontSize.small, textAlign: 'right', marginTop: 2 },
+  time: { color: colors.textMuted, fontSize: fontSize.small, textAlign: 'right', marginTop: 2 },
   actionsRow: { flexDirection: 'row-reverse', gap: spacing.sm, marginTop: spacing.sm },
   acceptButton: { backgroundColor: colors.primary, borderRadius: radius.pill, paddingHorizontal: spacing.lg, paddingVertical: spacing.xs },
   acceptButtonText: { color: colors.textOnPrimary, fontSize: fontSize.body, fontWeight: '700' },

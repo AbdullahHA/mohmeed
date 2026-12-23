@@ -85,7 +85,7 @@ export default function LocationViewScreen() {
           </>
         ) : !position ? (
           <>
-            <Ionicons name="location-outline" size={40} color={colors.primary} />
+            <Ionicons name="location-outline" size={40} color={colors.primaryInk} />
             <Text style={styles.title}>بانتظار موقع {friend?.name ?? 'صديقك'}...</Text>
           </>
         ) : (

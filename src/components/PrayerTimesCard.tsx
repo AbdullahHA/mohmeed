@@ -39,7 +39,7 @@ export default function PrayerTimesCard({ coordinate, timezone }: Props) {
   return (
     <View style={styles.card}>
       <View style={styles.headerRow}>
-        <Ionicons name="moon-outline" size={iconSize.sm} color={colors.primary} />
+        <Ionicons name="moon-outline" size={iconSize.sm} color={colors.primaryInk} />
         <Text style={styles.headerTitle}>مواقيت الصلاة</Text>
         <Text style={styles.nextLabel}>
           {PRAYER_LABELS[next.name]} {formatCountdown(next.at.getTime() - now.getTime())}
@@ -74,12 +74,12 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   },
   headerRow: { flexDirection: 'row-reverse', alignItems: 'center', gap: spacing.xs, marginBottom: spacing.sm },
   headerTitle: { color: colors.text, fontSize: fontSize.body, fontWeight: '700', flex: 1, textAlign: 'right' },
-  nextLabel: { color: colors.primary, fontSize: fontSize.base, fontWeight: '700' },
+  nextLabel: { color: colors.primaryInk, fontSize: fontSize.base, fontWeight: '700' },
   timesRow: { flexDirection: 'row-reverse', justifyContent: 'space-between' },
   timeCell: { alignItems: 'center', flex: 1 },
   timeCellActive: { backgroundColor: colors.primarySoft, borderRadius: radius.sm, paddingVertical: 4 },
   timeLabel: { color: colors.textMuted, fontSize: fontSize.small, fontWeight: '600' },
-  timeLabelActive: { color: colors.primary },
+  timeLabelActive: { color: colors.primaryInk },
   timeValue: { color: colors.text, fontSize: fontSize.base, fontWeight: '700', marginTop: 2 },
   qiblaRow: { flexDirection: 'row-reverse', alignItems: 'center', gap: spacing.xs, marginTop: spacing.sm },
   qiblaText: { color: colors.textMuted, fontSize: fontSize.small },

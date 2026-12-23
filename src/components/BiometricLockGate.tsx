@@ -57,7 +57,7 @@ export default function BiometricLockGate({ children }: { children: React.ReactN
       <View style={styles.logoBadge}>
         <Image source={require('../../assets/icon.png')} style={styles.logo} resizeMode="contain" />
       </View>
-      <Ionicons name="lock-closed" size={iconSize.xl} color={colors.primary} style={styles.lockIcon} />
+      <Ionicons name="lock-closed" size={iconSize.xl} color={colors.primaryInk} style={styles.lockIcon} />
       <Text style={styles.title}>يلا نسافر مقفّل</Text>
       <Text style={styles.subtitle}>افتحه ببصمة الوجه أو بصمة الإصبع</Text>
       <TouchableOpacity style={styles.unlockButton} activeOpacity={0.85} onPress={tryUnlock} disabled={authenticating}>

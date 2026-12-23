@@ -100,7 +100,7 @@ export default function AdminNotificationsScreen() {
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
         <View style={styles.noticeBox}>
-          <Ionicons name="information-circle-outline" size={iconSize.md} color={colors.primary} />
+          <Ionicons name="information-circle-outline" size={iconSize.md} color={colors.primaryInk} />
           <Text style={styles.noticeText}>
             الإرسال هنا فعلي ويوصل كإشعار Push حقيقي عبر خدمة Expo. عدد الأجهزة المسجّلة حاليًا:{' '}
             <Text style={styles.noticeCount}>{tokenCount ?? '...'}</Text>
@@ -186,7 +186,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     marginBottom: spacing.md,
   },
   noticeText: { flex: 1, color: colors.text, fontSize: fontSize.base, textAlign: 'right', lineHeight: 18 },
-  noticeCount: { fontWeight: '700', color: colors.primary },
+  noticeCount: { fontWeight: '700', color: colors.primaryInk },
   label: {
     color: colors.textMuted,
     fontSize: fontSize.body,

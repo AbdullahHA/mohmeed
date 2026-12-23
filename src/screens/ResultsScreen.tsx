@@ -192,7 +192,7 @@ export default function ResultsScreen() {
           keyExtractor={(item) => item.id}
           contentContainerStyle={styles.list}
           showsVerticalScrollIndicator={false}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primaryInk} />}
           renderItem={({ item: place }) => {
             const isRecommended = recommendedPlaceIds.includes(place.id);
             const distance = distanceFor(place);
@@ -207,6 +207,7 @@ export default function ResultsScreen() {
                   <PlaceImage source={place.image} destinationId={place.destinationId} style={styles.cardImage} />
                   <TouchableOpacity
                     style={styles.heartButton}
+                    hitSlop={8}
                     activeOpacity={0.7}
                     onPress={() => requireAccount('recommend', () => toggleRecommended(place.id))}
                     accessibilityLabel={isRecommended ? 'إزالة التوصية بهذا المكان' : 'التوصية بهذا المكان'}

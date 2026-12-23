@@ -156,7 +156,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     textAlign: 'right',
   },
   textarea: { height: 130, textAlignVertical: 'top', paddingTop: spacing.md },
-  error: { color: colors.red, fontSize: fontSize.body, marginTop: spacing.sm, textAlign: 'right' },
+  error: { color: colors.redDark, fontSize: fontSize.body, marginTop: spacing.sm, textAlign: 'right' },
   submitBtn: {
     backgroundColor: colors.primary,
     borderRadius: radius.pill,

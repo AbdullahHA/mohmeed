@@ -133,7 +133,7 @@ export default function SupportTicketScreen() {
       <SafeAreaView style={styles.container}>
         {loading ? (
           <View style={styles.centerState}>
-            <ActivityIndicator color={colors.primary} />
+            <ActivityIndicator color={colors.primaryInk} />
           </View>
         ) : (
           <View style={styles.centerState}>

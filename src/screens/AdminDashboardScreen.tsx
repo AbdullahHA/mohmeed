@@ -31,7 +31,7 @@ export default function AdminDashboardScreen() {
   if (loading) {
     return (
       <SafeAreaView style={[styles.container, styles.center]}>
-        <ActivityIndicator color={colors.primary} />
+        <ActivityIndicator color={colors.primaryInk} />
       </SafeAreaView>
     );
   }
@@ -64,12 +64,12 @@ export default function AdminDashboardScreen() {
           activeOpacity={0.85}
           onPress={() => navigation.navigate('AdminNotifications')}
         >
-          <Ionicons name="notifications-outline" size={iconSize.lg} color={colors.primary} />
+          <Ionicons name="notifications-outline" size={iconSize.lg} color={colors.primaryInk} />
           <View style={styles.notificationTextWrap}>
             <Text style={styles.notificationTitle}>إرسال إشعار للمستخدمين</Text>
             <Text style={styles.notificationSubtitle}>اكتب عنوان ونص ويتسجل في السجل</Text>
           </View>
-          <Ionicons name="chevron-back" size={iconSize.md} color={colors.primary} />
+          <Ionicons name="chevron-back" size={iconSize.md} color={colors.primaryInk} />
         </TouchableOpacity>
 
         <View style={styles.sectionHeaderRow}>
@@ -92,7 +92,7 @@ export default function AdminDashboardScreen() {
                 {d.tagline}
               </Text>
             </View>
-            <Ionicons name="create-outline" size={iconSize.md} color={colors.primary} />
+            <Ionicons name="create-outline" size={iconSize.md} color={colors.primaryInk} />
           </TouchableOpacity>
         ))}
 
@@ -113,7 +113,7 @@ export default function AdminDashboardScreen() {
                 {p.description}
               </Text>
             </View>
-            <Ionicons name="create-outline" size={iconSize.md} color={colors.primary} />
+            <Ionicons name="create-outline" size={iconSize.md} color={colors.primaryInk} />
           </TouchableOpacity>
         ))}
       </ScrollView>

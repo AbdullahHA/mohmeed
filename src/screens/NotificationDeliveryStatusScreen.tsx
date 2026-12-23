@@ -23,8 +23,8 @@ type Nav = NativeStackNavigationProp<RootStackParamList>;
 // for the exact RootStackParamList entry + Settings row this needs.
 
 const STATUS_META: Record<NotificationDeliveryStatus, { label: string; icon: keyof typeof Ionicons.glyphMap; color: (c: ThemeColors) => string }> = {
-  opened: { label: 'تم الفتح', icon: 'checkmark-done-outline', color: (c) => c.success },
-  delivered: { label: 'تم التسليم', icon: 'checkmark-outline', color: (c) => c.primary },
+  opened: { label: 'تم الفتح', icon: 'checkmark-done-outline', color: (c) => c.successDark },
+  delivered: { label: 'تم التسليم', icon: 'checkmark-outline', color: (c) => c.primaryInk },
   sent: { label: 'تم الإرسال', icon: 'paper-plane-outline', color: (c) => c.textFaint },
 };
 
@@ -93,7 +93,7 @@ export default function NotificationDeliveryStatusScreen() {
         <ScrollView
           showsVerticalScrollIndicator={false}
           contentContainerStyle={styles.list}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primaryInk} />}
         >
           {items.map((item) => {
             const status = getDeliveryStatus(item);

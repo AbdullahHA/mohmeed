@@ -27,7 +27,7 @@ export default function EmptyState({ icon, title, subtitle, actionLabel, onActio
         <View style={[styles.accentDot, styles.accentDotTopRight]} />
         <View style={[styles.accentDot, styles.accentDotBottom]} />
         <View style={styles.iconWrap}>
-          <Ionicons name={icon} size={iconSize.xl} color={colors.primary} />
+          <Ionicons name={icon} size={iconSize.xl} color={colors.primaryInk} />
         </View>
       </View>
       <Text style={styles.title}>{title}</Text>

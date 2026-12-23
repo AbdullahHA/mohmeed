@@ -17,6 +17,7 @@ import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
+import FormFooter from '../components/FormFooter';
 import { useAuth } from '../context/AuthContext';
 import { useContent } from '../context/ContentContext';
 import FilterChip from '../components/FilterChip';
@@ -160,7 +161,7 @@ export default function TourGuideApplyScreen() {
 
       {loading ? (
         <View style={styles.center}>
-          <ActivityIndicator color={colors.primary} />
+          <ActivityIndicator color={colors.primaryInk} />
         </View>
       ) : loadError ? (
         <View style={styles.center}>
@@ -178,7 +179,7 @@ export default function TourGuideApplyScreen() {
           >
             {card ? (
               <View style={styles.statusCard}>
-                <Ionicons name={card.icon} size={iconSize.lg} color={colors.primary} />
+                <Ionicons name={card.icon} size={iconSize.lg} color={colors.primaryInk} />
                 <View style={styles.flex}>
                   <Text style={styles.statusTitle}>{card.title}</Text>
                   <Text style={styles.statusText}>{card.text}</Text>
@@ -306,26 +307,18 @@ export default function TourGuideApplyScreen() {
                   placeholder="مثال: 300 ريال لليوم"
                   placeholderTextColor={colors.textFaint}
                 />
-
-                {error ? <Text style={styles.error}>{error}</Text> : null}
-
-                <TouchableOpacity
-                  style={[styles.primaryButton, saving && styles.disabled]}
-                  activeOpacity={0.85}
-                  disabled={saving}
-                  onPress={submit}
-                >
-                  {saving ? (
-                    <ActivityIndicator color={colors.textOnPrimary} />
-                  ) : (
-                    <Text style={styles.primaryButtonText}>
-                      {status === 'pending' ? 'حفظ التعديل' : 'إرسال الطلب'}
-                    </Text>
-                  )}
-                </TouchableOpacity>
               </>
             ) : null}
           </ScrollView>
+
+          {canEdit ? (
+            <FormFooter
+              label={status === 'pending' ? 'حفظ التعديل' : 'إرسال الطلب'}
+              loading={saving}
+              error={error}
+              onPress={submit}
+            />
+          ) : null}
         </KeyboardAvoidingView>
       )}
     </SafeAreaView>
@@ -381,7 +374,6 @@ const createStyles = (colors: ThemeColors) =>
       textAlign: 'right',
     },
     textarea: { height: 110, textAlignVertical: 'top' },
-    error: { color: colors.red, fontSize: fontSize.body, textAlign: 'right', marginTop: spacing.md },
     primaryButton: {
       backgroundColor: colors.primary,
       borderRadius: radius.pill,
@@ -402,5 +394,4 @@ const createStyles = (colors: ThemeColors) =>
       marginTop: spacing.sm,
     },
     secondaryButtonText: { color: colors.text, fontSize: fontSize.bodyLg, fontWeight: '700' },
-    disabled: { opacity: 0.6 },
   });

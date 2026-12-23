@@ -75,7 +75,7 @@ export default function PollMessageCard({ pollId, meId }: Props) {
   if (!poll) {
     return (
       <View style={styles.card}>
-        <ActivityIndicator color={colors.primary} />
+        <ActivityIndicator color={colors.primaryInk} />
       </View>
     );
   }
@@ -115,7 +115,7 @@ export default function PollMessageCard({ pollId, meId }: Props) {
   return (
     <View style={styles.card}>
       <View style={styles.questionRow}>
-        <Ionicons name="bar-chart-outline" size={iconSize.sm} color={colors.primary} />
+        <Ionicons name="bar-chart-outline" size={iconSize.sm} color={colors.primaryInk} />
         <Text style={styles.question}>{poll.question}</Text>
       </View>
 
@@ -132,7 +132,7 @@ export default function PollMessageCard({ pollId, meId }: Props) {
                   {option}
                 </Text>
                 <View style={styles.optionMeta}>
-                  {mine ? <Ionicons name="checkmark-circle" size={iconSize.xs} color={colors.primary} /> : null}
+                  {mine ? <Ionicons name="checkmark-circle" size={iconSize.xs} color={colors.primaryInk} /> : null}
                   <Text style={styles.optionCount}>{count > 0 ? `${count} · ${pct}%` : ''}</Text>
                 </View>
               </View>

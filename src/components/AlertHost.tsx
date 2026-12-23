@@ -133,7 +133,7 @@ const createStyles = (colors: ThemeColors) =>
     buttonDestructiveSoft: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.red },
     buttonCancel: { backgroundColor: colors.surfaceAlt },
     buttonText: { color: colors.textOnPrimary, fontSize: fontSize.bodyLg, fontWeight: '700', textAlign: 'center' },
-    buttonTextSoft: { color: colors.primary },
-    buttonTextDestructive: { color: colors.red },
+    buttonTextSoft: { color: colors.primaryInk },
+    buttonTextDestructive: { color: colors.redDark },
     buttonTextCancel: { color: colors.text },
   });

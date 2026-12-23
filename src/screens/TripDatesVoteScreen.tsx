@@ -184,14 +184,14 @@ export default function TripDatesVoteScreen() {
         <View style={styles.monthRow}>
           <TouchableOpacity
             onPress={() => setMonthOffset((m) => Math.max(0, m - 1))}
-            hitSlop={10}
+            hitSlop={12}
             disabled={monthOffset === 0}
             accessibilityLabel="الشهر السابق"
           >
             <Ionicons name="chevron-forward" size={iconSize.md} color={monthOffset === 0 ? colors.textFaint : colors.text} />
           </TouchableOpacity>
           <Text style={styles.monthLabel}>{MONTH_NAMES[baseMonth.getMonth()]} {baseMonth.getFullYear()}</Text>
-          <TouchableOpacity onPress={() => setMonthOffset((m) => m + 1)} hitSlop={10} accessibilityLabel="الشهر التالي">
+          <TouchableOpacity onPress={() => setMonthOffset((m) => m + 1)} hitSlop={12} accessibilityLabel="الشهر التالي">
             <Ionicons name="chevron-back" size={iconSize.md} color={colors.text} />
           </TouchableOpacity>
         </View>
@@ -256,7 +256,7 @@ export default function TripDatesVoteScreen() {
                 ) : m.id === profile.id ? (
                   <Text style={styles.memberCount}>ما حددت بعد</Text>
                 ) : (
-                  <TouchableOpacity onPress={() => handleRemind(m.id)}>
+                  <TouchableOpacity onPress={() => handleRemind(m.id)} hitSlop={12}>
                     <Text style={styles.remindText}>ذكّره</Text>
                   </TouchableOpacity>
                 )}
@@ -328,5 +328,5 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   },
   memberName: { color: colors.text, fontSize: fontSize.body, fontWeight: '700' },
   memberCount: { color: colors.textMuted, fontSize: fontSize.base },
-  remindText: { color: colors.primary, fontSize: fontSize.base, fontWeight: '700' },
+  remindText: { color: colors.primaryInk, fontSize: fontSize.base, fontWeight: '700' },
 });

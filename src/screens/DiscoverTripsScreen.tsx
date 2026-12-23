@@ -84,7 +84,7 @@ export default function DiscoverTripsScreen() {
         </View>
       ) : trips === null ? (
         <View style={styles.centerState}>
-          <ActivityIndicator color={colors.primary} />
+          <ActivityIndicator color={colors.primaryInk} />
         </View>
       ) : trips.length === 0 ? (
         <EmptyState
@@ -114,7 +114,7 @@ export default function DiscoverTripsScreen() {
                 </ImageBackground>
               ) : (
                 <View style={[styles.cardImage, styles.cardFallback]}>
-                  <Ionicons name="map-outline" size={iconSize.xl} color={colors.primary} />
+                  <Ionicons name="map-outline" size={iconSize.xl} color={colors.primaryInk} />
                   <View style={styles.cardTextWrap}>
                     <Text style={[styles.cardTitle, styles.cardTitleFallback]}>{item.title}</Text>
                     <Text style={[styles.cardSubtitle, styles.cardSubtitleFallback]}>

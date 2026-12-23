@@ -51,7 +51,7 @@ export default function CountrySettingScreen() {
       </View>
 
       <View style={styles.infoBox}>
-        <Ionicons name="information-circle-outline" size={iconSize.md} color={colors.primary} />
+        <Ionicons name="information-circle-outline" size={iconSize.md} color={colors.primaryInk} />
         <Text style={styles.infoText}>نستخدم هذا لعرض عملتك الافتراضية بميزانيات رحلاتك، بدون تحويل أسعار فعلي</Text>
       </View>
 

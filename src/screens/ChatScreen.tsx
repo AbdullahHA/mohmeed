@@ -218,7 +218,7 @@ export default function ChatScreen() {
           <TouchableOpacity activeOpacity={0.85} onPress={() => navigation.navigate('GuideChat')}>
             <View style={styles.guideTopRow}>
               <View style={styles.guideIcon}>
-                <Ionicons name="compass" size={iconSize.md} color={colors.primary} />
+                <Ionicons name="compass" size={iconSize.md} color={colors.textOnPrimary} />
               </View>
               <View style={styles.guideTextWrap}>
                 <Text style={styles.guideTitle}>سند</Text>
@@ -283,7 +283,7 @@ export default function ChatScreen() {
                   <Ionicons
                     name={row.kind === 'trip' ? 'briefcase-outline' : row.kind === 'community' ? 'people-outline' : 'chatbubble-outline'}
                     size={iconSize.xs}
-                    color={colors.primary}
+                    color={colors.primaryInk}
                   />
                 </View>
               </View>
@@ -332,7 +332,7 @@ export default function ChatScreen() {
             onPress={() => requireAccount('chat', () => navigation.navigate('CommunityRequest'))}
           >
             <View style={[styles.discoverAvatar, styles.addAvatar]}>
-              <Ionicons name="add" size={iconSize.lg} color={colors.primary} />
+              <Ionicons name="add" size={iconSize.lg} color={colors.primaryInk} />
             </View>
             <Text style={styles.discoverLabel} numberOfLines={2}>
               اطلب إنشاء مجتمع
@@ -366,7 +366,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   },
   guideTextWrap: { flex: 1 },
   guideTitle: { color: colors.textOnPrimary, fontSize: fontSize.subtitle, fontWeight: '700', textAlign: 'right' },
-  guideSubtitle: { color: 'rgba(255,255,255,0.85)', fontSize: fontSize.base, textAlign: 'right', marginTop: 2 },
+  guideSubtitle: { color: colors.textOnPrimary, fontSize: fontSize.base, textAlign: 'right', marginTop: 2 },
   guideSuggRow: { flexDirection: 'row-reverse', gap: spacing.sm, flexWrap: 'wrap' },
   guideSuggChip: {
     backgroundColor: 'rgba(255,255,255,0.18)',
@@ -450,7 +450,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   rowTextWrap: { flex: 1 },
   rowTitle: { color: colors.text, fontSize: fontSize.subtitle, fontWeight: '700', textAlign: 'right' },
   rowSubtitle: { color: colors.textMuted, fontSize: fontSize.base, textAlign: 'right', marginTop: 2 },
-  rowTime: { color: colors.primary, fontSize: fontSize.small, fontWeight: '600', width: 62, textAlign: 'left' },
+  rowTime: { color: colors.primaryInk, fontSize: fontSize.small, fontWeight: '600', width: 62, textAlign: 'left' },
   rowTimeSpacer: { width: 62 },
   discoverRow: {
     flexDirection: 'row-reverse',

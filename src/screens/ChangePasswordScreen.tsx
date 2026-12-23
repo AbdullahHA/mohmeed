@@ -154,8 +154,8 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     fontSize: fontSize.bodyLg,
     textAlign: 'right',
   },
-  error: { color: colors.red, fontSize: fontSize.base, textAlign: 'right', marginTop: spacing.md },
-  savedText: { color: colors.success, fontSize: fontSize.base, fontWeight: '700', textAlign: 'right', marginTop: spacing.md },
+  error: { color: colors.redDark, fontSize: fontSize.base, textAlign: 'right', marginTop: spacing.md },
+  savedText: { color: colors.successDark, fontSize: fontSize.base, fontWeight: '700', textAlign: 'right', marginTop: spacing.md },
   saveButton: {
     backgroundColor: colors.primary,
     borderRadius: radius.pill,

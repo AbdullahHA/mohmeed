@@ -113,7 +113,7 @@ export default function EventDetailScreen() {
         </View>
         {loading ? (
           <View style={styles.centerState}>
-            <ActivityIndicator color={colors.primary} />
+            <ActivityIndicator color={colors.primaryInk} />
           </View>
         ) : (
           <View style={styles.centerState}>
