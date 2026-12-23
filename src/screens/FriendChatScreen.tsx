@@ -166,7 +166,7 @@ export default function FriendChatScreen() {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} activeOpacity={0.8} accessibilityLabel="رجوع">
+        <TouchableOpacity onPress={() => navigation.goBack()} activeOpacity={0.8} accessibilityLabel="رجوع" hitSlop={12}>
           <Ionicons name="arrow-forward" size={20} color={colors.text} />
         </TouchableOpacity>
         <PersonAvatar avatarUrl={friend.avatarUrl} size={36} />
@@ -286,7 +286,7 @@ export default function FriendChatScreen() {
         )}
 
         <View style={styles.inputRow}>
-          <TouchableOpacity style={styles.sendButton} onPress={send} activeOpacity={0.8} disabled={sending} accessibilityLabel="إرسال">
+          <TouchableOpacity style={styles.sendButton} onPress={send} activeOpacity={0.8} disabled={sending} accessibilityLabel="إرسال" hitSlop={8}>
             <Ionicons name="send" size={16} color={colors.textOnPrimary} />
           </TouchableOpacity>
           <TextInput
@@ -339,13 +339,14 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   header: {
     flexDirection: 'row-reverse',
     alignItems: 'center',
+    gap: spacing.md,
     justifyContent: 'space-between',
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.md,
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
   },
-  headerTextWrap: { flex: 1, marginHorizontal: spacing.md, alignItems: 'flex-end' },
+  headerTextWrap: { flex: 1, alignItems: 'flex-end' },
   headerTitle: { color: colors.text, fontSize: fontSize.subtitle, fontWeight: '700' },
   headerSubtitle: { color: colors.textMuted, fontSize: fontSize.small, marginTop: 2 },
   list: { padding: spacing.lg, gap: spacing.md },

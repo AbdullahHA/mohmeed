@@ -83,7 +83,7 @@ export default function AddTravelPostScreen() {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={handleClose} activeOpacity={0.8} accessibilityLabel="إغلاق">
+        <TouchableOpacity onPress={handleClose} activeOpacity={0.8} accessibilityLabel="إغلاق" hitSlop={12}>
           <Ionicons name="close" size={22} color={colors.text} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>مدونة جديدة</Text>

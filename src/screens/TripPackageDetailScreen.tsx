@@ -129,7 +129,7 @@ export default function TripPackageDetailScreen() {
     return (
       <SafeAreaView style={styles.container}>
         <View style={styles.header}>
-          <TouchableOpacity onPress={() => navigation.goBack()} activeOpacity={0.8} accessibilityLabel="رجوع">
+          <TouchableOpacity onPress={() => navigation.goBack()} activeOpacity={0.8} accessibilityLabel="رجوع" hitSlop={12}>
             <Ionicons name="arrow-forward" size={20} color={colors.text} />
           </TouchableOpacity>
           <View style={{ width: 20 }} />
@@ -158,6 +158,7 @@ export default function TripPackageDetailScreen() {
             onPress={() => navigation.goBack()}
             activeOpacity={0.85}
             accessibilityLabel="رجوع"
+            hitSlop={8}
           >
             <Ionicons name="arrow-forward" size={20} color={colors.textOnPrimary} />
           </TouchableOpacity>

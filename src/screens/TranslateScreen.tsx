@@ -84,7 +84,7 @@ export default function TranslateScreen() {
     <SafeAreaView style={styles.container}>
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View style={styles.header}>
-          <TouchableOpacity onPress={() => navigation.goBack()} activeOpacity={0.8} accessibilityLabel="رجوع">
+          <TouchableOpacity onPress={() => navigation.goBack()} activeOpacity={0.8} accessibilityLabel="رجوع" hitSlop={12}>
             <Ionicons name="arrow-forward" size={20} color={colors.text} />
           </TouchableOpacity>
           <Text style={styles.headerTitle}>الترجمة الفورية</Text>

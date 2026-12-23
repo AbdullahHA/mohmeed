@@ -225,7 +225,7 @@ export default function GuideChatScreen() {
         ) : null}
 
         <View style={styles.inputRow}>
-          <TouchableOpacity style={styles.sendButton} onPress={() => send()} activeOpacity={0.8} accessibilityLabel="إرسال">
+          <TouchableOpacity style={styles.sendButton} onPress={() => send()} activeOpacity={0.8} accessibilityLabel="إرسال" hitSlop={8}>
             <Ionicons name="send" size={16} color="#FFFFFF" />
           </TouchableOpacity>
           <TextInput

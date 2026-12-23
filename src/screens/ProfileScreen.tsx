@@ -260,6 +260,7 @@ export default function ProfileScreen() {
               activeOpacity={0.8}
               onPress={handlePickCover}
               disabled={coverUploading}
+              hitSlop={8}
             >
               <Ionicons name={coverUploading ? 'hourglass-outline' : 'camera-outline'} size={16} color="#fff" />
             </TouchableOpacity>
@@ -268,7 +269,8 @@ export default function ProfileScreen() {
             style={styles.settingsButton}
             activeOpacity={0.8}
             onPress={() => navigation.navigate('Settings')}
-           accessibilityLabel="الإعدادات">
+           accessibilityLabel="الإعدادات"
+            hitSlop={8}>
             <Ionicons name="settings-outline" size={16} color="#fff" />
           </TouchableOpacity>
         </DesertHero>
@@ -393,6 +395,7 @@ export default function ProfileScreen() {
                 style={[styles.btn, styles.btnGhost, styles.btnIconOnly]}
                 activeOpacity={0.85}
                 onPress={() => requireAccount('friend', () => navigation.navigate('AddFriend'))}
+                hitSlop={8}
               >
                 <Ionicons name="person-add-outline" size={16} color={colors.text} />
               </TouchableOpacity>
@@ -774,7 +777,7 @@ export default function ProfileScreen() {
                 {wishlist.map((item) => (
                   <View key={item.id} style={styles.favoriteDestChip}>
                     <Text style={styles.favoriteDestText}>{item.name}</Text>
-                    <TouchableOpacity activeOpacity={0.7} onPress={() => removeWishlistItem(item.id)} accessibilityLabel="حذف">
+                    <TouchableOpacity activeOpacity={0.7} onPress={() => removeWishlistItem(item.id)} accessibilityLabel="حذف" hitSlop={8}>
                       <Ionicons name="close-circle-outline" size={14} color={colors.textFaint} />
                     </TouchableOpacity>
                   </View>

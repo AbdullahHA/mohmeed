@@ -361,7 +361,7 @@ export default function AuthGateScreen() {
         style={{ flex: 1 }}
       >
         <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
-          <TouchableOpacity style={styles.backButton} activeOpacity={0.7} onPress={() => goToMode('landing')}>
+          <TouchableOpacity style={styles.backButton} activeOpacity={0.7} onPress={() => goToMode('landing')} hitSlop={8}>
             <Ionicons name="chevron-forward" size={22} color={colors.text} />
           </TouchableOpacity>
           <View style={styles.logoBadge}>

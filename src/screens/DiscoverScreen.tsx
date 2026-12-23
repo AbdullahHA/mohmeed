@@ -180,6 +180,7 @@ export default function DiscoverScreen() {
                 activeOpacity={0.8}
                 onPress={() => setViewMode((m) => (m === 'list' ? 'map' : 'list'))}
                 accessibilityLabel={viewMode === 'list' ? 'عرض الخريطة' : 'عرض القائمة'}
+                hitSlop={8}
               >
                 <Ionicons name={viewMode === 'list' ? 'map-outline' : 'list-outline'} size={18} color={colors.text} />
               </TouchableOpacity>
@@ -188,6 +189,7 @@ export default function DiscoverScreen() {
                 activeOpacity={0.8}
                 onPress={() => navigation.navigate('Events')}
                 accessibilityLabel="الفعاليات"
+                hitSlop={8}
               >
                 <Ionicons name="calendar-outline" size={18} color={colors.text} />
               </TouchableOpacity>
@@ -196,6 +198,7 @@ export default function DiscoverScreen() {
                 activeOpacity={0.8}
                 onPress={() => requireAccount('recommend', () => navigation.navigate('SavedPlaces'))}
                 accessibilityLabel="الأماكن المحفوظة"
+                hitSlop={8}
               >
                 <Ionicons name="heart-outline" size={18} color={colors.text} />
               </TouchableOpacity>

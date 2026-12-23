@@ -184,7 +184,7 @@ export default function DocumentsScreen() {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} activeOpacity={0.8} accessibilityLabel="إغلاق">
+        <TouchableOpacity onPress={() => navigation.goBack()} activeOpacity={0.8} accessibilityLabel="إغلاق" hitSlop={12}>
           <Ionicons name="close" size={22} color={colors.text} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>مستنداتي</Text>
@@ -203,7 +203,8 @@ export default function DocumentsScreen() {
                     const next = addingKind === kind ? null : kind;
                     resetForm();
                     setAddingKind(next);
-                  }}>
+                  }}
+                    hitSlop={12}>
                   <Ionicons name={addingKind === kind ? 'close-circle' : 'add-circle-outline'} size={22} color={colors.primary} />
                 </TouchableOpacity>
               </View>

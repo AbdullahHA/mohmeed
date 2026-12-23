@@ -158,7 +158,6 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     padding: spacing.md,
     minWidth: 220,
     maxWidth: '85%',
-    alignSelf: 'flex-start',
     gap: spacing.sm,
   },
   questionRow: { flexDirection: 'row-reverse', alignItems: 'center', gap: spacing.xs },

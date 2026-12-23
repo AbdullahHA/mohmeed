@@ -32,7 +32,7 @@ export default function TripTemplatesScreen() {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} activeOpacity={0.8} accessibilityLabel="رجوع">
+        <TouchableOpacity onPress={() => navigation.goBack()} activeOpacity={0.8} accessibilityLabel="رجوع" hitSlop={12}>
           <Ionicons name="arrow-forward" size={20} color={colors.text} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>قوالب الرحلات</Text>
@@ -40,6 +40,7 @@ export default function TripTemplatesScreen() {
           style={styles.createButton}
           activeOpacity={0.85}
           onPress={() => requireAccount('template', () => navigation.navigate('CreateTripTemplate'))}
+          hitSlop={8}
         >
           <Ionicons name="add" size={16} color={colors.textOnPrimary} />
         </TouchableOpacity>
@@ -113,7 +114,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     borderColor: colors.border,
     marginBottom: spacing.lg,
   },
-  cardImage: { height: 150, justifyContent: 'flex-end' },
+  cardImage: { width: '100%', height: 150, justifyContent: 'flex-end' },
   cardImageRadius: {},
   cardOverlay: {
     position: 'absolute',

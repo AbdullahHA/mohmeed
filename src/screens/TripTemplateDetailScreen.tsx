@@ -77,7 +77,8 @@ export default function TripTemplateDetailScreen() {
             style={styles.backButton}
             onPress={() => navigation.goBack()}
             activeOpacity={0.85}
-           accessibilityLabel="رجوع">
+           accessibilityLabel="رجوع"
+            hitSlop={8}>
             <Ionicons name="arrow-forward" size={20} color={colors.textOnPrimary} />
           </TouchableOpacity>
         </View>

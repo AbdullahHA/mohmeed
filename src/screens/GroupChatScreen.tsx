@@ -267,11 +267,8 @@ export default function GroupChatScreen() {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} activeOpacity={0.8} accessibilityLabel="رجوع">
+        <TouchableOpacity onPress={() => navigation.goBack()} activeOpacity={0.8} accessibilityLabel="رجوع" hitSlop={12}>
           <Ionicons name="arrow-forward" size={20} color={colors.text} />
-        </TouchableOpacity>
-        <TouchableOpacity onPress={() => setExpenseSheetVisible(true)} activeOpacity={0.8} hitSlop={8} accessibilityLabel="المحفظة">
-          <Ionicons name="wallet-outline" size={22} color={colors.primary} />
         </TouchableOpacity>
         <TouchableOpacity
           style={styles.headerTextWrap}
@@ -280,6 +277,9 @@ export default function GroupChatScreen() {
         >
           <Text style={styles.headerTitle} numberOfLines={1}>{trip.title}</Text>
           <Text style={styles.headerSubtitle} numberOfLines={1}>{headerSubtitle || `${trip.memberIds.length} أعضاء`}</Text>
+        </TouchableOpacity>
+        <TouchableOpacity onPress={() => setExpenseSheetVisible(true)} activeOpacity={0.8} hitSlop={8} accessibilityLabel="المحفظة">
+          <Ionicons name="wallet-outline" size={22} color={colors.primary} />
         </TouchableOpacity>
       </View>
 
@@ -318,7 +318,7 @@ export default function GroupChatScreen() {
               const pollRef = parsePollMessage(item.text);
               if (pollRef) {
                 return (
-                  <View style={styles.pollWrap}>
+                  <View style={[styles.pollWrap, mine && styles.pollWrapMine]}>
                     <Text style={styles.senderName}>{senderName(item.fromId)}</Text>
                     <PollMessageCard pollId={pollRef.pollId} meId={meId ?? ''} />
                   </View>
@@ -351,7 +351,7 @@ export default function GroupChatScreen() {
         )}
 
         <View style={styles.inputRow}>
-          <TouchableOpacity style={styles.sendButton} onPress={send} activeOpacity={0.8} disabled={sending} accessibilityLabel="إرسال">
+          <TouchableOpacity style={styles.sendButton} onPress={send} activeOpacity={0.8} disabled={sending} accessibilityLabel="إرسال" hitSlop={8}>
             <Ionicons name="send" size={16} color={colors.textOnPrimary} />
           </TouchableOpacity>
           <TextInput
@@ -439,6 +439,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   bubbleText: { color: colors.text, fontSize: fontSize.bodyLg, textAlign: 'right', lineHeight: 20 },
   bubbleTextMe: { color: colors.textOnPrimary },
   pollWrap: { alignItems: 'flex-start', marginBottom: spacing.sm },
+  pollWrapMine: { alignItems: 'flex-end' },
   imageBubbleWrap: { alignSelf: 'flex-start', marginBottom: spacing.sm, maxWidth: '70%' },
   imageBubbleWrapMine: { alignSelf: 'flex-end' },
   chatImage: { width: 200, height: 200, borderRadius: radius.md, backgroundColor: colors.surfaceAlt },

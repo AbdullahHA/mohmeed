@@ -58,11 +58,11 @@ export default function SupportScreen() {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} activeOpacity={0.8} accessibilityLabel="رجوع">
+        <TouchableOpacity onPress={() => navigation.goBack()} activeOpacity={0.8} accessibilityLabel="رجوع" hitSlop={12}>
           <Ionicons name="arrow-forward" size={20} color={colors.text} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>الدعم</Text>
-        <TouchableOpacity onPress={() => requireAccount('support', () => navigation.navigate('NewSupportTicket'))} activeOpacity={0.8}>
+        <TouchableOpacity onPress={() => requireAccount('support', () => navigation.navigate('NewSupportTicket'))} activeOpacity={0.8} hitSlop={12}>
           <Ionicons name="add-circle-outline" size={22} color={colors.primary} />
         </TouchableOpacity>
       </View>

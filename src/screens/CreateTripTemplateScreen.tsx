@@ -68,7 +68,7 @@ export default function CreateTripTemplateScreen() {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} activeOpacity={0.8} accessibilityLabel="إغلاق">
+        <TouchableOpacity onPress={() => navigation.goBack()} activeOpacity={0.8} accessibilityLabel="إغلاق" hitSlop={12}>
           <Ionicons name="close" size={22} color={colors.text} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>قالب رحلة جديد</Text>
@@ -115,7 +115,7 @@ export default function CreateTripTemplateScreen() {
           <View key={item.id} style={styles.itemRow}>
             <Text style={styles.itemText}>{item.label}</Text>
             <Text style={styles.itemCategory}>{BUDGET_CATEGORY_LABELS[item.category]}</Text>
-            <TouchableOpacity onPress={() => removeItem(item.id)} activeOpacity={0.7} accessibilityLabel="حذف">
+            <TouchableOpacity onPress={() => removeItem(item.id)} activeOpacity={0.7} accessibilityLabel="حذف" hitSlop={12}>
               <Ionicons name="close-circle-outline" size={18} color={colors.textFaint} />
             </TouchableOpacity>
           </View>
@@ -136,7 +136,7 @@ export default function CreateTripTemplateScreen() {
           ))}
         </RtlScrollRow>
         <View style={styles.addRow}>
-          <TouchableOpacity style={styles.addButton} activeOpacity={0.85} onPress={addItem}>
+          <TouchableOpacity style={styles.addButton} activeOpacity={0.85} onPress={addItem} hitSlop={8}>
             <Ionicons name="add" size={18} color={colors.textOnPrimary} />
           </TouchableOpacity>
           <TextInput

@@ -318,7 +318,7 @@ export default function HomeScreen() {
               onSubmitEditing={() => askGuide()}
               textAlign="right"
             />
-            <TouchableOpacity style={styles.askGo} activeOpacity={0.8} onPress={() => askGuide()} accessibilityLabel="إرسال">
+            <TouchableOpacity style={styles.askGo} activeOpacity={0.8} onPress={() => askGuide()} accessibilityLabel="إرسال" hitSlop={8}>
               <Ionicons name="send" size={14} color="#fff" />
             </TouchableOpacity>
           </View>
@@ -544,6 +544,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     borderRadius: radius.md,
     marginHorizontal: spacing.lg,
     marginTop: spacing.sm,
+    marginBottom: spacing.md,
     padding: spacing.md,
   },
   documentBannerText: { flex: 1, color: colors.red, fontSize: fontSize.body, fontWeight: '700', textAlign: 'right' },

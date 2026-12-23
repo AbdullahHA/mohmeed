@@ -82,11 +82,11 @@ export default function FriendsScreen() {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} activeOpacity={0.8} accessibilityLabel="رجوع">
+        <TouchableOpacity onPress={() => navigation.goBack()} activeOpacity={0.8} accessibilityLabel="رجوع" hitSlop={12}>
           <Ionicons name="arrow-forward" size={20} color={colors.text} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>أصدقائي</Text>
-        <TouchableOpacity onPress={() => navigation.navigate('AddFriend')} activeOpacity={0.8}>
+        <TouchableOpacity onPress={() => navigation.navigate('AddFriend')} activeOpacity={0.8} hitSlop={12}>
           <Ionicons name="person-add-outline" size={20} color={colors.primary} />
         </TouchableOpacity>
       </View>
@@ -134,7 +134,8 @@ export default function FriendsScreen() {
                         const { error } = await acceptFriendRequest(req.id);
                         if (error) Alert.alert('صار خطأ', error);
                       }}
-                     accessibilityLabel="قبول الطلب">
+                     accessibilityLabel="قبول الطلب"
+                      hitSlop={8}>
                       <Ionicons name="checkmark" size={16} color={colors.textOnPrimary} />
                     </TouchableOpacity>
                     <TouchableOpacity
@@ -144,7 +145,8 @@ export default function FriendsScreen() {
                         const { error } = await declineFriendRequest(req.id);
                         if (error) Alert.alert('صار خطأ', error);
                       }}
-                     accessibilityLabel="رفض الطلب">
+                     accessibilityLabel="رفض الطلب"
+                      hitSlop={8}>
                       <Ionicons name="close" size={16} color={colors.textMuted} />
                     </TouchableOpacity>
                   </View>
@@ -171,7 +173,8 @@ export default function FriendsScreen() {
                       const { error } = await cancelFriendRequest(req.id);
                       if (error) Alert.alert('صار خطأ', error);
                     }}
-                   accessibilityLabel="إلغاء الطلب">
+                   accessibilityLabel="إلغاء الطلب"
+                    hitSlop={8}>
                     <Ionicons name="close-circle-outline" size={18} color={colors.textFaint} />
                   </TouchableOpacity>
                 </View>
@@ -201,13 +204,14 @@ export default function FriendsScreen() {
                     style={styles.actionButton}
                     activeOpacity={0.7}
                     onPress={() => navigation.navigate('FriendChat', { friendId: friend.id })}
-                   accessibilityLabel="محادثة">
+                   accessibilityLabel="محادثة"
+                    hitSlop={8}>
                     <Ionicons name="chatbubble-outline" size={18} color={colors.primary} />
                   </TouchableOpacity>
-                  <TouchableOpacity style={styles.actionButton} activeOpacity={0.7} onPress={() => handleBlock(friend)} accessibilityLabel="حظر">
+                  <TouchableOpacity style={styles.actionButton} activeOpacity={0.7} onPress={() => handleBlock(friend)} accessibilityLabel="حظر" hitSlop={8}>
                     <Ionicons name="hand-left-outline" size={18} color={colors.textMuted} />
                   </TouchableOpacity>
-                  <TouchableOpacity style={styles.actionButton} activeOpacity={0.7} onPress={() => handleDelete(friend)} accessibilityLabel="حذف">
+                  <TouchableOpacity style={styles.actionButton} activeOpacity={0.7} onPress={() => handleDelete(friend)} accessibilityLabel="حذف" hitSlop={8}>
                     <Ionicons name="trash-outline" size={18} color={colors.red} />
                   </TouchableOpacity>
                 </View>

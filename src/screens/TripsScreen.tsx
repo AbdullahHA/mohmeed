@@ -154,6 +154,7 @@ export default function TripsScreen() {
             activeOpacity={0.8}
             onPress={() => requireAccount('trip', () => navigation.navigate('JoinTrip'))}
             accessibilityLabel="الانضمام لرحلة برمز"
+            hitSlop={8}
           >
             <Ionicons name="key-outline" size={18} color={colors.text} />
           </TouchableOpacity>

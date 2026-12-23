@@ -126,7 +126,7 @@ export default function PersonalDocumentsScreen() {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} activeOpacity={0.8} accessibilityLabel="رجوع">
+        <TouchableOpacity onPress={() => navigation.goBack()} activeOpacity={0.8} accessibilityLabel="رجوع" hitSlop={12}>
           <Ionicons name="chevron-forward" size={22} color={colors.text} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>وثائقي الشخصية</Text>
@@ -134,6 +134,7 @@ export default function PersonalDocumentsScreen() {
           activeOpacity={0.8}
           onPress={() => requireAccount('personalDocument', openAddForm)}
           accessibilityLabel="إضافة وثيقة"
+          hitSlop={12}
         >
           <Ionicons name="add" size={22} color={colors.text} />
         </TouchableOpacity>
@@ -191,7 +192,7 @@ export default function PersonalDocumentsScreen() {
             <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
               <ScrollView showsVerticalScrollIndicator={false}>
                 <View style={styles.sheetHeader}>
-                  <TouchableOpacity onPress={() => setFormVisible(false)} accessibilityLabel="إغلاق">
+                  <TouchableOpacity onPress={() => setFormVisible(false)} accessibilityLabel="إغلاق" hitSlop={12}>
                     <Ionicons name="close" size={22} color={colors.text} />
                   </TouchableOpacity>
                   <Text style={styles.sheetTitle}>{editingId ? 'تعديل الوثيقة' : 'وثيقة جديدة'}</Text>

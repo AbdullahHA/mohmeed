@@ -50,11 +50,11 @@ export default function AdminDashboardScreen() {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} activeOpacity={0.8} accessibilityLabel="إغلاق">
+        <TouchableOpacity onPress={() => navigation.goBack()} activeOpacity={0.8} accessibilityLabel="إغلاق" hitSlop={12}>
           <Ionicons name="close" size={22} color={colors.text} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>لوحة التحكم</Text>
-        <TouchableOpacity onPress={() => signOut()} activeOpacity={0.8} accessibilityLabel="تسجيل الخروج">
+        <TouchableOpacity onPress={() => signOut()} activeOpacity={0.8} accessibilityLabel="تسجيل الخروج" hitSlop={12}>
           <Ionicons name="log-out-outline" size={22} color={colors.red} />
         </TouchableOpacity>
       </View>
@@ -75,7 +75,7 @@ export default function AdminDashboardScreen() {
 
         <View style={styles.sectionHeaderRow}>
           <Text style={styles.sectionTitle}>الوجهات ({destinations.length})</Text>
-          <TouchableOpacity onPress={() => refresh()} activeOpacity={0.7} accessibilityLabel="تحديث">
+          <TouchableOpacity onPress={() => refresh()} activeOpacity={0.7} accessibilityLabel="تحديث" hitSlop={12}>
             <Ionicons name="refresh" size={18} color={colors.textMuted} />
           </TouchableOpacity>
         </View>

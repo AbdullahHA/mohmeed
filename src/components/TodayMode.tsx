@@ -302,7 +302,7 @@ export default function TodayMode({ trip, navigation }: Props) {
           <Text style={styles.restTitle}>باقي اليوم</Text>
           {restOfDay.map((item) => (
             <View key={item.id} style={styles.restRow}>
-              <TouchableOpacity onPress={() => toggleItineraryItemDone(trip.id, item.id)} accessibilityLabel={`تحديد "${item.title}" كمنجز`}>
+              <TouchableOpacity onPress={() => toggleItineraryItemDone(trip.id, item.id)} accessibilityLabel={`تحديد "${item.title}" كمنجز`} hitSlop={12}>
                 <Ionicons name="ellipse-outline" size={18} color={colors.textMuted} />
               </TouchableOpacity>
               <Text style={styles.restRowSlot}>{item.slot ? SLOT_LABELS[item.slot] : item.time}</Text>
@@ -319,7 +319,7 @@ export default function TodayMode({ trip, navigation }: Props) {
             .filter((i) => i.done)
             .map((item) => (
               <View key={item.id} style={styles.restRow}>
-                <TouchableOpacity onPress={() => toggleItineraryItemDone(trip.id, item.id)} accessibilityLabel="إلغاء الإنجاز">
+                <TouchableOpacity onPress={() => toggleItineraryItemDone(trip.id, item.id)} accessibilityLabel="إلغاء الإنجاز" hitSlop={12}>
                   <Ionicons name="checkmark-circle" size={18} color={colors.primary} />
                 </TouchableOpacity>
                 <Text style={[styles.restRowTitle, styles.restRowDone]} numberOfLines={1}>{item.title}</Text>

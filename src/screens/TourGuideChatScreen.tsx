@@ -190,7 +190,7 @@ export default function TourGuideChatScreen() {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} activeOpacity={0.8} accessibilityLabel="رجوع">
+        <TouchableOpacity onPress={() => navigation.goBack()} activeOpacity={0.8} accessibilityLabel="رجوع" hitSlop={12}>
           <Ionicons name="arrow-forward" size={20} color={colors.text} />
         </TouchableOpacity>
         <View style={styles.headerTextWrap}>
@@ -252,6 +252,7 @@ export default function TourGuideChatScreen() {
             disabled={!input.trim() || sending}
             onPress={send}
             accessibilityLabel="إرسال"
+            hitSlop={8}
           >
             <Ionicons name="send" size={16} color={colors.textOnPrimary} />
           </TouchableOpacity>

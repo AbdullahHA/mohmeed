@@ -250,11 +250,12 @@ export default function DestinationDetailScreen() {
               style={styles.glassButton}
               onPress={() => navigation.goBack()}
               activeOpacity={0.85}
-             accessibilityLabel="رجوع">
+             accessibilityLabel="رجوع"
+              hitSlop={8}>
               <Ionicons name="arrow-forward" size={20} color={colors.textOnPrimary} />
             </TouchableOpacity>
             <View style={styles.glassGroup}>
-              <TouchableOpacity style={styles.glassButton} activeOpacity={0.85} onPress={handleShare} accessibilityLabel="مشاركة">
+              <TouchableOpacity style={styles.glassButton} activeOpacity={0.85} onPress={handleShare} accessibilityLabel="مشاركة" hitSlop={8}>
                 <Ionicons name="share-social-outline" size={18} color={colors.textOnPrimary} />
               </TouchableOpacity>
               <TouchableOpacity

@@ -471,7 +471,7 @@ export default function TripDetailScreen() {
         <View style={styles.imageWrap}>
           <Image source={trip.coverImage} style={styles.image} />
           <View style={styles.headerRow}>
-            <TouchableOpacity style={styles.glassButton} onPress={() => navigation.goBack()} activeOpacity={0.85} accessibilityLabel="رجوع">
+            <TouchableOpacity style={styles.glassButton} onPress={() => navigation.goBack()} activeOpacity={0.85} accessibilityLabel="رجوع" hitSlop={8}>
               <Ionicons name="chevron-forward" size={20} color={colors.textOnPrimary} />
             </TouchableOpacity>
             <View style={styles.glassGroup}>
@@ -479,13 +479,14 @@ export default function TripDetailScreen() {
                 style={styles.glassButton}
                 activeOpacity={0.85}
                 onPress={() => navigation.navigate('Documents', { tripId: trip.id })}
-               accessibilityLabel="المستندات">
+               accessibilityLabel="المستندات"
+                hitSlop={8}>
                 <Ionicons name="document-text-outline" size={17} color={colors.textOnPrimary} />
               </TouchableOpacity>
-              <TouchableOpacity style={styles.glassButton} activeOpacity={0.85} onPress={() => setShowInvite((v) => !v)}>
+              <TouchableOpacity style={styles.glassButton} activeOpacity={0.85} onPress={() => setShowInvite((v) => !v)} hitSlop={8}>
                 <Ionicons name="person-add-outline" size={17} color={colors.textOnPrimary} />
               </TouchableOpacity>
-              <TouchableOpacity style={styles.glassButton} activeOpacity={0.85} onPress={handleShare} accessibilityLabel="مشاركة">
+              <TouchableOpacity style={styles.glassButton} activeOpacity={0.85} onPress={handleShare} accessibilityLabel="مشاركة" hitSlop={8}>
                 <Ionicons name="share-social-outline" size={17} color={colors.textOnPrimary} />
               </TouchableOpacity>
             </View>
@@ -666,7 +667,8 @@ export default function TripDetailScreen() {
                     style={styles.mapButton}
                     activeOpacity={0.8}
                     onPress={() => navigation.navigate('DayMap', { tripId: trip.id, day: selectedDay ?? undefined })}
-                   accessibilityLabel="الخريطة">
+                   accessibilityLabel="الخريطة"
+                    hitSlop={8}>
                     <Ionicons name="map-outline" size={18} color={colors.primary} />
                   </TouchableOpacity>
                 </View>
@@ -832,7 +834,7 @@ export default function TripDetailScreen() {
                 </TouchableOpacity>
               ) : (
                 <View style={[styles.addRow, styles.budgetTotalRow]}>
-                  <TouchableOpacity style={styles.addButton} activeOpacity={0.85} onPress={handleSaveBudgetTotal} accessibilityLabel="حفظ الميزانية">
+                  <TouchableOpacity style={styles.addButton} activeOpacity={0.85} onPress={handleSaveBudgetTotal} accessibilityLabel="حفظ الميزانية" hitSlop={8}>
                     <Ionicons name="checkmark" size={18} color={colors.textOnPrimary} />
                   </TouchableOpacity>
                   <TextInput

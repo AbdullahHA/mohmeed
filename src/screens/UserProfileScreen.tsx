@@ -203,7 +203,7 @@ export default function UserProfileScreen() {
     return (
       <SafeAreaView style={styles.container}>
         <DesertHero style={styles.cover}>
-          <TouchableOpacity style={styles.backButton} activeOpacity={0.8} onPress={() => navigation.goBack()} accessibilityLabel="رجوع">
+          <TouchableOpacity style={styles.backButton} activeOpacity={0.8} onPress={() => navigation.goBack()} accessibilityLabel="رجوع" hitSlop={8}>
             <Ionicons name="chevron-forward" size={18} color="#fff" />
           </TouchableOpacity>
         </DesertHero>
@@ -216,14 +216,14 @@ export default function UserProfileScreen() {
     <SafeAreaView style={styles.container}>
       <ScrollView showsVerticalScrollIndicator={false}>
         <DesertHero style={styles.cover}>
-          <TouchableOpacity style={styles.backButton} activeOpacity={0.8} onPress={() => navigation.goBack()} accessibilityLabel="رجوع">
+          <TouchableOpacity style={styles.backButton} activeOpacity={0.8} onPress={() => navigation.goBack()} accessibilityLabel="رجوع" hitSlop={8}>
             <Ionicons name="chevron-forward" size={18} color="#fff" />
           </TouchableOpacity>
           <View style={styles.heroActions}>
-            <TouchableOpacity style={styles.heroActionButton} activeOpacity={0.8} onPress={handleOptions} accessibilityLabel="خيارات إضافية">
+            <TouchableOpacity style={styles.heroActionButton} activeOpacity={0.8} onPress={handleOptions} accessibilityLabel="خيارات إضافية" hitSlop={8}>
               <Ionicons name="ellipsis-horizontal" size={18} color="#fff" />
             </TouchableOpacity>
-            <TouchableOpacity style={styles.heroActionButton} activeOpacity={0.8} onPress={handleShare} accessibilityLabel="مشاركة">
+            <TouchableOpacity style={styles.heroActionButton} activeOpacity={0.8} onPress={handleShare} accessibilityLabel="مشاركة" hitSlop={8}>
               <Ionicons name="share-outline" size={18} color="#fff" />
             </TouchableOpacity>
           </View>

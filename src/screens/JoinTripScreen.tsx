@@ -143,7 +143,7 @@ export default function JoinTripScreen() {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} activeOpacity={0.8} accessibilityLabel="إغلاق">
+        <TouchableOpacity onPress={() => navigation.goBack()} activeOpacity={0.8} accessibilityLabel="إغلاق" hitSlop={12}>
           <Ionicons name="close" size={22} color={colors.text} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>الانضمام لرحلة</Text>
@@ -271,9 +271,12 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   body: { padding: spacing.lg },
   label: { color: colors.textMuted, fontSize: fontSize.body, fontWeight: '600', textAlign: 'right', marginBottom: spacing.xs },
   hint: { color: colors.textMuted, fontSize: fontSize.base, fontWeight: '600', textAlign: 'center', marginTop: spacing.lg, marginBottom: spacing.sm },
-  codeRow: { flexDirection: 'row-reverse', gap: spacing.xs, justifyContent: 'center' },
+  codeRow: { flexDirection: 'row-reverse', gap: spacing.xs, justifyContent: 'center', alignSelf: 'stretch' },
   codeBox: {
-    width: 38,
+    flex: 1,
+    minWidth: 0,
+    maxWidth: 38,
+    padding: 0,
     height: 48,
     backgroundColor: colors.surface,
     borderWidth: 1,

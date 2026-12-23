@@ -92,11 +92,11 @@ export default function CheckInSearchScreen() {
     <SafeAreaView style={styles.container}>
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} activeOpacity={0.8} accessibilityLabel="إغلاق">
+        <TouchableOpacity onPress={() => navigation.goBack()} activeOpacity={0.8} accessibilityLabel="إغلاق" hitSlop={12}>
           <Ionicons name="close" size={22} color={colors.text} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>تسجيل الوصول</Text>
-        <TouchableOpacity onPress={() => navigation.navigate('MyCheckIns')} activeOpacity={0.8} accessibilityLabel="سجل تسجيلات الوصول">
+        <TouchableOpacity onPress={() => navigation.navigate('MyCheckIns')} activeOpacity={0.8} accessibilityLabel="سجل تسجيلات الوصول" hitSlop={12}>
           <Ionicons name="time-outline" size={22} color={colors.text} />
         </TouchableOpacity>
       </View>
@@ -114,7 +114,7 @@ export default function CheckInSearchScreen() {
           clearButtonMode="while-editing"
           autoFocus
         />
-        <TouchableOpacity style={styles.searchButton} activeOpacity={0.85} onPress={handleSearch} accessibilityLabel="بحث">
+        <TouchableOpacity style={styles.searchButton} activeOpacity={0.85} onPress={handleSearch} accessibilityLabel="بحث" hitSlop={8}>
           <Ionicons name="search" size={20} color={colors.textOnPrimary} />
         </TouchableOpacity>
       </View>
@@ -171,7 +171,7 @@ export default function CheckInSearchScreen() {
                       <Ionicons name="time-outline" size={16} color={colors.textFaint} />
                       <Text style={styles.recentRowText}>{term}</Text>
                     </TouchableOpacity>
-                    <TouchableOpacity onPress={() => removeRecentSearch(term)} activeOpacity={0.7} accessibilityLabel="حذف">
+                    <TouchableOpacity onPress={() => removeRecentSearch(term)} activeOpacity={0.7} accessibilityLabel="حذف" hitSlop={8}>
                       <Ionicons name="close" size={16} color={colors.textFaint} />
                     </TouchableOpacity>
                   </View>

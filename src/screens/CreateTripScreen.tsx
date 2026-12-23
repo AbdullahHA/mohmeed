@@ -155,7 +155,7 @@ export default function CreateTripScreen() {
     <SafeAreaView style={styles.container}>
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} activeOpacity={0.8} accessibilityLabel="إغلاق">
+        <TouchableOpacity onPress={() => navigation.goBack()} activeOpacity={0.8} accessibilityLabel="إغلاق" hitSlop={12}>
           <Ionicons name="close" size={22} color={colors.text} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>رحلة جديدة</Text>
@@ -356,6 +356,7 @@ export default function CreateTripScreen() {
                         style={styles.stepperBtn}
                         onPress={() => setFlexibleDays((d) => Math.max(1, d - 1))}
                         accessibilityLabel="إنقاص عدد الأيام"
+                        hitSlop={8}
                       >
                         <Ionicons name="remove" size={16} color={colors.text} />
                       </TouchableOpacity>
@@ -364,6 +365,7 @@ export default function CreateTripScreen() {
                         style={styles.stepperBtn}
                         onPress={() => setFlexibleDays((d) => Math.min(30, d + 1))}
                         accessibilityLabel="زيادة عدد الأيام"
+                        hitSlop={8}
                       >
                         <Ionicons name="add" size={16} color={colors.text} />
                       </TouchableOpacity>

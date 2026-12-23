@@ -134,6 +134,7 @@ export default function ResultsScreen() {
           activeOpacity={0.8}
           onPress={() => navigation.goBack()}
           accessibilityLabel="رجوع"
+          hitSlop={8}
         >
           <Ionicons name="arrow-forward" size={20} color={colors.text} />
         </TouchableOpacity>
@@ -146,6 +147,7 @@ export default function ResultsScreen() {
           activeOpacity={0.8}
           onPress={() => setViewMode((m) => (m === 'list' ? 'map' : 'list'))}
           accessibilityLabel={viewMode === 'list' ? 'عرض الخريطة' : 'عرض القائمة'}
+          hitSlop={8}
         >
           <Ionicons name={viewMode === 'list' ? 'map-outline' : 'list-outline'} size={18} color={colors.text} />
         </TouchableOpacity>
