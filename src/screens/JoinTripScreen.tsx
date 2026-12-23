@@ -281,7 +281,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.border,
-    borderRadius: radius.sm,
+    borderRadius: radius.button,
     color: colors.text,
     fontSize: fontSize.title,
     fontWeight: '700',
@@ -322,7 +322,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   previewMembers: { color: colors.textFaint, fontSize: fontSize.small, textAlign: 'right', marginTop: spacing.sm },
   submitButton: {
     backgroundColor: colors.primary,
-    borderRadius: radius.pill,
+    borderRadius: radius.button,
     paddingVertical: spacing.md,
     alignItems: 'center',
     marginTop: spacing.xl,

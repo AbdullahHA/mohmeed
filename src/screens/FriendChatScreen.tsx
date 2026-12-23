@@ -618,7 +618,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     justifyContent: 'center',
     gap: 4,
     backgroundColor: colors.background,
-    borderRadius: radius.pill,
+    borderRadius: radius.tag,
     paddingVertical: spacing.xs,
   },
   placeCardAddText: { color: colors.primaryInk, fontSize: fontSize.base, fontWeight: '700' },
@@ -648,7 +648,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   sendButton: {
     width: 44,
     height: 44,
-    borderRadius: radius.pill,
+    borderRadius: radius.button,
     backgroundColor: colors.primary,
     alignItems: 'center',
     justifyContent: 'center',

@@ -263,7 +263,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   sendBtn: {
     width: 40,
     height: 40,
-    borderRadius: radius.pill,
+    borderRadius: radius.button,
     backgroundColor: colors.primary,
     alignItems: 'center',
     justifyContent: 'center',

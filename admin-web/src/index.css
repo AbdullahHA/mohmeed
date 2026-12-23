@@ -76,8 +76,8 @@
   --color-cat-nature: var(--cat-nature);
   --color-cat-shopping: var(--cat-shopping);
 
-  /* الحواف: rounded-md وrounded-lg 12px (أزرار وحقول) · rounded-xl وrounded-2xl 18px (بطاقات) · rounded-3xl 28px (نوافذ سفلية) */
-  --radius-sm: calc(var(--radius) - 4px);
+  /* الحواف، نفس radius في التطبيق: rounded-sm 8px (شارات وأزرار صغيرة أقصر من 30px) · rounded-md وrounded-lg 12px (أزرار وحقول وفلاتر) · rounded-xl وrounded-2xl 18px (بطاقات) · rounded-3xl 28px (نوافذ سفلية) · rounded-full للدوائر الحقيقية وأشرطة التقدم فقط، مو للأزرار */
+  --radius-sm: calc(var(--radius) - 6px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: calc(var(--radius) - 2px);
   --radius-xl: calc(var(--radius) + 4px);
@@ -220,7 +220,9 @@
   }
   /* الأزرار والفلاتر على الجوال: حجم يناسب الإصبع */
   @media (width < 48rem) {
-    button[class*="rounded-full"] { min-height: 2.5rem; }
+    button:is([class*="rounded-lg"], [class*="rounded-sm"]) { min-height: 2.5rem; }
+    /* الزر الصغير يصير 40px على الجوال، فياخذ حافة الأزرار */
+    button[class*="rounded-sm"] { --radius-sm: var(--radius-md); }
   }
   /* الأرقام في الإحصائيات والأسعار والتواريخ */
   .num { font-variant-numeric: tabular-nums; }

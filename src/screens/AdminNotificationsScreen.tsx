@@ -209,7 +209,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   multiline: { minHeight: 90, textAlignVertical: 'top' },
   submitButton: {
     backgroundColor: colors.primary,
-    borderRadius: radius.pill,
+    borderRadius: radius.button,
     paddingVertical: spacing.md,
     alignItems: 'center',
     marginTop: spacing.xl,

@@ -376,7 +376,7 @@ const createStyles = (colors: ThemeColors) =>
     textarea: { height: 110, textAlignVertical: 'top' },
     primaryButton: {
       backgroundColor: colors.primary,
-      borderRadius: radius.pill,
+      borderRadius: radius.button,
       minHeight: 50,
       paddingHorizontal: spacing.xl,
       alignItems: 'center',
@@ -387,7 +387,7 @@ const createStyles = (colors: ThemeColors) =>
     secondaryButton: {
       borderWidth: 1,
       borderColor: colors.border,
-      borderRadius: radius.pill,
+      borderRadius: radius.button,
       minHeight: 50,
       alignItems: 'center',
       justifyContent: 'center',

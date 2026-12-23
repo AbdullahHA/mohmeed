@@ -152,13 +152,13 @@ export default function Events() {
               )
             }
             disabled={!rows || rows.length === 0}
-            className="rounded-full whitespace-nowrap border border-border px-4 py-2 text-xs font-bold text-foreground transition-colors hover:bg-muted disabled:opacity-50"
+            className="rounded-lg whitespace-nowrap border border-border px-4 py-2 text-xs font-bold text-foreground transition-colors hover:bg-muted disabled:opacity-50"
           >
             تصدير CSV
           </button>
           <button
             onClick={() => navigate('/events/new')}
-            className="rounded-full whitespace-nowrap bg-primary px-4 py-2 text-sm font-bold text-primary-foreground transition-colors hover:bg-primary/90"
+            className="rounded-lg whitespace-nowrap bg-primary px-4 py-2 text-sm font-bold text-primary-foreground transition-colors hover:bg-primary/90"
           >
             + فعالية جديدة
           </button>
@@ -174,7 +174,7 @@ export default function Events() {
           <button
             key={t.key}
             onClick={() => setTab(t.key)}
-            className={`shrink-0 rounded-full border px-4 py-1.5 text-xs font-bold transition-colors ${
+            className={`shrink-0 rounded-lg border px-4 py-1.5 text-xs font-bold transition-colors ${
               tab === t.key ? 'border-primary bg-secondary text-primary-ink' : 'border-border text-foreground hover:bg-muted'
             }`}
           >

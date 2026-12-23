@@ -146,7 +146,7 @@ export default function PostsReviews() {
       label: '',
       render: (p) => (
         <div className="flex gap-2">
-          <button onClick={() => toggleHiddenPost(p)} className="rounded-full whitespace-nowrap border border-border px-2.5 py-1 text-xs font-bold text-foreground transition-colors hover:bg-muted">
+          <button onClick={() => toggleHiddenPost(p)} className="rounded-sm whitespace-nowrap border border-border px-2.5 py-1 text-xs font-bold text-foreground transition-colors hover:bg-muted">
             {p.hidden ? 'إظهار' : 'إخفاء'}
           </button>
           <button onClick={() => deletePost(p)} className="tap text-xs font-semibold text-destructive">
@@ -186,7 +186,7 @@ export default function PostsReviews() {
       label: '',
       render: (r) => (
         <div className="flex gap-2">
-          <button onClick={() => toggleHiddenReview(r)} className="rounded-full whitespace-nowrap border border-border px-2.5 py-1 text-xs font-bold text-foreground transition-colors hover:bg-muted">
+          <button onClick={() => toggleHiddenReview(r)} className="rounded-sm whitespace-nowrap border border-border px-2.5 py-1 text-xs font-bold text-foreground transition-colors hover:bg-muted">
             {r.hidden ? 'إظهار' : 'إخفاء'}
           </button>
           <button onClick={() => deleteReview(r)} className="tap text-xs font-semibold text-destructive">
@@ -208,13 +208,13 @@ export default function PostsReviews() {
       <div className="mb-4 flex gap-1">
         <button
           onClick={() => setTab('posts')}
-          className={`rounded-full border px-4 py-1.5 text-xs font-bold ${tab === 'posts' ? 'border-primary bg-secondary text-primary-ink' : 'border-border text-foreground transition-colors hover:bg-muted'}`}
+          className={`rounded-lg border px-4 py-1.5 text-xs font-bold ${tab === 'posts' ? 'border-primary bg-secondary text-primary-ink' : 'border-border text-foreground transition-colors hover:bg-muted'}`}
         >
           المنشورات
         </button>
         <button
           onClick={() => setTab('reviews')}
-          className={`rounded-full border px-4 py-1.5 text-xs font-bold ${tab === 'reviews' ? 'border-primary bg-secondary text-primary-ink' : 'border-border text-foreground transition-colors hover:bg-muted'}`}
+          className={`rounded-lg border px-4 py-1.5 text-xs font-bold ${tab === 'reviews' ? 'border-primary bg-secondary text-primary-ink' : 'border-border text-foreground transition-colors hover:bg-muted'}`}
         >
           التقييمات
         </button>

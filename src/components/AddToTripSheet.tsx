@@ -244,7 +244,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   memberFaces: { flexDirection: 'row-reverse', gap: -8 },
   submitButton: {
     backgroundColor: colors.primary,
-    borderRadius: radius.pill,
+    borderRadius: radius.button,
     paddingVertical: spacing.md,
     alignItems: 'center',
   },

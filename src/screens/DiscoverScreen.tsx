@@ -576,7 +576,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     bottom: spacing.sm,
     right: spacing.sm,
     backgroundColor: 'rgba(255,255,255,0.92)',
-    borderRadius: radius.pill,
+    borderRadius: radius.tag,
     paddingHorizontal: spacing.sm,
     paddingVertical: 3,
   },

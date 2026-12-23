@@ -138,7 +138,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   notice: { color: colors.textMuted, fontSize: fontSize.body, textAlign: 'center' },
   smallButton: {
     backgroundColor: colors.primary,
-    borderRadius: radius.pill,
+    borderRadius: radius.button,
     paddingHorizontal: spacing.xl,
     paddingVertical: spacing.sm,
   },

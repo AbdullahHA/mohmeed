@@ -103,7 +103,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     marginTop: spacing.md,
-    borderRadius: radius.pill,
+    borderRadius: radius.button,
     backgroundColor: colors.primary,
   },
   chatText: { color: colors.textOnPrimary, fontSize: fontSize.body, fontWeight: '700' },

@@ -143,7 +143,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   unblock: {
     minHeight: 40,
     justifyContent: 'center',
-    borderRadius: radius.pill,
+    borderRadius: radius.button,
     backgroundColor: colors.primarySoft,
     paddingHorizontal: spacing.md,
   },

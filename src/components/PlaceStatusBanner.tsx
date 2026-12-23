@@ -57,7 +57,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     flexDirection: 'row-reverse',
     alignItems: 'center',
     gap: spacing.sm,
-    borderRadius: radius.pill,
+    borderRadius: radius.button,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
     marginTop: spacing.sm,

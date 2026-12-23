@@ -586,7 +586,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     alignItems: 'center',
     gap: spacing.xs,
     backgroundColor: colors.primarySoft,
-    borderRadius: radius.pill,
+    borderRadius: radius.button,
     alignSelf: 'flex-end',
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
@@ -613,7 +613,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   chip: {
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.sm,
-    borderRadius: radius.pill,
+    borderRadius: radius.button,
     backgroundColor: colors.surfaceAlt,
     borderWidth: 1,
     borderColor: colors.border,
@@ -643,7 +643,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   pickerDoneButton: {
     alignSelf: 'flex-end',
     backgroundColor: colors.primary,
-    borderRadius: radius.pill,
+    borderRadius: radius.button,
     paddingHorizontal: spacing.xl,
     paddingVertical: spacing.sm,
     marginBottom: spacing.sm,
@@ -663,7 +663,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   stepperValue: { color: colors.text, fontSize: fontSize.subtitle, fontWeight: '700', minWidth: 28, textAlign: 'center' },
   confirmStepButton: {
     backgroundColor: colors.primary,
-    borderRadius: radius.pill,
+    borderRadius: radius.button,
     paddingVertical: spacing.sm,
     alignItems: 'center',
     marginTop: spacing.md,
@@ -703,7 +703,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   suggestText: { color: colors.text, fontSize: fontSize.body, fontWeight: '600' },
   submitButton: {
     backgroundColor: colors.primary,
-    borderRadius: radius.pill,
+    borderRadius: radius.button,
     paddingVertical: spacing.md,
     alignItems: 'center',
   },

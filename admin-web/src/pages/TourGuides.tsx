@@ -272,7 +272,7 @@ export default function TourGuides() {
                   review(r, true);
                 }}
                 disabled={busyId === r.id}
-                className="rounded-full whitespace-nowrap bg-primary px-3 py-1.5 text-xs font-bold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
+                className="rounded-lg whitespace-nowrap bg-primary px-3 py-1.5 text-xs font-bold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
               >
                 قبول
               </button>
@@ -282,7 +282,7 @@ export default function TourGuides() {
                   review(r, false);
                 }}
                 disabled={busyId === r.id}
-                className="rounded-full whitespace-nowrap border border-border px-3 py-1.5 text-xs font-bold text-destructive transition-colors hover:bg-destructive/10 disabled:opacity-50"
+                className="rounded-lg whitespace-nowrap border border-border px-3 py-1.5 text-xs font-bold text-destructive transition-colors hover:bg-destructive/10 disabled:opacity-50"
               >
                 رفض
               </button>
@@ -295,7 +295,7 @@ export default function TourGuides() {
                 suspend(r);
               }}
               disabled={busyId === r.id}
-              className="rounded-full whitespace-nowrap border border-border px-3 py-1.5 text-xs font-bold text-destructive transition-colors hover:bg-destructive/10 disabled:opacity-50"
+              className="rounded-lg whitespace-nowrap border border-border px-3 py-1.5 text-xs font-bold text-destructive transition-colors hover:bg-destructive/10 disabled:opacity-50"
             >
               إيقاف
             </button>
@@ -307,7 +307,7 @@ export default function TourGuides() {
                 reinstate(r);
               }}
               disabled={busyId === r.id}
-              className="rounded-full whitespace-nowrap bg-primary px-3 py-1.5 text-xs font-bold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
+              className="rounded-lg whitespace-nowrap bg-primary px-3 py-1.5 text-xs font-bold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
             >
               إعادة تفعيل
             </button>
@@ -339,7 +339,7 @@ export default function TourGuides() {
           <button
             key={t.key}
             onClick={() => setTab(t.key)}
-            className={`shrink-0 rounded-full border px-4 py-1.5 text-xs font-bold transition-colors ${
+            className={`shrink-0 rounded-lg border px-4 py-1.5 text-xs font-bold transition-colors ${
               tab === t.key ? 'border-primary bg-secondary text-primary-ink' : 'border-border text-foreground hover:bg-muted'
             }`}
           >

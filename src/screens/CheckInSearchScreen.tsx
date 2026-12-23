@@ -254,7 +254,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   searchButton: {
     width: 46,
     height: 46,
-    borderRadius: radius.pill,
+    borderRadius: radius.button,
     backgroundColor: colors.primary,
     alignItems: 'center',
     justifyContent: 'center',

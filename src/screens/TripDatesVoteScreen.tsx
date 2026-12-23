@@ -309,7 +309,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   bestTextWrap: { flex: 1 },
   bestTitle: { color: colors.accentDark, fontSize: fontSize.body, fontWeight: '700', textAlign: 'right' },
   bestMeta: { color: colors.accentDark, fontSize: fontSize.small, textAlign: 'right', marginTop: 2 },
-  adoptButton: { backgroundColor: colors.primary, borderRadius: radius.pill, paddingHorizontal: spacing.md, paddingVertical: spacing.sm },
+  adoptButton: { backgroundColor: colors.primary, borderRadius: radius.button, paddingHorizontal: spacing.md, paddingVertical: spacing.sm },
   adoptButtonText: { color: '#fff', fontSize: fontSize.base, fontWeight: '700' },
   sectionLabel: { color: colors.textMuted, fontSize: fontSize.base, fontWeight: '700', textAlign: 'right', marginTop: spacing.xl, marginBottom: spacing.sm },
   membersList: { gap: spacing.sm },

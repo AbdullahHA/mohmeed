@@ -187,7 +187,7 @@ export default function Notifications() {
         <button
           onClick={handleSend}
           disabled={!canSubmit}
-          className="rounded-full whitespace-nowrap bg-primary px-5 py-2 text-sm font-bold text-primary-foreground disabled:opacity-50"
+          className="rounded-lg whitespace-nowrap bg-primary px-5 py-2 text-sm font-bold text-primary-foreground disabled:opacity-50"
         >
           {sending ? 'جاري الإرسال...' : 'إرسال الإشعار'}
         </button>

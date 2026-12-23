@@ -89,7 +89,7 @@ export default function FeatureFlags() {
                   </div>
                   <button
                     onClick={() => toggle(f.key, !f.enabled)}
-                    className={`rounded-full px-4 py-1.5 text-xs font-bold transition-colors ${
+                    className={`rounded-lg px-4 py-1.5 text-xs font-bold transition-colors ${
                       f.enabled ? 'bg-success-soft text-success-ink' : 'bg-muted text-muted-foreground'
                     }`}
                   >

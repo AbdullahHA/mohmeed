@@ -55,7 +55,7 @@ const createStyles = (colors: ThemeColors) =>
     },
     button: {
       minHeight: 48,
-      borderRadius: radius.pill,
+      borderRadius: radius.button,
       backgroundColor: colors.primary,
       alignItems: 'center',
       justifyContent: 'center',

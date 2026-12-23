@@ -102,7 +102,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   },
   submitButton: {
     backgroundColor: colors.primary,
-    borderRadius: radius.pill,
+    borderRadius: radius.button,
     paddingVertical: spacing.md,
     alignItems: 'center',
     marginTop: spacing.xl,

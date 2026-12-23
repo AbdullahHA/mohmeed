@@ -55,7 +55,7 @@ export default function GuidePortalLogin() {
         <button
           type="submit"
           disabled={submitting}
-          className="w-full rounded-full bg-primary py-2 text-sm font-bold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
+          className="w-full rounded-lg bg-primary py-2 text-sm font-bold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
         >
           {submitting ? 'جاري الدخول...' : 'دخول'}
         </button>

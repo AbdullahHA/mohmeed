@@ -131,7 +131,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     alignItems: 'center',
     gap: spacing.xs,
     backgroundColor: colors.primarySoft,
-    borderRadius: radius.pill,
+    borderRadius: radius.tag,
     paddingHorizontal: spacing.sm,
     paddingVertical: 4,
   },

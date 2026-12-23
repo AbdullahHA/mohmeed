@@ -412,7 +412,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   guideSuggRow: { flexDirection: 'row-reverse', gap: spacing.sm, flexWrap: 'wrap' },
   guideSuggChip: {
     backgroundColor: 'rgba(255,255,255,0.18)',
-    borderRadius: radius.pill,
+    borderRadius: radius.tag,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.xs,
   },
@@ -430,7 +430,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     gap: spacing.xs,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
-    borderRadius: radius.pill,
+    borderRadius: radius.button,
     backgroundColor: colors.surfaceAlt, borderWidth: 1, borderColor: colors.border,
   },
   filterChipActive: { backgroundColor: colors.primarySoft, borderColor: colors.primary },
@@ -447,7 +447,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   },
   filterChipNText: { color: colors.textOnPrimary, fontSize: fontSize.tiny, fontWeight: '700' },
   emptyWrap: { alignItems: 'center' },
-  emptyButton: { backgroundColor: colors.primary, borderRadius: radius.pill, paddingHorizontal: spacing.xl, paddingVertical: spacing.md, marginBottom: spacing.lg },
+  emptyButton: { backgroundColor: colors.primary, borderRadius: radius.button, paddingHorizontal: spacing.xl, paddingVertical: spacing.md, marginBottom: spacing.lg },
   emptyButtonText: { color: colors.textOnPrimary, fontSize: fontSize.body, fontWeight: '700' },
   emptyText: {
     color: colors.textMuted,

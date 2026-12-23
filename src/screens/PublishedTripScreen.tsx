@@ -212,6 +212,6 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   budgetPercent: { color: colors.primaryInk, fontSize: fontSize.body, fontWeight: '700', minWidth: 44 },
   budgetLabel: { color: colors.text, fontSize: fontSize.body },
   footer: { padding: spacing.lg, borderTopWidth: 1, borderTopColor: colors.border },
-  copyButton: { backgroundColor: colors.primary, borderRadius: radius.pill, paddingVertical: spacing.md, alignItems: 'center' },
+  copyButton: { backgroundColor: colors.primary, borderRadius: radius.button, paddingVertical: spacing.md, alignItems: 'center' },
   copyButtonText: { color: colors.textOnPrimary, fontSize: fontSize.bodyLg, fontWeight: '700' },
 });

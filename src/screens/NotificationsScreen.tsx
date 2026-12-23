@@ -235,7 +235,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   filterChip: {
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.sm,
-    borderRadius: radius.pill,
+    borderRadius: radius.button,
     backgroundColor: colors.surfaceAlt, borderWidth: 1, borderColor: colors.border,
   },
   filterChipActive: { backgroundColor: colors.primarySoft, borderColor: colors.primary },
@@ -279,8 +279,8 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   body: { color: colors.textMuted, fontSize: fontSize.base, textAlign: 'right', lineHeight: 18 },
   time: { color: colors.textMuted, fontSize: fontSize.small, textAlign: 'right', marginTop: 2 },
   actionsRow: { flexDirection: 'row-reverse', gap: spacing.sm, marginTop: spacing.sm },
-  acceptButton: { backgroundColor: colors.primary, borderRadius: radius.pill, paddingHorizontal: spacing.lg, paddingVertical: spacing.xs },
+  acceptButton: { backgroundColor: colors.primary, borderRadius: radius.tag, paddingHorizontal: spacing.lg, paddingVertical: spacing.xs },
   acceptButtonText: { color: colors.textOnPrimary, fontSize: fontSize.body, fontWeight: '700' },
-  declineButton: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: radius.pill, paddingHorizontal: spacing.lg, paddingVertical: spacing.xs },
+  declineButton: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: radius.tag, paddingHorizontal: spacing.lg, paddingVertical: spacing.xs },
   declineButtonText: { color: colors.textMuted, fontSize: fontSize.body, fontWeight: '700' },
 });

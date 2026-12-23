@@ -81,7 +81,7 @@ export default function ImportFromGooglePlaces({ onClose }: { onClose: () => voi
           <button
             onClick={search}
             disabled={searching || !query.trim()}
-            className="shrink-0 rounded-full whitespace-nowrap bg-primary px-4 py-2 text-xs font-bold text-primary-foreground disabled:opacity-50"
+            className="shrink-0 rounded-lg whitespace-nowrap bg-primary px-4 py-2 text-xs font-bold text-primary-foreground disabled:opacity-50"
           >
             {searching ? 'جاري البحث...' : 'بحث'}
           </button>

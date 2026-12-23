@@ -70,7 +70,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
                     <button
                       autoFocus
                       onClick={() => close(true)}
-                      className={`rounded-full whitespace-nowrap px-4 py-2 text-xs font-bold text-white transition-colors ${
+                      className={`rounded-lg whitespace-nowrap px-4 py-2 text-xs font-bold text-white transition-colors ${
                         pending.destructive ? 'bg-destructive hover:bg-destructive/90' : 'bg-primary hover:bg-primary/90'
                       }`}
                     >
@@ -78,7 +78,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
                     </button>
                     <button
                       onClick={() => close(false)}
-                      className="rounded-full whitespace-nowrap px-3 py-2 text-xs font-semibold text-muted-foreground transition-colors hover:bg-muted"
+                      className="rounded-lg whitespace-nowrap px-3 py-2 text-xs font-semibold text-muted-foreground transition-colors hover:bg-muted"
                     >
                       {pending.cancelLabel ?? 'إلغاء'}
                     </button>

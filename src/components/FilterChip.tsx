@@ -31,7 +31,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   chip: {
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.sm,
-    borderRadius: radius.pill,
+    borderRadius: radius.button,
     backgroundColor: colors.surfaceAlt,
     marginLeft: spacing.sm,
     borderWidth: 1,

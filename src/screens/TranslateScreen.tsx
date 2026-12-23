@@ -212,7 +212,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   chip: {
     borderWidth: 1,
     borderColor: colors.border,
-    borderRadius: radius.pill,
+    borderRadius: radius.button,
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.sm,
   },
@@ -222,7 +222,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   error: { color: colors.redDark, fontSize: fontSize.base, textAlign: 'right', marginTop: spacing.md },
   translateButton: {
     backgroundColor: colors.primary,
-    borderRadius: radius.pill,
+    borderRadius: radius.button,
     paddingVertical: spacing.md,
     alignItems: 'center',
     marginTop: spacing.lg,

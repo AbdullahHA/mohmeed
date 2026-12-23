@@ -257,7 +257,7 @@ export default function Support() {
           <button
             key={t.key}
             onClick={() => setTab(t.key)}
-            className={`shrink-0 rounded-full border px-4 py-1.5 text-xs font-bold transition-colors ${
+            className={`shrink-0 rounded-lg border px-4 py-1.5 text-xs font-bold transition-colors ${
               tab === t.key ? 'border-primary bg-secondary text-primary-ink' : 'border-border text-foreground hover:bg-muted'
             }`}
           >
@@ -290,7 +290,7 @@ export default function Support() {
                 <button
                   key={s}
                   onClick={() => setStatus(s)}
-                  className={`rounded-full px-3 py-1 text-xs font-bold ${
+                  className={`rounded-sm px-3 py-1 text-xs font-bold ${
                     selected.status === s ? STATUS_CLASS[s] : 'bg-muted text-muted-foreground hover:bg-secondary'
                   }`}
                 >
@@ -324,7 +324,7 @@ export default function Support() {
               <button
                 onClick={sendReply}
                 disabled={sending || !reply.trim()}
-                className="shrink-0 rounded-full whitespace-nowrap bg-primary px-4 py-2 text-xs font-bold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
+                className="shrink-0 rounded-lg whitespace-nowrap bg-primary px-4 py-2 text-xs font-bold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
               >
                 إرسال
               </button>

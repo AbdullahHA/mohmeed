@@ -116,7 +116,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   radioDot: { width: 10, height: 10, borderRadius: radius.pill, backgroundColor: colors.primary },
   saveButton: {
     backgroundColor: colors.primary,
-    borderRadius: radius.pill,
+    borderRadius: radius.button,
     paddingVertical: spacing.md,
     alignItems: 'center',
     margin: spacing.lg,

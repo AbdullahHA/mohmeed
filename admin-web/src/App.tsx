@@ -50,7 +50,7 @@ function Gate({ children }: { children: React.ReactNode }) {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center gap-3 bg-background p-6 text-center">
         <p className="text-sm font-semibold text-foreground">تعذّر تحميل بيانات حسابك. تأكد من الاتصال وحاول مرة ثانية.</p>
-        <button onClick={retryProfile} className="rounded-full whitespace-nowrap bg-primary px-5 py-2 text-sm font-bold text-primary-foreground">
+        <button onClick={retryProfile} className="rounded-lg whitespace-nowrap bg-primary px-5 py-2 text-sm font-bold text-primary-foreground">
           إعادة المحاولة
         </button>
       </div>

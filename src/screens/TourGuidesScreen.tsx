@@ -232,7 +232,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   retryBtn: {
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.sm,
-    borderRadius: radius.pill,
+    borderRadius: radius.button,
     backgroundColor: colors.primary,
   },
   retryBtnText: { color: colors.textOnPrimary, fontSize: fontSize.body, fontWeight: '700' },

@@ -536,7 +536,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     paddingHorizontal: spacing.sm,
     borderWidth: 1,
     borderColor: colors.border,
-    borderRadius: radius.pill,
+    borderRadius: radius.button,
   },
   actionFilled: { backgroundColor: colors.primary, borderColor: colors.primary },
   actionText: { flexShrink: 1, fontWeight: '700', fontSize: fontSize.body },

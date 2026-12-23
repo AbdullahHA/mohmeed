@@ -152,7 +152,7 @@ export default function Contact() {
           <button
             type="submit"
             disabled={saving}
-            className="rounded-full whitespace-nowrap bg-primary px-5 py-2 text-sm font-bold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
+            className="rounded-lg whitespace-nowrap bg-primary px-5 py-2 text-sm font-bold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
           >
             {saving ? 'جاري الحفظ...' : 'حفظ'}
           </button>

@@ -209,7 +209,7 @@ export default function CuratedListEdit() {
         {error ? <p className="text-sm text-destructive">{error}</p> : null}
 
         <div className="flex items-center justify-between pt-2">
-          <button onClick={handleSave} disabled={saving} className="rounded-full whitespace-nowrap bg-primary px-5 py-2 text-sm font-bold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50">
+          <button onClick={handleSave} disabled={saving} className="rounded-lg whitespace-nowrap bg-primary px-5 py-2 text-sm font-bold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50">
             {saving ? 'جاري الحفظ...' : 'حفظ'}
           </button>
           {!isNew ? (

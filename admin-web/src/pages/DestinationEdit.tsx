@@ -147,7 +147,7 @@ export default function DestinationEdit() {
             <button
               type="button"
               onClick={() => setPickerOpen(true)}
-              className="shrink-0 rounded-full whitespace-nowrap border border-border px-3 py-2 text-xs font-bold text-foreground transition-colors hover:bg-muted"
+              className="shrink-0 rounded-lg whitespace-nowrap border border-border px-3 py-2 text-xs font-bold text-foreground transition-colors hover:bg-muted"
             >
               بحث عن صورة مرخّصة
             </button>
@@ -211,7 +211,7 @@ export default function DestinationEdit() {
           <button
             onClick={handleSave}
             disabled={saving}
-            className="rounded-full whitespace-nowrap bg-primary px-5 py-2 text-sm font-bold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
+            className="rounded-lg whitespace-nowrap bg-primary px-5 py-2 text-sm font-bold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
           >
             {saving ? 'جاري الحفظ...' : 'حفظ'}
           </button>

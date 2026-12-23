@@ -249,7 +249,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     paddingVertical: spacing.sm,
-    borderRadius: radius.pill,
+    borderRadius: radius.button,
     backgroundColor: colors.surfaceAlt,
     borderWidth: 1,
     borderColor: colors.border,
@@ -313,7 +313,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   hint: { color: colors.textFaint, fontSize: fontSize.small, textAlign: 'right', marginTop: spacing.sm, lineHeight: 16 },
   submitButton: {
     backgroundColor: colors.primary,
-    borderRadius: radius.pill,
+    borderRadius: radius.button,
     paddingVertical: spacing.md,
     alignItems: 'center',
     marginTop: spacing.xl,

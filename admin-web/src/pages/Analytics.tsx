@@ -251,7 +251,7 @@ export default function Analytics() {
             <button
               key={d}
               onClick={() => setRangeDays(d)}
-              className={`rounded-full whitespace-nowrap px-3 py-1.5 text-xs font-bold transition-colors ${
+              className={`rounded-lg whitespace-nowrap px-3 py-1.5 text-xs font-bold transition-colors ${
                 rangeDays === d ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'
               }`}
             >

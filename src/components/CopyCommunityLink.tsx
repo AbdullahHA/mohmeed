@@ -47,7 +47,7 @@ const createStyles = (colors: ThemeColors) =>
       gap: spacing.xs,
       minHeight: 44,
       paddingHorizontal: spacing.lg,
-      borderRadius: radius.pill,
+      borderRadius: radius.button,
       borderWidth: 1,
       borderColor: colors.border,
       backgroundColor: colors.surface,

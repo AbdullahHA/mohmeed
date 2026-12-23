@@ -162,7 +162,7 @@ export default function DataTable<T>({
               <button
                 key={a.label}
                 onClick={() => a.onClick(selectedRows, clearSelection)}
-                className={`rounded-full whitespace-nowrap border px-3 py-1.5 font-bold transition-colors ${
+                className={`rounded-lg whitespace-nowrap border px-3 py-1.5 font-bold transition-colors ${
                   a.destructive
                     ? 'border-destructive text-destructive hover:bg-destructive/10'
                     : 'border-border text-foreground hover:bg-muted'
@@ -186,7 +186,7 @@ export default function DataTable<T>({
               key={c.key}
               type="button"
               onClick={() => toggleSort(c.key)}
-              className={`inline-flex min-h-9 items-center gap-1 rounded-full px-3 font-bold ${
+              className={`inline-flex min-h-9 items-center gap-1 rounded-lg px-3 font-bold ${
                 sort?.key === c.key ? 'bg-secondary text-primary-ink' : 'text-foreground'
               }`}
             >
@@ -294,7 +294,7 @@ export default function DataTable<T>({
             <button
               onClick={() => setPage((p) => Math.max(0, p - 1))}
               disabled={page === 0}
-              className="rounded-full whitespace-nowrap border border-border px-3 py-1.5 font-semibold text-foreground transition-colors disabled:cursor-not-allowed disabled:opacity-40 enabled:hover:bg-muted"
+              className="rounded-lg whitespace-nowrap border border-border px-3 py-1.5 font-semibold text-foreground transition-colors disabled:cursor-not-allowed disabled:opacity-40 enabled:hover:bg-muted"
             >
               السابق
             </button>
@@ -304,7 +304,7 @@ export default function DataTable<T>({
             <button
               onClick={() => setPage((p) => Math.min(pageCount - 1, p + 1))}
               disabled={page >= pageCount - 1}
-              className="rounded-full whitespace-nowrap border border-border px-3 py-1.5 font-semibold text-foreground transition-colors disabled:cursor-not-allowed disabled:opacity-40 enabled:hover:bg-muted"
+              className="rounded-lg whitespace-nowrap border border-border px-3 py-1.5 font-semibold text-foreground transition-colors disabled:cursor-not-allowed disabled:opacity-40 enabled:hover:bg-muted"
             >
               التالي
             </button>

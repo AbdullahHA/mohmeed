@@ -162,7 +162,7 @@ export default function Places() {
         <div className="flex flex-wrap items-center gap-3">
           <button
             onClick={() => setFlaggedOnly((v) => !v)}
-            className={`rounded-full whitespace-nowrap border px-4 py-2 text-xs font-bold transition-colors ${
+            className={`rounded-lg whitespace-nowrap border px-4 py-2 text-xs font-bold transition-colors ${
               flaggedOnly ? 'border-gold bg-gold-soft text-gold-ink' : 'border-border text-foreground hover:bg-muted'
             }`}
           >
@@ -182,19 +182,19 @@ export default function Places() {
               )
             }
             disabled={!rows || rows.length === 0}
-            className="rounded-full whitespace-nowrap border border-border px-4 py-2 text-xs font-bold text-foreground transition-colors hover:bg-muted disabled:opacity-50"
+            className="rounded-lg whitespace-nowrap border border-border px-4 py-2 text-xs font-bold text-foreground transition-colors hover:bg-muted disabled:opacity-50"
           >
             تصدير CSV
           </button>
           <button
             onClick={() => setImportOpen(true)}
-            className="rounded-full whitespace-nowrap border border-border px-4 py-2 text-xs font-bold text-foreground transition-colors hover:bg-muted"
+            className="rounded-lg whitespace-nowrap border border-border px-4 py-2 text-xs font-bold text-foreground transition-colors hover:bg-muted"
           >
             استيراد من Google Places
           </button>
           <button
             onClick={() => navigate('/places/new')}
-            className="rounded-full whitespace-nowrap bg-primary px-4 py-2 text-sm font-bold text-primary-foreground transition-colors hover:bg-primary/90"
+            className="rounded-lg whitespace-nowrap bg-primary px-4 py-2 text-sm font-bold text-primary-foreground transition-colors hover:bg-primary/90"
           >
             + مكان جديد
           </button>
@@ -216,14 +216,14 @@ export default function Places() {
                     <button
                       onClick={() => merge(pair, 'a')}
                       disabled={busy}
-                      className="rounded-full whitespace-nowrap border border-border px-2.5 py-1 font-bold text-foreground transition-colors hover:bg-muted disabled:opacity-50"
+                      className="rounded-sm whitespace-nowrap border border-border px-2.5 py-1 font-bold text-foreground transition-colors hover:bg-muted disabled:opacity-50"
                     >
                       الاحتفاظ بالأول
                     </button>
                     <button
                       onClick={() => merge(pair, 'b')}
                       disabled={busy}
-                      className="rounded-full whitespace-nowrap border border-border px-2.5 py-1 font-bold text-foreground transition-colors hover:bg-muted disabled:opacity-50"
+                      className="rounded-sm whitespace-nowrap border border-border px-2.5 py-1 font-bold text-foreground transition-colors hover:bg-muted disabled:opacity-50"
                     >
                       الاحتفاظ بالثاني
                     </button>

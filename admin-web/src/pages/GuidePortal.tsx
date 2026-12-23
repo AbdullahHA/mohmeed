@@ -87,7 +87,7 @@ function GuideDashboard() {
       <div className="mb-4 flex gap-1">
         <button
           onClick={() => setTab('chat')}
-          className={`rounded-full border px-4 py-1.5 text-xs font-bold transition-colors ${
+          className={`rounded-lg border px-4 py-1.5 text-xs font-bold transition-colors ${
             tab === 'chat' ? 'border-primary bg-secondary text-primary-ink' : 'border-border text-foreground hover:bg-muted'
           }`}
         >
@@ -95,7 +95,7 @@ function GuideDashboard() {
         </button>
         <button
           onClick={() => setTab('profile')}
-          className={`rounded-full border px-4 py-1.5 text-xs font-bold transition-colors ${
+          className={`rounded-lg border px-4 py-1.5 text-xs font-bold transition-colors ${
             tab === 'profile' ? 'border-primary bg-secondary text-primary-ink' : 'border-border text-foreground hover:bg-muted'
           }`}
         >
@@ -244,7 +244,7 @@ function ConversationsPanel() {
               <button
                 onClick={sendReply}
                 disabled={sending || !reply.trim()}
-                className="shrink-0 rounded-full whitespace-nowrap bg-primary px-4 py-2 text-xs font-bold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
+                className="shrink-0 rounded-lg whitespace-nowrap bg-primary px-4 py-2 text-xs font-bold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
               >
                 إرسال
               </button>
@@ -360,7 +360,7 @@ function ProfilePanel() {
           <button
             onClick={handleSave}
             disabled={saving || photoUploading}
-            className="rounded-full whitespace-nowrap bg-primary px-5 py-2 text-sm font-bold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
+            className="rounded-lg whitespace-nowrap bg-primary px-5 py-2 text-sm font-bold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
           >
             {saving ? 'جاري الحفظ...' : 'حفظ'}
           </button>

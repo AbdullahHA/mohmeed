@@ -87,7 +87,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   actionButton: {
     marginTop: spacing.lg,
     backgroundColor: colors.primary,
-    borderRadius: radius.pill,
+    borderRadius: radius.button,
     paddingHorizontal: spacing.xl,
     paddingVertical: spacing.md,
   },

@@ -165,7 +165,7 @@ export default function Communities() {
     <div>
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-xl font-bold text-foreground">المجتمعات</h1>
-        <button onClick={openNew} className="rounded-full whitespace-nowrap bg-primary px-4 py-2 text-sm font-bold text-primary-foreground transition-colors hover:bg-primary/90">
+        <button onClick={openNew} className="rounded-lg whitespace-nowrap bg-primary px-4 py-2 text-sm font-bold text-primary-foreground transition-colors hover:bg-primary/90">
           + مجتمع جديد
         </button>
       </div>
@@ -222,7 +222,7 @@ export default function Communities() {
           </div>
           {error ? <p className="text-sm text-destructive">{error}</p> : null}
           <div className="flex items-center gap-3 pt-2">
-            <button onClick={handleSave} disabled={saving} className="rounded-full whitespace-nowrap bg-primary px-5 py-2 text-sm font-bold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50">
+            <button onClick={handleSave} disabled={saving} className="rounded-lg whitespace-nowrap bg-primary px-5 py-2 text-sm font-bold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50">
               {saving ? 'جاري الحفظ...' : 'حفظ'}
             </button>
             <button onClick={() => setEditing(null)} className="text-sm font-semibold text-muted-foreground">

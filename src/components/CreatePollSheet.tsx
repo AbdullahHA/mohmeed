@@ -163,7 +163,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   toggleLabel: { color: colors.text, fontSize: fontSize.body, fontWeight: '600' },
   submitButton: {
     backgroundColor: colors.primary,
-    borderRadius: radius.pill,
+    borderRadius: radius.button,
     paddingVertical: spacing.md,
     alignItems: 'center',
     marginTop: spacing.lg,

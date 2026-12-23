@@ -229,7 +229,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   durationsRow: { flexDirection: 'row-reverse', gap: spacing.md },
   durationButton: {
     backgroundColor: colors.primary,
-    borderRadius: radius.pill,
+    borderRadius: radius.button,
     paddingHorizontal: spacing.xl,
     paddingVertical: spacing.md,
   },
@@ -243,7 +243,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     gap: spacing.sm,
   },
   activeText: { color: colors.successDark, fontSize: fontSize.body, fontWeight: '700', textAlign: 'center' },
-  stopButton: { backgroundColor: colors.red, borderRadius: radius.pill, paddingHorizontal: spacing.xl, paddingVertical: spacing.sm },
+  stopButton: { backgroundColor: colors.red, borderRadius: radius.button, paddingHorizontal: spacing.xl, paddingVertical: spacing.sm },
   stopButtonText: { color: colors.textOnPrimary, fontSize: fontSize.body, fontWeight: '700' },
   errorText: { color: colors.redDark, fontSize: fontSize.body, textAlign: 'center' },
 });

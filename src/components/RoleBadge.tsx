@@ -30,7 +30,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     alignItems: 'center',
     gap: spacing.xs,
     backgroundColor: colors.accentSoft,
-    borderRadius: radius.pill,
+    borderRadius: radius.tag,
     paddingHorizontal: spacing.sm,
     paddingVertical: spacing.xxs,
   },

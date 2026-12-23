@@ -386,8 +386,8 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   },
   toggleBtn: {
     paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.xs,
-    borderRadius: radius.pill,
+    paddingVertical: spacing.sm,
+    borderRadius: radius.button,
     backgroundColor: colors.surfaceAlt,
     borderWidth: 1,
     borderColor: colors.border,

@@ -143,6 +143,12 @@ export const radius = {
   card: 18,
   xl: 18,
   sheet: 28,
+  // Buttons, text fields and filter chips.
+  button: 12,
+  // Badges and small chips, under about 30pt tall.
+  tag: 8,
+  // Only real circles (avatars, icon-only buttons, radio dots), progress bars,
+  // switches and the tab bar. Never a button or chip with text.
   pill: 999,
 };
 

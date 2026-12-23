@@ -136,7 +136,7 @@ export default function SeasonHighlights() {
         <h1 className="text-xl font-bold text-foreground">لفتات الموسم</h1>
         <button
           onClick={() => open(EMPTY)}
-          className="rounded-full whitespace-nowrap bg-primary px-4 py-2 text-sm font-bold text-primary-foreground transition-colors hover:bg-primary/90"
+          className="rounded-lg whitespace-nowrap bg-primary px-4 py-2 text-sm font-bold text-primary-foreground transition-colors hover:bg-primary/90"
         >
           + لفتة جديدة
         </button>
@@ -203,11 +203,11 @@ export default function SeasonHighlights() {
               <div className="flex flex-col items-start gap-2">
                 <button
                   onClick={() => setSearchOpen(true)}
-                  className="rounded-full whitespace-nowrap bg-primary px-4 py-2 text-sm font-bold text-primary-foreground transition-colors hover:bg-primary/90"
+                  className="rounded-lg whitespace-nowrap bg-primary px-4 py-2 text-sm font-bold text-primary-foreground transition-colors hover:bg-primary/90"
                 >
                   بحث عن صورة مرخّصة
                 </button>
-                <label className="cursor-pointer rounded-full border border-border px-4 py-2 text-sm font-bold text-foreground focus-within:border-primary hover:bg-muted">
+                <label className="cursor-pointer rounded-lg border border-border px-4 py-2 text-sm font-bold text-foreground focus-within:border-primary hover:bg-muted">
                   {uploading ? 'جاري الرفع...' : 'رفع صورة من جهازك'}
                   <input
                     type="file"
@@ -271,7 +271,7 @@ export default function SeasonHighlights() {
                       onClick={() =>
                         setForm({ ...form, months: on ? form.months.filter((m) => m !== i + 1) : [...form.months, i + 1] })
                       }
-                      className={`rounded-full border px-2 py-2 text-xs font-semibold ${
+                      className={`rounded-lg border px-2 py-2 text-xs font-semibold ${
                         on ? 'border-primary bg-secondary text-primary-ink' : 'border-border text-foreground'
                       }`}
                     >
@@ -291,7 +291,7 @@ export default function SeasonHighlights() {
               <button
                 onClick={save}
                 disabled={saving || uploading}
-                className="rounded-full whitespace-nowrap bg-primary px-5 py-2 text-sm font-bold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
+                className="rounded-lg whitespace-nowrap bg-primary px-5 py-2 text-sm font-bold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
               >
                 {saving ? 'جاري الحفظ...' : 'حفظ'}
               </button>

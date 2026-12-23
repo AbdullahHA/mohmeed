@@ -87,7 +87,7 @@ function ReportedContent({
         <button
           onClick={() => onChange(content.hidden ? 'show' : 'hide')}
           disabled={busy}
-          className="rounded-full whitespace-nowrap border border-border bg-card px-2.5 py-1 text-xs font-bold text-foreground transition-colors hover:bg-muted disabled:opacity-50"
+          className="rounded-sm whitespace-nowrap border border-border bg-card px-2.5 py-1 text-xs font-bold text-foreground transition-colors hover:bg-muted disabled:opacity-50"
         >
           {content.hidden ? 'إظهار' : 'إخفاء'}
         </button>
@@ -96,7 +96,7 @@ function ReportedContent({
         <button
           onClick={() => onChange('delete')}
           disabled={busy}
-          className="rounded-full whitespace-nowrap border border-destructive bg-card px-2.5 py-1 text-xs font-bold text-destructive transition-colors hover:bg-destructive/10 disabled:opacity-50"
+          className="rounded-sm whitespace-nowrap border border-destructive bg-card px-2.5 py-1 text-xs font-bold text-destructive transition-colors hover:bg-destructive/10 disabled:opacity-50"
         >
           حذف
         </button>
@@ -269,7 +269,7 @@ export default function UserReports() {
                 <button
                   onClick={() => markGroupReviewed(g)}
                   disabled={busyKey === g.reported_user_id}
-                  className="rounded-full whitespace-nowrap bg-primary px-4 py-1.5 text-xs font-bold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
+                  className="rounded-lg whitespace-nowrap bg-primary px-4 py-1.5 text-xs font-bold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
                 >
                   تمت المراجعة
                 </button>

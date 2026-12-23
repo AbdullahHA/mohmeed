@@ -220,7 +220,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   savedText: { color: colors.successDark, fontSize: fontSize.small, textAlign: 'right' },
   saveButton: {
     backgroundColor: colors.primary,
-    borderRadius: radius.pill,
+    borderRadius: radius.button,
     paddingVertical: spacing.md,
     alignItems: 'center',
   },

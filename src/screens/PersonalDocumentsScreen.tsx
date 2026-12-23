@@ -354,7 +354,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     gap: spacing.xs,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
-    borderRadius: radius.pill,
+    borderRadius: radius.button,
     backgroundColor: colors.background,
     borderWidth: 1,
     borderColor: colors.border,
@@ -380,7 +380,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   pickerDoneText: { color: colors.primaryInk, fontWeight: '700', fontSize: fontSize.body },
   submitButton: {
     backgroundColor: colors.primary,
-    borderRadius: radius.pill,
+    borderRadius: radius.button,
     paddingVertical: spacing.md,
     alignItems: 'center',
     marginTop: spacing.xl,

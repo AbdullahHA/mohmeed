@@ -531,7 +531,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   heroError: { color: '#fff', backgroundColor: 'rgba(0,0,0,0.3)', borderRadius: radius.sm, padding: spacing.sm, fontSize: fontSize.base, textAlign: 'center', marginBottom: spacing.xs },
   sso: {
     height: 52,
-    borderRadius: radius.pill,
+    borderRadius: radius.button,
     flexDirection: 'row-reverse',
     alignItems: 'center',
     justifyContent: 'center',
@@ -620,7 +620,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   forgotLinkText: { color: colors.primaryInk, fontSize: fontSize.base, fontWeight: '600' },
   submitButton: {
     backgroundColor: colors.primary,
-    borderRadius: radius.pill,
+    borderRadius: radius.button,
     paddingVertical: spacing.md,
     alignItems: 'center',
     marginTop: spacing.xl,
@@ -645,7 +645,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     gap: spacing.xs,
     borderWidth: 1,
     borderColor: colors.border,
-    borderRadius: radius.pill,
+    borderRadius: radius.button,
     paddingVertical: spacing.md,
   },
   guestButtonText: { color: colors.textMuted, fontSize: fontSize.body, fontWeight: '600' },

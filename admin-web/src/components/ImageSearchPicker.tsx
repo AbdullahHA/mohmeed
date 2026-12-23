@@ -111,7 +111,7 @@ export default function ImageSearchPicker({
             <button
               onClick={() => search()}
               disabled={searching || !query.trim()}
-              className="shrink-0 rounded-full whitespace-nowrap bg-primary px-5 py-2 text-sm font-bold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
+              className="shrink-0 rounded-lg whitespace-nowrap bg-primary px-5 py-2 text-sm font-bold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
             >
               {searching ? 'جاري البحث...' : 'بحث'}
             </button>
@@ -126,7 +126,7 @@ export default function ImageSearchPicker({
                   setResults(null);
                   search(query, l.id);
                 }}
-                className={`rounded-full border px-3 py-2 text-xs font-semibold ${
+                className={`rounded-lg border px-3 py-2 text-xs font-semibold ${
                   library === l.id ? 'border-primary bg-secondary text-primary-ink' : 'border-border text-foreground'
                 }`}
               >
@@ -151,7 +151,7 @@ export default function ImageSearchPicker({
                         setQuery(s);
                         search(s);
                       }}
-                      className="rounded-full border border-border px-3 py-2 text-xs font-semibold text-foreground hover:bg-muted"
+                      className="rounded-lg border border-border px-3 py-2 text-xs font-semibold text-foreground hover:bg-muted"
                     >
                       {s}
                     </button>

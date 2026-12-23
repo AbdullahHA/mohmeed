@@ -13,7 +13,7 @@ export default function GuideRegister() {
         </p>
         <a
           href={APP_STORE_URL}
-          className="inline-block rounded-full whitespace-nowrap bg-primary px-5 py-3 text-sm font-bold text-primary-foreground transition-colors hover:bg-primary/90"
+          className="inline-block rounded-lg whitespace-nowrap bg-primary px-5 py-3 text-sm font-bold text-primary-foreground transition-colors hover:bg-primary/90"
         >
           فتح التطبيق في App Store
         </a>

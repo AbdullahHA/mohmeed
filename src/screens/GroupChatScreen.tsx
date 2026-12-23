@@ -491,7 +491,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     flex: 1,
     minWidth: 0,
     backgroundColor: colors.surface,
-    borderRadius: radius.pill,
+    borderRadius: radius.button,
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.sm,
     color: colors.text,
@@ -501,7 +501,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   sendButton: {
     width: 40,
     height: 40,
-    borderRadius: radius.pill,
+    borderRadius: radius.button,
     backgroundColor: colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
