@@ -1,8 +1,10 @@
-// NOT LOADED BY THE APP. Build 80 crashed at launch because of it: a null prop
-// reaches UserDefaults as NSNull, which iOS answers with an exception that
-// JavaScript can't catch. Before turning it back on: restore the expo-widgets
-// plugin in app.json, never pass null or undefined in props, and try it on a
-// real iPhone first.
+// NOT LOADED BY THE APP. Build 80 closed on entry because of it: createWidget()
+// below threw while this file was loading (most likely the null initial prop,
+// which iOS can't store in UserDefaults). A try/catch around require() does not
+// help: Metro reports an error thrown while a module loads as fatal before the
+// catch sees it. Before turning it back on: restore the expo-widgets plugin in
+// app.json, never pass null or undefined in props, and try it on a real iPhone
+// or simulator build first.
 //
 // Home screen widget: shows the user's next upcoming trip and how many days
 // are left until it starts. Rendered natively by WidgetKit via `expo-widgets`
@@ -22,7 +24,8 @@
 // SwiftUI's. The app's "use the design tokens" rule is about RN screens.
 //
 // Data is pushed in from the app's normal runtime via `TripCountdownWidget
-// .updateSnapshot(...)`, see `src/context/AppState.tsx`.
+// .updateSnapshot(...)`; the code that did this was removed from
+// `src/context/AppState.tsx` in the commit after build 80.
 import { Spacer, Text, VStack } from '@expo/ui/swift-ui';
 import { containerBackground, environment, font, foregroundStyle, multilineTextAlignment, padding } from '@expo/ui/swift-ui/modifiers';
 import { createWidget, type WidgetEnvironment } from 'expo-widgets';
