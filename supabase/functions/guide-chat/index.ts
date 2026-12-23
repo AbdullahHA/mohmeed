@@ -6,8 +6,8 @@ const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 // Same secret already used by the places-search function — reused here so
 // سند can look up a real place that isn't in the curated destinations list
-// below, instead of guessing. No separate rate-limit counter: this can fire
-// at most once per guide-chat call, which is already capped at 40/day/user.
+// below, instead of guessing. Fires at most once per guide-chat call, and has
+// its own daily cap below.
 const GOOGLE_API_KEY = Deno.env.get("GOOGLE_PLACES_API_KEY");
 
 const corsHeaders = {
@@ -184,29 +184,61 @@ function failureCode(error: unknown): string {
   return typeof status === "number" ? `A${status}` : "S1";
 }
 
+// Every question and search costs the project real money, so besides each
+// person's own limit there is one for the whole app. All are per rolling 24h.
+const USER_QUESTIONS_PER_DAY = 15;
+const APP_QUESTIONS_PER_DAY = 500;
+const APP_SEARCHES_PER_DAY = 150;
+
+// Not "guide-chat": rows under that name include attempts that failed on our
+// side before failures were refunded, and would eat into the smaller limit.
+const QUESTION_ENDPOINT = "guide-chat-question";
+const SEARCH_ENDPOINT = "guide-chat-search";
+
+type CallLimit = "user" | "app";
+
+async function uncountCall(admin: any, callId: number): Promise<void> {
+  const { error } = await admin.from("api_call_log").delete().eq("id", callId);
+  if (error) console.error("guide-chat uncount failed:", error.message);
+}
+
 // Records the call, then counts, so a burst of requests sent at the same moment
 // can't all pass the check. A refused call is taken back out of the log, or
 // retrying while over the limit would keep pushing the reset further away.
-async function overDailyLimit(admin: any, profileId: string, endpoint: string, limit: number): Promise<boolean> {
-  const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+// Throws when the log can't be read or written: an uncounted call has no cap.
+async function reachedLimit(
+  admin: any,
+  profileId: string,
+  endpoint: string,
+  limits: { user?: number; app: number },
+): Promise<{ reached: CallLimit | null; callId: number }> {
   const { data: logged, error } = await admin
     .from("api_call_log")
     .insert({ profile_id: profileId, endpoint })
     .select("id")
     .single();
-  if (error) console.error(`${endpoint} call log failed:`, error.message);
-  let calls = admin
-    .from("api_call_log")
-    .select("id", { count: "exact", head: true })
-    .eq("profile_id", profileId)
-    .eq("endpoint", endpoint)
-    .gte("created_at", since);
+  if (error || !logged) throw new Error(`${endpoint} call log failed: ${error?.message ?? "no row"}`);
+
+  const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
   // Up to this call only: ones that arrived after it are judged on their own.
-  if (logged) calls = calls.lte("id", logged.id);
-  const { count } = await calls;
-  if ((count ?? 0) <= limit) return false;
-  if (logged) await admin.from("api_call_log").delete().eq("id", logged.id);
-  return true;
+  const countCalls = () =>
+    admin
+      .from("api_call_log")
+      .select("id", { count: "exact", head: true })
+      .eq("endpoint", endpoint)
+      .gte("created_at", since)
+      .lte("id", logged.id);
+
+  const [own, all] = await Promise.all([countCalls().eq("profile_id", profileId), countCalls()]);
+  const failed = own.error || all.error;
+  if (failed || own.count === null || all.count === null) {
+    throw new Error(`${endpoint} call count failed: ${failed?.message ?? "no count"}`);
+  }
+
+  const reached: CallLimit | null =
+    limits.user !== undefined && own.count > limits.user ? "user" : all.count > limits.app ? "app" : null;
+  if (reached) await uncountCall(admin, logged.id);
+  return { reached, callId: logged.id };
 }
 
 Deno.serve(async (req) => {
@@ -232,13 +264,6 @@ Deno.serve(async (req) => {
       status: 401,
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
-  }
-
-  // Guards against a runaway client or compromised account running up the
-  // Anthropic bill — generous enough for real usage (a travel chat, not a
-  // continuous messaging app), checked per rolling 24h window.
-  if (await overDailyLimit(admin, userData.user.id, "guide-chat", 40)) {
-    return failureReply("وصلت الحد اليومي للأسئلة. ارجع لي بكرة وأكمل معك.", "L1");
   }
 
   try {
@@ -268,6 +293,17 @@ Deno.serve(async (req) => {
       });
     }
 
+    // After the checks above, so a malformed request doesn't use up a question.
+    const { reached, callId } = await reachedLimit(admin, userData.user.id, QUESTION_ENDPOINT, {
+      user: USER_QUESTIONS_PER_DAY,
+      app: APP_QUESTIONS_PER_DAY,
+    });
+    if (reached === "user") return failureReply("وصلت الحد اليومي للأسئلة. ارجع لي بكرة وأكمل معك.", "L1");
+    if (reached === "app") {
+      console.warn(`guide-chat app limit reached: ${APP_QUESTIONS_PER_DAY} questions in 24h`);
+      return failureReply("الأسئلة كثيرة علي اليوم ووصلت حدي. ارجع لي بكرة وأكمل معك.", "L2");
+    }
+
     const canSearchPlaces = !!GOOGLE_API_KEY;
     const safeUserContext: UserContext =
       userContext && typeof userContext === "object"
@@ -288,7 +324,7 @@ Deno.serve(async (req) => {
       }));
     const system = buildSystemPrompt(safeDestinations, canSearchPlaces, safeUserContext);
 
-    const firstResponse = await anthropic.messages.create({
+    const firstRequest = anthropic.messages.create({
       model: "claude-haiku-5-5",
       max_tokens: 4096,
       system,
@@ -297,6 +333,11 @@ Deno.serve(async (req) => {
       tool_choice: canSearchPlaces
         ? { type: "any", disable_parallel_tool_use: true }
         : { type: "tool", name: "respond", disable_parallel_tool_use: true },
+    });
+    // A question that never got through isn't the traveler's to pay for.
+    const firstResponse = await firstRequest.catch(async (error: unknown) => {
+      await uncountCall(admin, callId);
+      throw error;
     });
 
     let finalToolUse = firstResponse.content.find((b) => b.type === "tool_use");
@@ -307,7 +348,11 @@ Deno.serve(async (req) => {
     // so a single user message can never loop or cost more than that.
     if (finalToolUse && "name" in finalToolUse && finalToolUse.name === "search_places") {
       const query = typeof (finalToolUse as any).input?.query === "string" ? (finalToolUse as any).input.query : "";
-      const results = query.trim() ? await searchPlaces(query.trim()) : [];
+      const searchLimit = query.trim()
+        ? (await reachedLimit(admin, userData.user.id, SEARCH_ENDPOINT, { app: APP_SEARCHES_PER_DAY })).reached
+        : null;
+      if (searchLimit) console.warn(`guide-chat search limit reached: ${APP_SEARCHES_PER_DAY} searches in 24h`);
+      const results = query.trim() && !searchLimit ? await searchPlaces(query.trim()) : [];
 
       const secondResponse = await anthropic.messages.create({
         model: "claude-haiku-5-5",
@@ -322,7 +367,15 @@ Deno.serve(async (req) => {
               {
                 type: "tool_result",
                 tool_use_id: (finalToolUse as any).id,
-                content: JSON.stringify(results.length > 0 ? results : { message: "لا توجد نتائج لهذا البحث" }),
+                content: JSON.stringify(
+                  results.length > 0
+                    ? results
+                    : {
+                        message: searchLimit
+                          ? "البحث غير متاح اليوم. جاوب من معلوماتك، وقل للمستخدم يتأكد من التفاصيل قبل ما يروح."
+                          : "لا توجد نتائج لهذا البحث",
+                      },
+                ),
               },
             ],
           },

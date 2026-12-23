@@ -300,6 +300,7 @@ function buildGuideReply(question: string, destinations: Destination[], failure:
 
   if (failure === 'guest') return GUEST_GUIDE_HINT;
   if (failure === 'L1') return 'وصلت الحد اليومي للأسئلة. ارجع لي بكرة وأكمل معك.';
+  if (failure === 'L2') return 'الأسئلة كثيرة علي اليوم ووصلت حدي. ارجع لي بكرة وأكمل معك.';
   // The code tells support what broke when a user sends a screenshot.
   return `ما قدرت أوصل للرد الحين. جرّب ترسل سؤالك مرة ثانية بعد شوي.${failure ? ` (رمز ${failure})` : ''}`;
 }
