@@ -140,10 +140,10 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   body: { padding: spacing.lg, paddingBottom: spacing.xxl },
   label: { color: colors.textMuted, fontSize: fontSize.base, fontWeight: '700', marginBottom: spacing.sm, marginTop: spacing.md, textAlign: 'right' },
   typeRow: { flexDirection: 'row-reverse', flexWrap: 'wrap', gap: spacing.sm },
-  typeChip: { paddingHorizontal: spacing.md, paddingVertical: spacing.xs, borderRadius: radius.pill, backgroundColor: colors.surfaceAlt },
-  typeChipActive: { backgroundColor: colors.primary },
+  typeChip: { paddingHorizontal: spacing.md, paddingVertical: spacing.xs, borderRadius: radius.pill, backgroundColor: colors.surfaceAlt, borderWidth: 1, borderColor: colors.border, },
+  typeChipActive: { backgroundColor: colors.primarySoft, borderColor: colors.primary },
   typeChipText: { color: colors.textMuted, fontSize: fontSize.body, fontWeight: '700' },
-  typeChipTextActive: { color: colors.textOnPrimary },
+  typeChipTextActive: { color: colors.primaryInk },
   input: {
     backgroundColor: colors.surface,
     borderWidth: 1,

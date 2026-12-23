@@ -232,18 +232,13 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.sm,
   },
-  typeChipActive: {
-    backgroundColor: colors.primary,
-    borderColor: colors.primary,
-  },
+  typeChipActive: { backgroundColor: colors.primarySoft, borderColor: colors.primary },
   typeChipText: {
     color: colors.text,
     fontSize: fontSize.body,
     fontWeight: '600',
   },
-  typeChipTextActive: {
-    color: colors.textOnPrimary,
-  },
+  typeChipTextActive: { color: colors.primaryInk },
   submitButton: {
     backgroundColor: colors.primary,
     borderRadius: radius.pill,

@@ -10,6 +10,7 @@ import Text from './Text';
 import { Ionicons } from '@expo/vector-icons';
 import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
+import { hideSplash } from '../lib/splash';
 import { authenticateWithBiometrics, getBiometricLockEnabled, isBiometricAvailable } from '../lib/biometric';
 
 export default function BiometricLockGate({ children }: { children: React.ReactNode }) {
@@ -45,7 +46,10 @@ export default function BiometricLockGate({ children }: { children: React.ReactN
   };
 
   useEffect(() => {
-    if (lockEnabled && !unlocked) tryUnlock();
+    if (lockEnabled && !unlocked) {
+      void hideSplash();
+      tryUnlock();
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lockEnabled]);
 

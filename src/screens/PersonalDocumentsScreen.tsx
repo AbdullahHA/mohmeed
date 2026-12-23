@@ -202,7 +202,7 @@ export default function PersonalDocumentsScreen() {
                         <Ionicons
                           name={optionMeta.icon}
                           size={iconSize.xs}
-                          color={active ? colors.textOnPrimary : colors.textMuted}
+                          color={active ? colors.primaryInk : colors.textMuted}
                         />
                         <Text style={[styles.chipText, active && styles.chipTextActive]}>{optionMeta.label}</Text>
                       </TouchableOpacity>
@@ -359,9 +359,9 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
   },
-  chipActive: { backgroundColor: colors.primary, borderColor: colors.primary },
+  chipActive: { backgroundColor: colors.primarySoft, borderColor: colors.primary },
   chipText: { color: colors.text, fontSize: fontSize.base, fontWeight: '600' },
-  chipTextActive: { color: colors.textOnPrimary },
+  chipTextActive: { color: colors.primaryInk },
   input: {
     backgroundColor: colors.background,
     borderWidth: 1,

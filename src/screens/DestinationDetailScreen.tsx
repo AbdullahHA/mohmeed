@@ -641,11 +641,11 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.sm,
     borderRadius: radius.pill,
-    backgroundColor: colors.surfaceAlt,
+    backgroundColor: colors.surfaceAlt, borderWidth: 1, borderColor: colors.border,
   },
-  tabButtonActive: { backgroundColor: colors.text },
+  tabButtonActive: { backgroundColor: colors.primarySoft, borderColor: colors.primary },
   tabText: { color: colors.text, fontSize: fontSize.body, fontWeight: '700' },
-  tabTextActive: { color: colors.background },
+  tabTextActive: { color: colors.primaryInk },
   typeFiltersScroll: {
     flexGrow: 0,
     flexShrink: 0,
@@ -663,18 +663,13 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.sm,
   },
-  typeFilterChipActive: {
-    backgroundColor: colors.primary,
-    borderColor: colors.primary,
-  },
+  typeFilterChipActive: { backgroundColor: colors.primarySoft, borderColor: colors.primary },
   typeFilterText: {
     color: colors.text,
     fontSize: fontSize.base,
     fontWeight: '600',
   },
-  typeFilterTextActive: {
-    color: colors.textOnPrimary,
-  },
+  typeFilterTextActive: { color: colors.primaryInk },
   emptyPlacesText: {
     color: colors.textMuted,
     fontSize: fontSize.body,

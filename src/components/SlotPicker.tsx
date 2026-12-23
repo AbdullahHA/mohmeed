@@ -62,7 +62,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     borderColor: colors.border,
     alignItems: 'center',
   },
-  chipActive: { backgroundColor: colors.primary, borderColor: colors.primary },
+  chipActive: { backgroundColor: colors.primarySoft, borderColor: colors.primary },
   chipText: { color: colors.text, fontSize: fontSize.base, fontWeight: '700' },
-  chipTextActive: { color: colors.textOnPrimary },
+  chipTextActive: { color: colors.primaryInk },
 });

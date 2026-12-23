@@ -26,7 +26,7 @@ import { AuthProvider, useAuth } from './src/context/AuthContext';
 import { ThemeProvider, useTheme } from './src/context/ThemeContext';
 import { RegionProvider } from './src/context/RegionContext';
 import AuthGateScreen from './src/screens/AuthGateScreen';
-import AppIntro from './src/components/AppIntro';
+import { hideSplash } from './src/lib/splash';
 import BiometricLockGate from './src/components/BiometricLockGate';
 import AlertHost from './src/components/AlertHost';
 import NotificationTapHandler from './src/components/NotificationTapHandler';
@@ -185,6 +185,10 @@ function Gate() {
     return () => sub.remove();
   }, []);
 
+  useEffect(() => {
+    if (!loading) void hideSplash();
+  }, [loading]);
+
   const navigationTheme = {
     ...(scheme === 'dark' ? DarkTheme : DefaultTheme),
     colors: {
@@ -229,7 +233,6 @@ function Gate() {
 }
 
 function AppShell() {
-  const [showIntro, setShowIntro] = useState(true);
   const { scheme, colors } = useTheme();
 
   useEffect(() => {
@@ -245,7 +248,6 @@ function AppShell() {
           <Gate />
         </BiometricLockGate>
       </AuthProvider>
-      {showIntro && <AppIntro onDone={() => setShowIntro(false)} />}
       <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
       <AlertHost />
     </SafeAreaProvider>
@@ -253,18 +255,20 @@ function AppShell() {
 }
 
 function App() {
-  const [fontsLoaded] = useFonts({
+  const [fontsLoaded, fontError] = useFonts({
     IBMPlexSansArabic_400Regular,
     IBMPlexSansArabic_500Medium,
     IBMPlexSansArabic_600SemiBold,
     IBMPlexSansArabic_700Bold,
   });
 
+  // The first screen hides the splash itself. This is for a start that never gets there.
   useEffect(() => {
-    if (fontsLoaded) void SplashScreen.hideAsync();
-  }, [fontsLoaded]);
+    const timer = setTimeout(() => void hideSplash(), 5000);
+    return () => clearTimeout(timer);
+  }, []);
 
-  if (!fontsLoaded) return null;
+  if (!fontsLoaded && !fontError) return null;
 
   return (
     <ThemeProvider>

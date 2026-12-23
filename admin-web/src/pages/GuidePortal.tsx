@@ -87,16 +87,16 @@ function GuideDashboard() {
       <div className="mb-4 flex gap-1">
         <button
           onClick={() => setTab('chat')}
-          className={`rounded-full px-4 py-1.5 text-xs font-bold transition-colors ${
-            tab === 'chat' ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground hover:bg-secondary'
+          className={`rounded-full border px-4 py-1.5 text-xs font-bold transition-colors ${
+            tab === 'chat' ? 'border-primary bg-secondary text-primary-ink' : 'border-border text-foreground hover:bg-muted'
           }`}
         >
           المحادثات
         </button>
         <button
           onClick={() => setTab('profile')}
-          className={`rounded-full px-4 py-1.5 text-xs font-bold transition-colors ${
-            tab === 'profile' ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground hover:bg-secondary'
+          className={`rounded-full border px-4 py-1.5 text-xs font-bold transition-colors ${
+            tab === 'profile' ? 'border-primary bg-secondary text-primary-ink' : 'border-border text-foreground hover:bg-muted'
           }`}
         >
           ملفي الشخصي

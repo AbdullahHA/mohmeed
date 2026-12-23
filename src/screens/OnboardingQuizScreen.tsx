@@ -131,7 +131,7 @@ export default function OnboardingQuizScreen() {
                     activeOpacity={0.85}
                     onPress={() => setStartDestinationId(active ? null : destination.id)}
                   >
-                    <Ionicons name="location" size={iconSize.xs} color={active ? colors.textOnPrimary : colors.red} />
+                    <Ionicons name="location" size={iconSize.xs} color={active ? colors.primaryInk : colors.red} />
                     <Text style={[styles.chipText, active && styles.chipTextActive]}>{destination.name}</Text>
                   </TouchableOpacity>
                 );
@@ -218,9 +218,9 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.sm + 2,
   },
-  chipActive: { backgroundColor: colors.primary, borderColor: colors.primary },
+  chipActive: { backgroundColor: colors.primarySoft, borderColor: colors.primary },
   chipText: { color: colors.text, fontSize: fontSize.body, fontWeight: '600' },
-  chipTextActive: { color: colors.textOnPrimary },
+  chipTextActive: { color: colors.primaryInk },
   footer: { flexDirection: 'row-reverse', gap: spacing.sm, marginTop: spacing.xxl },
   nextButton: {
     flex: 1,

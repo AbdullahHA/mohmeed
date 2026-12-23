@@ -150,7 +150,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
   },
-  chipActive: { backgroundColor: colors.primary, borderColor: colors.primary },
+  chipActive: { backgroundColor: colors.primarySoft, borderColor: colors.primary },
   chipIcon: {
     width: 18,
     height: 18,
@@ -159,7 +159,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     justifyContent: 'center',
   },
   chipText: { color: colors.text, fontSize: fontSize.base, fontWeight: '600' },
-  chipTextActive: { color: colors.textOnPrimary },
+  chipTextActive: { color: colors.primaryInk },
   input: {
     backgroundColor: colors.surface,
     borderWidth: 1,

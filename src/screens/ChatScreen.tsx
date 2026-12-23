@@ -254,8 +254,8 @@ export default function ChatScreen() {
                 onPress={() => setFilter(key)}
               >
                 {count > 0 ? (
-                  <View style={[styles.filterChipN, active && styles.filterChipNActive]}>
-                    <Text style={[styles.filterChipNText, active && styles.filterChipNTextActive]}>{count}</Text>
+                  <View style={styles.filterChipN}>
+                    <Text style={styles.filterChipNText}>{count}</Text>
                   </View>
                 ) : null}
                 <Text style={[styles.filterChipText, active && styles.filterChipTextActive]}>{label}</Text>
@@ -388,11 +388,11 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
     borderRadius: radius.pill,
-    backgroundColor: colors.surfaceAlt,
+    backgroundColor: colors.surfaceAlt, borderWidth: 1, borderColor: colors.border,
   },
-  filterChipActive: { backgroundColor: colors.text },
+  filterChipActive: { backgroundColor: colors.primarySoft, borderColor: colors.primary },
   filterChipText: { color: colors.text, fontSize: fontSize.body, fontWeight: '600' },
-  filterChipTextActive: { color: colors.background },
+  filterChipTextActive: { color: colors.primaryInk },
   filterChipN: {
     minWidth: 18,
     height: 18,
@@ -402,9 +402,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  filterChipNActive: { backgroundColor: colors.surface },
   filterChipNText: { color: colors.textOnPrimary, fontSize: fontSize.tiny, fontWeight: '700' },
-  filterChipNTextActive: { color: colors.text },
   emptyText: {
     color: colors.textMuted,
     textAlign: 'center',

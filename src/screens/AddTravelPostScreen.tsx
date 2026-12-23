@@ -208,7 +208,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.sm,
   },
-  destChipActive: { backgroundColor: colors.primary, borderColor: colors.primary },
+  destChipActive: { backgroundColor: colors.primarySoft, borderColor: colors.primary },
   destChipText: { color: colors.text, fontSize: fontSize.base, fontWeight: '600' },
-  destChipTextActive: { color: colors.textOnPrimary },
+  destChipTextActive: { color: colors.primaryInk },
 });

@@ -152,7 +152,7 @@ export default function ResultsScreen() {
           <Ionicons
             name="navigate-outline"
             size={iconSize.xs}
-            color={sort === 'nearest' ? colors.textOnPrimary : colors.text}
+            color={sort === 'nearest' ? colors.primaryInk : colors.text}
           />
           <Text style={[styles.filterChipText, sort === 'nearest' && styles.filterChipTextActive]}>الأقرب</Text>
         </TouchableOpacity>
@@ -278,9 +278,9 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.xs,
   },
-  filterChipActive: { backgroundColor: colors.primary, borderColor: colors.primary },
+  filterChipActive: { backgroundColor: colors.primarySoft, borderColor: colors.primary },
   filterChipText: { color: colors.text, fontSize: fontSize.base, fontWeight: '700' },
-  filterChipTextActive: { color: colors.textOnPrimary },
+  filterChipTextActive: { color: colors.primaryInk },
   list: { paddingHorizontal: spacing.lg, paddingBottom: spacing.xxl, gap: spacing.lg },
   card: { borderRadius: radius.lg, overflow: 'hidden', backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
   cardImageWrap: { width: '100%', height: 170 },

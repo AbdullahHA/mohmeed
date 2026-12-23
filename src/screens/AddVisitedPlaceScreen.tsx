@@ -254,9 +254,9 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
   },
-  modeBtnActive: { backgroundColor: colors.primary, borderColor: colors.primary },
+  modeBtnActive: { backgroundColor: colors.primarySoft, borderColor: colors.primary },
   modeText: { color: colors.text, fontSize: fontSize.body, fontWeight: '700' },
-  modeTextActive: { color: colors.textOnPrimary },
+  modeTextActive: { color: colors.primaryInk },
   body: { padding: spacing.lg },
   label: { color: colors.textMuted, fontSize: fontSize.body, fontWeight: '600', textAlign: 'right', marginBottom: spacing.xs },
   picker: {

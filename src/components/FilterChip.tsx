@@ -37,17 +37,12 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
   },
-  chipActive: {
-    backgroundColor: colors.primary,
-    borderColor: colors.primary,
-  },
+  chipActive: { backgroundColor: colors.primarySoft, borderColor: colors.primary },
   label: {
     color: colors.text,
     fontSize: fontSize.base,
     lineHeight: 18,
     fontWeight: '600',
   },
-  labelActive: {
-    color: colors.textOnPrimary,
-  },
+  labelActive: { color: colors.primaryInk },
 });

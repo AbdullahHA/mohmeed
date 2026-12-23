@@ -208,13 +208,13 @@ export default function PostsReviews() {
       <div className="mb-4 flex gap-1">
         <button
           onClick={() => setTab('posts')}
-          className={`rounded-full px-4 py-1.5 text-xs font-bold ${tab === 'posts' ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground transition-colors hover:bg-secondary'}`}
+          className={`rounded-full border px-4 py-1.5 text-xs font-bold ${tab === 'posts' ? 'border-primary bg-secondary text-primary-ink' : 'border-border text-foreground transition-colors hover:bg-muted'}`}
         >
           المنشورات
         </button>
         <button
           onClick={() => setTab('reviews')}
-          className={`rounded-full px-4 py-1.5 text-xs font-bold ${tab === 'reviews' ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground transition-colors hover:bg-secondary'}`}
+          className={`rounded-full border px-4 py-1.5 text-xs font-bold ${tab === 'reviews' ? 'border-primary bg-secondary text-primary-ink' : 'border-border text-foreground transition-colors hover:bg-muted'}`}
         >
           التقييمات
         </button>

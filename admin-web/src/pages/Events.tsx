@@ -174,8 +174,8 @@ export default function Events() {
           <button
             key={t.key}
             onClick={() => setTab(t.key)}
-            className={`shrink-0 rounded-full px-4 py-1.5 text-xs font-bold transition-colors ${
-              tab === t.key ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground hover:bg-secondary'
+            className={`shrink-0 rounded-full border px-4 py-1.5 text-xs font-bold transition-colors ${
+              tab === t.key ? 'border-primary bg-secondary text-primary-ink' : 'border-border text-foreground hover:bg-muted'
             }`}
           >
             {t.label}
