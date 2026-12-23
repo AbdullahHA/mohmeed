@@ -11,11 +11,12 @@ import {
   Platform,
 } from 'react-native';
 import Text from '../components/Text';
+import BackButton, { HeaderSpacer } from '../components/BackButton';
 import { Alert } from '../lib/alert';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { fontSize, radius, spacing, type ThemeColors } from '../theme/colors';
+import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/AuthContext';
 import { supabase } from '../lib/supabase';
@@ -91,17 +92,15 @@ export default function AdminNotificationsScreen() {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} activeOpacity={0.8} accessibilityLabel="إغلاق" hitSlop={12}>
-          <Ionicons name="close" size={22} color={colors.text} />
-        </TouchableOpacity>
+        <BackButton onPress={() => navigation.goBack()} />
         <Text style={styles.headerTitle}>إرسال إشعار</Text>
-        <View style={{ width: 22 }} />
+        <HeaderSpacer />
       </View>
 
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
         <View style={styles.noticeBox}>
-          <Ionicons name="information-circle-outline" size={18} color={colors.primary} />
+          <Ionicons name="information-circle-outline" size={iconSize.md} color={colors.primary} />
           <Text style={styles.noticeText}>
             الإرسال هنا فعلي ويوصل كإشعار Push حقيقي عبر خدمة Expo. عدد الأجهزة المسجّلة حاليًا:{' '}
             <Text style={styles.noticeCount}>{tokenCount ?? '...'}</Text>
@@ -172,7 +171,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
+    paddingVertical: spacing.sm,
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
   },

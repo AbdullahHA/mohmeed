@@ -12,10 +12,11 @@ import {
   Image,
 } from 'react-native';
 import Text from '../components/Text';
+import BackButton, { HeaderButton } from '../components/BackButton';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { fontSize, radius, spacing, type ThemeColors } from '../theme/colors';
+import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import { useAppState } from '../context/AppState';
 import { useAuth } from '../context/AuthContext';
@@ -269,9 +270,7 @@ export default function GroupChatScreen() {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} activeOpacity={0.8} accessibilityLabel="رجوع" hitSlop={12}>
-          <Ionicons name="arrow-forward" size={20} color={colors.text} />
-        </TouchableOpacity>
+        <BackButton onPress={() => navigation.goBack()} />
         <TouchableOpacity
           style={styles.headerTextWrap}
           activeOpacity={0.8}
@@ -280,9 +279,7 @@ export default function GroupChatScreen() {
           <Text style={styles.headerTitle} numberOfLines={1}>{trip.title}</Text>
           <Text style={styles.headerSubtitle} numberOfLines={1}>{headerSubtitle || countOf(trip.memberIds.length, MEMBERS)}</Text>
         </TouchableOpacity>
-        <TouchableOpacity onPress={() => setExpenseSheetVisible(true)} activeOpacity={0.8} hitSlop={8} accessibilityLabel="المحفظة">
-          <Ionicons name="wallet-outline" size={22} color={colors.primary} />
-        </TouchableOpacity>
+        <HeaderButton icon="wallet-outline" label="المحفظة" color={colors.primary} onPress={() => setExpenseSheetVisible(true)} />
       </View>
 
       {pinnedDayIso && pinnedDayItems.length > 0 ? (
@@ -291,12 +288,12 @@ export default function GroupChatScreen() {
           activeOpacity={0.85}
           onPress={() => navigation.navigate('TripDetail', { tripId: trip.id })}
         >
-          <Ionicons name="pin" size={14} color={colors.primary} />
+          <Ionicons name="pin" size={iconSize.xs} color={colors.primary} />
           <Text style={styles.pinnedBarText} numberOfLines={1}>
             <Text style={styles.pinnedBarDay}>{pinnedDayLabel}: </Text>
             {pinnedDayItems.map((i) => i.title).join('  ←  ')}
           </Text>
-          <Ionicons name="chevron-back" size={14} color={colors.textMuted} />
+          <Ionicons name="chevron-back" size={iconSize.md} color={colors.primary} />
         </TouchableOpacity>
       ) : null}
 
@@ -370,7 +367,7 @@ export default function GroupChatScreen() {
             hitSlop={6}
             accessibilityLabel="إنشاء استطلاع"
           >
-            <Ionicons name="bar-chart-outline" size={20} color={colors.textMuted} />
+            <Ionicons name="bar-chart-outline" size={iconSize.md} color={colors.textMuted} />
           </TouchableOpacity>
           <TouchableOpacity
             style={styles.attachButton}
@@ -383,7 +380,7 @@ export default function GroupChatScreen() {
             {uploadingImage ? (
               <ActivityIndicator size="small" color={colors.primary} />
             ) : (
-              <Ionicons name="image-outline" size={20} color={colors.textMuted} />
+              <Ionicons name="image-outline" size={iconSize.md} color={colors.textMuted} />
             )}
           </TouchableOpacity>
           <TouchableOpacity style={styles.sendButton} onPress={send} activeOpacity={0.8} disabled={sending} accessibilityLabel="إرسال" hitSlop={8}>
@@ -416,7 +413,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
+    paddingVertical: spacing.sm,
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
   },
@@ -432,7 +429,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     paddingVertical: spacing.sm,
   },
   pinnedBarDay: { color: colors.text, fontWeight: '700' },
-  pinnedBarText: { flex: 1, color: colors.primaryDark, fontSize: fontSize.body, textAlign: 'right' },
+  pinnedBarText: { flex: 1, color: colors.textOnSoft, fontSize: fontSize.body, textAlign: 'right' },
   list: { padding: spacing.lg, gap: spacing.md },
   emptyText: { color: colors.textMuted, textAlign: 'center', marginTop: spacing.xl },
   bubble: { maxWidth: '80%', padding: spacing.md, borderRadius: radius.md, marginBottom: spacing.sm },

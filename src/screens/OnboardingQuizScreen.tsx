@@ -7,10 +7,11 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import Text from '../components/Text';
+import BackButton from '../components/BackButton';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { fontSize, radius, spacing, type ThemeColors } from '../theme/colors';
+import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/AuthContext';
 import { useContent } from '../context/ContentContext';
@@ -86,9 +87,7 @@ export default function OnboardingQuizScreen() {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={handleSkip} activeOpacity={0.8} style={styles.closeButton} accessibilityLabel="إغلاق" hitSlop={8}>
-          <Ionicons name="close" size={20} color={colors.text} />
-        </TouchableOpacity>
+        <BackButton icon="close" onPress={handleSkip} />
         <Text style={styles.stepCounter}>{step}/{TOTAL_STEPS}</Text>
         <View style={styles.progressRow}>
           {Array.from({ length: TOTAL_STEPS }).map((_, i) => (
@@ -132,7 +131,7 @@ export default function OnboardingQuizScreen() {
                     activeOpacity={0.85}
                     onPress={() => setStartDestinationId(active ? null : destination.id)}
                   >
-                    <Ionicons name="location" size={12} color={active ? colors.textOnPrimary : colors.red} />
+                    <Ionicons name="location" size={iconSize.xs} color={active ? colors.textOnPrimary : colors.red} />
                     <Text style={[styles.chipText, active && styles.chipTextActive]}>{destination.name}</Text>
                   </TouchableOpacity>
                 );
@@ -142,7 +141,7 @@ export default function OnboardingQuizScreen() {
         ) : (
           <View style={styles.notifStep}>
             <View style={styles.notifBadge}>
-              <Ionicons name="notifications" size={30} color={colors.accentDark} />
+              <Ionicons name="notifications" size={iconSize.xl} color={colors.accentDark} />
             </View>
             <Text style={[styles.title, styles.notifCenterText]}>خلك على اطلاع</Text>
             <Text style={[styles.subtitle, styles.notifCenterText]}>
@@ -189,18 +188,10 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.md,
   },
-  closeButton: {
-    width: 36,
-    height: 36,
-    borderRadius: radius.pill,
-    backgroundColor: colors.surfaceAlt,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   stepCounter: { color: colors.textMuted, fontSize: fontSize.base, fontWeight: '600' },
   progressRow: { flex: 1, flexDirection: 'row-reverse', gap: spacing.xs },
   progressBar: { flex: 1, height: 3, borderRadius: 2, backgroundColor: colors.border },
-  progressBarActive: { backgroundColor: colors.accent },
+  progressBarActive: { backgroundColor: colors.primary },
   body: { flex: 1, padding: spacing.lg, paddingTop: spacing.xl },
   title: { color: colors.text, fontSize: fontSize.title, fontWeight: '700', textAlign: 'right' },
   subtitle: { color: colors.textMuted, fontSize: fontSize.body, textAlign: 'right', marginTop: spacing.xs, marginBottom: spacing.xl },
@@ -227,13 +218,13 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.sm + 2,
   },
-  chipActive: { backgroundColor: colors.accent, borderColor: colors.accent },
+  chipActive: { backgroundColor: colors.primary, borderColor: colors.primary },
   chipText: { color: colors.text, fontSize: fontSize.body, fontWeight: '600' },
   chipTextActive: { color: colors.textOnPrimary },
   footer: { flexDirection: 'row-reverse', gap: spacing.sm, marginTop: spacing.xxl },
   nextButton: {
     flex: 1,
-    backgroundColor: colors.accent,
+    backgroundColor: colors.primary,
     borderRadius: radius.pill,
     paddingVertical: spacing.md,
     alignItems: 'center',

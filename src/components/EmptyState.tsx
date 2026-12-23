@@ -6,7 +6,7 @@ import {
 } from 'react-native';
 import Text from './Text';
 import { Ionicons } from '@expo/vector-icons';
-import { fontSize, radius, spacing, type ThemeColors } from '../theme/colors';
+import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 
 type Props = {
@@ -27,7 +27,7 @@ export default function EmptyState({ icon, title, subtitle, actionLabel, onActio
         <View style={[styles.accentDot, styles.accentDotTopRight]} />
         <View style={[styles.accentDot, styles.accentDotBottom]} />
         <View style={styles.iconWrap}>
-          <Ionicons name={icon} size={32} color={colors.primary} />
+          <Ionicons name={icon} size={iconSize.xl} color={colors.primary} />
         </View>
       </View>
       <Text style={styles.title}>{title}</Text>

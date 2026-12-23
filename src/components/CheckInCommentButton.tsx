@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { TouchableOpacity, StyleSheet } from 'react-native';
 import Text from './Text';
 import { Ionicons } from '@expo/vector-icons';
-import { fontSize, spacing, type ThemeColors } from '../theme/colors';
+import { fontSize, iconSize, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import { supabase } from '../lib/supabase';
 
@@ -43,7 +43,7 @@ export default function CheckInCommentButton({ checkInId, onPress }: Props) {
 
   return (
     <TouchableOpacity style={styles.button} activeOpacity={0.7} onPress={onPress} hitSlop={6}>
-      <Ionicons name="chatbubble-outline" size={15} color={colors.textMuted} />
+      <Ionicons name="chatbubble-outline" size={iconSize.sm} color={colors.textMuted} />
       {count > 0 ? <Text style={styles.count}>{count}</Text> : null}
     </TouchableOpacity>
   );

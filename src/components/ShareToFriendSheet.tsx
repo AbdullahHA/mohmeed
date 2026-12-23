@@ -8,7 +8,7 @@ import {
 } from 'react-native';
 import Text from './Text';
 import { Ionicons } from '@expo/vector-icons';
-import { fontSize, radius, spacing, type ThemeColors } from '../theme/colors';
+import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import PersonAvatar from './PersonAvatar';
 import type { Friend } from '../types';
@@ -30,7 +30,7 @@ export default function ShareToFriendSheet({ visible, friends, onClose, onPick }
         <Pressable style={styles.sheet} onPress={(e) => e.stopPropagation()}>
           <View style={styles.headerRow}>
             <Pressable onPress={onClose} hitSlop={10} accessibilityLabel="إغلاق">
-              <Ionicons name="close" size={20} color={colors.textMuted} />
+              <Ionicons name="close" size={iconSize.md} color={colors.textMuted} />
             </Pressable>
             <Text style={styles.title}>شارك مع صديق</Text>
           </View>
@@ -41,7 +41,7 @@ export default function ShareToFriendSheet({ visible, friends, onClose, onPick }
             <ScrollView style={styles.scroll} showsVerticalScrollIndicator={false}>
               {friends.map((f) => (
                 <Pressable key={f.id} style={styles.friendRow} onPress={() => onPick(f)}>
-                  <Ionicons name="chevron-back" size={16} color={colors.textFaint} />
+                  <Ionicons name="chevron-back" size={iconSize.md} color={colors.primary} />
                   <Text style={styles.friendName}>{f.name}</Text>
                   <PersonAvatar avatarUrl={f.avatarUrl ?? null} size={36} />
                 </Pressable>

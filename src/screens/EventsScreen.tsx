@@ -1,10 +1,11 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { SafeAreaView, View, StyleSheet, ScrollView, TouchableOpacity, RefreshControl } from 'react-native';
 import Text from '../components/Text';
+import BackButton, { HeaderSpacer } from '../components/BackButton';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { fontSize, radius, spacing, type ThemeColors } from '../theme/colors';
+import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import EmptyState from '../components/EmptyState';
 import RtlScrollRow from '../components/RtlScrollRow';
@@ -62,11 +63,9 @@ export default function EventsScreen() {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} activeOpacity={0.8} accessibilityLabel="رجوع" hitSlop={12}>
-          <Ionicons name="arrow-forward" size={20} color={colors.text} />
-        </TouchableOpacity>
+        <BackButton onPress={() => navigation.goBack()} />
         <Text style={styles.headerTitle}>الفعاليات</Text>
-        <View style={{ width: 20 }} />
+        <HeaderSpacer />
       </View>
 
       {cities.length > 1 ? (
@@ -113,7 +112,7 @@ export default function EventsScreen() {
               onPress={() => navigation.navigate('EventDetail', { eventId: e.id })}
             >
               <View style={styles.rowIcon}>
-                <Ionicons name="calendar-outline" size={20} color={colors.primary} />
+                <Ionicons name="calendar-outline" size={iconSize.md} color={colors.primary} />
               </View>
               <View style={styles.rowBody}>
                 <Text style={styles.rowTitle} numberOfLines={1}>{e.name}</Text>
@@ -121,7 +120,7 @@ export default function EventsScreen() {
                   {e.city} · {e.category} · {fmtRange(e.starts_at, e.ends_at)}
                 </Text>
               </View>
-              <Ionicons name="chevron-back" size={16} color={colors.textMuted} />
+              <Ionicons name="chevron-back" size={iconSize.md} color={colors.primary} />
             </TouchableOpacity>
           ))}
       </ScrollView>
@@ -137,7 +136,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
+    paddingVertical: spacing.sm,
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
   },

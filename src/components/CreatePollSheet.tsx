@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Modal, Pressable, View, StyleSheet, TextInput, ScrollView, KeyboardAvoidingView, Platform } from 'react-native';
 import Text from './Text';
 import { Ionicons } from '@expo/vector-icons';
-import { fontSize, radius, spacing, type ThemeColors } from '../theme/colors';
+import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 
 const MAX_OPTIONS = 6;
@@ -65,7 +65,7 @@ export default function CreatePollSheet({ visible, onClose, onSubmit }: Props) {
                     onPress={() => setOptions((prev) => prev.filter((_, idx) => idx !== i))}
                     hitSlop={8}
                    accessibilityLabel="حذف الخيار">
-                    <Ionicons name="close-circle" size={20} color={colors.textFaint} />
+                    <Ionicons name="close-circle" size={iconSize.md} color={colors.textFaint} />
                   </Pressable>
                 ) : (
                   <View style={{ width: 20 }} />
@@ -86,7 +86,7 @@ export default function CreatePollSheet({ visible, onClose, onSubmit }: Props) {
 
           {options.length < MAX_OPTIONS ? (
             <Pressable style={styles.addOption} onPress={() => setOptions((prev) => [...prev, ''])}>
-              <Ionicons name="add" size={16} color={colors.primary} />
+              <Ionicons name="add" size={iconSize.sm} color={colors.primary} />
               <Text style={styles.addOptionText}>إضافة خيار</Text>
             </Pressable>
           ) : null}

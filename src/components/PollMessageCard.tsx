@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { View, StyleSheet, Pressable, ActivityIndicator } from 'react-native';
 import Text from './Text';
 import { Ionicons } from '@expo/vector-icons';
-import { fontSize, radius, spacing, type ThemeColors } from '../theme/colors';
+import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import { supabase } from '../lib/supabase';
 import type { TripMessagePoll, TripPollVote } from '../types';
@@ -115,7 +115,7 @@ export default function PollMessageCard({ pollId, meId }: Props) {
   return (
     <View style={styles.card}>
       <View style={styles.questionRow}>
-        <Ionicons name="bar-chart-outline" size={16} color={colors.primary} />
+        <Ionicons name="bar-chart-outline" size={iconSize.sm} color={colors.primary} />
         <Text style={styles.question}>{poll.question}</Text>
       </View>
 
@@ -132,7 +132,7 @@ export default function PollMessageCard({ pollId, meId }: Props) {
                   {option}
                 </Text>
                 <View style={styles.optionMeta}>
-                  {mine ? <Ionicons name="checkmark-circle" size={14} color={colors.primary} /> : null}
+                  {mine ? <Ionicons name="checkmark-circle" size={iconSize.xs} color={colors.primary} /> : null}
                   <Text style={styles.optionCount}>{count > 0 ? `${count} · ${pct}%` : ''}</Text>
                 </View>
               </View>
@@ -186,7 +186,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     gap: spacing.sm,
   },
   optionText: { flex: 1, color: colors.text, fontSize: fontSize.body, fontWeight: '600', textAlign: 'right' },
-  optionTextMine: { color: colors.primaryDark },
+  optionTextMine: { color: colors.textOnSoft },
   optionMeta: { flexDirection: 'row-reverse', alignItems: 'center', gap: 4 },
   optionCount: { color: colors.textMuted, fontSize: fontSize.small, fontWeight: '600' },
   footer: { color: colors.textFaint, fontSize: fontSize.small, textAlign: 'right', marginTop: 2 },

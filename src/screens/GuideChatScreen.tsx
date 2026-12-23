@@ -15,6 +15,7 @@ import {
   ScrollView,
 } from 'react-native';
 import Text from '../components/Text';
+import BackButton, { HEADER_BUTTON_SIZE, HeaderButton } from '../components/BackButton';
 import RtlScrollRow from '../components/RtlScrollRow';
 import PlaceImage from '../components/PlaceImage';
 import { Alert } from '../lib/alert';
@@ -22,7 +23,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { StatusBar } from 'expo-status-bar';
-import { fontSize, radius, spacing, type ThemeColors } from '../theme/colors';
+import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import { useAppState } from '../context/AppState';
 import { useAuth } from '../context/AuthContext';
@@ -101,26 +102,22 @@ export default function GuideChatScreen() {
       <SafeAreaView style={styles.container}>
         <StatusBar style="dark" />
         <View style={styles.header}>
-          <TouchableOpacity onPress={() => navigation.goBack()} activeOpacity={0.8} hitSlop={8} style={styles.headerIconButton} accessibilityLabel="رجوع">
-            <Ionicons name="chevron-forward" size={18} color={colors.text} />
-          </TouchableOpacity>
+          <BackButton onPress={() => navigation.goBack()} />
           <View style={styles.headerAvatar}>
-            <Ionicons name="compass" size={20} color="#FFFFFF" />
+            <Ionicons name="compass" size={iconSize.md} color="#FFFFFF" />
           </View>
           <View style={styles.headerTitleWrap}>
             <Text style={styles.headerTitle}>سند</Text>
             <Text style={styles.headerSubtitle}>سندك اللي ما يقول لك لا</Text>
           </View>
-          <TouchableOpacity onPress={handleResetConversation} activeOpacity={0.8} hitSlop={8} style={styles.headerIconButton} accessibilityLabel="تعديل">
-            <Ionicons name="create-outline" size={18} color={colors.text} />
-          </TouchableOpacity>
+          <HeaderButton icon="create-outline" label="محادثة جديدة" onPress={handleResetConversation} />
         </View>
 
         <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         {guideThinking && !hasConversation ? (
           <View style={styles.emptyState}>
             <Animated.View style={[styles.orb, { opacity: pulse }]}>
-              <Ionicons name="compass" size={28} color="#FFFFFF" />
+              <Ionicons name="compass" size={iconSize.xl} color="#FFFFFF" />
             </Animated.View>
             <Text style={styles.emptyTitle}>جار البحث عن أفضل الاقتراحات...</Text>
           </View>
@@ -135,7 +132,7 @@ export default function GuideChatScreen() {
               guideThinking ? (
                 <View style={styles.typingRow}>
                   <Animated.View style={{ opacity: pulse }}>
-                    <Ionicons name="ellipsis-horizontal" size={18} color={colors.textMuted} />
+                    <Ionicons name="ellipsis-horizontal" size={iconSize.md} color={colors.textMuted} />
                   </Animated.View>
                 </View>
               ) : undefined
@@ -184,7 +181,7 @@ export default function GuideChatScreen() {
                                   {[PLACE_TYPE_LABELS[place.type], city].filter(Boolean).join(' · ')}
                                 </Text>
                               </View>
-                              <Ionicons name="chevron-back" size={16} color={colors.textFaint} />
+                              <Ionicons name="chevron-back" size={iconSize.md} color={colors.primary} />
                             </TouchableOpacity>
                           );
                         })}
@@ -192,7 +189,7 @@ export default function GuideChatScreen() {
                     ) : null}
                   </View>
                   <View style={styles.guideAvatar}>
-                    <Ionicons name="compass" size={14} color="#FFFFFF" />
+                    <Ionicons name="compass" size={iconSize.xs} color="#FFFFFF" />
                   </View>
                 </View>
               )
@@ -201,7 +198,7 @@ export default function GuideChatScreen() {
         ) : (
           <View style={styles.emptyState}>
             <View style={styles.orb}>
-              <Ionicons name="compass" size={28} color="#FFFFFF" />
+              <Ionicons name="compass" size={iconSize.xl} color="#FFFFFF" />
             </View>
             <Text style={styles.emptyTitle}>عن ماذا تبحث؟</Text>
             <Text style={styles.emptySubtitle}>
@@ -216,7 +213,7 @@ export default function GuideChatScreen() {
                   onPress={() => send(s.text)}
                 >
                   <Text style={styles.suggestionText}>{s.text}</Text>
-                  <Ionicons name={s.icon} size={18} color={colors.primary} />
+                  <Ionicons name={s.icon} size={iconSize.md} color={colors.primary} />
                 </TouchableOpacity>
               ))}
             </View>
@@ -233,7 +230,7 @@ export default function GuideChatScreen() {
                     activeOpacity={0.8}
                     onPress={() => setConvertMessage(lastGuideMessage)}
                   >
-                    <Ionicons name="briefcase-outline" size={14} color="#FFFFFF" />
+                    <Ionicons name="briefcase-outline" size={iconSize.xs} color="#FFFFFF" />
                     <Text style={styles.convertChipText}>حوّلها لرحلة</Text>
                   </TouchableOpacity>
                 ) : null}
@@ -242,7 +239,7 @@ export default function GuideChatScreen() {
                   activeOpacity={0.8}
                   onPress={() => setShareMessage(lastGuideMessage)}
                 >
-                  <Ionicons name="people-outline" size={14} color={colors.primary} />
+                  <Ionicons name="people-outline" size={iconSize.xs} color={colors.primary} />
                   <Text style={styles.shareChipText}>شاركها مع الشلة</Text>
                 </TouchableOpacity>
               </View>
@@ -353,7 +350,7 @@ function ShareReplySheet({
                   disabled={sending}
                   onPress={() => handlePick(trip.id)}
                 >
-                  <Ionicons name="chevron-back" size={16} color={colors.textFaint} />
+                  <Ionicons name="chevron-back" size={iconSize.md} color={colors.primary} />
                   <View style={styles.sheetRowTextWrap}>
                     <Text style={styles.sheetRowTitle}>{trip.title}</Text>
                     <Text style={styles.sheetRowMeta}>{trip.destination}</Text>
@@ -438,7 +435,7 @@ function ConvertToTripSheet({
                   disabled={converting}
                   onPress={() => handlePick(trip)}
                 >
-                  <Ionicons name="chevron-back" size={16} color={colors.textFaint} />
+                  <Ionicons name="chevron-back" size={iconSize.md} color={colors.primary} />
                   <View style={styles.sheetRowTextWrap}>
                     <Text style={styles.sheetRowTitle}>{trip.title}</Text>
                     <Text style={styles.sheetRowMeta}>{trip.destination}</Text>
@@ -463,18 +460,9 @@ const createStyles = (colors: ThemeColors) =>
       alignItems: 'center',
       gap: spacing.sm,
       paddingHorizontal: spacing.lg,
-      paddingVertical: spacing.md,
+      paddingVertical: spacing.sm,
       borderBottomWidth: StyleSheet.hairlineWidth,
       borderBottomColor: colors.border,
-    },
-    headerIconButton: {
-      width: 36,
-      height: 36,
-      borderRadius: radius.pill,
-      borderWidth: 1,
-      borderColor: colors.border,
-      alignItems: 'center',
-      justifyContent: 'center',
     },
     headerTitleWrap: { flex: 1, alignItems: 'flex-end' },
     headerTitle: { color: colors.text, fontSize: fontSize.subtitle, fontWeight: '700' },

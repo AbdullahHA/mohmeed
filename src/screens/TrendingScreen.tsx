@@ -1,10 +1,11 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { SafeAreaView, View, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, Modal, Pressable } from 'react-native';
 import Text from '../components/Text';
+import BackButton, { HeaderSpacer } from '../components/BackButton';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { fontSize, radius, spacing, type ThemeColors } from '../theme/colors';
+import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import { useContent } from '../context/ContentContext';
 import { useRequireAccount } from '../hooks/useRequireAccount';
@@ -104,22 +105,20 @@ export default function TrendingScreen() {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} activeOpacity={0.8} accessibilityLabel="إغلاق" hitSlop={12}>
-          <Ionicons name="close" size={22} color={colors.text} />
-        </TouchableOpacity>
+        <BackButton onPress={() => navigation.goBack()} />
         <View style={styles.headerTitleRow}>
           <Text style={styles.headerTitle}>الأكثر طلبًا الآن</Text>
-          <Ionicons name="flame" size={16} color={colors.red} />
+          <Ionicons name="flame" size={iconSize.sm} color={colors.red} />
         </View>
-        <View style={{ width: 22 }} />
+        <HeaderSpacer />
       </View>
 
       <Text style={styles.subtitle}>مرتّبة حسب عدد تقييمات Google الحقيقي لكل مكان</Text>
 
       <TouchableOpacity style={styles.cityRow} activeOpacity={0.8} onPress={() => setCityPickerVisible(true)}>
-        <Ionicons name="chevron-down" size={14} color={colors.textFaint} />
+        <Ionicons name="chevron-down" size={iconSize.xs} color={colors.textFaint} />
         <Text style={styles.cityText}>{currentCity ? currentCity.name : 'اختر مدينة'}</Text>
-        <Ionicons name="location-outline" size={14} color={colors.primary} />
+        <Ionicons name="location-outline" size={iconSize.xs} color={colors.primary} />
       </TouchableOpacity>
 
       <RtlScrollRow contentContainerStyle={styles.chipsRow}>
@@ -172,7 +171,7 @@ export default function TrendingScreen() {
               </View>
               {r.rating != null ? (
                 <View style={styles.ratingBadge}>
-                  <Ionicons name="star" size={14} color={colors.accent} />
+                  <Ionicons name="star" size={iconSize.xs} color={colors.accent} />
                   <Text style={styles.ratingText}>{r.rating.toFixed(1)}</Text>
                   <Text style={styles.ratingCountText}>({(r.ratingCount ?? 0).toLocaleString('en-US')})</Text>
                 </View>
@@ -195,7 +194,7 @@ export default function TrendingScreen() {
               }}
             >
               <Text style={styles.cityOptionText}>موقعي الحالي</Text>
-              <Ionicons name="navigate-outline" size={16} color={colors.primary} />
+              <Ionicons name="navigate-outline" size={iconSize.sm} color={colors.primary} />
             </TouchableOpacity>
             <ScrollView style={{ maxHeight: 320 }}>
               {citiesWithCoords.map((d) => (
@@ -211,7 +210,7 @@ export default function TrendingScreen() {
                   <Text style={styles.cityOptionText}>{d.name}</Text>
                   <Ionicons
                     name={currentCityId === d.id ? 'radio-button-on' : 'radio-button-off'}
-                    size={16}
+                    size={iconSize.sm}
                     color={currentCityId === d.id ? colors.primary : colors.textFaint}
                   />
                 </TouchableOpacity>
@@ -231,7 +230,9 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
+    paddingVertical: spacing.sm,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
   },
   headerTitleRow: { flexDirection: 'row-reverse', alignItems: 'center', gap: 6 },
   headerTitle: { color: colors.text, fontSize: fontSize.subtitle, fontWeight: '700' },

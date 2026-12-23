@@ -9,7 +9,7 @@ import {
 } from 'react-native';
 import Text from './Text';
 import { Ionicons } from '@expo/vector-icons';
-import { fontSize, radius, spacing, type ThemeColors } from '../theme/colors';
+import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import { supabase } from '../lib/supabase';
 import PersonAvatar from './PersonAvatar';
@@ -102,7 +102,7 @@ export default function AddToTripSheet({ visible, placeName, isRestaurant, trips
         <Pressable style={styles.sheet} onPress={(e) => e.stopPropagation()}>
           <View style={styles.headerRow}>
             <Pressable onPress={onClose} hitSlop={10} accessibilityLabel="إغلاق">
-              <Ionicons name="close" size={20} color={colors.textMuted} />
+              <Ionicons name="close" size={iconSize.md} color={colors.textMuted} />
             </Pressable>
             <View style={styles.headerTextWrap}>
               <Text style={styles.title}>أضف "{placeName}" لرحلتك</Text>
@@ -127,7 +127,7 @@ export default function AddToTripSheet({ visible, placeName, isRestaurant, trips
                   >
                     <Ionicons
                       name={active ? 'radio-button-on' : 'radio-button-off'}
-                      size={18}
+                      size={iconSize.md}
                       color={active ? colors.primary : colors.textFaint}
                     />
                     <View style={styles.tripRowTextWrap}>
@@ -141,7 +141,7 @@ export default function AddToTripSheet({ visible, placeName, isRestaurant, trips
                 );
               })}
               <Pressable style={styles.newTripRow} onPress={onNewTrip}>
-                <Ionicons name="add-circle-outline" size={18} color={colors.primary} />
+                <Ionicons name="add-circle-outline" size={iconSize.md} color={colors.primary} />
                 <Text style={styles.newTripText}>رحلة جديدة</Text>
               </Pressable>
             </View>

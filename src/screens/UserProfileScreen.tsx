@@ -10,13 +10,14 @@ import {
   Share,
 } from 'react-native';
 import Text from '../components/Text';
+import BackButton, { HeaderButton } from '../components/BackButton';
 import RtlScrollRow from '../components/RtlScrollRow';
 import ReportSheet from '../components/ReportSheet';
 import { Alert } from '../lib/alert';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { fontSize, radius, spacing, type ThemeColors } from '../theme/colors';
+import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import { useAppState } from '../context/AppState';
 import { useContent } from '../context/ContentContext';
@@ -205,9 +206,7 @@ export default function UserProfileScreen() {
     return (
       <SafeAreaView style={styles.container}>
         <DesertHero style={styles.cover}>
-          <TouchableOpacity style={styles.backButton} activeOpacity={0.8} onPress={() => navigation.goBack()} accessibilityLabel="رجوع" hitSlop={8}>
-            <Ionicons name="chevron-forward" size={18} color="#fff" />
-          </TouchableOpacity>
+          <BackButton variant="overlay" style={styles.backButton} onPress={() => navigation.goBack()} />
         </DesertHero>
         <EmptyState icon="person-outline" title="ما لقينا هذا الملف" subtitle="ممكن الحساب محذوف أو غير متاح" />
       </SafeAreaView>
@@ -218,16 +217,20 @@ export default function UserProfileScreen() {
     <SafeAreaView style={styles.container}>
       <ScrollView showsVerticalScrollIndicator={false}>
         <DesertHero style={styles.cover}>
-          <TouchableOpacity style={styles.backButton} activeOpacity={0.8} onPress={() => navigation.goBack()} accessibilityLabel="رجوع" hitSlop={8}>
-            <Ionicons name="chevron-forward" size={18} color="#fff" />
-          </TouchableOpacity>
+          <BackButton variant="overlay" style={styles.backButton} onPress={() => navigation.goBack()} />
           <View style={styles.heroActions}>
-            <TouchableOpacity style={styles.heroActionButton} activeOpacity={0.8} onPress={handleOptions} accessibilityLabel="خيارات إضافية" hitSlop={8}>
-              <Ionicons name="ellipsis-horizontal" size={18} color="#fff" />
-            </TouchableOpacity>
-            <TouchableOpacity style={styles.heroActionButton} activeOpacity={0.8} onPress={handleShare} accessibilityLabel="مشاركة" hitSlop={8}>
-              <Ionicons name="share-outline" size={18} color="#fff" />
-            </TouchableOpacity>
+            <HeaderButton
+              icon="ellipsis-horizontal"
+              label="خيارات إضافية"
+              variant="overlay"
+              onPress={handleOptions}
+            />
+            <HeaderButton
+              icon="share-outline"
+              label="مشاركة"
+              variant="overlay"
+              onPress={handleShare}
+            />
           </View>
         </DesertHero>
 
@@ -241,7 +244,7 @@ export default function UserProfileScreen() {
               activeOpacity={0.8}
               onPress={() => navigation.navigate('TourGuideProfile', { guideId })}
             >
-              <Ionicons name="checkmark-circle" size={14} color={colors.success} />
+              <Ionicons name="checkmark-circle" size={iconSize.xs} color={colors.success} />
               <Text style={styles.guideBadgeText}>مرشد سياحي معتمد</Text>
             </TouchableOpacity>
           ) : null}
@@ -250,9 +253,9 @@ export default function UserProfileScreen() {
             activeOpacity={0.7}
             onPress={() => navigation.navigate('UserPassport', { userId: params.userId, name: profile.name })}
           >
-            <Ionicons name="earth-outline" size={13} color={colors.textMuted} />
+            <Ionicons name="earth-outline" size={iconSize.xs} color={colors.textMuted} />
             <Text style={styles.travelStatsText}>{countOf(countriesVisited, COUNTRIES)} · {countOf(citiesVisited, CITIES)}</Text>
-            <Ionicons name="chevron-back" size={14} color={colors.textFaint} />
+            <Ionicons name="chevron-back" size={iconSize.md} color={colors.primary} />
           </TouchableOpacity>
           {profile.bio ? <Text style={styles.bio}>{profile.bio}</Text> : null}
 
@@ -308,7 +311,7 @@ export default function UserProfileScreen() {
                 activeOpacity={0.85}
                 onPress={() => navigation.navigate('FriendChat', { friendId: profile.id })}
               >
-                <Ionicons name="chatbubble-outline" size={16} color={colors.text} />
+                <Ionicons name="chatbubble-outline" size={iconSize.sm} color={colors.text} />
                 <Text style={styles.messageButtonText}>مراسلة</Text>
               </TouchableOpacity>
             ) : guideId ? (
@@ -317,7 +320,7 @@ export default function UserProfileScreen() {
                 activeOpacity={0.85}
                 onPress={() => navigation.navigate('TourGuideProfile', { guideId })}
               >
-                <Ionicons name="chatbubble-outline" size={16} color={colors.text} />
+                <Ionicons name="chatbubble-outline" size={iconSize.sm} color={colors.text} />
                 <Text style={styles.messageButtonText}>راسل المرشد</Text>
               </TouchableOpacity>
             ) : null}
@@ -369,31 +372,13 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
   centerState: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   cover: { height: 130 },
-  backButton: {
-    position: 'absolute',
-    top: spacing.md,
-    right: spacing.lg,
-    width: 34,
-    height: 34,
-    borderRadius: radius.pill,
-    backgroundColor: 'rgba(255,255,255,0.22)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  backButton: { position: 'absolute', top: spacing.md, right: spacing.lg },
   heroActions: {
     position: 'absolute',
     top: spacing.md,
     left: spacing.lg,
     flexDirection: 'row-reverse',
     gap: spacing.sm,
-  },
-  heroActionButton: {
-    width: 34,
-    height: 34,
-    borderRadius: radius.pill,
-    backgroundColor: 'rgba(255,255,255,0.22)',
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   profileCard: { alignItems: 'center', padding: spacing.xl, marginTop: -46 },
   avatarMargin: { marginBottom: spacing.sm, borderWidth: 3, borderColor: colors.background, borderRadius: 999 },

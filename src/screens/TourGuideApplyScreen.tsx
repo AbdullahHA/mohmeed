@@ -11,10 +11,11 @@ import {
   View,
 } from 'react-native';
 import Text from '../components/Text';
+import BackButton, { HeaderSpacer } from '../components/BackButton';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { fontSize, radius, spacing, type ThemeColors } from '../theme/colors';
+import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/AuthContext';
 import { useContent } from '../context/ContentContext';
@@ -152,11 +153,9 @@ export default function TourGuideApplyScreen() {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} activeOpacity={0.8} accessibilityLabel="رجوع" hitSlop={12}>
-          <Ionicons name="arrow-forward" size={20} color={colors.text} />
-        </TouchableOpacity>
+        <BackButton onPress={() => navigation.goBack()} />
         <Text style={styles.headerTitle}>التسجيل كمرشد سياحي</Text>
-        <View style={{ width: 20 }} />
+        <HeaderSpacer />
       </View>
 
       {loading ? (
@@ -179,7 +178,7 @@ export default function TourGuideApplyScreen() {
           >
             {card ? (
               <View style={styles.statusCard}>
-                <Ionicons name={card.icon} size={24} color={colors.primary} />
+                <Ionicons name={card.icon} size={iconSize.lg} color={colors.primary} />
                 <View style={styles.flex}>
                   <Text style={styles.statusTitle}>{card.title}</Text>
                   <Text style={styles.statusText}>{card.text}</Text>
@@ -343,7 +342,7 @@ const createStyles = (colors: ThemeColors) =>
       alignItems: 'center',
       justifyContent: 'space-between',
       paddingHorizontal: spacing.lg,
-      paddingVertical: spacing.md,
+      paddingVertical: spacing.sm,
       borderBottomWidth: 1,
       borderBottomColor: colors.border,
     },

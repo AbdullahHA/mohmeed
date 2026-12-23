@@ -8,7 +8,7 @@ import {
 import Text from './Text';
 import * as StoreReview from 'expo-store-review';
 import { Ionicons } from '@expo/vector-icons';
-import { fontSize, radius, spacing, type ThemeColors } from '../theme/colors';
+import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import type { Feedback } from '../types';
 
@@ -75,7 +75,7 @@ export default function FeedbackCard({ feedback, onSubmit }: Props) {
             >
               <Ionicons
                 name={filled ? 'star' : 'star-outline'}
-                size={30}
+                size={iconSize.xl}
                 color={filled ? colors.accent : colors.border}
               />
             </TouchableOpacity>

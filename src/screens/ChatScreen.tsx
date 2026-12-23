@@ -13,7 +13,7 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import TopBar from '../components/TopBar';
 import SectionHeader from '../components/SectionHeader';
 import RtlScrollRow from '../components/RtlScrollRow';
-import { fontSize, radius, spacing, type ThemeColors } from '../theme/colors';
+import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import { useAppState } from '../context/AppState';
 import { useAuth } from '../context/AuthContext';
@@ -218,7 +218,7 @@ export default function ChatScreen() {
           <TouchableOpacity activeOpacity={0.85} onPress={() => navigation.navigate('GuideChat')}>
             <View style={styles.guideTopRow}>
               <View style={styles.guideIcon}>
-                <Ionicons name="compass" size={18} color={colors.primary} />
+                <Ionicons name="compass" size={iconSize.md} color={colors.primary} />
               </View>
               <View style={styles.guideTextWrap}>
                 <Text style={styles.guideTitle}>سند</Text>
@@ -275,14 +275,14 @@ export default function ChatScreen() {
                 <View style={[styles.rowAvatar, styles[`rowAvatar_${row.kind}` as const]]}>
                   <Ionicons
                     name={row.kind === 'trip' ? 'briefcase' : row.kind === 'community' ? 'people' : 'person'}
-                    size={20}
+                    size={iconSize.md}
                     color={colors.textOnPrimary}
                   />
                 </View>
                 <View style={styles.rowKindBadge}>
                   <Ionicons
                     name={row.kind === 'trip' ? 'briefcase-outline' : row.kind === 'community' ? 'people-outline' : 'chatbubble-outline'}
-                    size={10}
+                    size={iconSize.xs}
                     color={colors.primary}
                   />
                 </View>
@@ -291,7 +291,7 @@ export default function ChatScreen() {
                 <Text style={styles.rowTitle} numberOfLines={1}>{row.title}</Text>
                 <Text style={styles.rowSubtitle} numberOfLines={1}>{row.subtitle}</Text>
               </View>
-              {row.at ? <Text style={styles.rowTime}>{formatRelativeChatTime(row.at)}</Text> : <View style={styles.rowTimeSpacer} />}
+              {row.at ? <Text style={styles.rowTime} numberOfLines={1}>{formatRelativeChatTime(row.at)}</Text> : <View style={styles.rowTimeSpacer} />}
             </TouchableOpacity>
           ))
         )}
@@ -302,7 +302,7 @@ export default function ChatScreen() {
             activeOpacity={0.85}
             onPress={() => navigation.navigate('CommunityRequest')}
           >
-            <Ionicons name="time-outline" size={18} color={colors.accentDark} />
+            <Ionicons name="time-outline" size={iconSize.md} color={colors.accentDark} />
             <Text style={styles.pendingBannerText}>
               طلبك لإنشاء مجتمع «{pendingRequest.name}» قيد المراجعة من الإدارة
             </Text>
@@ -332,7 +332,7 @@ export default function ChatScreen() {
             onPress={() => requireAccount('chat', () => navigation.navigate('CommunityRequest'))}
           >
             <View style={[styles.discoverAvatar, styles.addAvatar]}>
-              <Ionicons name="add" size={26} color={colors.primary} />
+              <Ionicons name="add" size={iconSize.lg} color={colors.primary} />
             </View>
             <Text style={styles.discoverLabel} numberOfLines={2}>
               اطلب إنشاء مجتمع
@@ -450,8 +450,8 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   rowTextWrap: { flex: 1 },
   rowTitle: { color: colors.text, fontSize: fontSize.subtitle, fontWeight: '700', textAlign: 'right' },
   rowSubtitle: { color: colors.textMuted, fontSize: fontSize.base, textAlign: 'right', marginTop: 2 },
-  rowTime: { color: colors.primary, fontSize: fontSize.small, fontWeight: '600', width: 48, textAlign: 'left' },
-  rowTimeSpacer: { width: 48 },
+  rowTime: { color: colors.primary, fontSize: fontSize.small, fontWeight: '600', width: 62, textAlign: 'left' },
+  rowTimeSpacer: { width: 62 },
   discoverRow: {
     flexDirection: 'row-reverse',
     paddingHorizontal: spacing.lg,

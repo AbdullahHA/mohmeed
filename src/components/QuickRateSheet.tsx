@@ -10,7 +10,7 @@ import {
 } from 'react-native';
 import Text from './Text';
 import { Ionicons } from '@expo/vector-icons';
-import { fontSize, radius, spacing, type ThemeColors } from '../theme/colors';
+import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import { QUICK_RATE_TAGS, type QuickRateTag } from '../types';
 
@@ -54,7 +54,7 @@ export default function QuickRateSheet({ visible, placeName, onClose, onSubmit }
           <View style={styles.starsRow}>
             {[1, 2, 3, 4, 5].map((n) => (
               <Pressable key={n} onPress={() => setStars(n)} hitSlop={6} accessibilityLabel={`تقييم ${n} من 5 نجوم`}>
-                <Ionicons name={n <= stars ? 'star' : 'star-outline'} size={34} color={colors.accent} />
+                <Ionicons name={n <= stars ? 'star' : 'star-outline'} size={iconSize.xl} color={colors.accent} />
               </Pressable>
             ))}
           </View>

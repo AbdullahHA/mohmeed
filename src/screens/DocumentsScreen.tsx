@@ -11,12 +11,13 @@ import {
   Platform,
 } from 'react-native';
 import Text from '../components/Text';
+import BackButton, { HeaderSpacer } from '../components/BackButton';
 import { Alert } from '../lib/alert';
 import { Ionicons } from '@expo/vector-icons';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { fontSize, radius, spacing, type ThemeColors } from '../theme/colors';
+import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import { useAppState } from '../context/AppState';
 import { useAuth } from '../context/AuthContext';
@@ -184,11 +185,9 @@ export default function DocumentsScreen() {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} activeOpacity={0.8} accessibilityLabel="إغلاق" hitSlop={12}>
-          <Ionicons name="close" size={22} color={colors.text} />
-        </TouchableOpacity>
+        <BackButton onPress={() => navigation.goBack()} />
         <Text style={styles.headerTitle}>مستنداتي</Text>
-        <View style={{ width: 22 }} />
+        <HeaderSpacer />
       </View>
 
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
@@ -205,7 +204,7 @@ export default function DocumentsScreen() {
                     setAddingKind(next);
                   }}
                     hitSlop={12}>
-                  <Ionicons name={addingKind === kind ? 'close-circle' : 'add-circle-outline'} size={22} color={colors.primary} />
+                  <Ionicons name={addingKind === kind ? 'close-circle' : 'add-circle-outline'} size={iconSize.lg} color={colors.primary} />
                 </TouchableOpacity>
               </View>
 
@@ -216,7 +215,7 @@ export default function DocumentsScreen() {
                   <TouchableOpacity key={doc.id} style={styles.docCard} activeOpacity={0.85} onPress={() => handleOpenDoc(doc)}>
                     <Ionicons
                       name={doc.visibility === 'private' ? 'lock-closed' : 'document-text-outline'}
-                      size={18}
+                      size={iconSize.md}
                       color={colors.textMuted}
                     />
                     <View style={styles.docTextWrap}>
@@ -342,7 +341,7 @@ export default function DocumentsScreen() {
                   )}
 
                   <TouchableOpacity style={styles.imagePickButton} activeOpacity={0.8} onPress={handlePickImage} disabled={saving}>
-                    <Ionicons name="image-outline" size={16} color={colors.primary} />
+                    <Ionicons name="image-outline" size={iconSize.sm} color={colors.primary} />
                     <Text style={styles.imagePickText}>{image ? 'تم اختيار صورة' : 'أضف صورة'}</Text>
                   </TouchableOpacity>
 
@@ -374,7 +373,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
+    paddingVertical: spacing.sm,
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
   },

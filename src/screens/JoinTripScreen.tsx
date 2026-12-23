@@ -12,10 +12,11 @@ import {
   type TextInputInstance,
 } from 'react-native';
 import Text from '../components/Text';
+import BackButton, { HeaderSpacer } from '../components/BackButton';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { fontSize, radius, spacing, type ThemeColors } from '../theme/colors';
+import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import { useAppState } from '../context/AppState';
 import { useAuth } from '../context/AuthContext';
@@ -144,11 +145,9 @@ export default function JoinTripScreen() {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} activeOpacity={0.8} accessibilityLabel="إغلاق" hitSlop={12}>
-          <Ionicons name="close" size={22} color={colors.text} />
-        </TouchableOpacity>
+        <BackButton onPress={() => navigation.goBack()} />
         <Text style={styles.headerTitle}>الانضمام لرحلة</Text>
-        <View style={{ width: 22 }} />
+        <HeaderSpacer />
       </View>
 
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
@@ -171,19 +170,19 @@ export default function JoinTripScreen() {
                 <View style={styles.previewMetaRow}>
                   {preview.startDate !== '—' ? (
                     <View style={styles.previewMetaChip}>
-                      <Ionicons name="calendar-outline" size={13} color={colors.textMuted} />
+                      <Ionicons name="calendar-outline" size={iconSize.xs} color={colors.textMuted} />
                       <Text style={styles.previewMetaText}>
                         {formatTripDateRange(preview.startDate, preview.endDate)}
                       </Text>
                     </View>
                   ) : null}
                   <View style={styles.previewMetaChip}>
-                    <Ionicons name="people-outline" size={13} color={colors.textMuted} />
+                    <Ionicons name="people-outline" size={iconSize.xs} color={colors.textMuted} />
                     <Text style={styles.previewMetaText}>{countOf(preview.memberCount, MEMBERS)}</Text>
                   </View>
                   {preview.itineraryCount > 0 ? (
                     <View style={styles.previewMetaChip}>
-                      <Ionicons name="location-outline" size={13} color={colors.textMuted} />
+                      <Ionicons name="location-outline" size={iconSize.xs} color={colors.textMuted} />
                       <Text style={styles.previewMetaText}>{countOf(preview.itineraryCount, PLACES)} بالجدول</Text>
                     </View>
                   ) : null}
@@ -264,7 +263,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
+    paddingVertical: spacing.sm,
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
   },

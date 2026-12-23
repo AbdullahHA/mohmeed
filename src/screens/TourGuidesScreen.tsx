@@ -8,10 +8,11 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import Text from '../components/Text';
+import BackButton, { HeaderButton, HeaderSpacer } from '../components/BackButton';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { fontSize, radius, spacing, cardShadow, type ThemeColors } from '../theme/colors';
+import { fontSize, iconSize, radius, spacing, cardShadow, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import { useContent } from '../context/ContentContext';
 import { supabase } from '../lib/supabase';
@@ -119,21 +120,12 @@ export default function TourGuidesScreen() {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} activeOpacity={0.8} accessibilityLabel="رجوع" hitSlop={12}>
-          <Ionicons name="arrow-forward" size={20} color={colors.text} />
-        </TouchableOpacity>
+        <BackButton onPress={() => navigation.goBack()} />
         <Text style={styles.headerTitle} numberOfLines={1}>المرشدون السياحيون</Text>
         {userId ? (
-          <TouchableOpacity
-            onPress={() => navigation.navigate('TourGuideInbox')}
-            activeOpacity={0.8}
-            hitSlop={12}
-            accessibilityLabel="محادثات المرشدين"
-          >
-            <Ionicons name="chatbubbles-outline" size={20} color={colors.text} />
-          </TouchableOpacity>
+          <HeaderButton icon="chatbubbles-outline" label="محادثات المرشدين" onPress={() => navigation.navigate('TourGuideInbox')} />
         ) : (
-          <View style={{ width: 20 }} />
+          <HeaderSpacer />
         )}
       </View>
 
@@ -142,7 +134,7 @@ export default function TourGuidesScreen() {
         activeOpacity={0.85}
         onPress={() => requireAccount('guideApply', () => navigation.navigate('TourGuideApply'))}
       >
-        <Ionicons name="ribbon-outline" size={20} color={colors.primary} />
+        <Ionicons name="ribbon-outline" size={iconSize.md} color={colors.primary} />
         <View style={styles.applyTextWrap}>
           <Text style={styles.applyTitle}>
             {myStatus === 'approved'
@@ -155,7 +147,7 @@ export default function TourGuidesScreen() {
             {myStatus === 'approved' ? 'ملفك ورسائل المسافرين' : 'بحسابك الحالي، والمسافرين يراسلونك من التطبيق'}
           </Text>
         </View>
-        <Ionicons name="chevron-back" size={18} color={colors.textMuted} />
+        <Ionicons name="chevron-back" size={iconSize.md} color={colors.primary} />
       </TouchableOpacity>
 
       {loadError ? (
@@ -219,13 +211,13 @@ export default function TourGuidesScreen() {
                     <View style={styles.avatarWrap}>
                       <PersonAvatar avatarUrl={guide.photo_url} size={52} />
                       <View style={styles.verifiedBadge}>
-                        <Ionicons name="checkmark-circle" size={16} color={colors.success} />
+                        <Ionicons name="checkmark-circle" size={iconSize.sm} color={colors.success} />
                       </View>
                     </View>
                     <View style={styles.cardInfo}>
                       <Text style={styles.cardName} numberOfLines={1}>{guide.full_name}</Text>
                       <View style={styles.destRow}>
-                        <Ionicons name="location-outline" size={12} color={colors.textMuted} />
+                        <Ionicons name="location-outline" size={iconSize.xs} color={colors.textMuted} />
                         <Text style={styles.destText} numberOfLines={1}>{destinationName(guide.destination_id)}</Text>
                       </View>
                       {guide.languages.length > 0 ? (
@@ -235,7 +227,7 @@ export default function TourGuidesScreen() {
                   </View>
                   <View style={styles.cardBottom}>
                     <View style={styles.ratingGroup}>
-                      <Ionicons name="star" size={14} color={colors.accent} />
+                      <Ionicons name="star" size={iconSize.xs} color={colors.accent} />
                       <Text style={styles.ratingText}>
                         {guide.rating_count > 0 ? guide.rating_avg.toFixed(1) : 'جديد'}
                       </Text>
@@ -264,7 +256,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
+    paddingVertical: spacing.sm,
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
   },

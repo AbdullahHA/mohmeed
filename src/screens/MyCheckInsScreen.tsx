@@ -11,10 +11,11 @@ import {
   Platform,
 } from 'react-native';
 import Text from '../components/Text';
+import BackButton, { HeaderButton } from '../components/BackButton';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { fontSize, radius, spacing, type ThemeColors } from '../theme/colors';
+import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import { useAppState } from '../context/AppState';
 import { useAuth } from '../context/AuthContext';
@@ -118,13 +119,9 @@ export default function MyCheckInsScreen() {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} activeOpacity={0.8} accessibilityLabel="رجوع" hitSlop={12}>
-          <Ionicons name="chevron-forward" size={22} color={colors.text} />
-        </TouchableOpacity>
+        <BackButton onPress={() => navigation.goBack()} />
         <Text style={styles.headerTitle}>تسجيلات وصولي</Text>
-        <TouchableOpacity onPress={() => navigation.navigate('CheckInSearch')} activeOpacity={0.8} hitSlop={12}>
-          <Ionicons name="add" size={22} color={colors.text} />
-        </TouchableOpacity>
+        <HeaderButton icon="add" label="تسجيل وصول جديد" onPress={() => navigation.navigate('CheckInSearch')} />
       </View>
 
       {myCheckInsLoading ? (
@@ -137,7 +134,7 @@ export default function MyCheckInsScreen() {
             {badges.map((b) => (
               <View key={b.id} style={[styles.badgeChip, !b.earned && styles.badgeChipLocked]}>
                 <View style={[styles.badgeIconWrap, !b.earned && styles.badgeIconWrapLocked]}>
-                  <Ionicons name={b.icon} size={20} color={b.earned ? colors.textOnPrimary : colors.textFaint} />
+                  <Ionicons name={b.icon} size={iconSize.md} color={b.earned ? colors.textOnPrimary : colors.textFaint} />
                 </View>
                 <Text style={[styles.badgeLabel, !b.earned && styles.badgeLabelLocked]}>{b.label}</Text>
                 <Text style={styles.badgeProgress}>
@@ -207,7 +204,7 @@ export default function MyCheckInsScreen() {
                         <Image source={{ uri: item.photoUrl }} style={styles.feedPhoto} resizeMode="cover" />
                       ) : (
                         <View style={styles.feedIcon}>
-                          <Ionicons name={VENUE_CATEGORY_ICON[item.category]} size={18} color={colors.primary} />
+                          <Ionicons name={VENUE_CATEGORY_ICON[item.category]} size={iconSize.md} color={colors.primary} />
                         </View>
                       )}
                     </View>
@@ -269,7 +266,7 @@ export default function MyCheckInsScreen() {
                         tracksViewChanges={false}
                       >
                         <View style={styles.mapPin}>
-                          <Ionicons name={VENUE_CATEGORY_ICON[p.category]} size={14} color={colors.textOnPrimary} />
+                          <Ionicons name={VENUE_CATEGORY_ICON[p.category]} size={iconSize.xs} color={colors.textOnPrimary} />
                         </View>
                       </MarkerComponent>
                     ))}
@@ -299,14 +296,14 @@ export default function MyCheckInsScreen() {
                       <Image source={{ uri: item.photoUrl }} style={styles.rowPhoto} resizeMode="cover" />
                     ) : (
                       <View style={styles.rowIcon}>
-                        <Ionicons name={VENUE_CATEGORY_ICON[item.category]} size={20} color={colors.primary} />
+                        <Ionicons name={VENUE_CATEGORY_ICON[item.category]} size={iconSize.md} color={colors.primary} />
                       </View>
                     )}
                     <View style={styles.rowTextWrap}>
                       <View style={styles.rowNameWrap}>
                         <Text style={styles.rowName}>{item.venueName}</Text>
                         {item.isPrivate ? (
-                          <Ionicons name="lock-closed" size={11} color={colors.textFaint} />
+                          <Ionicons name="lock-closed" size={iconSize.xs} color={colors.textFaint} />
                         ) : null}
                       </View>
                       {item.note ? (
@@ -351,7 +348,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
+    paddingVertical: spacing.sm,
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
   },

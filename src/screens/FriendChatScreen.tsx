@@ -11,10 +11,11 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import Text from '../components/Text';
+import BackButton, { HeaderButton } from '../components/BackButton';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { fontSize, radius, spacing, type ThemeColors } from '../theme/colors';
+import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import { useAppState } from '../context/AppState';
 import { useAuth } from '../context/AuthContext';
@@ -167,21 +168,13 @@ export default function FriendChatScreen() {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} activeOpacity={0.8} accessibilityLabel="رجوع" hitSlop={12}>
-          <Ionicons name="arrow-forward" size={20} color={colors.text} />
-        </TouchableOpacity>
+        <BackButton onPress={() => navigation.goBack()} />
         <PersonAvatar avatarUrl={friend.avatarUrl} size={36} />
         <View style={styles.headerTextWrap}>
           <Text style={styles.headerTitle}>{friend.name}</Text>
           <Text style={styles.headerSubtitle}>@{friend.username}</Text>
         </View>
-        <TouchableOpacity
-          onPress={() => navigation.navigate('LocationShare', { friendId })}
-          activeOpacity={0.8}
-          hitSlop={8}
-        >
-          <Ionicons name="location-outline" size={20} color={colors.textMuted} />
-        </TouchableOpacity>
+        <HeaderButton icon="location-outline" label="مشاركة الموقع" onPress={() => navigation.navigate('LocationShare', { friendId })} />
       </View>
 
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
@@ -229,7 +222,7 @@ export default function FriendChatScreen() {
                           {sharedPlace.name}
                         </Text>
                         <View style={styles.placeCardRateRow}>
-                          <Ionicons name="star" size={12} color={item.senderId === meId ? '#fff' : colors.accentDark} />
+                          <Ionicons name="star" size={iconSize.xs} color={item.senderId === meId ? '#fff' : colors.accentDark} />
                           <Text style={[styles.placeCardRateText, item.senderId === meId && styles.bubbleTextMe]}>
                             {sharedPlace.rating.toFixed(1)}
                           </Text>
@@ -249,7 +242,7 @@ export default function FriendChatScreen() {
                         })
                       }
                     >
-                      <Ionicons name="add-circle-outline" size={16} color={colors.primary} />
+                      <Ionicons name="add-circle-outline" size={iconSize.sm} color={colors.primary} />
                       <Text style={styles.placeCardAddText}>أضف لجدولي</Text>
                     </TouchableOpacity>
                   </View>
@@ -271,7 +264,7 @@ export default function FriendChatScreen() {
                       })
                     }
                   >
-                    <Ionicons name="location" size={16} color={item.senderId === meId ? colors.textOnPrimary : colors.primary} />
+                    <Ionicons name="location" size={iconSize.sm} color={item.senderId === meId ? colors.textOnPrimary : colors.primary} />
                     <Text style={[styles.bubbleText, item.senderId === meId && styles.bubbleTextMe]}>
                       {expired ? 'انتهت مشاركة الموقع' : item.senderId === meId ? 'تشارك موقعك' : 'شارك موقعه معك — اضغط للتتبع'}
                     </Text>
@@ -344,7 +337,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     gap: spacing.md,
     justifyContent: 'space-between',
     paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
+    paddingVertical: spacing.sm,
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
   },

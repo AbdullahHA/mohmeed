@@ -5,7 +5,7 @@ import {
 } from 'react-native';
 import Text from './Text';
 import { Ionicons } from '@expo/vector-icons';
-import { fontSize, radius, spacing, type ThemeColors } from '../theme/colors';
+import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import {
   PRAYER_LABELS,
@@ -39,7 +39,7 @@ export default function PrayerTimesCard({ coordinate, timezone }: Props) {
   return (
     <View style={styles.card}>
       <View style={styles.headerRow}>
-        <Ionicons name="moon-outline" size={16} color={colors.primary} />
+        <Ionicons name="moon-outline" size={iconSize.sm} color={colors.primary} />
         <Text style={styles.headerTitle}>مواقيت الصلاة</Text>
         <Text style={styles.nextLabel}>
           {PRAYER_LABELS[next.name]} {formatCountdown(next.at.getTime() - now.getTime())}
@@ -56,7 +56,7 @@ export default function PrayerTimesCard({ coordinate, timezone }: Props) {
       </View>
 
       <View style={styles.qiblaRow}>
-        <Ionicons name="navigate" size={14} color={colors.textMuted} style={{ transform: [{ rotate: `${qibla}deg` }] }} />
+        <Ionicons name="navigate" size={iconSize.xs} color={colors.textMuted} style={{ transform: [{ rotate: `${qibla}deg` }] }} />
         <Text style={styles.qiblaText}>اتجاه القبلة {Math.round(qibla)}° من الشمال</Text>
       </View>
     </View>

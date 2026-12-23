@@ -3,7 +3,7 @@ import { View, StyleSheet, TouchableOpacity, ScrollView } from 'react-native';
 import Text from './Text';
 import { Ionicons } from '@expo/vector-icons';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { fontSize, radius, spacing, type ThemeColors } from '../theme/colors';
+import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import { useAppState } from '../context/AppState';
 import { useContent } from '../context/ContentContext';
@@ -180,7 +180,7 @@ export default function TodayMode({ trip, navigation }: Props) {
         </View>
         {tripsOffline ? (
           <View style={styles.offlineBadge}>
-            <Ionicons name="cloud-offline-outline" size={12} color={colors.textMuted} />
+            <Ionicons name="cloud-offline-outline" size={iconSize.xs} color={colors.textMuted} />
             <Text style={styles.offlineBadgeText}>محفوظ بدون نت</Text>
           </View>
         ) : null}
@@ -197,7 +197,7 @@ export default function TodayMode({ trip, navigation }: Props) {
               activeOpacity={0.85}
               onPress={() => toggleItineraryItemDone(trip.id, nextItem.id)}
             >
-              <Ionicons name="checkmark" size={14} color={colors.textOnPrimary} />
+              <Ionicons name="checkmark" size={iconSize.xs} color={colors.textOnPrimary} />
               <Text style={[styles.nextActionText, styles.nextActionTextPrimary]}>وصلت</Text>
             </TouchableOpacity>
             {nextPlace ? (
@@ -206,7 +206,7 @@ export default function TodayMode({ trip, navigation }: Props) {
                 activeOpacity={0.85}
                 onPress={() => openDirections(nextPlace.coordinate)}
               >
-                <Ionicons name="navigate-outline" size={14} color={colors.primary} />
+                <Ionicons name="navigate-outline" size={iconSize.xs} color={colors.primary} />
                 <Text style={styles.nextActionText}>الاتجاهات</Text>
               </TouchableOpacity>
             ) : null}
@@ -215,21 +215,21 @@ export default function TodayMode({ trip, navigation }: Props) {
               activeOpacity={0.85}
               onPress={() => postponeItineraryItemToTomorrow(trip.id, nextItem.id)}
             >
-              <Ionicons name="time-outline" size={14} color={colors.textMuted} />
+              <Ionicons name="time-outline" size={iconSize.xs} color={colors.textMuted} />
               <Text style={styles.nextActionText}>أجّل</Text>
             </TouchableOpacity>
           </View>
         </View>
       ) : (
         <View style={styles.doneCard}>
-          <Ionicons name="checkmark-circle" size={22} color={colors.primary} />
+          <Ionicons name="checkmark-circle" size={iconSize.lg} color={colors.primary} />
           <Text style={styles.doneCardText}>خلصت برنامج اليوم 🎉</Text>
         </View>
       )}
 
       <View style={styles.cardsGrid}>
         <View style={styles.infoCard}>
-          <Ionicons name="moon-outline" size={16} color={colors.primary} />
+          <Ionicons name="moon-outline" size={iconSize.sm} color={colors.primary} />
           <Text style={styles.infoCardTitle}>الصلاة</Text>
           {nextPrayer ? (
             <>
@@ -242,7 +242,7 @@ export default function TodayMode({ trip, navigation }: Props) {
         </View>
 
         <View style={styles.infoCard}>
-          <Ionicons name="partly-sunny-outline" size={16} color={colors.primary} />
+          <Ionicons name="partly-sunny-outline" size={iconSize.sm} color={colors.primary} />
           <Text style={styles.infoCardTitle}>الطقس الحين</Text>
           {weather ? (
             <>
@@ -263,14 +263,14 @@ export default function TodayMode({ trip, navigation }: Props) {
           activeOpacity={0.85}
           onPress={() => navigation.navigate('Documents', { tripId: trip.id })}
         >
-          <Ionicons name="document-text-outline" size={16} color={colors.primary} />
+          <Ionicons name="document-text-outline" size={iconSize.sm} color={colors.primary} />
           <Text style={styles.infoCardTitle}>مستنداتي</Text>
           <Text style={styles.infoCardMain}>{docCount ?? '—'}</Text>
           <Text style={styles.infoCardSub}>{docCount ? 'مستند محفوظ' : 'ولا مستند'}</Text>
         </TouchableOpacity>
 
         <View style={styles.infoCard}>
-          <Ionicons name="medkit-outline" size={16} color={colors.red} />
+          <Ionicons name="medkit-outline" size={iconSize.sm} color={colors.red} />
           <Text style={styles.infoCardTitle}>طوارئ</Text>
           {destination?.country === 'السعودية' ? (
             <View style={{ gap: 2 }}>
@@ -303,7 +303,7 @@ export default function TodayMode({ trip, navigation }: Props) {
           {restOfDay.map((item) => (
             <View key={item.id} style={styles.restRow}>
               <TouchableOpacity onPress={() => toggleItineraryItemDone(trip.id, item.id)} accessibilityLabel={`تحديد "${item.title}" كمنجز`} hitSlop={12}>
-                <Ionicons name="ellipse-outline" size={18} color={colors.textMuted} />
+                <Ionicons name="ellipse-outline" size={iconSize.md} color={colors.textMuted} />
               </TouchableOpacity>
               <Text style={styles.restRowSlot}>{item.slot ? SLOT_LABELS[item.slot] : item.time}</Text>
               <Text style={styles.restRowTitle} numberOfLines={1}>{item.title}</Text>
@@ -320,7 +320,7 @@ export default function TodayMode({ trip, navigation }: Props) {
             .map((item) => (
               <View key={item.id} style={styles.restRow}>
                 <TouchableOpacity onPress={() => toggleItineraryItemDone(trip.id, item.id)} accessibilityLabel="إلغاء الإنجاز" hitSlop={12}>
-                  <Ionicons name="checkmark-circle" size={18} color={colors.primary} />
+                  <Ionicons name="checkmark-circle" size={iconSize.md} color={colors.primary} />
                 </TouchableOpacity>
                 <Text style={[styles.restRowTitle, styles.restRowDone]} numberOfLines={1}>{item.title}</Text>
               </View>

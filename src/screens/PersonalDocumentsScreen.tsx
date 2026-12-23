@@ -12,12 +12,14 @@ import {
   KeyboardAvoidingView,
 } from 'react-native';
 import Text from '../components/Text';
+import BackButton, { HeaderButton, HeaderSpacer } from '../components/BackButton';
+import StatusPill, { type StatusTone } from '../components/StatusPill';
 import { Alert } from '../lib/alert';
 import { Ionicons } from '@expo/vector-icons';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { fontSize, radius, spacing, type ThemeColors } from '../theme/colors';
+import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import { useAppState } from '../context/AppState';
 import { useRequireAccount } from '../hooks/useRequireAccount';
@@ -54,6 +56,12 @@ const STATUS_META: Record<DocumentExpiryStatus, { label: string }> = {
   valid: { label: 'سارية' },
   expiring_soon: { label: 'ينتهي قريبًا' },
   expired: { label: 'منتهي' },
+};
+
+const STATUS_TONE: Record<DocumentExpiryStatus, StatusTone> = {
+  valid: 'done',
+  expiring_soon: 'waiting',
+  expired: 'refused',
 };
 
 export default function PersonalDocumentsScreen() {
@@ -117,27 +125,12 @@ export default function PersonalDocumentsScreen() {
     ]);
   };
 
-  const statusStyle = (status: DocumentExpiryStatus) => {
-    if (status === 'valid') return { badge: styles.badgeValid, text: styles.badgeTextValid };
-    if (status === 'expiring_soon') return { badge: styles.badgeExpiringSoon, text: styles.badgeTextExpiringSoon };
-    return { badge: styles.badgeExpired, text: styles.badgeTextExpired };
-  };
-
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} activeOpacity={0.8} accessibilityLabel="رجوع" hitSlop={12}>
-          <Ionicons name="chevron-forward" size={22} color={colors.text} />
-        </TouchableOpacity>
+        <BackButton onPress={() => navigation.goBack()} />
         <Text style={styles.headerTitle}>وثائقي الشخصية</Text>
-        <TouchableOpacity
-          activeOpacity={0.8}
-          onPress={() => requireAccount('personalDocument', openAddForm)}
-          accessibilityLabel="إضافة وثيقة"
-          hitSlop={12}
-        >
-          <Ionicons name="add" size={22} color={colors.text} />
-        </TouchableOpacity>
+        <HeaderButton icon="add" label="إضافة وثيقة" onPress={() => requireAccount('personalDocument', openAddForm)} />
       </View>
 
       {personalDocuments.length === 0 ? (
@@ -154,7 +147,6 @@ export default function PersonalDocumentsScreen() {
           {personalDocuments.map((doc) => {
             const status = getDocumentExpiryStatus(doc.expiryDate);
             const meta = DOCUMENT_KIND_META[doc.kind];
-            const { badge, text } = statusStyle(status);
             return (
               <TouchableOpacity
                 key={doc.id}
@@ -163,22 +155,20 @@ export default function PersonalDocumentsScreen() {
                 onPress={() => openEditForm(doc)}
               >
                 <View style={styles.rowIcon}>
-                  <Ionicons name={meta.icon} size={18} color={colors.primary} />
+                  <Ionicons name={meta.icon} size={iconSize.md} color={colors.primary} />
                 </View>
                 <View style={styles.textWrap}>
                   <Text style={styles.title}>{doc.title}</Text>
                   <Text style={styles.subtitle}>{formatDisplayDate(doc.expiryDate)}</Text>
                 </View>
-                <View style={[styles.badge, badge]}>
-                  <Text style={[styles.badgeText, text]}>{STATUS_META[status].label}</Text>
-                </View>
+                <StatusPill tone={STATUS_TONE[status]} label={STATUS_META[status].label} />
                 <TouchableOpacity
                   onPress={() => handleDelete(doc)}
                   activeOpacity={0.7}
                   hitSlop={6}
                   accessibilityLabel="حذف"
                 >
-                  <Ionicons name="trash-outline" size={16} color={colors.textFaint} />
+                  <Ionicons name="trash-outline" size={iconSize.sm} color={colors.textFaint} />
                 </TouchableOpacity>
               </TouchableOpacity>
             );
@@ -192,11 +182,9 @@ export default function PersonalDocumentsScreen() {
             <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
               <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
                 <View style={styles.sheetHeader}>
-                  <TouchableOpacity onPress={() => setFormVisible(false)} accessibilityLabel="إغلاق" hitSlop={12}>
-                    <Ionicons name="close" size={22} color={colors.text} />
-                  </TouchableOpacity>
+                  <BackButton icon="close" onPress={() => setFormVisible(false)} />
                   <Text style={styles.sheetTitle}>{editingId ? 'تعديل الوثيقة' : 'وثيقة جديدة'}</Text>
-                  <View style={{ width: 22 }} />
+                  <HeaderSpacer />
                 </View>
 
                 <Text style={styles.label}>نوع الوثيقة</Text>
@@ -213,7 +201,7 @@ export default function PersonalDocumentsScreen() {
                       >
                         <Ionicons
                           name={optionMeta.icon}
-                          size={14}
+                          size={iconSize.xs}
                           color={active ? colors.textOnPrimary : colors.textMuted}
                         />
                         <Text style={[styles.chipText, active && styles.chipTextActive]}>{optionMeta.label}</Text>
@@ -298,7 +286,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
+    paddingVertical: spacing.sm,
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
   },
@@ -332,18 +320,6 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   textWrap: { flex: 1 },
   title: { color: colors.text, fontSize: fontSize.body, fontWeight: '700', textAlign: 'right' },
   subtitle: { color: colors.textMuted, fontSize: fontSize.base, textAlign: 'right', marginTop: 1 },
-  badge: {
-    borderRadius: radius.pill,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: spacing.xxs,
-  },
-  badgeText: { fontSize: fontSize.small, fontWeight: '700' },
-  badgeValid: { backgroundColor: colors.successSoft },
-  badgeTextValid: { color: colors.successDark },
-  badgeExpiringSoon: { backgroundColor: colors.accentSoft },
-  badgeTextExpiringSoon: { color: colors.accentDark },
-  badgeExpired: { backgroundColor: colors.surfaceAlt, borderWidth: 1, borderColor: colors.red },
-  badgeTextExpired: { color: colors.red },
   backdrop: { flex: 1, backgroundColor: colors.overlay, justifyContent: 'flex-end' },
   sheet: {
     backgroundColor: colors.surface,

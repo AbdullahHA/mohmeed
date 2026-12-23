@@ -7,11 +7,12 @@ import {
   TouchableOpacity,
 } from 'react-native';
 import Text from '../components/Text';
+import BackButton, { HeaderButton } from '../components/BackButton';
 import { Ionicons } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { fontSize, radius, spacing, type ThemeColors } from '../theme/colors';
+import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import { useAppState } from '../context/AppState';
 import { useAuth } from '../context/AuthContext';
@@ -67,17 +68,9 @@ export default function WalletScreen() {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} activeOpacity={0.8} accessibilityLabel="رجوع" hitSlop={12}>
-          <Ionicons name="chevron-forward" size={22} color={colors.text} />
-        </TouchableOpacity>
+        <BackButton onPress={() => navigation.goBack()} />
         <Text style={styles.headerTitle}>محفظتي</Text>
-        <TouchableOpacity
-          activeOpacity={0.8}
-          onPress={() => requireAccount('loyalty', () => navigation.navigate('AddLoyaltyMembership'))}
-          hitSlop={12}
-        >
-          <Ionicons name="add" size={22} color={colors.text} />
-        </TouchableOpacity>
+        <HeaderButton icon="add" label="إضافة برنامج ولاء" onPress={() => requireAccount('loyalty', () => navigation.navigate('AddLoyaltyMembership'))} />
       </View>
 
       <ScrollView contentContainerStyle={styles.list}>
@@ -134,7 +127,7 @@ export default function WalletScreen() {
         ) : (
           loyaltyMemberships.map((membership) => (
             <View key={membership.id} style={styles.row}>
-              <Ionicons name="star-outline" size={16} color={colors.accent} />
+              <Ionicons name="star-outline" size={iconSize.sm} color={colors.accent} />
               <View style={styles.textWrap}>
                 <Text style={styles.airline}>{membership.airline}</Text>
                 <Text style={styles.number}>
@@ -149,12 +142,12 @@ export default function WalletScreen() {
               >
                 <Ionicons
                   name={copiedMembershipId === membership.id ? 'checkmark' : 'copy-outline'}
-                  size={16}
+                  size={iconSize.sm}
                   color={colors.textFaint}
                 />
               </TouchableOpacity>
               <TouchableOpacity onPress={() => removeLoyaltyMembership(membership.id)} activeOpacity={0.7} accessibilityLabel="حذف" hitSlop={12}>
-                <Ionicons name="close-circle-outline" size={18} color={colors.textFaint} />
+                <Ionicons name="close-circle-outline" size={iconSize.md} color={colors.textFaint} />
               </TouchableOpacity>
             </View>
           ))
@@ -171,7 +164,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
+    paddingVertical: spacing.sm,
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
   },

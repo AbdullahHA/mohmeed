@@ -8,11 +8,12 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import Text from '../components/Text';
+import BackButton, { HeaderSpacer } from '../components/BackButton';
 import { Alert } from '../lib/alert';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { fontSize, radius, spacing, type ThemeColors } from '../theme/colors';
+import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import { useContent } from '../context/ContentContext';
 import { useAuth } from '../context/AuthContext';
@@ -158,10 +159,8 @@ export default function TourGuideProfileScreen() {
     return (
       <SafeAreaView style={styles.container}>
         <View style={styles.header}>
-          <TouchableOpacity onPress={() => navigation.goBack()} activeOpacity={0.8} accessibilityLabel="رجوع" hitSlop={12}>
-            <Ionicons name="arrow-forward" size={20} color={colors.text} />
-          </TouchableOpacity>
-          <View style={{ width: 20 }} />
+          <BackButton onPress={() => navigation.goBack()} />
+          <HeaderSpacer />
         </View>
         <View style={styles.centerState}>
           <Text style={styles.emptyText}>تعذّر تحميل ملف المرشد. تأكد من الاتصال وحاول مرة ثانية.</Text>
@@ -176,11 +175,9 @@ export default function TourGuideProfileScreen() {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} activeOpacity={0.8} accessibilityLabel="رجوع" hitSlop={12}>
-          <Ionicons name="arrow-forward" size={20} color={colors.text} />
-        </TouchableOpacity>
+        <BackButton onPress={() => navigation.goBack()} />
         <Text style={styles.headerTitle} numberOfLines={1}>ملف المرشد</Text>
-        <View style={{ width: 20 }} />
+        <HeaderSpacer />
       </View>
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.body}>
@@ -188,13 +185,13 @@ export default function TourGuideProfileScreen() {
           <View style={styles.avatarWrap}>
             <PersonAvatar avatarUrl={guide.photo_url} size={72} />
             <View style={styles.verifiedBadge}>
-              <Ionicons name="checkmark-circle" size={20} color={colors.success} />
+              <Ionicons name="checkmark-circle" size={iconSize.md} color={colors.success} />
             </View>
           </View>
           <Text style={styles.name}>{guide.full_name}</Text>
           {destination ? (
             <View style={styles.destRow}>
-              <Ionicons name="location-outline" size={14} color={colors.textMuted} />
+              <Ionicons name="location-outline" size={iconSize.xs} color={colors.textMuted} />
               <Text style={styles.destText}>{destination.name}</Text>
             </View>
           ) : null}
@@ -203,7 +200,7 @@ export default function TourGuideProfileScreen() {
               <Ionicons
                 key={i}
                 name={i < Math.round(guide.rating_avg) ? 'star' : 'star-outline'}
-                size={16}
+                size={iconSize.sm}
                 color={colors.accent}
               />
             ))}
@@ -248,7 +245,7 @@ export default function TourGuideProfileScreen() {
 
         {guide.price_label ? (
           <View style={styles.priceCard}>
-            <Ionicons name="pricetag-outline" size={18} color={colors.primary} />
+            <Ionicons name="pricetag-outline" size={iconSize.md} color={colors.primary} />
             <View style={{ flex: 1 }}>
               <Text style={styles.priceLabel}>{guide.price_label}</Text>
               <Text style={styles.priceNote}>سعر استرشادي يحدده المرشد — بدون دفع داخل التطبيق</Text>
@@ -266,7 +263,7 @@ export default function TourGuideProfileScreen() {
                 <View key={r.id} style={styles.reviewCard}>
                   <View style={styles.reviewStarsRow}>
                     {Array.from({ length: 5 }).map((_, i) => (
-                      <Ionicons key={i} name={i < r.rating ? 'star' : 'star-outline'} size={12} color={colors.accent} />
+                      <Ionicons key={i} name={i < r.rating ? 'star' : 'star-outline'} size={iconSize.xs} color={colors.accent} />
                     ))}
                   </View>
                   {r.comment ? <Text style={styles.reviewComment}>{r.comment}</Text> : null}
@@ -290,7 +287,7 @@ export default function TourGuideProfileScreen() {
             <ActivityIndicator color={colors.textOnPrimary} />
           ) : (
             <>
-              <Ionicons name="chatbubble-ellipses-outline" size={18} color={colors.textOnPrimary} />
+              <Ionicons name="chatbubble-ellipses-outline" size={iconSize.md} color={colors.textOnPrimary} />
               <Text style={styles.chatButtonText}>{isMine ? 'رسائل المسافرين' : 'بدء محادثة'}</Text>
             </>
           )}
@@ -316,7 +313,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
+    paddingVertical: spacing.sm,
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
   },

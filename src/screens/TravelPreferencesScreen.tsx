@@ -1,6 +1,8 @@
 import React, { useMemo } from 'react';
-import { SafeAreaView, View, StyleSheet, TouchableOpacity } from 'react-native';
+import { SafeAreaView, View, StyleSheet } from 'react-native';
 import Text from '../components/Text';
+import BackButton, { HeaderSpacer } from '../components/BackButton';
+import ListRow, { RowDivider } from '../components/ListRow';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -45,24 +47,17 @@ export default function TravelPreferencesScreen() {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
-        <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()} activeOpacity={0.8} accessibilityLabel="رجوع" hitSlop={8}>
-          <Ionicons name="chevron-forward" size={18} color={colors.text} />
-        </TouchableOpacity>
+        <BackButton onPress={() => navigation.goBack()} />
         <Text style={styles.headerTitle}>تفضيلات السفر</Text>
-        <View style={{ width: 36 }} />
+        <HeaderSpacer />
       </View>
 
       <View style={styles.body}>
         <View style={styles.card}>
           {rows.map((row, index) => (
             <React.Fragment key={row.label}>
-              <TouchableOpacity style={styles.menuRow} activeOpacity={0.7} onPress={row.onPress}>
-                <Ionicons name={row.icon} size={18} color={colors.textMuted} />
-                <Text style={styles.menuRowText}>{row.label}</Text>
-                <Text style={styles.menuRowValue}>{row.value}</Text>
-                <Ionicons name="chevron-back" size={16} color={colors.textFaint} />
-              </TouchableOpacity>
-              {index < rows.length - 1 ? <View style={styles.divider} /> : null}
+              <ListRow icon={row.icon} label={row.label} value={row.value} onPress={row.onPress} />
+              {index < rows.length - 1 ? <RowDivider /> : null}
             </React.Fragment>
           ))}
         </View>
@@ -79,19 +74,11 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     alignItems: 'center',
     gap: spacing.sm,
     paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
+    paddingVertical: spacing.sm,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
   },
-  headerTitle: { flex: 1, color: colors.text, fontSize: fontSize.title, fontWeight: '700', textAlign: 'center' },
-  backButton: {
-    width: 36,
-    height: 36,
-    borderRadius: radius.pill,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  headerTitle: { flex: 1, color: colors.text, fontSize: fontSize.subtitle, fontWeight: '700', textAlign: 'center' },
   body: { padding: spacing.lg },
   card: {
     backgroundColor: colors.surface,
@@ -100,15 +87,5 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     borderRadius: radius.card,
     overflow: 'hidden',
   },
-  divider: { height: 1, backgroundColor: colors.border },
-  menuRow: {
-    flexDirection: 'row-reverse',
-    alignItems: 'center',
-    gap: spacing.md,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.lg,
-  },
-  menuRowText: { flex: 1, color: colors.text, fontSize: fontSize.bodyLg, fontWeight: '600', textAlign: 'right' },
-  menuRowValue: { color: colors.textFaint, fontSize: fontSize.base },
   hint: { color: colors.textFaint, fontSize: fontSize.base, textAlign: 'right', lineHeight: 18, marginTop: spacing.lg },
 });

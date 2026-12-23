@@ -1,11 +1,12 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { SafeAreaView, View, StyleSheet, ScrollView, TouchableOpacity, Linking, ActivityIndicator } from 'react-native';
 import Text from '../components/Text';
+import BackButton, { HeaderSpacer } from '../components/BackButton';
 import { Alert } from '../lib/alert';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { fontSize, radius, spacing, type ThemeColors } from '../theme/colors';
+import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/AuthContext';
 import { supabase } from '../lib/supabase';
@@ -106,11 +107,9 @@ export default function EventDetailScreen() {
     return (
       <SafeAreaView style={styles.container}>
         <View style={styles.header}>
-          <TouchableOpacity onPress={() => navigation.goBack()} activeOpacity={0.8} accessibilityLabel="رجوع" hitSlop={12}>
-            <Ionicons name="arrow-forward" size={20} color={colors.text} />
-          </TouchableOpacity>
+          <BackButton onPress={() => navigation.goBack()} />
           <Text style={styles.headerTitle}>الفعالية</Text>
-          <View style={{ width: 20 }} />
+          <HeaderSpacer />
         </View>
         {loading ? (
           <View style={styles.centerState}>
@@ -139,28 +138,26 @@ export default function EventDetailScreen() {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} activeOpacity={0.8} accessibilityLabel="رجوع" hitSlop={12}>
-          <Ionicons name="arrow-forward" size={20} color={colors.text} />
-        </TouchableOpacity>
+        <BackButton onPress={() => navigation.goBack()} />
         <Text style={styles.headerTitle} numberOfLines={1}>{event.name}</Text>
-        <View style={{ width: 20 }} />
+        <HeaderSpacer />
       </View>
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.body}>
         {showSoonBanner ? (
           <View style={styles.soonBanner}>
-            <Ionicons name="flash" size={14} color={colors.accentDark} />
+            <Ionicons name="flash" size={iconSize.xs} color={colors.accentDark} />
             <Text style={styles.soonBannerText}>{now >= startMs ? 'جارية الآن' : 'قريبًا'}</Text>
           </View>
         ) : null}
 
         <Text style={styles.title}>{event.name}</Text>
         <View style={styles.metaRow}>
-          <Ionicons name="location-outline" size={14} color={colors.textMuted} />
+          <Ionicons name="location-outline" size={iconSize.xs} color={colors.textMuted} />
           <Text style={styles.metaText}>{event.city} · {event.category}</Text>
         </View>
         <View style={styles.metaRow}>
-          <Ionicons name="calendar-outline" size={14} color={colors.textMuted} />
+          <Ionicons name="calendar-outline" size={iconSize.xs} color={colors.textMuted} />
           <Text style={styles.metaText}>
             {fmtDate(event.starts_at)}
             {event.starts_at !== event.ends_at ? ` — ${fmtDate(event.ends_at)}` : ''}
@@ -192,7 +189,7 @@ export default function EventDetailScreen() {
               Linking.openURL(event.official_url!).catch(() => Alert.alert('ما قدرنا نفتح الموقع', 'جرّب مرة ثانية بعد شوي.'))
             }
           >
-            <Ionicons name="open-outline" size={16} color={colors.textOnPrimary} />
+            <Ionicons name="open-outline" size={iconSize.sm} color={colors.textOnPrimary} />
             <Text style={styles.officialBtnText}>زيارة الموقع الرسمي</Text>
           </TouchableOpacity>
         ) : null}
@@ -204,7 +201,7 @@ export default function EventDetailScreen() {
             disabled={togglingInterest}
             onPress={toggleInterest}
           >
-            <Ionicons name={interested ? 'heart' : 'heart-outline'} size={16} color={interested ? colors.heart : colors.text} />
+            <Ionicons name={interested ? 'heart' : 'heart-outline'} size={iconSize.sm} color={interested ? colors.heart : colors.text} />
             <Text style={[styles.interestBtnText, interested && { color: colors.heart }]}>
               {interested ? 'أنت مهتم بهذي الفعالية' : 'أنا مهتم'}
             </Text>
@@ -222,7 +219,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
+    paddingVertical: spacing.sm,
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
   },

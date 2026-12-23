@@ -10,7 +10,7 @@ import { Alert } from '../lib/alert';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { fontSize, radius, spacing, fixedColors, type ThemeColors } from '../theme/colors';
+import { fontSize, iconSize, radius, spacing, fixedColors, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import { useAppState } from '../context/AppState';
 import { useAuth } from '../context/AuthContext';
@@ -114,7 +114,7 @@ export default function PlaceCard({ place, onPress }: Props) {
         >
           <Ionicons
             name={isRecommended ? 'heart' : 'heart-outline'}
-            size={18}
+            size={iconSize.md}
             color={isRecommended ? colors.accent : '#FFFFFF'}
           />
         </TouchableOpacity>
@@ -124,7 +124,7 @@ export default function PlaceCard({ place, onPress }: Props) {
         <View style={styles.metaRow}>
           <Text style={styles.category}>{place.category}</Text>
           <View style={styles.ratingGroup}>
-            <Ionicons name="star" size={14} color={colors.accent} />
+            <Ionicons name="star" size={iconSize.xs} color={colors.accent} />
             <Text style={styles.rating}>{place.rating.toFixed(1)}</Text>
           </View>
         </View>
@@ -136,7 +136,7 @@ export default function PlaceCard({ place, onPress }: Props) {
 
         <View style={styles.actionsRow}>
           <TouchableOpacity style={styles.actionButton} activeOpacity={0.8} onPress={handleAddToTrip}>
-            <Ionicons name="add-circle-outline" size={14} color={colors.text} />
+            <Ionicons name="add-circle-outline" size={iconSize.xs} color={colors.text} />
             <Text style={styles.actionText}>أضف للرحلة</Text>
           </TouchableOpacity>
           <TouchableOpacity
@@ -144,7 +144,7 @@ export default function PlaceCard({ place, onPress }: Props) {
             activeOpacity={0.8}
             onPress={() => openLink(mapsUrl)}
           >
-            <Ionicons name="navigate-outline" size={14} color={colors.text} />
+            <Ionicons name="navigate-outline" size={iconSize.xs} color={colors.text} />
             <Text style={styles.actionText}>الاتجاهات</Text>
           </TouchableOpacity>
           {place.website ? (
@@ -153,7 +153,7 @@ export default function PlaceCard({ place, onPress }: Props) {
               activeOpacity={0.8}
               onPress={() => openLink(place.website!)}
             >
-              <Ionicons name="globe-outline" size={14} color={colors.text} />
+              <Ionicons name="globe-outline" size={iconSize.xs} color={colors.text} />
               <Text style={styles.actionText}>الموقع</Text>
             </TouchableOpacity>
           ) : null}

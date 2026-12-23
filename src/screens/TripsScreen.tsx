@@ -15,7 +15,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import EmptyState from '../components/EmptyState';
-import { fontSize, radius, spacing, type ThemeColors } from '../theme/colors';
+import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import { useAppState } from '../context/AppState';
 import { useTabBarScroll } from '../context/TabBarScrollContext';
@@ -103,7 +103,7 @@ export default function TripsScreen() {
               onPress={() => navigation.navigate('TripDetail', { tripId: item.id })}
             >
               <Text style={styles.datePromptText}>حدد التواريخ عشان نقترح لك أماكن وجدول</Text>
-              <Ionicons name="chevron-back" size={14} color={colors.accentDark} />
+              <Ionicons name="chevron-back" size={iconSize.xs} color={colors.accentDark} />
             </TouchableOpacity>
           ) : null}
           <View style={styles.statsRow}>
@@ -145,13 +145,13 @@ export default function TripsScreen() {
         onPress={() => navigation.navigate('TripTemplates')}
       >
         <View style={styles.templatesBannerIcon}>
-          <Ionicons name="book-outline" size={18} color={colors.primary} />
+          <Ionicons name="book-outline" size={iconSize.md} color={colors.primary} />
         </View>
         <View style={{ flex: 1 }}>
           <Text style={styles.templatesBannerTitle}>قوالب رحلات جاهزة</Text>
           <Text style={styles.templatesBannerSubtitle}>خطط مجرّبة من مسافرين ثانين، انسخها وعدّل</Text>
         </View>
-        <Ionicons name="chevron-back" size={14} color={colors.textMuted} />
+        <Ionicons name="chevron-back" size={iconSize.md} color={colors.primary} />
       </TouchableOpacity>
       <TouchableOpacity
         style={styles.templatesBanner}
@@ -159,13 +159,13 @@ export default function TripsScreen() {
         onPress={() => navigation.navigate('DiscoverTrips')}
       >
         <View style={styles.templatesBannerIcon}>
-          <Ionicons name="compass-outline" size={18} color={colors.primary} />
+          <Ionicons name="compass-outline" size={iconSize.md} color={colors.primary} />
         </View>
         <View style={{ flex: 1 }}>
           <Text style={styles.templatesBannerTitle}>اكتشف رحلات الآخرين</Text>
           <Text style={styles.templatesBannerSubtitle}>رحلات نشرها مسافرون ثانون، تصفّحها وانسخها كاملة</Text>
         </View>
-        <Ionicons name="chevron-back" size={14} color={colors.textMuted} />
+        <Ionicons name="chevron-back" size={iconSize.md} color={colors.primary} />
       </TouchableOpacity>
       <TouchableOpacity
         style={styles.templatesBanner}
@@ -173,13 +173,13 @@ export default function TripsScreen() {
         onPress={() => navigation.navigate('TripPackages')}
       >
         <View style={styles.templatesBannerIcon}>
-          <Ionicons name="bag-handle-outline" size={18} color={colors.primary} />
+          <Ionicons name="bag-handle-outline" size={iconSize.md} color={colors.primary} />
         </View>
         <View style={{ flex: 1 }}>
           <Text style={styles.templatesBannerTitle}>باقات تجارب جاهزة</Text>
           <Text style={styles.templatesBannerSubtitle}>خطط متكاملة (فندق، مطعم، مواصلات) لمناسبات ووجهات مختارة</Text>
         </View>
-        <Ionicons name="chevron-back" size={14} color={colors.textMuted} />
+        <Ionicons name="chevron-back" size={iconSize.md} color={colors.primary} />
       </TouchableOpacity>
     </View>
   );
@@ -194,7 +194,7 @@ export default function TripsScreen() {
             activeOpacity={0.85}
             onPress={() => requireAccount('trip', () => navigation.navigate('CreateTrip'))}
           >
-            <Ionicons name="add" size={16} color={colors.textOnPrimary} />
+            <Ionicons name="add" size={iconSize.sm} color={colors.textOnPrimary} />
             <Text style={styles.newButtonText}>رحلة جديدة</Text>
           </TouchableOpacity>
           <TouchableOpacity
@@ -204,7 +204,7 @@ export default function TripsScreen() {
             accessibilityLabel="الانضمام لرحلة برمز"
             hitSlop={8}
           >
-            <Ionicons name="key-outline" size={18} color={colors.text} />
+            <Ionicons name="key-outline" size={iconSize.md} color={colors.text} />
           </TouchableOpacity>
         </View>
       </View>

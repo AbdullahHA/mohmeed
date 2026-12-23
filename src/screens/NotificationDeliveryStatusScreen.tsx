@@ -1,10 +1,11 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { SafeAreaView, View, StyleSheet, ScrollView, TouchableOpacity, RefreshControl } from 'react-native';
+import { SafeAreaView, View, StyleSheet, ScrollView, RefreshControl } from 'react-native';
 import Text from '../components/Text';
+import BackButton, { HeaderSpacer } from '../components/BackButton';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { fontSize, radius, spacing, type ThemeColors } from '../theme/colors';
+import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/AuthContext';
 import EmptyState from '../components/EmptyState';
@@ -71,11 +72,9 @@ export default function NotificationDeliveryStatusScreen() {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} activeOpacity={0.8} accessibilityLabel="رجوع" hitSlop={12}>
-          <Ionicons name="chevron-forward" size={18} color={colors.text} />
-        </TouchableOpacity>
+        <BackButton onPress={() => navigation.goBack()} />
         <Text style={styles.headerTitle}>حالة تسليم الإشعارات</Text>
-        <View style={{ width: 24 }} />
+        <HeaderSpacer />
       </View>
 
       {items === null ? (
@@ -102,7 +101,7 @@ export default function NotificationDeliveryStatusScreen() {
             return (
               <View key={item.id} style={styles.row}>
                 <View style={[styles.statusBadge, { backgroundColor: meta.color(colors) + '1a' }]}>
-                  <Ionicons name={meta.icon} size={16} color={meta.color(colors)} />
+                  <Ionicons name={meta.icon} size={iconSize.sm} color={meta.color(colors)} />
                 </View>
                 <View style={styles.rowBody}>
                   <Text style={styles.rowTitle} numberOfLines={1}>{item.title}</Text>
@@ -131,7 +130,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     justifyContent: 'space-between',
     gap: spacing.sm,
     paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
+    paddingVertical: spacing.sm,
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
   },

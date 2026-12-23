@@ -9,10 +9,11 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import Text from '../components/Text';
+import BackButton from '../components/BackButton';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { fontSize, radius, spacing, type ThemeColors } from '../theme/colors';
+import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/AuthContext';
 import { useContent } from '../context/ContentContext';
@@ -38,7 +39,7 @@ export default function AdminDashboardScreen() {
   if (!profile?.isAdmin) {
     return (
       <SafeAreaView style={[styles.container, styles.center]}>
-        <Ionicons name="lock-closed-outline" size={32} color={colors.textFaint} />
+        <Ionicons name="lock-closed-outline" size={iconSize.xl} color={colors.textFaint} />
         <Text style={styles.notice}>هذا الحساب ما عنده صلاحية وصول للوحة التحكم.</Text>
         <TouchableOpacity style={styles.smallButton} activeOpacity={0.85} onPress={() => signOut()}>
           <Text style={styles.smallButtonText}>تسجيل الخروج</Text>
@@ -50,12 +51,10 @@ export default function AdminDashboardScreen() {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} activeOpacity={0.8} accessibilityLabel="إغلاق" hitSlop={12}>
-          <Ionicons name="close" size={22} color={colors.text} />
-        </TouchableOpacity>
+        <BackButton onPress={() => navigation.goBack()} />
         <Text style={styles.headerTitle}>لوحة التحكم</Text>
         <TouchableOpacity onPress={() => signOut()} activeOpacity={0.8} accessibilityLabel="تسجيل الخروج" hitSlop={12}>
-          <Ionicons name="log-out-outline" size={22} color={colors.red} />
+          <Ionicons name="log-out-outline" size={iconSize.lg} color={colors.red} />
         </TouchableOpacity>
       </View>
 
@@ -65,18 +64,18 @@ export default function AdminDashboardScreen() {
           activeOpacity={0.85}
           onPress={() => navigation.navigate('AdminNotifications')}
         >
-          <Ionicons name="notifications-outline" size={22} color={colors.primary} />
+          <Ionicons name="notifications-outline" size={iconSize.lg} color={colors.primary} />
           <View style={styles.notificationTextWrap}>
             <Text style={styles.notificationTitle}>إرسال إشعار للمستخدمين</Text>
             <Text style={styles.notificationSubtitle}>اكتب عنوان ونص ويتسجل في السجل</Text>
           </View>
-          <Ionicons name="chevron-back" size={18} color={colors.textFaint} />
+          <Ionicons name="chevron-back" size={iconSize.md} color={colors.primary} />
         </TouchableOpacity>
 
         <View style={styles.sectionHeaderRow}>
           <Text style={styles.sectionTitle}>الوجهات ({destinations.length})</Text>
           <TouchableOpacity onPress={() => refresh()} activeOpacity={0.7} accessibilityLabel="تحديث" hitSlop={12}>
-            <Ionicons name="refresh" size={18} color={colors.textMuted} />
+            <Ionicons name="refresh" size={iconSize.md} color={colors.textMuted} />
           </TouchableOpacity>
         </View>
         {destinations.map((d) => (
@@ -93,7 +92,7 @@ export default function AdminDashboardScreen() {
                 {d.tagline}
               </Text>
             </View>
-            <Ionicons name="create-outline" size={18} color={colors.primary} />
+            <Ionicons name="create-outline" size={iconSize.md} color={colors.primary} />
           </TouchableOpacity>
         ))}
 
@@ -114,7 +113,7 @@ export default function AdminDashboardScreen() {
                 {p.description}
               </Text>
             </View>
-            <Ionicons name="create-outline" size={18} color={colors.primary} />
+            <Ionicons name="create-outline" size={iconSize.md} color={colors.primary} />
           </TouchableOpacity>
         ))}
       </ScrollView>
@@ -130,7 +129,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
+    paddingVertical: spacing.sm,
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
   },

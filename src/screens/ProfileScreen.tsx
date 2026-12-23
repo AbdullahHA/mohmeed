@@ -24,7 +24,7 @@ import DesertHero from '../components/DesertHero';
 import CircularProgress from '../components/CircularProgress';
 import FeedbackCard from '../components/FeedbackCard';
 import PersonAvatar from '../components/PersonAvatar';
-import { fontSize, radius, spacing, fixedColors, type ThemeColors } from '../theme/colors';
+import { fontSize, iconSize, radius, spacing, fixedColors, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import { useColumnWidth } from '../lib/columns';
 import { useAppState } from '../context/AppState';
@@ -265,7 +265,7 @@ export default function ProfileScreen() {
               disabled={coverUploading}
               hitSlop={8}
             >
-              <Ionicons name={coverUploading ? 'hourglass-outline' : 'camera-outline'} size={16} color="#fff" />
+              <Ionicons name={coverUploading ? 'hourglass-outline' : 'camera-outline'} size={iconSize.sm} color="#fff" />
             </TouchableOpacity>
           ) : null}
           <TouchableOpacity
@@ -274,7 +274,7 @@ export default function ProfileScreen() {
             onPress={() => navigation.navigate('Settings')}
            accessibilityLabel="الإعدادات"
             hitSlop={8}>
-            <Ionicons name="settings-outline" size={16} color="#fff" />
+            <Ionicons name="settings-outline" size={iconSize.sm} color="#fff" />
           </TouchableOpacity>
         </DesertHero>
 
@@ -290,7 +290,7 @@ export default function ProfileScreen() {
             </LinearGradient>
             {profile ? (
               <View style={styles.levelPill}>
-                <Ionicons name="trophy-outline" size={13} color={colors.accentDark} />
+                <Ionicons name="trophy-outline" size={iconSize.xs} color={colors.accentDark} />
                 <Text style={styles.levelPillText}>{travelerLevel.label}</Text>
               </View>
             ) : null}
@@ -299,7 +299,7 @@ export default function ProfileScreen() {
           <Text style={styles.name}>{currentUser.name}</Text>
           <TouchableOpacity style={styles.usernameRow} activeOpacity={0.6} onPress={handleCopyUsername}>
             <Text style={styles.username}>@{currentUser.username}</Text>
-            <Ionicons name="copy-outline" size={13} color={colors.textFaint} />
+            <Ionicons name="copy-outline" size={iconSize.xs} color={colors.textFaint} />
           </TouchableOpacity>
           {usernameCopied ? (
             <View style={styles.copyToast}>
@@ -311,7 +311,7 @@ export default function ProfileScreen() {
             <View style={styles.chipsRow}>
               {localExpertCity ? (
                 <View style={[styles.chip, styles.chipGold]}>
-                  <Ionicons name="ribbon-outline" size={12} color={colors.accentDark} />
+                  <Ionicons name="ribbon-outline" size={iconSize.xs} color={colors.accentDark} />
                   <Text style={styles.chipGoldText}>خبير محلي · {localExpertCity}</Text>
                 </View>
               ) : null}
@@ -328,13 +328,13 @@ export default function ProfileScreen() {
           <View style={styles.metaRow}>
             {profile?.countryOfResidence ? (
               <View style={styles.metaItem}>
-                <Ionicons name="location-outline" size={13} color={colors.textMuted} />
+                <Ionicons name="location-outline" size={iconSize.xs} color={colors.textMuted} />
                 <Text style={styles.metaText}>{profile.countryOfResidence}</Text>
               </View>
             ) : null}
             {memberSinceYear ? (
               <View style={styles.metaItem}>
-                <Ionicons name="calendar-outline" size={13} color={colors.textMuted} />
+                <Ionicons name="calendar-outline" size={iconSize.xs} color={colors.textMuted} />
                 <Text style={styles.metaText}>عضو منذ {memberSinceYear}</Text>
               </View>
             ) : null}
@@ -387,11 +387,11 @@ export default function ProfileScreen() {
                 activeOpacity={0.85}
                 onPress={() => navigation.navigate('EditProfile')}
               >
-                <Ionicons name="pencil-outline" size={14} color={colors.textOnPrimary} />
+                <Ionicons name="pencil-outline" size={iconSize.xs} color={colors.textOnPrimary} />
                 <Text style={styles.btnPrimaryText}>تعديل الملف</Text>
               </TouchableOpacity>
               <TouchableOpacity style={[styles.btn, styles.btnGhost]} activeOpacity={0.85} onPress={handleShare}>
-                <Ionicons name="share-outline" size={14} color={colors.text} />
+                <Ionicons name="share-outline" size={iconSize.xs} color={colors.text} />
                 <Text style={styles.btnGhostText}>مشاركة</Text>
               </TouchableOpacity>
               <TouchableOpacity
@@ -400,12 +400,12 @@ export default function ProfileScreen() {
                 onPress={() => requireAccount('friend', () => navigation.navigate('AddFriend'))}
                 hitSlop={8}
               >
-                <Ionicons name="person-add-outline" size={16} color={colors.text} />
+                <Ionicons name="person-add-outline" size={iconSize.sm} color={colors.text} />
               </TouchableOpacity>
             </View>
           ) : (
             <TouchableOpacity style={styles.guestBanner} activeOpacity={0.8} onPress={() => exitGuestMode()}>
-              <Ionicons name="person-add-outline" size={16} color={colors.primary} />
+              <Ionicons name="person-add-outline" size={iconSize.sm} color={colors.primary} />
               <Text style={styles.guestBannerText}>
                 أنت تتصفح كضيف — سجّل دخول أو أنشئ حساب عشان تضيف أصدقاء وتحفظ بياناتك
               </Text>
@@ -421,7 +421,7 @@ export default function ProfileScreen() {
               onPress={() => requireAccount('visitedPlace', () => navigation.navigate('AddVisitedPlace'))}
             >
               <View style={styles.highlightAdd}>
-                <Ionicons name="add" size={22} color={colors.textMuted} />
+                <Ionicons name="add" size={iconSize.lg} color={colors.textMuted} />
               </View>
               <Text style={styles.highlightLabel}>جديد</Text>
             </TouchableOpacity>
@@ -456,7 +456,7 @@ export default function ProfileScreen() {
                 : 'وصلت لأعلى مستوى 🏆'}
             </Text>
           </View>
-          <Ionicons name="chevron-back" size={16} color="rgba(255,255,255,0.8)" />
+          <Ionicons name="chevron-back" size={iconSize.sm} color="rgba(255,255,255,0.8)" />
         </TouchableOpacity>
 
         <View style={[styles.sectionHeaderRow, styles.sectionHeaderRowTight]}>
@@ -483,7 +483,7 @@ export default function ProfileScreen() {
                   {stamp.image ? (
                     <Image source={stamp.image} style={styles.stampImage} />
                   ) : (
-                    <Ionicons name="location" size={18} color={stamp.color} />
+                    <Ionicons name="location" size={iconSize.md} color={stamp.color} />
                   )}
                 </View>
                 <Text style={styles.stampName} numberOfLines={1}>{stamp.name}</Text>
@@ -496,7 +496,7 @@ export default function ProfileScreen() {
               onPress={() => requireAccount('visitedPlace', () => navigation.navigate('AddVisitedPlace'))}
             >
               <View style={[styles.stampRing, styles.stampRingAdd]}>
-                <Ionicons name="add" size={20} color={colors.textMuted} />
+                <Ionicons name="add" size={iconSize.md} color={colors.textMuted} />
               </View>
               <Text style={styles.stampName} numberOfLines={1}>ختم جديد</Text>
             </TouchableOpacity>
@@ -511,7 +511,7 @@ export default function ProfileScreen() {
           >
             <View style={styles.meetupRow}>
               <View style={styles.meetupIcon}>
-                <Ionicons name="airplane" size={16} color={colors.textOnPrimary} />
+                <Ionicons name="airplane" size={iconSize.sm} color={colors.textOnPrimary} />
               </View>
               <View style={styles.meetupTextWrap}>
                 <Text style={styles.meetupTitle}>
@@ -525,7 +525,7 @@ export default function ProfileScreen() {
             </View>
             <View style={styles.meetupBottomRow}>
               <Text style={styles.meetupGo}>نلتقي؟</Text>
-              <Ionicons name="chevron-back" size={14} color={colors.primary} />
+              <Ionicons name="chevron-back" size={iconSize.xs} color={colors.primary} />
             </View>
           </TouchableOpacity>
         ) : null}
@@ -540,7 +540,7 @@ export default function ProfileScreen() {
                 activeOpacity={0.8}
                 onPress={() => setActiveTab(tab.key)}
               >
-                <Ionicons name={tab.icon} size={17} color={active ? colors.text : colors.textMuted} />
+                <Ionicons name={tab.icon} size={iconSize.sm} color={active ? colors.text : colors.textMuted} />
                 <Text style={[styles.ltabText, active && styles.ltabTextActive]}>{tab.label}</Text>
                 <View style={[styles.ltabIndicator, active && styles.ltabIndicatorActive]} />
               </TouchableOpacity>
@@ -564,7 +564,7 @@ export default function ProfileScreen() {
                     onPress={() => navigation.navigate('TripDetail', { tripId: trip.id })}
                   >
                     <View style={styles.upcomingThumb}>
-                      <Ionicons name="airplane-outline" size={22} color={colors.primary} />
+                      <Ionicons name="airplane-outline" size={iconSize.lg} color={colors.primary} />
                     </View>
                     <View style={styles.upcomingBody}>
                       <Text style={styles.upcomingTitle} numberOfLines={1}>{trip.title}</Text>
@@ -573,12 +573,12 @@ export default function ProfileScreen() {
                       </Text>
                       {ended ? (
                         <View style={styles.upcomingChip}>
-                          <Ionicons name="create-outline" size={11} color={colors.primary} />
+                          <Ionicons name="create-outline" size={iconSize.xs} color={colors.primary} />
                           <Text style={styles.upcomingChipText}>اكتب عنها مدونة</Text>
                         </View>
                       ) : countdown ? (
                         <View style={styles.upcomingCount}>
-                          <Ionicons name="time-outline" size={11} color={colors.successDark} />
+                          <Ionicons name="time-outline" size={iconSize.xs} color={colors.successDark} />
                           <Text style={styles.upcomingCountText}>{countdown}</Text>
                         </View>
                       ) : null}
@@ -596,7 +596,7 @@ export default function ProfileScreen() {
                 onPress={() => navigation.navigate('TripTemplates')}
               >
                 <Text style={styles.linkButtonText}>تصفح كل القوالب</Text>
-                <Ionicons name="chevron-back" size={13} color={colors.primary} />
+                <Ionicons name="chevron-back" size={iconSize.xs} color={colors.primary} />
               </TouchableOpacity>
             </View>
             {myTemplates.length === 0 ? (
@@ -605,7 +605,7 @@ export default function ProfileScreen() {
                 activeOpacity={0.85}
                 onPress={() => requireAccount('template', () => navigation.navigate('CreateTripTemplate'))}
               >
-                <Ionicons name="document-text-outline" size={20} color={colors.primary} />
+                <Ionicons name="document-text-outline" size={iconSize.md} color={colors.primary} />
                 <Text style={styles.ctaCardText}>أنشئ قالب رحلة كامل وشاركه مع الآخرين</Text>
               </TouchableOpacity>
             ) : (
@@ -618,14 +618,14 @@ export default function ProfileScreen() {
                     activeOpacity={0.8}
                     onPress={() => navigation.navigate('TripTemplateDetail', { templateId: template.id })}
                   >
-                    <Ionicons name="document-text-outline" size={18} color={colors.primary} />
+                    <Ionicons name="document-text-outline" size={iconSize.md} color={colors.primary} />
                     <View style={styles.tripTextWrap}>
                       <Text style={styles.tripTitle}>{template.title}</Text>
                       <Text style={styles.tripSubtitle}>
                         {destination?.name} · {countDays(template.days)}
                       </Text>
                     </View>
-                    <Ionicons name="chevron-back" size={16} color={colors.textMuted} />
+                    <Ionicons name="chevron-back" size={iconSize.md} color={colors.primary} />
                   </TouchableOpacity>
                 );
               })
@@ -642,7 +642,7 @@ export default function ProfileScreen() {
                 activeOpacity={0.85}
                 onPress={() => requireAccount('travelPost', () => navigation.navigate('AddTravelPost'))}
               >
-                <Ionicons name="add" size={14} color={colors.primary} />
+                <Ionicons name="add" size={iconSize.xs} color={colors.primary} />
                 <Text style={styles.linkButtonText}>أضف مدونة</Text>
               </TouchableOpacity>
             </View>
@@ -691,7 +691,7 @@ export default function ProfileScreen() {
                     activeOpacity={0.8}
                     onPress={() => navigation.navigate('PlaceDetail', { placeId: rating.placeId })}
                   >
-                    <Ionicons name="star" size={14} color={colors.accent} />
+                    <Ionicons name="star" size={iconSize.xs} color={colors.accent} />
                     <Text style={styles.recommendName}>{places.find((p) => p.id === rating.placeId)?.name ?? 'مكان'}</Text>
                     <Text style={styles.recommendCity}>{rating.stars} من 5</Text>
                   </TouchableOpacity>
@@ -721,7 +721,7 @@ export default function ProfileScreen() {
                       activeOpacity={0.8}
                       onPress={() => navigation.navigate('PlaceDetail', { placeId: place.id })}
                     >
-                      <Ionicons name="heart" size={14} color={colors.accent} />
+                      <Ionicons name="heart" size={iconSize.xs} color={colors.accent} />
                       <Text style={styles.recommendName}>{place.name}</Text>
                     </TouchableOpacity>
                   ))}
@@ -736,7 +736,7 @@ export default function ProfileScreen() {
                 activeOpacity={0.85}
                 onPress={() => navigation.navigate('FavoriteDestinations')}
               >
-                <Ionicons name="add" size={14} color={colors.primary} />
+                <Ionicons name="add" size={iconSize.xs} color={colors.primary} />
                 <Text style={styles.linkButtonText}>أضف</Text>
               </TouchableOpacity>
             </View>
@@ -753,7 +753,7 @@ export default function ProfileScreen() {
                     activeOpacity={0.85}
                     onPress={() => navigation.navigate('DestinationDetail', { destinationId: destination.id })}
                   >
-                    <Ionicons name="heart" size={14} color={colors.accent} />
+                    <Ionicons name="heart" size={iconSize.xs} color={colors.accent} />
                     <Text style={styles.favoriteDestText}>{destination.name}</Text>
                   </TouchableOpacity>
                 ))}
@@ -767,7 +767,7 @@ export default function ProfileScreen() {
                 activeOpacity={0.85}
                 onPress={() => requireAccount('wishlist', () => navigation.navigate('AddWishlistItem'))}
               >
-                <Ionicons name="add" size={14} color={colors.primary} />
+                <Ionicons name="add" size={iconSize.xs} color={colors.primary} />
                 <Text style={styles.linkButtonText}>أضف</Text>
               </TouchableOpacity>
             </View>
@@ -781,7 +781,7 @@ export default function ProfileScreen() {
                   <View key={item.id} style={styles.favoriteDestChip}>
                     <Text style={styles.favoriteDestText}>{item.name}</Text>
                     <TouchableOpacity activeOpacity={0.7} onPress={() => removeWishlistItem(item.id)} accessibilityLabel="حذف" hitSlop={8}>
-                      <Ionicons name="close-circle-outline" size={14} color={colors.textFaint} />
+                      <Ionicons name="close-circle-outline" size={iconSize.xs} color={colors.textFaint} />
                     </TouchableOpacity>
                   </View>
                 ))}
@@ -797,7 +797,7 @@ export default function ProfileScreen() {
             activeOpacity={0.85}
             onPress={() => requireAccount('friend', () => navigation.navigate('AddFriend'))}
           >
-            <Ionicons name="person-add-outline" size={14} color={colors.textOnPrimary} />
+            <Ionicons name="person-add-outline" size={iconSize.xs} color={colors.textOnPrimary} />
             <Text style={styles.addFriendText}>إضافة صديق</Text>
           </TouchableOpacity>
         </View>
@@ -817,7 +817,7 @@ export default function ProfileScreen() {
             <Text style={styles.friendsSummaryText}>
               {friends.length} {friends.length === 1 ? 'صديق' : 'أصدقاء'} — شوفهم وراسلهم
             </Text>
-            <Ionicons name="chevron-back" size={16} color={colors.textMuted} />
+            <Ionicons name="chevron-back" size={iconSize.md} color={colors.primary} />
           </TouchableOpacity>
         )}
 
@@ -831,7 +831,7 @@ export default function ProfileScreen() {
             activeOpacity={0.7}
             onPress={() => navigation.navigate('AdminDashboard')}
           >
-            <Ionicons name="shield-outline" size={14} color={colors.textFaint} />
+            <Ionicons name="shield-outline" size={iconSize.xs} color={colors.textFaint} />
             <Text style={styles.adminLinkText}>لوحة التحكم</Text>
           </TouchableOpacity>
         ) : null}
@@ -847,7 +847,7 @@ export default function ProfileScreen() {
               ])
             }
           >
-            <Ionicons name="log-out-outline" size={16} color={colors.red} />
+            <Ionicons name="log-out-outline" size={iconSize.sm} color={colors.red} />
             <Text style={styles.signOutText}>تسجيل الخروج</Text>
           </TouchableOpacity>
         ) : null}
@@ -1086,7 +1086,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     padding: spacing.md,
     marginHorizontal: spacing.lg,
   },
-  ctaCardText: { color: colors.primaryDark, fontSize: fontSize.body, fontWeight: '600', flex: 1, textAlign: 'right' },
+  ctaCardText: { color: colors.textOnSoft, fontSize: fontSize.body, fontWeight: '600', flex: 1, textAlign: 'right' },
   ltabs: {
     flexDirection: 'row-reverse',
     borderBottomWidth: 1,

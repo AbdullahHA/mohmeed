@@ -1,8 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Linking, SafeAreaView, View, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
 import Text from '../components/Text';
+import BackButton, { HeaderSpacer } from '../components/BackButton';
+import ListRow, { RowDivider } from '../components/ListRow';
 import BrandIcon, { type Brand } from '../components/BrandIcon';
-import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { fontSize, radius, spacing, type ThemeColors } from '../theme/colors';
@@ -18,7 +19,6 @@ import {
 import type { RootStackParamList } from '../navigation/types';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
-type IconName = keyof typeof Ionicons.glyphMap;
 
 const SOCIALS: { key: Brand; label: string }[] = [
   { key: 'instagram', label: 'إنستغرام' },
@@ -58,29 +58,14 @@ export default function ContactScreen() {
     }
   };
 
-  const Row = ({ icon, title, subtitle, ltr, onPress }: { icon: IconName; title: string; subtitle: string; ltr?: boolean; onPress: () => void }) => (
-    <TouchableOpacity style={styles.row} activeOpacity={0.7} onPress={onPress} accessibilityRole="button">
-      <View style={styles.rowIcon}>
-        <Ionicons name={icon} size={20} color={colors.primary} />
-      </View>
-      <View style={styles.rowBody}>
-        <Text style={styles.rowTitle}>{title}</Text>
-        <Text style={[styles.rowSubtitle, ltr && styles.ltr]}>{subtitle}</Text>
-      </View>
-      <Ionicons name="chevron-back" size={16} color={colors.textFaint} />
-    </TouchableOpacity>
-  );
-
   const socials = SOCIALS.filter((s) => channels?.[s.key]);
 
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} activeOpacity={0.8} accessibilityLabel="رجوع" hitSlop={12}>
-          <Ionicons name="arrow-forward" size={20} color={colors.text} />
-        </TouchableOpacity>
+        <BackButton onPress={() => navigation.goBack()} />
         <Text style={styles.headerTitle}>تواصل معنا</Text>
-        <View style={{ width: 20 }} />
+        <HeaderSpacer />
       </View>
 
       <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
@@ -90,28 +75,28 @@ export default function ContactScreen() {
         </Text>
 
         <View style={styles.card}>
-          <Row
+          <ListRow
             icon="chatbubbles-outline"
-            title="راسلنا من التطبيق"
+            label="راسلنا من التطبيق"
             subtitle="اكتب مشكلتك أو اقتراحك وتابع ردنا هنا"
             onPress={() => navigation.navigate('Support')}
           />
           {channels?.whatsapp ? (
             <>
-              <View style={styles.divider} />
-              <Row icon="logo-whatsapp" title="واتساب" subtitle={channels.whatsapp} ltr onPress={() => open('whatsapp', channels.whatsapp!)} />
+              <RowDivider />
+              <ListRow icon="logo-whatsapp" label="واتساب" subtitle={channels.whatsapp} ltrSubtitle onPress={() => open('whatsapp', channels.whatsapp!)} />
             </>
           ) : null}
           {channels?.phone ? (
             <>
-              <View style={styles.divider} />
-              <Row icon="call-outline" title="اتصل بنا" subtitle={channels.phone} ltr onPress={() => open('phone', channels.phone!)} />
+              <RowDivider />
+              <ListRow icon="call-outline" label="اتصل بنا" subtitle={channels.phone} ltrSubtitle onPress={() => open('phone', channels.phone!)} />
             </>
           ) : null}
           {channels?.email ? (
             <>
-              <View style={styles.divider} />
-              <Row icon="mail-outline" title="البريد" subtitle={channels.email} ltr onPress={() => open('email', channels.email!)} />
+              <RowDivider />
+              <ListRow icon="mail-outline" label="البريد" subtitle={channels.email} ltrSubtitle onPress={() => open('email', channels.email!)} />
             </>
           ) : null}
         </View>
@@ -149,7 +134,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
+    paddingVertical: spacing.sm,
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
   },
@@ -158,20 +143,6 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   title: { color: colors.text, fontSize: fontSize.title, fontWeight: '700', textAlign: 'right' },
   subtitle: { color: colors.textMuted, fontSize: fontSize.body, textAlign: 'right', marginTop: 4, marginBottom: spacing.lg },
   card: { backgroundColor: colors.surface, borderRadius: radius.card, borderWidth: 1, borderColor: colors.border },
-  row: { flexDirection: 'row-reverse', alignItems: 'center', gap: spacing.md, padding: spacing.lg },
-  rowIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: radius.pill,
-    backgroundColor: colors.primarySoft,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  rowBody: { flex: 1, gap: 2 },
-  rowTitle: { color: colors.text, fontSize: fontSize.bodyLg, fontWeight: '700', textAlign: 'right' },
-  rowSubtitle: { color: colors.textMuted, fontSize: fontSize.base, textAlign: 'right' },
-  ltr: { writingDirection: 'ltr' },
-  divider: { height: 1, backgroundColor: colors.border, marginHorizontal: spacing.lg },
   loading: { marginTop: spacing.xl },
   sectionTitle: { color: colors.text, fontSize: fontSize.bodyLg, fontWeight: '700', textAlign: 'center', marginTop: spacing.xl, marginBottom: spacing.md },
   // Always one line: the logos move closer when all seven accounts are filled in.

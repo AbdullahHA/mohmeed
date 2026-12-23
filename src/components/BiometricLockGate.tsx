@@ -8,7 +8,7 @@ import {
 } from 'react-native';
 import Text from './Text';
 import { Ionicons } from '@expo/vector-icons';
-import { fontSize, radius, spacing, type ThemeColors } from '../theme/colors';
+import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import { authenticateWithBiometrics, getBiometricLockEnabled, isBiometricAvailable } from '../lib/biometric';
 
@@ -57,11 +57,11 @@ export default function BiometricLockGate({ children }: { children: React.ReactN
       <View style={styles.logoBadge}>
         <Image source={require('../../assets/icon.png')} style={styles.logo} resizeMode="contain" />
       </View>
-      <Ionicons name="lock-closed" size={28} color={colors.primary} style={styles.lockIcon} />
+      <Ionicons name="lock-closed" size={iconSize.xl} color={colors.primary} style={styles.lockIcon} />
       <Text style={styles.title}>يلا نسافر مقفّل</Text>
       <Text style={styles.subtitle}>افتحه ببصمة الوجه أو بصمة الإصبع</Text>
       <TouchableOpacity style={styles.unlockButton} activeOpacity={0.85} onPress={tryUnlock} disabled={authenticating}>
-        <Ionicons name="finger-print" size={18} color={colors.textOnPrimary} />
+        <Ionicons name="finger-print" size={iconSize.md} color={colors.textOnPrimary} />
         <Text style={styles.unlockText}>{authenticating ? 'جاري التحقق...' : 'فتح'}</Text>
       </TouchableOpacity>
     </View>

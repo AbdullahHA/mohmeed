@@ -1,10 +1,11 @@
 import React, { useMemo } from 'react';
 import { SafeAreaView, View, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
 import Text from '../components/Text';
+import BackButton, { HeaderSpacer } from '../components/BackButton';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { fontSize, radius, spacing, type ThemeColors } from '../theme/colors';
+import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import { useAppState } from '../context/AppState';
 import { useContent } from '../context/ContentContext';
@@ -31,11 +32,9 @@ export default function SavedPlacesScreen() {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} activeOpacity={0.8} accessibilityLabel="رجوع" hitSlop={12}>
-          <Ionicons name="arrow-forward" size={20} color={colors.text} />
-        </TouchableOpacity>
+        <BackButton onPress={() => navigation.goBack()} />
         <Text style={styles.headerTitle}>محفوظاتي</Text>
-        <View style={{ width: 20 }} />
+        <HeaderSpacer />
       </View>
 
       {savedPlaces.length === 0 ? (
@@ -62,7 +61,7 @@ export default function SavedPlacesScreen() {
                   {PLACE_TYPE_LABELS[place.type]} · {destinationName(place.destinationId) ?? ''}
                 </Text>
                 <View style={styles.rowMeta}>
-                  <Ionicons name="star" size={14} color={colors.accent} />
+                  <Ionicons name="star" size={iconSize.xs} color={colors.accent} />
                   <Text style={styles.rowMetaText}>{place.rating.toFixed(1)}</Text>
                 </View>
               </View>
@@ -72,7 +71,7 @@ export default function SavedPlacesScreen() {
                 hitSlop={8}
                 accessibilityLabel="إزالة من المفضلة"
               >
-                <Ionicons name="heart" size={20} color={colors.heart} />
+                <Ionicons name="heart" size={iconSize.md} color={colors.heart} />
               </TouchableOpacity>
             </TouchableOpacity>
           ))}
@@ -89,7 +88,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
+    paddingVertical: spacing.sm,
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
   },

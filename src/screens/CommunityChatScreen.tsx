@@ -12,10 +12,11 @@ import {
   Pressable,
 } from 'react-native';
 import Text from '../components/Text';
+import BackButton from '../components/BackButton';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { fontSize, radius, spacing, type ThemeColors } from '../theme/colors';
+import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import { useAppState } from '../context/AppState';
 import { useAuth } from '../context/AuthContext';
@@ -155,9 +156,7 @@ export default function CommunityChatScreen() {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} activeOpacity={0.8} accessibilityLabel="رجوع" hitSlop={12}>
-          <Ionicons name="arrow-forward" size={20} color={colors.text} />
-        </TouchableOpacity>
+        <BackButton onPress={() => navigation.goBack()} />
         <View style={[styles.headerIcon, { backgroundColor: community.color }]}>
           <Text style={styles.headerEmoji}>{community.emoji}</Text>
         </View>
@@ -166,7 +165,7 @@ export default function CommunityChatScreen() {
           <Text style={styles.headerSubtitle}>{countOf(community.memberCount, MEMBERS)}</Text>
         </View>
         <TouchableOpacity onPress={() => setMenuOpen(true)} activeOpacity={0.8} hitSlop={8} accessibilityLabel="خيارات إضافية">
-          <Ionicons name="ellipsis-vertical" size={18} color={colors.textMuted} />
+          <Ionicons name="ellipsis-vertical" size={iconSize.md} color={colors.textMuted} />
         </TouchableOpacity>
       </View>
 
@@ -256,7 +255,7 @@ export default function CommunityChatScreen() {
                     }}
                   >
                     <Text style={styles.memberName}>{m.name}</Text>
-                    <Ionicons name="flag-outline" size={16} color={colors.red} />
+                    <Ionicons name="flag-outline" size={iconSize.sm} color={colors.red} />
                   </TouchableOpacity>
                 ))
             )}
@@ -283,7 +282,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
+    paddingVertical: spacing.sm,
     gap: spacing.sm,
   },
   headerTextWrap: { flex: 1, marginHorizontal: spacing.sm, alignItems: 'flex-end' },
@@ -319,7 +318,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     borderColor: colors.primary,
   },
   joinButtonText: { color: colors.textOnPrimary, fontSize: fontSize.base, fontWeight: '700' },
-  joinedButtonText: { color: colors.primaryDark },
+  joinedButtonText: { color: colors.textOnSoft },
   list: { padding: spacing.lg, gap: spacing.md },
   emptyText: { color: colors.textMuted, textAlign: 'center', marginTop: spacing.xl },
   bubble: { maxWidth: '80%', padding: spacing.md, borderRadius: radius.md, marginBottom: spacing.sm },
@@ -362,7 +361,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     borderTopColor: colors.border,
     backgroundColor: colors.primarySoft,
   },
-  joinToPostText: { color: colors.primaryDark, fontSize: fontSize.body, fontWeight: '700' },
+  joinToPostText: { color: colors.textOnSoft, fontSize: fontSize.body, fontWeight: '700' },
   menuBackdrop: { flex: 1, backgroundColor: colors.overlay, justifyContent: 'flex-end' },
   menuSheet: {
     backgroundColor: colors.surface,

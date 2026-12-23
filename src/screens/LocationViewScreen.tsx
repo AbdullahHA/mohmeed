@@ -6,10 +6,11 @@ import {
   TouchableOpacity,
   } from 'react-native';
 import Text from '../components/Text';
+import BackButton, { HeaderSpacer } from '../components/BackButton';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { fontSize, radius, spacing, type ThemeColors } from '../theme/colors';
+import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import { useAppState } from '../context/AppState';
 import { supabase } from '../lib/supabase';
@@ -59,11 +60,9 @@ export default function LocationViewScreen() {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} activeOpacity={0.8} accessibilityLabel="إغلاق" hitSlop={12}>
-          <Ionicons name="close" size={22} color={colors.text} />
-        </TouchableOpacity>
+        <BackButton onPress={() => navigation.goBack()} />
         <Text style={styles.headerTitle}>موقع {friend?.name ?? ''}</Text>
-        <View style={{ width: 22 }} />
+        <HeaderSpacer />
       </View>
 
       <View style={styles.body}>
@@ -101,7 +100,7 @@ export default function LocationViewScreen() {
               activeOpacity={0.85}
               onPress={() => openLink(getMapsUrl(position))}
             >
-              <Ionicons name="navigate-outline" size={16} color={colors.textOnPrimary} />
+              <Ionicons name="navigate-outline" size={iconSize.sm} color={colors.textOnPrimary} />
               <Text style={styles.openMapsText}>افتح في الخرائط</Text>
             </TouchableOpacity>
           </>
@@ -118,7 +117,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
+    paddingVertical: spacing.sm,
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
   },

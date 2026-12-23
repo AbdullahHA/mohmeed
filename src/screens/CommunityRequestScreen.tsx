@@ -11,8 +11,9 @@ import {
   Platform,
 } from 'react-native';
 import Text from '../components/Text';
+import BackButton, { HeaderSpacer } from '../components/BackButton';
+import StatusPill from '../components/StatusPill';
 import { Alert } from '../lib/alert';
-import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { fontSize, radius, spacing, type ThemeColors } from '../theme/colors';
@@ -22,7 +23,8 @@ import type { RootStackParamList } from '../navigation/types';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 
-const STATUS_LABEL = { pending: 'قيد المراجعة', approved: 'تمت الموافقة ✓', rejected: 'مرفوض' } as const;
+const STATUS_LABEL = { pending: 'قيد المراجعة', approved: 'تم القبول', rejected: 'مرفوض' } as const;
+const STATUS_TONE = { pending: 'waiting', approved: 'done', rejected: 'refused' } as const;
 
 export default function CommunityRequestScreen() {
   const navigation = useNavigation<Nav>();
@@ -56,11 +58,9 @@ export default function CommunityRequestScreen() {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} activeOpacity={0.8} accessibilityLabel="إغلاق" hitSlop={12}>
-          <Ionicons name="close" size={22} color={colors.text} />
-        </TouchableOpacity>
+        <BackButton onPress={() => navigation.goBack()} />
         <Text style={styles.headerTitle}>اطلب إنشاء مجتمع</Text>
-        <View style={{ width: 22 }} />
+        <HeaderSpacer />
       </View>
 
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
@@ -75,15 +75,7 @@ export default function CommunityRequestScreen() {
               <View key={r.id} style={styles.requestRow}>
                 <Text style={styles.requestEmoji}>{r.emoji}</Text>
                 <Text style={styles.requestName} numberOfLines={1}>{r.name}</Text>
-                <Text
-                  style={[
-                    styles.requestStatus,
-                    r.status === 'approved' && styles.requestStatusApproved,
-                    r.status === 'rejected' && styles.requestStatusRejected,
-                  ]}
-                >
-                  {STATUS_LABEL[r.status]}
-                </Text>
+                <StatusPill tone={STATUS_TONE[r.status]} label={STATUS_LABEL[r.status]} />
               </View>
             ))}
           </View>
@@ -148,7 +140,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
+    paddingVertical: spacing.sm,
   },
   headerTitle: { color: colors.text, fontSize: fontSize.subtitle, fontWeight: '700' },
   body: { padding: spacing.lg, paddingBottom: spacing.xxl },
@@ -186,9 +178,6 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   },
   requestEmoji: { fontSize: fontSize.subtitle },
   requestName: { flex: 1, color: colors.text, fontSize: fontSize.body, fontWeight: '700', textAlign: 'right' },
-  requestStatus: { color: colors.accentDark, fontSize: fontSize.small, fontWeight: '700' },
-  requestStatusApproved: { color: colors.success },
-  requestStatusRejected: { color: colors.red },
   pendingNotice: {
     backgroundColor: colors.accentSoft,
     borderWidth: 1,

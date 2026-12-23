@@ -8,6 +8,7 @@ import {
   Image,
 } from 'react-native';
 import Text from '../components/Text';
+import BackButton, { HeaderSpacer } from '../components/BackButton';
 import RtlScrollRow from '../components/RtlScrollRow';
 import { Alert } from '../lib/alert';
 import { Ionicons } from '@expo/vector-icons';
@@ -15,7 +16,7 @@ import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import CircularProgress from '../components/CircularProgress';
 import DestinationsMapView from '../components/DestinationsMapView';
-import { fontSize, radius, spacing, fixedColors, type ThemeColors } from '../theme/colors';
+import { fontSize, iconSize, radius, spacing, fixedColors, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import { useAppState } from '../context/AppState';
 import { useContent } from '../context/ContentContext';
@@ -131,11 +132,9 @@ export default function PassportScreen() {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} activeOpacity={0.8} accessibilityLabel="رجوع" hitSlop={12}>
-          <Ionicons name="chevron-forward" size={22} color={colors.textOnPrimary} />
-        </TouchableOpacity>
+        <BackButton variant="overlay" onPress={() => navigation.goBack()} />
         <Text style={styles.headerTitle}>جوازي</Text>
-        <View style={{ width: 22 }} />
+        <HeaderSpacer />
       </View>
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
@@ -178,12 +177,12 @@ export default function PassportScreen() {
                 <View style={[styles.badgeCircle, unlocked ? styles.badgeCircleUnlocked : styles.badgeCircleLocked]}>
                   <Ionicons
                     name={badge.icon}
-                    size={24}
+                    size={iconSize.lg}
                     color={unlocked ? colors.accentDark : colors.textFaint}
                   />
                   {!unlocked ? (
                     <View style={styles.badgeLockDot}>
-                      <Ionicons name="lock-closed" size={10} color={colors.textFaint} />
+                      <Ionicons name="lock-closed" size={iconSize.xs} color={colors.textFaint} />
                     </View>
                   ) : null}
                 </View>
@@ -212,7 +211,7 @@ export default function PassportScreen() {
             activeOpacity={0.85}
             onPress={() => requireAccount('visitedPlace', () => navigation.navigate('AddVisitedPlace'))}
           >
-            <Ionicons name="add" size={14} color={colors.primary} />
+            <Ionicons name="add" size={iconSize.xs} color={colors.primary} />
             <Text style={styles.linkButtonText}>أضف ختم</Text>
           </TouchableOpacity>
         </View>
@@ -237,7 +236,7 @@ export default function PassportScreen() {
                       <Text style={styles.inkStampFlag}>{stamp.flag}</Text>
                     </View>
                   ) : (
-                    <Ionicons name="location" size={22} color={stamp.color} />
+                    <Ionicons name="location" size={iconSize.lg} color={stamp.color} />
                   )}
                 </View>
                 <Text style={styles.stampName} numberOfLines={1}>{stamp.name}</Text>
@@ -258,7 +257,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
+    paddingVertical: spacing.sm,
     backgroundColor: colors.primaryDark,
   },
   headerTitle: { color: colors.textOnPrimary, fontSize: fontSize.subtitle, fontWeight: '700' },

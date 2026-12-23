@@ -5,7 +5,7 @@ import {
 } from 'react-native';
 import Text from './Text';
 import { Ionicons } from '@expo/vector-icons';
-import { radius, type ThemeColors } from '../theme/colors';
+import { iconSize, radius, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 
 type Props = {
@@ -17,7 +17,7 @@ export default function PlaceMarker({ selected }: Props) {
   const styles = useMemo(() => createStyles(colors), [colors]);
   return (
     <View style={[styles.pin, selected && styles.pinSelected]}>
-      <Ionicons name="location" size={14} color={selected ? colors.textOnPrimary : colors.primary} />
+      <Ionicons name="location" size={iconSize.xs} color={selected ? colors.textOnPrimary : colors.primary} />
     </View>
   );
 }

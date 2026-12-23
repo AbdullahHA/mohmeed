@@ -10,13 +10,14 @@ import {
   KeyboardAvoidingView,
 } from 'react-native';
 import Text from '../components/Text';
+import BackButton, { HeaderSpacer } from '../components/BackButton';
 import { Alert } from '../lib/alert';
 import RtlScrollRow from '../components/RtlScrollRow';
 import { Ionicons } from '@expo/vector-icons';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { fontSize, radius, spacing, type ThemeColors } from '../theme/colors';
+import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import { useAppState } from '../context/AppState';
 import { useContent } from '../context/ContentContext';
@@ -155,11 +156,9 @@ export default function CreateTripScreen() {
     <SafeAreaView style={styles.container}>
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} activeOpacity={0.8} accessibilityLabel="إغلاق" hitSlop={12}>
-          <Ionicons name="close" size={22} color={colors.text} />
-        </TouchableOpacity>
+        <BackButton onPress={() => navigation.goBack()} />
         <Text style={styles.headerTitle}>رحلة جديدة</Text>
-        <View style={{ width: 22 }} />
+        <HeaderSpacer />
       </View>
 
       <View style={styles.progressRow}>
@@ -177,12 +176,12 @@ export default function CreateTripScreen() {
             onPress={() => destination && setStep(1)}
           >
             <Text style={styles.questionTitle}>١. وين؟</Text>
-            {destination ? <Ionicons name="pencil" size={15} color={colors.textMuted} /> : null}
+            {destination ? <Ionicons name="pencil" size={iconSize.sm} color={colors.textMuted} /> : null}
           </TouchableOpacity>
 
           {destination && step !== 1 ? (
             <View style={styles.summaryChip}>
-              <Ionicons name="location" size={14} color={colors.primary} />
+              <Ionicons name="location" size={iconSize.xs} color={colors.primary} />
               <Text style={styles.summaryChipText}>{destination.name}</Text>
             </View>
           ) : (
@@ -238,7 +237,7 @@ export default function CreateTripScreen() {
                 activeOpacity={0.7}
                 onPress={() => navigation.navigate('GuideChat')}
               >
-                <Ionicons name="chatbubble-ellipses-outline" size={14} color={colors.primary} />
+                <Ionicons name="chatbubble-ellipses-outline" size={iconSize.xs} color={colors.primary} />
                 <Text style={styles.helpLinkText}>مو متأكد، ساعدني</Text>
               </TouchableOpacity>
             </>
@@ -254,12 +253,12 @@ export default function CreateTripScreen() {
               onPress={() => datesMode && setStep(2)}
             >
               <Text style={styles.questionTitle}>٢. متى؟</Text>
-              {datesMode ? <Ionicons name="pencil" size={15} color={colors.textMuted} /> : null}
+              {datesMode ? <Ionicons name="pencil" size={iconSize.sm} color={colors.textMuted} /> : null}
             </TouchableOpacity>
 
             {datesMode && step !== 2 ? (
               <View style={styles.summaryChip}>
-                <Ionicons name="calendar" size={14} color={colors.primary} />
+                <Ionicons name="calendar" size={iconSize.xs} color={colors.primary} />
                 <Text style={styles.summaryChipText}>{dateSummary}</Text>
               </View>
             ) : (
@@ -358,7 +357,7 @@ export default function CreateTripScreen() {
                         accessibilityLabel="إنقاص عدد الأيام"
                         hitSlop={8}
                       >
-                        <Ionicons name="remove" size={16} color={colors.text} />
+                        <Ionicons name="remove" size={iconSize.sm} color={colors.text} />
                       </TouchableOpacity>
                       <Text style={styles.stepperValue}>{flexibleDays}</Text>
                       <TouchableOpacity
@@ -367,7 +366,7 @@ export default function CreateTripScreen() {
                         accessibilityLabel="زيادة عدد الأيام"
                         hitSlop={8}
                       >
-                        <Ionicons name="add" size={16} color={colors.text} />
+                        <Ionicons name="add" size={iconSize.sm} color={colors.text} />
                       </TouchableOpacity>
                     </View>
                   </>
@@ -394,12 +393,12 @@ export default function CreateTripScreen() {
               onPress={() => travelerType && setStep(3)}
             >
               <Text style={styles.questionTitle}>٣. مين معك؟</Text>
-              {travelerType ? <Ionicons name="pencil" size={15} color={colors.textMuted} /> : null}
+              {travelerType ? <Ionicons name="pencil" size={iconSize.sm} color={colors.textMuted} /> : null}
             </TouchableOpacity>
 
             {travelerType && step !== 3 ? (
               <View style={styles.summaryChip}>
-                <Ionicons name="people" size={14} color={colors.primary} />
+                <Ionicons name="people" size={iconSize.xs} color={colors.primary} />
                 <Text style={styles.summaryChipText}>{whoSummary}</Text>
               </View>
             ) : (
@@ -444,7 +443,7 @@ export default function CreateTripScreen() {
                       activeOpacity={0.7}
                       onPress={() => setShowInviteList((v) => !v)}
                     >
-                      <Ionicons name="person-add-outline" size={14} color={colors.primary} />
+                      <Ionicons name="person-add-outline" size={iconSize.xs} color={colors.primary} />
                       <Text style={styles.helpLinkText}>ادعُ الشلة الحين</Text>
                     </TouchableOpacity>
                     {showInviteList ? (
@@ -465,7 +464,7 @@ export default function CreateTripScreen() {
                                 <Text style={styles.friendName}>{friend.name}</Text>
                                 <Ionicons
                                   name={selected ? 'checkmark-circle' : 'ellipse-outline'}
-                                  size={18}
+                                  size={iconSize.md}
                                   color={selected ? colors.primary : colors.textFaint}
                                 />
                               </TouchableOpacity>
@@ -490,7 +489,7 @@ export default function CreateTripScreen() {
 
       <View style={styles.footer}>
         <TouchableOpacity style={styles.suggestRow} activeOpacity={0.8} onPress={() => setSuggestItinerary((v) => !v)}>
-          <Ionicons name={suggestItinerary ? 'checkbox' : 'square-outline'} size={20} color={colors.primary} />
+          <Ionicons name={suggestItinerary ? 'checkbox' : 'square-outline'} size={iconSize.md} color={colors.primary} />
           <Text style={styles.suggestText}>خل سند يقترح جدول مبدئي</Text>
         </TouchableOpacity>
         <TouchableOpacity
@@ -515,7 +514,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
+    paddingVertical: spacing.sm,
   },
   headerTitle: { color: colors.text, fontSize: fontSize.subtitle, fontWeight: '700' },
   progressRow: { flexDirection: 'row-reverse', gap: spacing.xs, paddingHorizontal: spacing.lg, marginBottom: spacing.sm },

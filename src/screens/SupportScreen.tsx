@@ -1,10 +1,12 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { SafeAreaView, View, StyleSheet, ScrollView, TouchableOpacity, RefreshControl } from 'react-native';
 import Text from '../components/Text';
+import BackButton, { HeaderButton } from '../components/BackButton';
+import StatusPill from '../components/StatusPill';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { fontSize, radius, spacing, type ThemeColors } from '../theme/colors';
+import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/AuthContext';
 import { useRequireAccount } from '../hooks/useRequireAccount';
@@ -58,13 +60,9 @@ export default function SupportScreen() {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} activeOpacity={0.8} accessibilityLabel="رجوع" hitSlop={12}>
-          <Ionicons name="arrow-forward" size={20} color={colors.text} />
-        </TouchableOpacity>
+        <BackButton onPress={() => navigation.goBack()} />
         <Text style={styles.headerTitle}>الدعم</Text>
-        <TouchableOpacity onPress={() => requireAccount('support', () => navigation.navigate('NewSupportTicket'))} activeOpacity={0.8} hitSlop={12}>
-          <Ionicons name="add-circle-outline" size={22} color={colors.primary} />
-        </TouchableOpacity>
+        <HeaderButton icon="add-circle-outline" label="تذكرة جديدة" color={colors.primary} onPress={() => requireAccount('support', () => navigation.navigate('NewSupportTicket'))} />
       </View>
 
       {tickets === null ? (
@@ -92,9 +90,10 @@ export default function SupportScreen() {
             >
               <View style={styles.rowBody}>
                 <Text style={styles.rowTitle} numberOfLines={1}>{t.subject}</Text>
-                <Text style={styles.rowSubtitle}>{STATUS_LABEL[t.status]} · {new Date(t.updated_at).toLocaleDateString('ar-SA-u-ca-gregory-nu-latn')}</Text>
+                <Text style={styles.rowSubtitle}>{new Date(t.updated_at).toLocaleDateString('ar-SA-u-ca-gregory-nu-latn')}</Text>
               </View>
-              <Ionicons name="chevron-back" size={16} color={colors.textMuted} />
+              <StatusPill tone={t.status === 'closed' ? 'done' : 'waiting'} label={STATUS_LABEL[t.status]} />
+              <Ionicons name="chevron-back" size={iconSize.md} color={colors.primary} />
             </TouchableOpacity>
           ))}
       </ScrollView>
@@ -110,7 +109,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
+    paddingVertical: spacing.sm,
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
   },

@@ -12,11 +12,12 @@ import {
   Platform,
 } from 'react-native';
 import Text from '../components/Text';
+import BackButton, { HeaderSpacer } from '../components/BackButton';
 import { Alert } from '../lib/alert';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { fontSize, radius, spacing, type ThemeColors } from '../theme/colors';
+import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import { useAppState } from '../context/AppState';
 import { useAuth } from '../context/AuthContext';
@@ -83,11 +84,9 @@ export default function AddTravelPostScreen() {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={handleClose} activeOpacity={0.8} accessibilityLabel="إغلاق" hitSlop={12}>
-          <Ionicons name="close" size={22} color={colors.text} />
-        </TouchableOpacity>
+        <BackButton onPress={handleClose} />
         <Text style={styles.headerTitle}>مدونة جديدة</Text>
-        <View style={{ width: 22 }} />
+        <HeaderSpacer />
       </View>
 
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
@@ -104,7 +103,7 @@ export default function AddTravelPostScreen() {
             <Image source={{ uri: imageUrl }} style={styles.imagePreview} />
           ) : (
             <>
-              <Ionicons name="image-outline" size={32} color={colors.textFaint} />
+              <Ionicons name="image-outline" size={iconSize.xl} color={colors.textFaint} />
               <Text style={styles.imagePickerText}>اختر صورة من رحلاتك</Text>
             </>
           )}
@@ -166,7 +165,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
+    paddingVertical: spacing.sm,
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
   },

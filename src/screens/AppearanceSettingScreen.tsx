@@ -6,7 +6,7 @@ import {
   TouchableOpacity,
 } from 'react-native';
 import Text from '../components/Text';
-import { Ionicons } from '@expo/vector-icons';
+import BackButton, { HeaderSpacer } from '../components/BackButton';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { fontSize, radius, spacing, type ThemeColors } from '../theme/colors';
@@ -58,11 +58,9 @@ export default function AppearanceSettingScreen() {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} activeOpacity={0.8} accessibilityLabel="إغلاق" hitSlop={12}>
-          <Ionicons name="close" size={22} color={colors.text} />
-        </TouchableOpacity>
+        <BackButton onPress={() => navigation.goBack()} />
         <Text style={styles.headerTitle}>المظهر</Text>
-        <View style={{ width: 22 }} />
+        <HeaderSpacer />
       </View>
 
       <View style={styles.body}>
@@ -118,7 +116,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
+    paddingVertical: spacing.sm,
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
   },

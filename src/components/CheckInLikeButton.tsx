@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { TouchableOpacity, StyleSheet } from 'react-native';
 import Text from './Text';
 import { Ionicons } from '@expo/vector-icons';
-import { fontSize, spacing, type ThemeColors } from '../theme/colors';
+import { fontSize, iconSize, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import { supabase } from '../lib/supabase';
 
@@ -71,7 +71,7 @@ export default function CheckInLikeButton({ checkInId, meId }: Props) {
 
   return (
     <TouchableOpacity style={styles.button} activeOpacity={0.7} onPress={toggle} disabled={busy} hitSlop={6}>
-      <Ionicons name={liked ? 'heart' : 'heart-outline'} size={16} color={liked ? colors.heart : colors.textMuted} />
+      <Ionicons name={liked ? 'heart' : 'heart-outline'} size={iconSize.sm} color={liked ? colors.heart : colors.textMuted} />
       {likerIds.length > 0 ? <Text style={[styles.count, liked && styles.countActive]}>{likerIds.length}</Text> : null}
     </TouchableOpacity>
   );

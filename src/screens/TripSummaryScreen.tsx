@@ -7,11 +7,12 @@ import {
   TouchableOpacity,
 } from 'react-native';
 import Text from '../components/Text';
+import BackButton, { HeaderSpacer } from '../components/BackButton';
 import { Alert } from '../lib/alert';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { fontSize, radius, spacing, type ThemeColors } from '../theme/colors';
+import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import { useAppState } from '../context/AppState';
 import { useAuth } from '../context/AuthContext';
@@ -87,11 +88,9 @@ export default function TripSummaryScreen() {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} activeOpacity={0.8} accessibilityLabel="إغلاق" hitSlop={12}>
-          <Ionicons name="close" size={22} color={colors.text} />
-        </TouchableOpacity>
+        <BackButton onPress={() => navigation.goBack()} />
         <Text style={styles.headerTitle}>ملخص الرحلة</Text>
-        <View style={{ width: 22 }} />
+        <HeaderSpacer />
       </View>
 
       <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
@@ -119,7 +118,7 @@ export default function TripSummaryScreen() {
 
         {spent > 0 ? (
           <View style={styles.budgetCard}>
-            <Ionicons name="wallet-outline" size={16} color={colors.textMuted} />
+            <Ionicons name="wallet-outline" size={iconSize.sm} color={colors.textMuted} />
             <Text style={styles.budgetText}>صرفت {spent.toLocaleString('en-US')} {currency.symbol} على الرحلة</Text>
           </View>
         ) : null}
@@ -129,12 +128,12 @@ export default function TripSummaryScreen() {
           activeOpacity={0.85}
           onPress={() => navigation.navigate('TripCard', { tripId: trip.id })}
         >
-          <Ionicons name="image-outline" size={16} color={colors.textOnPrimary} />
+          <Ionicons name="image-outline" size={iconSize.sm} color={colors.textOnPrimary} />
           <Text style={styles.primaryButtonText}>انشر بطاقة رحلتك</Text>
         </TouchableOpacity>
 
         <TouchableOpacity style={styles.secondaryButton} activeOpacity={0.85} onPress={handleWriteBlog}>
-          <Ionicons name="create-outline" size={16} color={colors.text} />
+          <Ionicons name="create-outline" size={iconSize.sm} color={colors.text} />
           <Text style={styles.secondaryButtonText}>اكتب مدونة عن الرحلة</Text>
         </TouchableOpacity>
 
@@ -142,7 +141,7 @@ export default function TripSummaryScreen() {
           <TouchableOpacity style={styles.secondaryButton} activeOpacity={0.85} onPress={handleTogglePublish} disabled={publishing}>
             <Ionicons
               name={trip.isPublished ? 'checkmark-circle' : 'megaphone-outline'}
-              size={16}
+              size={iconSize.sm}
               color={trip.isPublished ? colors.success : colors.text}
             />
             <Text style={[styles.secondaryButtonText, trip.isPublished && { color: colors.success }]}>
@@ -163,7 +162,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
+    paddingVertical: spacing.sm,
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
   },

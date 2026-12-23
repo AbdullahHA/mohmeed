@@ -1,10 +1,11 @@
 import React, { useMemo, useState } from 'react';
 import { SafeAreaView, View, StyleSheet, FlatList, TouchableOpacity, TextInput, KeyboardAvoidingView, Platform } from 'react-native';
 import Text from '../components/Text';
+import BackButton, { HeaderSpacer } from '../components/BackButton';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { fontSize, radius, spacing, type ThemeColors } from '../theme/colors';
+import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import { useAppState } from '../context/AppState';
 import { useContent } from '../context/ContentContext';
@@ -35,15 +36,13 @@ export default function FavoriteDestinationsScreen() {
     <SafeAreaView style={styles.container}>
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <View style={styles.header}>
-        <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()} activeOpacity={0.8} accessibilityLabel="رجوع" hitSlop={8}>
-          <Ionicons name="chevron-forward" size={18} color={colors.text} />
-        </TouchableOpacity>
+        <BackButton onPress={() => navigation.goBack()} />
         <Text style={styles.headerTitle}>الوجهات المفضلة</Text>
-        <View style={{ width: 36 }} />
+        <HeaderSpacer />
       </View>
 
       <View style={styles.searchWrap}>
-        <Ionicons name="search" size={16} color={colors.textFaint} />
+        <Ionicons name="search" size={iconSize.sm} color={colors.textFaint} />
         <TextInput
           style={styles.searchInput}
           placeholder="ابحث عن دولة أو مدينة..."
@@ -80,7 +79,7 @@ export default function FavoriteDestinationsScreen() {
                 hitSlop={8}
                 onPress={() => requireAccount('favoriteDestination', () => toggleFavoriteDestination(item.id))}
               >
-                <Ionicons name={active ? 'heart' : 'heart-outline'} size={22} color={colors.heart} />
+                <Ionicons name={active ? 'heart' : 'heart-outline'} size={iconSize.lg} color={colors.heart} />
               </TouchableOpacity>
             </TouchableOpacity>
           );
@@ -99,19 +98,11 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     alignItems: 'center',
     gap: spacing.sm,
     paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
+    paddingVertical: spacing.sm,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
   },
-  headerTitle: { flex: 1, color: colors.text, fontSize: fontSize.title, fontWeight: '700', textAlign: 'center' },
-  backButton: {
-    width: 36,
-    height: 36,
-    borderRadius: radius.pill,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  headerTitle: { flex: 1, color: colors.text, fontSize: fontSize.subtitle, fontWeight: '700', textAlign: 'center' },
   searchWrap: {
     flexDirection: 'row-reverse',
     alignItems: 'center',

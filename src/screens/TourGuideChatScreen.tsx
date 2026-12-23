@@ -11,10 +11,11 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import Text from '../components/Text';
+import BackButton, { HeaderSpacer } from '../components/BackButton';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { fontSize, radius, spacing, type ThemeColors } from '../theme/colors';
+import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/AuthContext';
 import { supabase } from '../lib/supabase';
@@ -191,19 +192,17 @@ export default function TourGuideChatScreen() {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} activeOpacity={0.8} accessibilityLabel="رجوع" hitSlop={12}>
-          <Ionicons name="arrow-forward" size={20} color={colors.text} />
-        </TouchableOpacity>
+        <BackButton onPress={() => navigation.goBack()} />
         <View style={styles.headerTextWrap}>
           <Text style={styles.headerTitle} numberOfLines={1}>{route.params.guideName}</Text>
           <Text style={styles.headerSubtitle}>{route.params.asGuide ? 'مسافر' : 'مرشد سياحي'}</Text>
         </View>
         {otherUserId ? (
           <TouchableOpacity onPress={openOptions} activeOpacity={0.8} hitSlop={12} accessibilityLabel="خيارات المحادثة">
-            <Ionicons name="ellipsis-horizontal" size={20} color={colors.text} />
+            <Ionicons name="ellipsis-horizontal" size={iconSize.md} color={colors.text} />
           </TouchableOpacity>
         ) : (
-          <View style={{ width: 20 }} />
+          <HeaderSpacer />
         )}
       </View>
 
@@ -297,7 +296,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
+    paddingVertical: spacing.sm,
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
   },

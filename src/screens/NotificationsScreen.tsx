@@ -1,11 +1,12 @@
 import React, { useMemo, useState } from 'react';
 import { SafeAreaView, View, StyleSheet, ScrollView, TouchableOpacity, RefreshControl } from 'react-native';
 import Text from '../components/Text';
+import BackButton from '../components/BackButton';
 import { Alert } from '../lib/alert';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { fontSize, radius, spacing, type ThemeColors } from '../theme/colors';
+import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import { useAppState } from '../context/AppState';
 import EmptyState from '../components/EmptyState';
@@ -114,9 +115,7 @@ export default function NotificationsScreen() {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
-        <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()} activeOpacity={0.8} accessibilityLabel="رجوع" hitSlop={8}>
-          <Ionicons name="chevron-forward" size={18} color={colors.text} />
-        </TouchableOpacity>
+        <BackButton onPress={() => navigation.goBack()} />
         <Text style={styles.headerTitle}>الإشعارات</Text>
         {notifications.some((n) => !n.read) ? (
           <TouchableOpacity onPress={() => markAllNotificationsRead()} activeOpacity={0.8}>
@@ -168,7 +167,7 @@ export default function NotificationsScreen() {
                 >
                   <View style={styles.iconColWrap}>
                     <View style={[styles.iconCircle, { backgroundColor: NOTIFICATION_COLORS[item.type] }]}>
-                      <Ionicons name={NOTIFICATION_ICONS[item.type]} size={18} color="#fff" />
+                      <Ionicons name={NOTIFICATION_ICONS[item.type]} size={iconSize.md} color="#fff" />
                     </View>
                     {!item.read ? <View style={styles.unreadDot} /> : null}
                   </View>
@@ -222,19 +221,11 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     alignItems: 'center',
     gap: spacing.sm,
     paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
+    paddingVertical: spacing.sm,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
   },
-  headerTitle: { flex: 1, color: colors.text, fontSize: fontSize.title, fontWeight: '700', textAlign: 'center' },
-  backButton: {
-    width: 36,
-    height: 36,
-    borderRadius: radius.pill,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  headerTitle: { flex: 1, color: colors.text, fontSize: fontSize.subtitle, fontWeight: '700', textAlign: 'center' },
   markAllText: { color: colors.primary, fontSize: fontSize.body, fontWeight: '700' },
   filterRow: { flexDirection: 'row-reverse', gap: spacing.sm, paddingHorizontal: spacing.lg, marginBottom: spacing.md },
   filterChip: {

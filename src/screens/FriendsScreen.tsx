@@ -9,11 +9,13 @@ import {
   RefreshControl,
 } from 'react-native';
 import Text from '../components/Text';
+import BackButton, { HeaderButton } from '../components/BackButton';
+import StatusPill from '../components/StatusPill';
 import { Alert } from '../lib/alert';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { fontSize, radius, spacing, cardShadow, type ThemeColors } from '../theme/colors';
+import { fontSize, iconSize, radius, spacing, cardShadow, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import { useAppState } from '../context/AppState';
 import PersonAvatar from '../components/PersonAvatar';
@@ -82,13 +84,9 @@ export default function FriendsScreen() {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} activeOpacity={0.8} accessibilityLabel="رجوع" hitSlop={12}>
-          <Ionicons name="arrow-forward" size={20} color={colors.text} />
-        </TouchableOpacity>
+        <BackButton onPress={() => navigation.goBack()} />
         <Text style={styles.headerTitle}>أصدقائي</Text>
-        <TouchableOpacity onPress={() => navigation.navigate('AddFriend')} activeOpacity={0.8} hitSlop={12}>
-          <Ionicons name="person-add-outline" size={20} color={colors.primary} />
-        </TouchableOpacity>
+        <HeaderButton icon="person-add-outline" label="إضافة صديق" color={colors.primary} onPress={() => navigation.navigate('AddFriend')} />
       </View>
 
       <View style={styles.statsRow}>
@@ -136,7 +134,7 @@ export default function FriendsScreen() {
                       }}
                      accessibilityLabel="قبول الطلب"
                       hitSlop={8}>
-                      <Ionicons name="checkmark" size={16} color={colors.textOnPrimary} />
+                      <Ionicons name="checkmark" size={iconSize.sm} color={colors.textOnPrimary} />
                     </TouchableOpacity>
                     <TouchableOpacity
                       style={styles.declineButton}
@@ -147,7 +145,7 @@ export default function FriendsScreen() {
                       }}
                      accessibilityLabel="رفض الطلب"
                       hitSlop={8}>
-                      <Ionicons name="close" size={16} color={colors.textMuted} />
+                      <Ionicons name="close" size={iconSize.sm} color={colors.textMuted} />
                     </TouchableOpacity>
                   </View>
                 </View>
@@ -165,7 +163,7 @@ export default function FriendsScreen() {
                     <Text style={styles.name}>{req.name}</Text>
                     <Text style={styles.username}>@{req.username}</Text>
                   </View>
-                  <Text style={styles.pendingLabel}>بانتظار الموافقة</Text>
+                  <StatusPill tone="waiting" label="بانتظار الموافقة" />
                   <TouchableOpacity
                     style={styles.actionButton}
                     activeOpacity={0.7}
@@ -175,7 +173,7 @@ export default function FriendsScreen() {
                     }}
                    accessibilityLabel="إلغاء الطلب"
                     hitSlop={8}>
-                    <Ionicons name="close-circle-outline" size={18} color={colors.textFaint} />
+                    <Ionicons name="close-circle-outline" size={iconSize.md} color={colors.textFaint} />
                   </TouchableOpacity>
                 </View>
               ))}
@@ -206,13 +204,13 @@ export default function FriendsScreen() {
                     onPress={() => navigation.navigate('FriendChat', { friendId: friend.id })}
                    accessibilityLabel="محادثة"
                     hitSlop={8}>
-                    <Ionicons name="chatbubble-outline" size={18} color={colors.primary} />
+                    <Ionicons name="chatbubble-outline" size={iconSize.md} color={colors.primary} />
                   </TouchableOpacity>
                   <TouchableOpacity style={styles.actionButton} activeOpacity={0.7} onPress={() => handleBlock(friend)} accessibilityLabel="حظر" hitSlop={8}>
-                    <Ionicons name="hand-left-outline" size={18} color={colors.textMuted} />
+                    <Ionicons name="hand-left-outline" size={iconSize.md} color={colors.textMuted} />
                   </TouchableOpacity>
                   <TouchableOpacity style={styles.actionButton} activeOpacity={0.7} onPress={() => handleDelete(friend)} accessibilityLabel="حذف" hitSlop={8}>
-                    <Ionicons name="trash-outline" size={18} color={colors.red} />
+                    <Ionicons name="trash-outline" size={iconSize.md} color={colors.red} />
                   </TouchableOpacity>
                 </View>
               </View>
@@ -231,7 +229,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
+    paddingVertical: spacing.sm,
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
   },
@@ -293,5 +291,4 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  pendingLabel: { color: colors.textFaint, fontSize: fontSize.tiny, fontWeight: '600' },
 });

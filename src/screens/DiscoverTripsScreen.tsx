@@ -9,10 +9,11 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import Text from '../components/Text';
+import BackButton, { HeaderSpacer } from '../components/BackButton';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { fontSize, radius, spacing, type ThemeColors } from '../theme/colors';
+import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext';
@@ -69,11 +70,9 @@ export default function DiscoverTripsScreen() {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} activeOpacity={0.8} accessibilityLabel="رجوع" hitSlop={12}>
-          <Ionicons name="arrow-forward" size={20} color={colors.text} />
-        </TouchableOpacity>
+        <BackButton onPress={() => navigation.goBack()} />
         <Text style={styles.headerTitle}>اكتشف رحلات الآخرين</Text>
-        <View style={{ width: 20 }} />
+        <HeaderSpacer />
       </View>
 
       {loadError ? (
@@ -115,7 +114,7 @@ export default function DiscoverTripsScreen() {
                 </ImageBackground>
               ) : (
                 <View style={[styles.cardImage, styles.cardFallback]}>
-                  <Ionicons name="map-outline" size={28} color={colors.primary} />
+                  <Ionicons name="map-outline" size={iconSize.xl} color={colors.primary} />
                   <View style={styles.cardTextWrap}>
                     <Text style={[styles.cardTitle, styles.cardTitleFallback]}>{item.title}</Text>
                     <Text style={[styles.cardSubtitle, styles.cardSubtitleFallback]}>
@@ -139,7 +138,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
+    paddingVertical: spacing.sm,
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
   },

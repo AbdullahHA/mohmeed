@@ -24,7 +24,7 @@ import PersonAvatar from '../components/PersonAvatar';
 import RtlScrollRow from '../components/RtlScrollRow';
 import BirthdayBanner from '../components/BirthdayBanner';
 import OccasionBanner from '../components/OccasionBanner';
-import { fontSize, radius, spacing, type ThemeColors } from '../theme/colors';
+import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import { useColumnWidth } from '../lib/columns';
 import { INTEREST_TAGS } from '../data/destinations';
@@ -181,7 +181,7 @@ export default function HomeScreen() {
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       {offline ? (
         <View style={styles.offlineBanner}>
-          <Ionicons name="cloud-offline-outline" size={14} color={colors.textMuted} />
+          <Ionicons name="cloud-offline-outline" size={iconSize.xs} color={colors.textMuted} />
           <Text style={styles.offlineText}>وضع عدم الاتصال — تعرض آخر محتوى محفوظ</Text>
         </View>
       ) : null}
@@ -206,7 +206,7 @@ export default function HomeScreen() {
               activeOpacity={0.8}
               onPress={() => navigation.navigate('Notifications')}
             >
-              <Ionicons name="notifications-outline" size={19} color={colors.text} />
+              <Ionicons name="notifications-outline" size={iconSize.md} color={colors.text} />
               {unreadNotifications > 0 ? <View style={styles.bellDot} /> : null}
             </TouchableOpacity>
           ) : null}
@@ -221,9 +221,9 @@ export default function HomeScreen() {
             activeOpacity={0.85}
             onPress={() => navigation.navigate('TripSummary', { tripId: recentlyEndedTrip.id })}
           >
-            <Ionicons name="sparkles-outline" size={18} color={colors.accentDark} />
+            <Ionicons name="sparkles-outline" size={iconSize.md} color={colors.accentDark} />
             <Text style={styles.returnBannerText}>كيف كانت {recentlyEndedTrip.destination}؟</Text>
-            <Ionicons name="chevron-back" size={16} color={colors.accentDark} />
+            <Ionicons name="chevron-back" size={iconSize.sm} color={colors.accentDark} />
           </TouchableOpacity>
         ) : null}
 
@@ -233,13 +233,13 @@ export default function HomeScreen() {
             activeOpacity={0.85}
             onPress={() => navigation.navigate('PersonalDocuments')}
           >
-            <Ionicons name="alert-circle-outline" size={18} color={colors.red} />
+            <Ionicons name="alert-circle-outline" size={iconSize.md} color={colors.red} />
             <Text style={styles.documentBannerText}>
               {new Date(`${urgentDocument.expiryDate}T00:00:00`).getTime() < Date.now()
                 ? `${urgentDocument.title} منتهية الصلاحية`
                 : `${urgentDocument.title} تنتهي صلاحيتها قريبًا`}
             </Text>
-            <Ionicons name="chevron-back" size={16} color={colors.red} />
+            <Ionicons name="chevron-back" size={iconSize.sm} color={colors.red} />
           </TouchableOpacity>
         ) : null}
 
@@ -263,20 +263,20 @@ export default function HomeScreen() {
                 <Text style={styles.nextTripTitle}>{nextTrip.title}</Text>
                 <View style={styles.glassRow}>
                   <View style={styles.glassChip}>
-                    <Ionicons name="calendar-outline" size={12} color="#fff" />
+                    <Ionicons name="calendar-outline" size={iconSize.xs} color="#fff" />
                     <Text style={styles.glassChipText}>
                       {nextTripPhase === 'undated' ? 'بدون تاريخ' : formatTripDateRange(nextTrip.startDate, nextTrip.endDate)}
                     </Text>
                   </View>
                   {checklistTotal > 0 ? (
                     <View style={styles.glassChip}>
-                      <Ionicons name="checkbox-outline" size={12} color="#fff" />
+                      <Ionicons name="checkbox-outline" size={iconSize.xs} color="#fff" />
                       <Text style={styles.glassChipText}>التجهيز {checklistDone} من {checklistTotal}</Text>
                     </View>
                   ) : null}
                   {tripBudgetSpent > 0 ? (
                     <View style={styles.glassChip}>
-                      <Ionicons name="wallet-outline" size={12} color="#fff" />
+                      <Ionicons name="wallet-outline" size={iconSize.xs} color="#fff" />
                       <Text style={styles.glassChipText}>
                         صرفت {tripBudgetSpent.toLocaleString('en-US')}
                         {nextTrip.budgetTotal > 0 ? ` من ${nextTrip.budgetTotal.toLocaleString('en-US')}` : ''} {currency.symbol}
@@ -297,7 +297,7 @@ export default function HomeScreen() {
                   activeOpacity={0.85}
                   onPress={() => requireAccount('trip', () => navigation.navigate('CreateTrip'))}
                 >
-                  <Ionicons name="add" size={14} color="#141a2b" />
+                  <Ionicons name="add" size={iconSize.xs} color="#141a2b" />
                   <Text style={styles.planTripBtnText}>{trips.length > 0 ? 'خطط رحلتك الجاية' : 'خطط رحلتك الأولى'}</Text>
                 </TouchableOpacity>
               </View>
@@ -308,7 +308,7 @@ export default function HomeScreen() {
         <View style={styles.askCard}>
           <View style={styles.askTop}>
             <View style={styles.askIcon}>
-              <Ionicons name="compass-outline" size={18} color={colors.textOnPrimary} />
+              <Ionicons name="compass-outline" size={iconSize.md} color={colors.textOnPrimary} />
             </View>
             <View style={{ flex: 1 }}>
               <Text style={styles.askTitle}>سند</Text>
@@ -344,7 +344,7 @@ export default function HomeScreen() {
             activeOpacity={0.85}
             onPress={() => requireAccount('trip', () => navigation.navigate('CreateTrip'))}
           >
-            <View style={styles.qactIcon}><Ionicons name="add" size={22} color={colors.primary} /></View>
+            <View style={styles.qactIcon}><Ionicons name="add" size={iconSize.lg} color={colors.primary} /></View>
             <Text style={styles.qactText}>خطط رحلة</Text>
           </TouchableOpacity>
           <TouchableOpacity
@@ -352,7 +352,7 @@ export default function HomeScreen() {
             activeOpacity={0.85}
             onPress={() => navigation.navigate('Trending')}
           >
-            <View style={styles.qactIcon}><Ionicons name="flame-outline" size={20} color={colors.primary} /></View>
+            <View style={styles.qactIcon}><Ionicons name="flame-outline" size={iconSize.md} color={colors.primary} /></View>
             <Text style={styles.qactText}>الأكثر طلبًا</Text>
           </TouchableOpacity>
           <TouchableOpacity
@@ -360,7 +360,7 @@ export default function HomeScreen() {
             activeOpacity={0.85}
             onPress={() => requireAccount('trip', () => navigation.navigate('JoinTrip'))}
           >
-            <View style={styles.qactIcon}><Ionicons name="key-outline" size={20} color={colors.primary} /></View>
+            <View style={styles.qactIcon}><Ionicons name="key-outline" size={iconSize.md} color={colors.primary} /></View>
             <Text style={styles.qactText}>رمز دعوة</Text>
           </TouchableOpacity>
           <TouchableOpacity
@@ -368,7 +368,7 @@ export default function HomeScreen() {
             activeOpacity={0.85}
             onPress={() => requireAccount('checkIn', () => navigation.navigate('CheckInSearch'))}
           >
-            <View style={styles.qactIcon}><Ionicons name="location-outline" size={20} color={colors.primary} /></View>
+            <View style={styles.qactIcon}><Ionicons name="location-outline" size={iconSize.md} color={colors.primary} /></View>
             <Text style={styles.qactText}>سجّل وصول</Text>
           </TouchableOpacity>
         </View>
@@ -485,13 +485,13 @@ export default function HomeScreen() {
           onPress={() => requireAccount('trip', () => navigation.navigate('CreateTrip'))}
         >
           <View style={styles.bannerIcon}>
-            <Ionicons name="people-outline" size={18} color={colors.primary} />
+            <Ionicons name="people-outline" size={iconSize.md} color={colors.primary} />
           </View>
           <View style={styles.bannerTextWrap}>
             <Text style={styles.bannerTitle}>خطط رحلتك مع أصدقائك</Text>
             <Text style={styles.bannerSubtitle}>ميزانية، جدول، ومحادثة جماعية بمكان واحد</Text>
           </View>
-          <Ionicons name="chevron-back" size={18} color={colors.textMuted} />
+          <Ionicons name="chevron-back" size={iconSize.md} color={colors.primary} />
         </TouchableOpacity>
 
         <TouchableOpacity
@@ -500,16 +500,16 @@ export default function HomeScreen() {
           onPress={() => navigation.navigate('TourGuides')}
         >
           <View style={styles.bannerIcon}>
-            <Ionicons name="person-outline" size={18} color={colors.primary} />
+            <Ionicons name="person-outline" size={iconSize.md} color={colors.primary} />
             <View style={styles.bannerIconBadge}>
-              <Ionicons name="checkmark-circle" size={12} color={colors.success} />
+              <Ionicons name="checkmark-circle" size={iconSize.xs} color={colors.success} />
             </View>
           </View>
           <View style={styles.bannerTextWrap}>
             <Text style={styles.bannerTitle}>المرشدون السياحيون</Text>
             <Text style={styles.bannerSubtitle}>تصفّح دليل مرشدين معتمدين وابدأ محادثة معهم</Text>
           </View>
-          <Ionicons name="chevron-back" size={18} color={colors.textMuted} />
+          <Ionicons name="chevron-back" size={iconSize.md} color={colors.primary} />
         </TouchableOpacity>
       </ScrollView>
       </KeyboardAvoidingView>

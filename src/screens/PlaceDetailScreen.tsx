@@ -9,10 +9,11 @@ import {
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Text from '../components/Text';
+import BackButton, { HeaderButton } from '../components/BackButton';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { fontSize, radius, spacing, fixedColors, type ThemeColors } from '../theme/colors';
+import { fontSize, iconSize, radius, spacing, fixedColors, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import PlaceMiniMap from '../components/PlaceMiniMap';
 import AddToTripSheet from '../components/AddToTripSheet';
@@ -207,37 +208,30 @@ export default function PlaceDetailScreen() {
             pointerEvents="none"
           />
           <View style={styles.imageHeader}>
-            <TouchableOpacity style={styles.glassButton} onPress={() => navigation.goBack()} activeOpacity={0.85} accessibilityLabel="رجوع" hitSlop={8}>
-              <Ionicons name="chevron-forward" size={20} color="#fff" />
-            </TouchableOpacity>
+            <BackButton variant="overlay" onPress={() => navigation.goBack()} />
             <View style={styles.glassGroup}>
-              <TouchableOpacity
-                style={styles.glassButton}
-                activeOpacity={0.85}
+              <HeaderButton
+                variant="overlay"
+                icon="share-outline"
+                label="مشاركة"
                 onPress={() => {
                   logEvent('place_shared', { placeId: place.id });
                   Share.share({ message: `${place.name} — يلا نسافر` });
                 }}
-               accessibilityLabel="مشاركة"
-                hitSlop={8}>
-                <Ionicons name="share-outline" size={18} color="#fff" />
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={styles.glassButton}
-                activeOpacity={0.85}
+              />
+              <HeaderButton
+                variant="overlay"
+                icon="chatbubble-ellipses-outline"
+                label="محادثة"
                 onPress={() => requireAccount('chat', () => setShareSheetVisible(true))}
-               accessibilityLabel="محادثة"
-                hitSlop={8}>
-                <Ionicons name="chatbubble-ellipses-outline" size={18} color="#fff" />
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={styles.glassButton}
+              />
+              <HeaderButton
+                variant="overlay"
+                icon={isRecommended ? 'heart' : 'heart-outline'}
+                color={isRecommended ? colors.heart : undefined}
+                label={isRecommended ? 'إلغاء التوصية بالمكان' : 'أوصي بالمكان'}
                 onPress={() => requireAccount('recommend', () => toggleRecommended(place.id))}
-                activeOpacity={0.85}
-                hitSlop={8}
-              >
-                <Ionicons name={isRecommended ? 'heart' : 'heart-outline'} size={18} color={isRecommended ? colors.heart : '#fff'} />
-              </TouchableOpacity>
+              />
             </View>
           </View>
         </View>
@@ -258,7 +252,7 @@ export default function PlaceDetailScreen() {
 
           <View style={styles.subRow}>
             <View style={styles.subRate}>
-              <Ionicons name="star" size={14} color={colors.accentDark} />
+              <Ionicons name="star" size={iconSize.xs} color={colors.accentDark} />
               <Text style={styles.subRateText}>{place.rating.toFixed(1)}</Text>
             </View>
             <Text style={styles.subDot}>·</Text>
@@ -269,12 +263,12 @@ export default function PlaceDetailScreen() {
 
           <View style={styles.qaRow}>
             <TouchableOpacity style={styles.qaItem} activeOpacity={0.8} onPress={() => openLink(mapsUrl)}>
-              <Ionicons name="navigate-outline" size={18} color={colors.primary} />
+              <Ionicons name="navigate-outline" size={iconSize.md} color={colors.primary} />
               <Text style={styles.qaText}>الاتجاهات</Text>
             </TouchableOpacity>
             {place.website ? (
               <TouchableOpacity style={styles.qaItem} activeOpacity={0.8} onPress={() => openLink(place.website!)}>
-                <Ionicons name="globe-outline" size={18} color={colors.primary} />
+                <Ionicons name="globe-outline" size={iconSize.md} color={colors.primary} />
                 <Text style={styles.qaText}>الموقع</Text>
               </TouchableOpacity>
             ) : null}
@@ -283,19 +277,19 @@ export default function PlaceDetailScreen() {
               activeOpacity={0.8}
               onPress={() => requireAccount('recommend', () => toggleRecommended(place.id))}
             >
-              <Ionicons name={isRecommended ? 'heart' : 'heart-outline'} size={18} color={isRecommended ? colors.heart : colors.primary} />
+              <Ionicons name={isRecommended ? 'heart' : 'heart-outline'} size={iconSize.md} color={isRecommended ? colors.heart : colors.primary} />
               <Text style={styles.qaText}>{isRecommended ? 'محفوظ' : 'احفظه'}</Text>
             </TouchableOpacity>
           </View>
 
           <View style={styles.factsRow}>
             <View style={styles.factCard}>
-              <Ionicons name={PLACE_TYPE_ICONS[place.type]} size={18} color={colors.textMuted} />
+              <Ionicons name={PLACE_TYPE_ICONS[place.type]} size={iconSize.md} color={colors.textMuted} />
               <Text style={styles.factLabel}>النوع</Text>
               <Text style={styles.factValue}>{PLACE_TYPE_LABELS[place.type]}</Text>
             </View>
             <View style={styles.factCard}>
-              <Ionicons name="wallet-outline" size={18} color={colors.textMuted} />
+              <Ionicons name="wallet-outline" size={iconSize.md} color={colors.textMuted} />
               <Text style={styles.factLabel}>للشخص</Text>
               <Text style={styles.factValue}>{PRICE_RANGE_LABEL[place.priceLevel]}</Text>
             </View>
@@ -307,7 +301,7 @@ export default function PlaceDetailScreen() {
           </View>
           {locationLabel ? (
             <View style={styles.locationCard}>
-              <Ionicons name="location-outline" size={18} color={colors.primary} />
+              <Ionicons name="location-outline" size={iconSize.md} color={colors.primary} />
               <Text style={styles.locationText}>{locationLabel}</Text>
             </View>
           ) : null}
@@ -337,7 +331,7 @@ export default function PlaceDetailScreen() {
                       <Text style={styles.ratingName}>{r.userId === profile?.id ? 'أنت' : r.user?.name ?? 'مستخدم'}</Text>
                       <View style={styles.ratingStarsRow}>
                         {Array.from({ length: 5 }).map((_, i) => (
-                          <Ionicons key={i} name={i < r.stars ? 'star' : 'star-outline'} size={12} color={colors.accent} />
+                          <Ionicons key={i} name={i < r.stars ? 'star' : 'star-outline'} size={iconSize.xs} color={colors.accent} />
                         ))}
                       </View>
                     </View>
@@ -361,11 +355,11 @@ export default function PlaceDetailScreen() {
 
       <View style={styles.footer}>
         <TouchableOpacity style={[styles.footerBtn, styles.footerGhost]} activeOpacity={0.85} onPress={() => openLink(mapsUrl)}>
-          <Ionicons name="navigate" size={16} color={colors.text} />
+          <Ionicons name="navigate" size={iconSize.sm} color={colors.text} />
           <Text style={styles.footerGhostText}>الاتجاهات</Text>
         </TouchableOpacity>
         <TouchableOpacity style={[styles.footerBtn, styles.footerPrimary]} activeOpacity={0.85} onPress={handleAddToTrip}>
-          <Ionicons name="add" size={18} color={colors.textOnPrimary} />
+          <Ionicons name="add" size={iconSize.md} color={colors.textOnPrimary} />
           <Text style={styles.footerPrimaryText}>أضف لرحلتي</Text>
         </TouchableOpacity>
       </View>
@@ -428,14 +422,6 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     flexDirection: 'row-reverse',
     alignItems: 'center',
     justifyContent: 'space-between',
-  },
-  glassButton: {
-    width: 38,
-    height: 38,
-    borderRadius: radius.pill,
-    backgroundColor: 'rgba(0,0,0,0.32)',
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   glassGroup: { flexDirection: 'row-reverse', gap: spacing.sm },
   body: {

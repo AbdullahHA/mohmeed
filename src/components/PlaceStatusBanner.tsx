@@ -2,7 +2,7 @@ import React, { useMemo } from 'react';
 import { View, StyleSheet } from 'react-native';
 import Text from './Text';
 import { Ionicons } from '@expo/vector-icons';
-import { fontSize, radius, spacing, type ThemeColors } from '../theme/colors';
+import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import { PLACE_STATUS_LABELS, type PlaceStatusFlag } from '../lib/placeStatus';
 
@@ -43,7 +43,7 @@ export default function PlaceStatusBanner({ flag }: Props) {
 
   return (
     <View style={[styles.banner, { backgroundColor: tone.background }]}>
-      <Ionicons name={tone.icon} size={16} color={tone.foreground} />
+      <Ionicons name={tone.icon} size={iconSize.sm} color={tone.foreground} />
       <View style={styles.textWrap}>
         <Text style={[styles.statusText, { color: tone.foreground }]}>{PLACE_STATUS_LABELS[flag.status]}</Text>
         {flag.note ? <Text style={[styles.noteText, { color: tone.foreground }]}>{flag.note}</Text> : null}

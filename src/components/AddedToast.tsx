@@ -6,7 +6,7 @@ import {
 } from 'react-native';
 import Text from './Text';
 import { Ionicons } from '@expo/vector-icons';
-import { fontSize, radius, spacing, type ThemeColors } from '../theme/colors';
+import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 
 type Props = {
@@ -22,7 +22,7 @@ export default function AddedToast({ tripTitle, onUndo, onViewSchedule }: Props)
   return (
     <View style={styles.wrap}>
       <View style={styles.row}>
-        <Ionicons name="checkmark-circle" size={18} color={colors.success} />
+        <Ionicons name="checkmark-circle" size={iconSize.md} color={colors.success} />
         <Text style={styles.text} numberOfLines={1}>انضاف لـ{tripTitle}</Text>
       </View>
       <View style={styles.actions}>

@@ -13,10 +13,11 @@ import {
   Platform,
 } from 'react-native';
 import Text from '../components/Text';
+import BackButton, { HeaderButton } from '../components/BackButton';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { fontSize, radius, spacing, type ThemeColors } from '../theme/colors';
+import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import { useColumnWidth } from '../lib/columns';
 import { Alert } from '../lib/alert';
@@ -248,30 +249,16 @@ export default function DestinationDetailScreen() {
         <View style={styles.imageWrap}>
           <PlaceImage source={destination.image} destinationId={destination.id} style={styles.image} />
           <View style={styles.headerRow}>
-            <TouchableOpacity
-              style={styles.glassButton}
-              onPress={() => navigation.goBack()}
-              activeOpacity={0.85}
-             accessibilityLabel="رجوع"
-              hitSlop={8}>
-              <Ionicons name="arrow-forward" size={20} color={colors.textOnPrimary} />
-            </TouchableOpacity>
+            <BackButton variant="overlay" onPress={() => navigation.goBack()} />
             <View style={styles.glassGroup}>
-              <TouchableOpacity style={styles.glassButton} activeOpacity={0.85} onPress={handleShare} accessibilityLabel="مشاركة" hitSlop={8}>
-                <Ionicons name="share-social-outline" size={18} color={colors.textOnPrimary} />
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={styles.glassButton}
-                activeOpacity={0.85}
+              <HeaderButton variant="overlay" icon="share-outline" label="مشاركة" onPress={handleShare} />
+              <HeaderButton
+                variant="overlay"
+                icon={isFavorite ? 'heart' : 'heart-outline'}
+                color={isFavorite ? colors.heart : undefined}
+                label={isFavorite ? 'إزالة من الوجهات المفضلة' : 'إضافة للوجهات المفضلة'}
                 onPress={() => requireAccount('favoriteDestination', () => toggleFavoriteDestination(destination.id))}
-                accessibilityLabel={isFavorite ? 'إزالة من الوجهات المفضلة' : 'إضافة للوجهات المفضلة'}
-              >
-                <Ionicons
-                  name={isFavorite ? 'heart' : 'heart-outline'}
-                  size={18}
-                  color={isFavorite ? colors.accent : colors.textOnPrimary}
-                />
-              </TouchableOpacity>
+              />
             </View>
           </View>
           {destination.country ? (
@@ -293,8 +280,8 @@ export default function DestinationDetailScreen() {
           >
             <Ionicons
               name={isVisited ? 'checkmark-circle' : 'ribbon-outline'}
-              size={16}
-              color={isVisited ? colors.textOnPrimary : colors.primaryDark}
+              size={iconSize.sm}
+              color={isVisited ? colors.textOnPrimary : colors.textOnSoft}
             />
             <Text style={[styles.stampButtonText, isVisited && styles.stampButtonTextActive]}>
               {isVisited ? 'زرتها' : 'أضفها لأماكن زرتها'}
@@ -307,7 +294,7 @@ export default function DestinationDetailScreen() {
                 <View style={styles.statCard}>
                   <Text style={styles.statLabel}>من الرياض</Text>
                   <View style={styles.statValueRow}>
-                    <Ionicons name="airplane" size={14} color={colors.text} style={styles.statIcon} />
+                    <Ionicons name="airplane" size={iconSize.xs} color={colors.text} style={styles.statIcon} />
                     <Text style={styles.statValue}>~{formatFlightDuration(flightMinutes)}</Text>
                   </View>
                 </View>
@@ -397,7 +384,7 @@ export default function DestinationDetailScreen() {
                       {googleSearching ? (
                         <ActivityIndicator size="small" color={colors.primary} />
                       ) : (
-                        <Ionicons name="search" size={16} color={colors.textMuted} />
+                        <Ionicons name="search" size={iconSize.sm} color={colors.textMuted} />
                       )}
                     </TouchableOpacity>
                     <TextInput
@@ -432,7 +419,7 @@ export default function DestinationDetailScreen() {
                               />
                             ) : (
                               <View style={[styles.googleResultImage, styles.googleResultImagePlaceholder]}>
-                                <Ionicons name="location-outline" size={20} color={colors.textFaint} />
+                                <Ionicons name="location-outline" size={iconSize.md} color={colors.textFaint} />
                               </View>
                             )}
                             <View style={styles.googleResultTextWrap}>
@@ -440,7 +427,7 @@ export default function DestinationDetailScreen() {
                               <Text style={styles.googleResultAddress} numberOfLines={1}>{result.address}</Text>
                               {result.rating ? (
                                 <View style={styles.googleResultRatingRow}>
-                                  <Ionicons name="star" size={11} color={colors.accentDark} />
+                                  <Ionicons name="star" size={iconSize.xs} color={colors.accentDark} />
                                   <Text style={styles.googleResultRatingText}>{result.rating.toFixed(1)}</Text>
                                   {result.ratingCount ? (
                                     <Text style={styles.googleResultRatingCount}>({result.ratingCount})</Text>
@@ -451,7 +438,7 @@ export default function DestinationDetailScreen() {
                             {openingResultId === result.id ? (
                               <ActivityIndicator size="small" color={colors.primary} />
                             ) : (
-                              <Ionicons name="add-circle-outline" size={22} color={colors.primary} />
+                              <Ionicons name="add-circle-outline" size={iconSize.lg} color={colors.primary} />
                             )}
                           </TouchableOpacity>
                         ))}
@@ -524,8 +511,8 @@ export default function DestinationDetailScreen() {
             >
               <Ionicons
                 name={isCheckedInHere ? 'close-circle-outline' : 'location-outline'}
-                size={15}
-                color={isCheckedInHere ? colors.primaryDark : colors.textOnPrimary}
+                size={iconSize.sm}
+                color={isCheckedInHere ? colors.textOnSoft : colors.textOnPrimary}
               />
               <Text style={[styles.checkInButtonText, isCheckedInHere && styles.checkInButtonTextActive]}>
                 {isCheckedInHere ? 'إلغاء تسجيل الوصول' : 'سجّل وصولك هنا'}
@@ -534,7 +521,7 @@ export default function DestinationDetailScreen() {
           </View>
 
           <TouchableOpacity style={styles.guideLink} activeOpacity={0.8} onPress={askGuide}>
-            <Ionicons name="chatbubble-outline" size={15} color={colors.primaryDark} />
+            <Ionicons name="chatbubble-outline" size={iconSize.sm} color={colors.textOnSoft} />
             <Text style={styles.guideLinkText}>اسأل سند عن {destination.name}</Text>
           </TouchableOpacity>
         </View>
@@ -549,7 +536,7 @@ export default function DestinationDetailScreen() {
         >
           <Ionicons
             name={wishlisted ? 'bookmark' : 'bookmark-outline'}
-            size={18}
+            size={iconSize.md}
             color={wishlisted ? colors.primary : colors.text}
           />
         </TouchableOpacity>
@@ -584,14 +571,6 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  glassButton: {
-    width: 38,
-    height: 38,
-    borderRadius: radius.pill,
-    backgroundColor: colors.overlay,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   glassGroup: { flexDirection: 'row-reverse', gap: spacing.sm },
   countryBadge: {
     position: 'absolute',
@@ -617,7 +596,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   stampButtonActive: {
     backgroundColor: colors.primary,
   },
-  stampButtonText: { color: colors.primaryDark, fontSize: fontSize.small, fontWeight: '700' },
+  stampButtonText: { color: colors.textOnSoft, fontSize: fontSize.small, fontWeight: '700' },
   stampButtonTextActive: { color: colors.textOnPrimary },
   body: { padding: spacing.xl },
   name: { color: colors.text, fontSize: fontSize.heading, fontWeight: '700', textAlign: 'right' },
@@ -651,7 +630,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   monthBarMuted: { backgroundColor: colors.surfaceAlt },
   monthBarCurrent: { borderWidth: 1.5, borderColor: colors.primary },
   monthLabel: { color: colors.textFaint, fontSize: fontSize.tiny },
-  monthLabelCurrent: { color: colors.primaryDark, fontWeight: '700' },
+  monthLabelCurrent: { color: colors.textOnSoft, fontWeight: '700' },
   monthsVerdict: { color: colors.successDark, fontSize: fontSize.base, fontWeight: '700', textAlign: 'right', marginBottom: spacing.xl },
   tabsRow: {
     flexDirection: 'row-reverse',
@@ -764,7 +743,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     gap: spacing.xs,
     marginTop: spacing.sm,
   },
-  guideLinkText: { color: colors.primaryDark, fontWeight: '600', fontSize: fontSize.body },
+  guideLinkText: { color: colors.textOnSoft, fontWeight: '600', fontSize: fontSize.body },
   stickyBar: {
     flexDirection: 'row-reverse',
     alignItems: 'center',
@@ -833,5 +812,5 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     borderColor: colors.primary,
   },
   checkInButtonText: { color: colors.textOnPrimary, fontSize: fontSize.base, fontWeight: '700' },
-  checkInButtonTextActive: { color: colors.primaryDark },
+  checkInButtonTextActive: { color: colors.textOnSoft },
 });

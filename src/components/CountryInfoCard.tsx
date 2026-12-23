@@ -6,7 +6,7 @@ import {
 } from 'react-native';
 import Text from './Text';
 import { Ionicons } from '@expo/vector-icons';
-import { fontSize, radius, spacing, type ThemeColors } from '../theme/colors';
+import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import { supabase } from '../lib/supabase';
 import { VISA_STATUS_LABELS, type CountryInfo } from '../types';
@@ -66,13 +66,13 @@ export default function CountryInfoCard({ country, onInfoLoaded }: Props) {
   return (
     <View style={styles.card}>
       <View style={styles.headerRow}>
-        <Ionicons name="earth-outline" size={16} color={colors.primary} />
+        <Ionicons name="earth-outline" size={iconSize.sm} color={colors.primary} />
         <Text style={styles.headerTitle}>معلومات الدخول لـ{country}</Text>
       </View>
 
       {rows.map((r) => (
         <View key={r.label} style={styles.row}>
-          <Ionicons name={r.icon} size={16} color={colors.textMuted} />
+          <Ionicons name={r.icon} size={iconSize.sm} color={colors.textMuted} />
           <Text style={styles.rowLabel}>{r.label}</Text>
           {r.phone ? (
             <TouchableOpacity onPress={() => callNumber(r.value)} hitSlop={12} accessibilityRole="button" accessibilityLabel={`اتصل على ${r.value}`}>

@@ -8,7 +8,7 @@ import {
   ImageBackground,
 } from 'react-native';
 import Text from '../components/Text';
-import { Ionicons } from '@expo/vector-icons';
+import BackButton, { HeaderButton } from '../components/BackButton';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { fontSize, radius, spacing, type ThemeColors } from '../theme/colors';
@@ -33,18 +33,9 @@ export default function TripTemplatesScreen() {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} activeOpacity={0.8} accessibilityLabel="رجوع" hitSlop={12}>
-          <Ionicons name="arrow-forward" size={20} color={colors.text} />
-        </TouchableOpacity>
+        <BackButton onPress={() => navigation.goBack()} />
         <Text style={styles.headerTitle}>قوالب الرحلات</Text>
-        <TouchableOpacity
-          style={styles.createButton}
-          activeOpacity={0.85}
-          onPress={() => requireAccount('template', () => navigation.navigate('CreateTripTemplate'))}
-          hitSlop={8}
-        >
-          <Ionicons name="add" size={16} color={colors.textOnPrimary} />
-        </TouchableOpacity>
+        <HeaderButton icon="add" label="قالب جديد" onPress={() => requireAccount('template', () => navigation.navigate('CreateTripTemplate'))} />
       </View>
 
       <FlatList
@@ -93,19 +84,11 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
+    paddingVertical: spacing.sm,
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
   },
   headerTitle: { color: colors.text, fontSize: fontSize.subtitle, fontWeight: '700' },
-  createButton: {
-    width: 32,
-    height: 32,
-    borderRadius: radius.pill,
-    backgroundColor: colors.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   list: { padding: spacing.lg, paddingBottom: spacing.xxl },
   card: {
     borderRadius: radius.md,

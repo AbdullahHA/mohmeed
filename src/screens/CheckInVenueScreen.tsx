@@ -13,12 +13,13 @@ import {
   Platform,
 } from 'react-native';
 import Text from '../components/Text';
+import BackButton, { HeaderSpacer } from '../components/BackButton';
 import { Alert } from '../lib/alert';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { RouteProp } from '@react-navigation/native';
-import { fontSize, radius, spacing, type ThemeColors } from '../theme/colors';
+import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import { useAppState } from '../context/AppState';
 import { useAuth } from '../context/AuthContext';
@@ -124,25 +125,23 @@ export default function CheckInVenueScreen() {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} activeOpacity={0.8} accessibilityLabel="رجوع" hitSlop={12}>
-          <Ionicons name="chevron-forward" size={22} color={colors.text} />
-        </TouchableOpacity>
+        <BackButton onPress={() => navigation.goBack()} />
         <Text style={styles.headerTitle}>تسجيل الوصول</Text>
-        <View style={{ width: 22 }} />
+        <HeaderSpacer />
       </View>
 
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body}>
         <View style={styles.venueCard}>
           <View style={styles.venueIcon}>
-            <Ionicons name={VENUE_CATEGORY_ICON[venue.category]} size={26} color={colors.primary} />
+            <Ionicons name={VENUE_CATEGORY_ICON[venue.category]} size={iconSize.lg} color={colors.primary} />
           </View>
           <Text style={styles.venueName}>{venue.name}</Text>
           <Text style={styles.venueMeta}>{VENUE_CATEGORY_LABEL[venue.category]}</Text>
           {venue.address ? <Text style={styles.venueAddress}>{venue.address}</Text> : null}
           {mayor ? (
             <View style={styles.mayorBadge}>
-              <Ionicons name="trophy" size={14} color={colors.accentDark} />
+              <Ionicons name="trophy" size={iconSize.xs} color={colors.accentDark} />
               <Text style={styles.mayorBadgeText}>
                 عمدة المكان: {mayor.user?.name ?? 'مستخدم'} ({mayor.count} تسجيلات)
               </Text>
@@ -168,7 +167,7 @@ export default function CheckInVenueScreen() {
           <View style={styles.photoPreviewWrap}>
             <Image source={{ uri: photoUrl }} style={styles.photoPreview} resizeMode="cover" />
             <TouchableOpacity style={styles.photoRemoveButton} onPress={() => setPhotoUrl(null)} hitSlop={8} accessibilityLabel="إزالة الصورة">
-              <Ionicons name="close-circle" size={22} color={colors.text} />
+              <Ionicons name="close-circle" size={iconSize.lg} color={colors.text} />
             </TouchableOpacity>
           </View>
         ) : (
@@ -177,7 +176,7 @@ export default function CheckInVenueScreen() {
               <ActivityIndicator color={colors.primary} />
             ) : (
               <>
-                <Ionicons name="add" size={16} color={colors.text} />
+                <Ionicons name="add" size={iconSize.sm} color={colors.text} />
                 <Text style={styles.addPhotoText}>أضف صورة</Text>
               </>
             )}
@@ -201,7 +200,7 @@ export default function CheckInVenueScreen() {
                       <PersonAvatar avatarUrl={f.avatarUrl} size={48} />
                       {tagged ? (
                         <View style={styles.friendCheckBadge}>
-                          <Ionicons name="checkmark" size={12} color={colors.textOnPrimary} />
+                          <Ionicons name="checkmark" size={iconSize.xs} color={colors.textOnPrimary} />
                         </View>
                       ) : null}
                     </View>
@@ -274,7 +273,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
+    paddingVertical: spacing.sm,
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
   },

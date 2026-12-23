@@ -13,10 +13,11 @@ import {
   Platform,
 } from 'react-native';
 import Text from '../components/Text';
+import BackButton, { HeaderSpacer } from '../components/BackButton';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { fontSize, radius, spacing, type ThemeColors } from '../theme/colors';
+import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import { parseNumber } from '../lib/parseNumber';
 import { useRegion } from '../context/RegionContext';
@@ -92,11 +93,9 @@ export default function CurrencyConverterScreen() {
     <SafeAreaView style={styles.container}>
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} activeOpacity={0.8} accessibilityLabel="رجوع" hitSlop={12}>
-          <Ionicons name="chevron-forward" size={22} color={colors.text} />
-        </TouchableOpacity>
+        <BackButton onPress={() => navigation.goBack()} />
         <Text style={styles.headerTitle}>حاسبة تحويل العملات</Text>
-        <View style={{ width: 22 }} />
+        <HeaderSpacer />
       </View>
 
       <View style={styles.body}>
@@ -104,7 +103,7 @@ export default function CurrencyConverterScreen() {
           <TouchableOpacity style={styles.currencyButton} activeOpacity={0.8} onPress={() => setPickerFor('from')}>
             <Text style={styles.currencyFlag}>{from.flag}</Text>
             <Text style={styles.currencyCode}>{from.code}</Text>
-            <Ionicons name="chevron-down" size={14} color={colors.textMuted} />
+            <Ionicons name="chevron-down" size={iconSize.xs} color={colors.textMuted} />
           </TouchableOpacity>
           <TextInput
             style={styles.amountInput}
@@ -118,14 +117,14 @@ export default function CurrencyConverterScreen() {
         </View>
 
         <TouchableOpacity style={styles.swapButton} activeOpacity={0.8} onPress={swap} accessibilityLabel="تبديل الاتجاه" hitSlop={8}>
-          <Ionicons name="swap-vertical" size={20} color={colors.primary} />
+          <Ionicons name="swap-vertical" size={iconSize.md} color={colors.primary} />
         </TouchableOpacity>
 
         <View style={styles.card}>
           <TouchableOpacity style={styles.currencyButton} activeOpacity={0.8} onPress={() => setPickerFor('to')}>
             <Text style={styles.currencyFlag}>{to.flag}</Text>
             <Text style={styles.currencyCode}>{to.code}</Text>
-            <Ionicons name="chevron-down" size={14} color={colors.textMuted} />
+            <Ionicons name="chevron-down" size={iconSize.xs} color={colors.textMuted} />
           </TouchableOpacity>
           {loading ? (
             <ActivityIndicator color={colors.primary} />
@@ -184,7 +183,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
+    paddingVertical: spacing.sm,
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
   },

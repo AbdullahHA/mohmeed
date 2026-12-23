@@ -12,10 +12,11 @@ import {
   Image,
 } from 'react-native';
 import Text from '../components/Text';
+import BackButton from '../components/BackButton';
 import { Ionicons } from '@expo/vector-icons';
 import * as AppleAuthentication from 'expo-apple-authentication';
 import DesertHero from '../components/DesertHero';
-import { fontSize, radius, spacing, type ThemeColors } from '../theme/colors';
+import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/AuthContext';
 import type { AuthResult } from '../context/AuthContext';
@@ -200,7 +201,7 @@ export default function AuthGateScreen() {
                       <ActivityIndicator color="#000" />
                     ) : (
                       <>
-                        <Ionicons name="logo-apple" size={20} color="#000" />
+                        <Ionicons name="logo-apple" size={iconSize.md} color="#000" />
                         <Text style={styles.ssoAppleText}>المتابعة بحساب Apple</Text>
                       </>
                     )}
@@ -217,7 +218,7 @@ export default function AuthGateScreen() {
                     <ActivityIndicator color="#fff" />
                   ) : (
                     <>
-                      <Ionicons name="logo-google" size={18} color="#fff" />
+                      <Ionicons name="logo-google" size={iconSize.md} color="#fff" />
                       <Text style={styles.ssoGoogleActiveText}>المتابعة بحساب Google</Text>
                     </>
                   )}
@@ -228,7 +229,7 @@ export default function AuthGateScreen() {
                   activeOpacity={0.8}
                   onPress={() => goToMode('signIn')}
                 >
-                  <Ionicons name="person-outline" size={20} color="#fff" />
+                  <Ionicons name="person-outline" size={iconSize.md} color="#fff" />
                   <Text style={styles.ssoMailText}>المتابعة باسم المستخدم أو البريد</Text>
                 </TouchableOpacity>
 
@@ -252,7 +253,7 @@ export default function AuthGateScreen() {
         <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
           <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
             <View style={styles.badge}>
-              <Ionicons name="key-outline" size={32} color={colors.primary} />
+              <Ionicons name="key-outline" size={iconSize.xl} color={colors.primary} />
             </View>
             <Text style={styles.title}>استرجاع كلمة المرور</Text>
             <Text style={styles.subtitle}>
@@ -310,7 +311,7 @@ export default function AuthGateScreen() {
                   >
                     <Ionicons
                       name={showNewPassword ? 'eye-off-outline' : 'eye-outline'}
-                      size={20}
+                      size={iconSize.md}
                       color={colors.textFaint}
                     />
                   </TouchableOpacity>
@@ -366,9 +367,7 @@ export default function AuthGateScreen() {
         style={{ flex: 1 }}
       >
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
-          <TouchableOpacity style={styles.backButton} activeOpacity={0.7} onPress={() => goToMode('landing')} hitSlop={8}>
-            <Ionicons name="chevron-forward" size={22} color={colors.text} />
-          </TouchableOpacity>
+          <BackButton style={styles.backButton} onPress={() => goToMode('landing')} />
           <View style={styles.logoBadge}>
             <Image source={require('../../assets/logo.png')} style={styles.logo} resizeMode="contain" />
           </View>
@@ -447,7 +446,7 @@ export default function AuthGateScreen() {
             >
               <Ionicons
                 name={showPassword ? 'eye-off-outline' : 'eye-outline'}
-                size={20}
+                size={iconSize.md}
                 color={colors.textFaint}
               />
             </TouchableOpacity>
@@ -495,7 +494,7 @@ export default function AuthGateScreen() {
           </View>
 
           <TouchableOpacity style={styles.guestButton} activeOpacity={0.7} onPress={continueAsGuest}>
-            <Ionicons name="eye-outline" size={16} color={colors.textMuted} />
+            <Ionicons name="eye-outline" size={iconSize.sm} color={colors.textMuted} />
             <Text style={styles.guestButtonText}>المتابعة كضيف بدون تسجيل</Text>
           </TouchableOpacity>
           <Text style={styles.guestHint}>
@@ -510,18 +509,7 @@ export default function AuthGateScreen() {
 const createStyles = (colors: ThemeColors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
   body: { padding: spacing.xl, paddingTop: spacing.xxl * 1.5 },
-  backButton: {
-    position: 'absolute',
-    top: spacing.lg,
-    right: spacing.lg,
-    width: 36,
-    height: 36,
-    borderRadius: radius.pill,
-    backgroundColor: colors.surfaceAlt,
-    alignItems: 'center',
-    justifyContent: 'center',
-    zIndex: 1,
-  },
+  backButton: { position: 'absolute', top: spacing.lg, right: spacing.lg, zIndex: 1 },
   heroContainer: { flex: 1 },
   heroSafe: { flex: 1 },
   heroBody: { flexGrow: 1, justifyContent: 'space-between', paddingBottom: spacing.xl },

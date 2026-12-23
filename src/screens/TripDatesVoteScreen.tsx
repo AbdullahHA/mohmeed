@@ -7,10 +7,11 @@ import {
   TouchableOpacity,
 } from 'react-native';
 import Text from '../components/Text';
+import BackButton, { HeaderSpacer } from '../components/BackButton';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { fontSize, radius, spacing, type ThemeColors } from '../theme/colors';
+import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import { useAppState } from '../context/AppState';
 import { useAuth } from '../context/AuthContext';
@@ -172,11 +173,9 @@ export default function TripDatesVoteScreen() {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} activeOpacity={0.8} accessibilityLabel="إغلاق" hitSlop={12}>
-          <Ionicons name="close" size={22} color={colors.text} />
-        </TouchableOpacity>
+        <BackButton onPress={() => navigation.goBack()} />
         <Text style={styles.headerTitle}>متى نسافر؟</Text>
-        <View style={{ width: 22 }} />
+        <HeaderSpacer />
       </View>
 
       <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
@@ -189,11 +188,11 @@ export default function TripDatesVoteScreen() {
             disabled={monthOffset === 0}
             accessibilityLabel="الشهر السابق"
           >
-            <Ionicons name="chevron-forward" size={20} color={monthOffset === 0 ? colors.textFaint : colors.text} />
+            <Ionicons name="chevron-forward" size={iconSize.md} color={monthOffset === 0 ? colors.textFaint : colors.text} />
           </TouchableOpacity>
           <Text style={styles.monthLabel}>{MONTH_NAMES[baseMonth.getMonth()]} {baseMonth.getFullYear()}</Text>
           <TouchableOpacity onPress={() => setMonthOffset((m) => m + 1)} hitSlop={10} accessibilityLabel="الشهر التالي">
-            <Ionicons name="chevron-back" size={20} color={colors.text} />
+            <Ionicons name="chevron-back" size={iconSize.md} color={colors.text} />
           </TouchableOpacity>
         </View>
 
@@ -232,7 +231,7 @@ export default function TripDatesVoteScreen() {
 
         {bestWindow ? (
           <View style={styles.bestCard}>
-            <Ionicons name="sparkles" size={16} color={colors.accentDark} />
+            <Ionicons name="sparkles" size={iconSize.sm} color={colors.accentDark} />
             <View style={styles.bestTextWrap}>
               <Text style={styles.bestTitle}>أفضل موعد</Text>
               <Text style={styles.bestMeta}>{bestWindow.start} → {bestWindow.end} · يتفق عليه {bestWindow.count} من {members.length}</Text>
@@ -278,7 +277,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
+    paddingVertical: spacing.sm,
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
   },
@@ -313,7 +312,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   bestTextWrap: { flex: 1 },
   bestTitle: { color: colors.accentDark, fontSize: fontSize.body, fontWeight: '700', textAlign: 'right' },
   bestMeta: { color: colors.accentDark, fontSize: fontSize.small, textAlign: 'right', marginTop: 2 },
-  adoptButton: { backgroundColor: colors.accentDark, borderRadius: radius.pill, paddingHorizontal: spacing.md, paddingVertical: spacing.sm },
+  adoptButton: { backgroundColor: colors.primary, borderRadius: radius.pill, paddingHorizontal: spacing.md, paddingVertical: spacing.sm },
   adoptButtonText: { color: '#fff', fontSize: fontSize.base, fontWeight: '700' },
   sectionLabel: { color: colors.textMuted, fontSize: fontSize.base, fontWeight: '700', textAlign: 'right', marginTop: spacing.xl, marginBottom: spacing.sm },
   membersList: { gap: spacing.sm },

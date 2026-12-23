@@ -7,12 +7,13 @@ import * as Sharing from 'expo-sharing';
 import { captureRef } from 'react-native-view-shot';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import Text from '../components/Text';
+import BackButton, { HeaderSpacer } from '../components/BackButton';
 import TripCard, { CARD_HEIGHT, CARD_WIDTH } from '../components/TripCard';
 import { Alert } from '../lib/alert';
 import { logEvent } from '../lib/analytics';
 import { formatTripDateRange } from '../lib/tripDates';
 import { getTripStats } from '../lib/tripStats';
-import { fontSize, radius, spacing, type ThemeColors } from '../theme/colors';
+import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import { useAppState } from '../context/AppState';
 import { useContent } from '../context/ContentContext';
@@ -75,11 +76,9 @@ export default function TripCardScreen() {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} activeOpacity={0.8} accessibilityLabel="إغلاق" hitSlop={12}>
-          <Ionicons name="close" size={22} color={colors.text} />
-        </TouchableOpacity>
+        <BackButton onPress={() => navigation.goBack()} />
         <Text style={styles.headerTitle}>بطاقة رحلتك</Text>
-        <View style={{ width: 22 }} />
+        <HeaderSpacer />
       </View>
 
       {!trip ? (
@@ -123,19 +122,19 @@ export default function TripCardScreen() {
                 <ActivityIndicator color={colors.textOnPrimary} />
               ) : (
                 <>
-                  <Ionicons name="share-outline" size={20} color={colors.textOnPrimary} />
+                  <Ionicons name="share-outline" size={iconSize.md} color={colors.textOnPrimary} />
                   <Text style={styles.shareText}>انشر أو احفظ الصورة</Text>
                 </>
               )}
             </TouchableOpacity>
             <View style={styles.photoRow}>
               <TouchableOpacity style={styles.photoButton} activeOpacity={0.85} onPress={pickPhoto} disabled={sharing}>
-                <Ionicons name="images-outline" size={16} color={colors.text} />
+                <Ionicons name="images-outline" size={iconSize.sm} color={colors.text} />
                 <Text style={styles.photoText}>{ownPhoto ? 'غيّر الصورة' : 'حط صورتك'}</Text>
               </TouchableOpacity>
               {ownPhoto ? (
                 <TouchableOpacity style={styles.photoButton} activeOpacity={0.85} onPress={() => changePhoto(null)} disabled={sharing}>
-                  <Ionicons name="refresh-outline" size={16} color={colors.text} />
+                  <Ionicons name="refresh-outline" size={iconSize.sm} color={colors.text} />
                   <Text style={styles.photoText}>صورة الوجهة</Text>
                 </TouchableOpacity>
               ) : null}
@@ -156,7 +155,7 @@ const createStyles = (colors: ThemeColors) =>
       alignItems: 'center',
       justifyContent: 'space-between',
       paddingHorizontal: spacing.lg,
-      paddingVertical: spacing.md,
+      paddingVertical: spacing.sm,
       borderBottomWidth: 1,
       borderBottomColor: colors.border,
     },

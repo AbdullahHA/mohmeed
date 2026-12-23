@@ -15,7 +15,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
 import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
-import { fontSize, radius, spacing, type ThemeColors } from '../theme/colors';
+import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import { expandTabBar, subscribeTabBarCollapsed, tabBarCollapsedValue } from '../context/TabBarScrollContext';
 import type { MainTabParamList } from './types';
@@ -236,7 +236,7 @@ export default function CustomTabBar({ state, navigation }: BottomTabBarProps) {
           >
             <Ionicons
               name={isFocused ? TAB_ACTIVE_ICONS[name] : TAB_ICONS[name]}
-              size={22}
+              size={iconSize.lg}
               color={isFocused ? colors.primary : INACTIVE}
             />
             <Text numberOfLines={1} style={[styles.label, isFocused && styles.activeLabel]}>
@@ -272,11 +272,11 @@ export default function CustomTabBar({ state, navigation }: BottomTabBarProps) {
         <TouchableOpacity activeOpacity={0.8} onPress={handleCollapsedPress} style={styles.floatingTouchable}>
           {GlassView ? (
             <GlassView glassEffectStyle="regular" style={styles.floatingButton}>
-              <Ionicons name={TAB_ACTIVE_ICONS[activeName]} size={22} color={colors.primary} />
+              <Ionicons name={TAB_ACTIVE_ICONS[activeName]} size={iconSize.lg} color={colors.primary} />
             </GlassView>
           ) : (
             <BlurView intensity={80} tint="systemThinMaterialLight" style={styles.floatingButton}>
-              <Ionicons name={TAB_ACTIVE_ICONS[activeName]} size={22} color={colors.primary} />
+              <Ionicons name={TAB_ACTIVE_ICONS[activeName]} size={iconSize.lg} color={colors.primary} />
             </BlurView>
           )}
         </TouchableOpacity>

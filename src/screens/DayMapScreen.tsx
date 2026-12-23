@@ -8,11 +8,12 @@ import {
   TouchableOpacity,
   } from 'react-native';
 import Text from '../components/Text';
+import BackButton, { HeaderSpacer } from '../components/BackButton';
 import RtlScrollRow from '../components/RtlScrollRow';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { fontSize, radius, spacing, type ThemeColors } from '../theme/colors';
+import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import { useAppState } from '../context/AppState';
 import { useContent } from '../context/ContentContext';
@@ -101,14 +102,12 @@ export default function DayMapScreen() {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} activeOpacity={0.8} accessibilityLabel="إغلاق" hitSlop={12}>
-          <Ionicons name="close" size={22} color={colors.text} />
-        </TouchableOpacity>
+        <BackButton onPress={() => navigation.goBack()} />
         <Text style={styles.headerTitle}>خريطة اليوم</Text>
         {tripsOffline ? (
-          <Ionicons name="cloud-offline-outline" size={18} color={colors.textMuted} />
+          <Ionicons name="cloud-offline-outline" size={iconSize.md} color={colors.textMuted} />
         ) : (
-          <View style={{ width: 22 }} />
+          <HeaderSpacer />
         )}
       </View>
 
@@ -196,7 +195,7 @@ export default function DayMapScreen() {
 
             {stops.length >= 2 ? (
               <TouchableOpacity style={styles.routeButton} activeOpacity={0.85} onPress={handleOpenFullRoute}>
-                <Ionicons name="navigate-outline" size={16} color={colors.textOnPrimary} />
+                <Ionicons name="navigate-outline" size={iconSize.sm} color={colors.textOnPrimary} />
                 <Text style={styles.routeButtonText}>افتح المسار كامل في الخرائط</Text>
               </TouchableOpacity>
             ) : null}
@@ -215,7 +214,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
+    paddingVertical: spacing.sm,
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
   },

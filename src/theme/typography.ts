@@ -8,8 +8,7 @@ export const fonts = {
   bold: 'IBMPlexSansArabic_700Bold',
 } as const;
 
-// Font sizes in pt. Smallest body text is 12px; badges are 11px/semibold only
-// (yalla-handoff/SPEC.md §22.9 easiness rules).
+// Font sizes in pt. Nothing is smaller than 12px (brand guide).
 export const type = {
   display: { fontFamily: fonts.bold, fontSize: 28, lineHeight: 40 },
   title: { fontFamily: fonts.bold, fontSize: 22, lineHeight: 32 },
@@ -18,7 +17,7 @@ export const type = {
   body: { fontFamily: fonts.regular, fontSize: 14, lineHeight: 24 },
   bodyStrong: { fontFamily: fonts.semibold, fontSize: 14, lineHeight: 24 },
   caption: { fontFamily: fonts.regular, fontSize: 12, lineHeight: 18 },
-  badge: { fontFamily: fonts.semibold, fontSize: 11, lineHeight: 16 },
+  badge: { fontFamily: fonts.semibold, fontSize: 12, lineHeight: 16 },
   stat: { fontFamily: fonts.bold, fontSize: 17, lineHeight: 24 },
   button: { fontFamily: fonts.semibold, fontSize: 14, lineHeight: 20 },
 } as const;

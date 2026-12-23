@@ -20,7 +20,7 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import PlacesMapView from '../components/PlacesMapView';
 import RtlScrollRow from '../components/RtlScrollRow';
-import { fontSize, radius, spacing, fixedColors, type ThemeColors } from '../theme/colors';
+import { fontSize, iconSize, radius, spacing, fixedColors, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import { useColumnWidth } from '../lib/columns';
 import { useAppState } from '../context/AppState';
@@ -170,7 +170,7 @@ export default function DiscoverScreen() {
                 <>
                   <Text style={styles.cityKicker}>أنت في</Text>
                   <View style={styles.cityRow}>
-                    <Ionicons name="chevron-down" size={14} color={colors.text} />
+                    <Ionicons name="chevron-down" size={iconSize.xs} color={colors.text} />
                     <Text style={styles.topTitle}>{currentCity.name}</Text>
                   </View>
                 </>
@@ -186,7 +186,7 @@ export default function DiscoverScreen() {
                 accessibilityLabel={viewMode === 'list' ? 'عرض الخريطة' : 'عرض القائمة'}
                 hitSlop={8}
               >
-                <Ionicons name={viewMode === 'list' ? 'map-outline' : 'list-outline'} size={18} color={colors.text} />
+                <Ionicons name={viewMode === 'list' ? 'map-outline' : 'list-outline'} size={iconSize.md} color={colors.text} />
               </TouchableOpacity>
               <TouchableOpacity
                 style={styles.iconBtn}
@@ -195,7 +195,7 @@ export default function DiscoverScreen() {
                 accessibilityLabel="الفعاليات"
                 hitSlop={8}
               >
-                <Ionicons name="calendar-outline" size={18} color={colors.text} />
+                <Ionicons name="calendar-outline" size={iconSize.md} color={colors.text} />
               </TouchableOpacity>
               <TouchableOpacity
                 style={styles.iconBtn}
@@ -204,12 +204,12 @@ export default function DiscoverScreen() {
                 accessibilityLabel="الأماكن المحفوظة"
                 hitSlop={8}
               >
-                <Ionicons name="heart-outline" size={18} color={colors.text} />
+                <Ionicons name="heart-outline" size={iconSize.md} color={colors.text} />
               </TouchableOpacity>
             </View>
           </View>
           <View style={styles.searchBar}>
-            <Ionicons name="search" size={16} color={colors.textMuted} />
+            <Ionicons name="search" size={iconSize.sm} color={colors.textMuted} />
             <TextInput
               style={styles.searchInput}
               placeholder="مطعم، فعالية، مدينة…"
@@ -255,7 +255,7 @@ export default function DiscoverScreen() {
                         active && { backgroundColor: item.color + '1a' },
                       ]}
                     >
-                      <Ionicons name={item.icon} size={22} color={item.color} />
+                      <Ionicons name={item.icon} size={iconSize.lg} color={item.color} />
                     </View>
                     <Text style={styles.catLabel}>{PLACE_TYPE_LABELS[item.value]}</Text>
                   </TouchableOpacity>
@@ -308,7 +308,7 @@ export default function DiscoverScreen() {
                         >
                           <Ionicons
                             name={isRecommended ? 'heart' : 'heart-outline'}
-                            size={15}
+                            size={iconSize.sm}
                             color={isRecommended ? colors.heart : '#fff'}
                           />
                         </TouchableOpacity>
@@ -318,7 +318,7 @@ export default function DiscoverScreen() {
                       </View>
                       <Text style={styles.pcardName} numberOfLines={1}>{place.name}</Text>
                       <View style={styles.pcardMeta}>
-                        <Ionicons name="star" size={14} color={colors.accent} />
+                        <Ionicons name="star" size={iconSize.xs} color={colors.accent} />
                         <Text style={styles.pcardMetaText}>{place.rating.toFixed(1)}</Text>
                         <Text style={styles.pcardMetaText}>· {PLACE_TYPE_LABELS[place.type]}</Text>
                       </View>
@@ -349,7 +349,7 @@ export default function DiscoverScreen() {
                         </Text>
                       </View>
                       <View style={styles.rowRating}>
-                        <Ionicons name="star" size={14} color={colors.accent} />
+                        <Ionicons name="star" size={iconSize.xs} color={colors.accent} />
                         <Text style={styles.rowRatingText}>{place.rating.toFixed(1)}</Text>
                       </View>
                     </TouchableOpacity>
@@ -419,7 +419,7 @@ export default function DiscoverScreen() {
           <Pressable style={styles.citySheet} onPress={(e) => e.stopPropagation()}>
             <Text style={styles.citySheetTitle}>اختر مدينتك</Text>
             <TouchableOpacity style={styles.cityOption} activeOpacity={0.8} onPress={useMyLocation}>
-              <Ionicons name="locate-outline" size={16} color={colors.primary} />
+              <Ionicons name="locate-outline" size={iconSize.sm} color={colors.primary} />
               <Text style={styles.cityOptionTextPrimary}>استخدم موقعي الحالي</Text>
             </TouchableOpacity>
             <ScrollView keyboardShouldPersistTaps="handled" style={styles.cityList}>
@@ -432,7 +432,7 @@ export default function DiscoverScreen() {
                 >
                   <Ionicons
                     name={currentCityId === d.id ? 'radio-button-on' : 'radio-button-off'}
-                    size={16}
+                    size={iconSize.sm}
                     color={currentCityId === d.id ? colors.primary : colors.textFaint}
                   />
                   <Text style={styles.cityOptionText}>{d.name}</Text>

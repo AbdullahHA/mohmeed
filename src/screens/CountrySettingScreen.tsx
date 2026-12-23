@@ -7,10 +7,11 @@ import {
   FlatList,
 } from 'react-native';
 import Text from '../components/Text';
+import BackButton, { HeaderSpacer } from '../components/BackButton';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { fontSize, radius, spacing, type ThemeColors } from '../theme/colors';
+import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import { useRegion } from '../context/RegionContext';
 import { REGION_COUNTRIES, type RegionCountry } from '../data/regionCountries';
@@ -44,15 +45,13 @@ export default function CountrySettingScreen() {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} activeOpacity={0.8} accessibilityLabel="إغلاق" hitSlop={12}>
-          <Ionicons name="close" size={22} color={colors.text} />
-        </TouchableOpacity>
+        <BackButton onPress={() => navigation.goBack()} />
         <Text style={styles.headerTitle}>الرجاء اختيار دولتك</Text>
-        <View style={{ width: 22 }} />
+        <HeaderSpacer />
       </View>
 
       <View style={styles.infoBox}>
-        <Ionicons name="information-circle-outline" size={18} color={colors.primary} />
+        <Ionicons name="information-circle-outline" size={iconSize.md} color={colors.primary} />
         <Text style={styles.infoText}>نستخدم هذا لعرض عملتك الافتراضية بميزانيات رحلاتك، بدون تحويل أسعار فعلي</Text>
       </View>
 
@@ -77,7 +76,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
+    paddingVertical: spacing.sm,
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
   },

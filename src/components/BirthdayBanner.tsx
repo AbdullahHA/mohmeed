@@ -2,7 +2,7 @@ import React, { useMemo } from 'react';
 import { View, StyleSheet, TouchableOpacity } from 'react-native';
 import Text from './Text';
 import { Ionicons } from '@expo/vector-icons';
-import { fontSize, radius, spacing, type ThemeColors } from '../theme/colors';
+import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 
 type Props = {
@@ -18,12 +18,12 @@ export default function BirthdayBanner({ onPress }: Props) {
   const styles = useMemo(() => createStyles(colors), [colors]);
   return (
     <TouchableOpacity style={styles.banner} activeOpacity={0.85} onPress={onPress}>
-      <Ionicons name="gift-outline" size={18} color={colors.accentDark} />
+      <Ionicons name="gift-outline" size={iconSize.md} color={colors.accentDark} />
       <View style={styles.textWrap}>
         <Text style={styles.title}>عيد ميلاد سعيد! 🎂</Text>
         <Text style={styles.subtitle}>شوف ملخص سنتك في يلا نسافر</Text>
       </View>
-      <Ionicons name="chevron-back" size={16} color={colors.accentDark} />
+      <Ionicons name="chevron-back" size={iconSize.sm} color={colors.accentDark} />
     </TouchableOpacity>
   );
 }

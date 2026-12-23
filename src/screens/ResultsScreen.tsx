@@ -8,10 +8,11 @@ import {
   RefreshControl,
 } from 'react-native';
 import Text from '../components/Text';
+import BackButton, { HeaderButton } from '../components/BackButton';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { fontSize, radius, spacing, type ThemeColors } from '../theme/colors';
+import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import { useAppState } from '../context/AppState';
 import { useRequireAccount } from '../hooks/useRequireAccount';
@@ -130,28 +131,16 @@ export default function ResultsScreen() {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
-        <TouchableOpacity
-          style={styles.iconBtn}
-          activeOpacity={0.8}
-          onPress={() => navigation.goBack()}
-          accessibilityLabel="رجوع"
-          hitSlop={8}
-        >
-          <Ionicons name="arrow-forward" size={20} color={colors.text} />
-        </TouchableOpacity>
+        <BackButton onPress={() => navigation.goBack()} />
         <View style={styles.headerTextWrap}>
           <Text style={styles.headerTitle}>{title}</Text>
           <Text style={styles.headerCount}>{countOf(results.length, PLACES)}</Text>
         </View>
-        <TouchableOpacity
-          style={styles.iconBtn}
-          activeOpacity={0.8}
+        <HeaderButton
+          icon={viewMode === 'list' ? 'map-outline' : 'list-outline'}
+          label={viewMode === 'list' ? 'عرض الخريطة' : 'عرض القائمة'}
           onPress={() => setViewMode((m) => (m === 'list' ? 'map' : 'list'))}
-          accessibilityLabel={viewMode === 'list' ? 'عرض الخريطة' : 'عرض القائمة'}
-          hitSlop={8}
-        >
-          <Ionicons name={viewMode === 'list' ? 'map-outline' : 'list-outline'} size={18} color={colors.text} />
-        </TouchableOpacity>
+        />
       </View>
 
       <View style={styles.filterBar}>
@@ -162,7 +151,7 @@ export default function ResultsScreen() {
         >
           <Ionicons
             name="navigate-outline"
-            size={13}
+            size={iconSize.xs}
             color={sort === 'nearest' ? colors.textOnPrimary : colors.text}
           />
           <Text style={[styles.filterChipText, sort === 'nearest' && styles.filterChipTextActive]}>الأقرب</Text>
@@ -224,7 +213,7 @@ export default function ResultsScreen() {
                   >
                     <Ionicons
                       name={isRecommended ? 'heart' : 'heart-outline'}
-                      size={16}
+                      size={iconSize.sm}
                       color={isRecommended ? colors.heart : '#fff'}
                     />
                   </TouchableOpacity>
@@ -232,7 +221,7 @@ export default function ResultsScreen() {
                 <View style={styles.cardBody}>
                   <View style={styles.cardMetaRow}>
                     <View style={styles.ratingRow}>
-                      <Ionicons name="star" size={14} color={colors.accent} />
+                      <Ionicons name="star" size={iconSize.xs} color={colors.accent} />
                       <Text style={styles.ratingText}>{place.rating.toFixed(1)}</Text>
                     </View>
                     <Text style={styles.cardMetaText}>
@@ -267,17 +256,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     alignItems: 'center',
     gap: spacing.md,
     paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
-  },
-  iconBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: radius.pill,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    alignItems: 'center',
-    justifyContent: 'center',
+    paddingVertical: spacing.sm,
   },
   headerTextWrap: { flex: 1, alignItems: 'flex-end' },
   headerTitle: { color: colors.text, fontSize: fontSize.subtitle, fontWeight: '700' },
@@ -323,5 +302,5 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   cardMetaText: { color: colors.textMuted, fontSize: fontSize.base },
   cardName: { color: colors.text, fontSize: fontSize.subtitle, fontWeight: '700', textAlign: 'right' },
   cardDestination: { color: colors.textFaint, fontSize: fontSize.base, textAlign: 'right' },
-  friendsLine: { color: colors.primaryDark, fontSize: fontSize.base, fontWeight: '600', textAlign: 'right', marginTop: 2 },
+  friendsLine: { color: colors.textOnSoft, fontSize: fontSize.base, fontWeight: '600', textAlign: 'right', marginTop: 2 },
 });

@@ -11,9 +11,10 @@ import {
   Platform,
 } from 'react-native';
 import Text from '../components/Text';
+import BackButton, { HeaderSpacer } from '../components/BackButton';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
-import { fontSize, radius, spacing, type ThemeColors } from '../theme/colors';
+import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import { useAppState } from '../context/AppState';
 import { useAuth } from '../context/AuthContext';
@@ -64,11 +65,9 @@ export default function YearWrappedScreen() {
     <SafeAreaView style={styles.container}>
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View style={styles.header}>
-          <TouchableOpacity onPress={() => navigation.goBack()} activeOpacity={0.8} accessibilityLabel="إغلاق" hitSlop={12}>
-            <Ionicons name="close" size={22} color={colors.text} />
-          </TouchableOpacity>
+          <BackButton onPress={() => navigation.goBack()} />
           <Text style={styles.headerTitle}>ملخص سنتك</Text>
-          <View style={{ width: 22 }} />
+          <HeaderSpacer />
         </View>
 
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
@@ -105,7 +104,7 @@ export default function YearWrappedScreen() {
 
           {stats.highlightTrip ? (
             <View style={styles.highlightCard}>
-              <Ionicons name="sparkles-outline" size={18} color={colors.accentDark} />
+              <Ionicons name="sparkles-outline" size={iconSize.md} color={colors.accentDark} />
               <View style={{ flex: 1 }}>
                 <Text style={styles.highlightTitle}>أطول رحلة لك: {stats.highlightTrip.destination}</Text>
                 <Text style={styles.highlightSubtitle}>
@@ -156,7 +155,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
+    paddingVertical: spacing.sm,
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
   },

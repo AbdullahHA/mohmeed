@@ -10,11 +10,12 @@ import {
   Platform,
 } from 'react-native';
 import Text from '../components/Text';
+import BackButton, { HeaderSpacer } from '../components/BackButton';
 import RtlScrollRow from '../components/RtlScrollRow';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { fontSize, radius, spacing, type ThemeColors } from '../theme/colors';
+import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import { parseNumber } from '../lib/parseNumber';
 import { useAppState } from '../context/AppState';
@@ -68,11 +69,9 @@ export default function CreateTripTemplateScreen() {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} activeOpacity={0.8} accessibilityLabel="إغلاق" hitSlop={12}>
-          <Ionicons name="close" size={22} color={colors.text} />
-        </TouchableOpacity>
+        <BackButton onPress={() => navigation.goBack()} />
         <Text style={styles.headerTitle}>قالب رحلة جديد</Text>
-        <View style={{ width: 22 }} />
+        <HeaderSpacer />
       </View>
 
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
@@ -116,7 +115,7 @@ export default function CreateTripTemplateScreen() {
             <Text style={styles.itemText}>{item.label}</Text>
             <Text style={styles.itemCategory}>{BUDGET_CATEGORY_LABELS[item.category]}</Text>
             <TouchableOpacity onPress={() => removeItem(item.id)} activeOpacity={0.7} accessibilityLabel="حذف" hitSlop={12}>
-              <Ionicons name="close-circle-outline" size={18} color={colors.textFaint} />
+              <Ionicons name="close-circle-outline" size={iconSize.md} color={colors.textFaint} />
             </TouchableOpacity>
           </View>
         ))}
@@ -137,7 +136,7 @@ export default function CreateTripTemplateScreen() {
         </RtlScrollRow>
         <View style={styles.addRow}>
           <TouchableOpacity style={styles.addButton} activeOpacity={0.85} onPress={addItem} hitSlop={8}>
-            <Ionicons name="add" size={18} color={colors.textOnPrimary} />
+            <Ionicons name="add" size={iconSize.md} color={colors.textOnPrimary} />
           </TouchableOpacity>
           <TextInput
             style={[styles.input, styles.flex1]}
@@ -175,7 +174,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
+    paddingVertical: spacing.sm,
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
   },

@@ -11,10 +11,15 @@ export const colors = {
   primary: '#0151e3',
   primaryDark: '#16245c',
   primarySoft: '#ddecff',
+  // Text and icons on `primarySoft`. Not `primaryDark`: that one stays navy in
+  // dark mode, where it can't be read.
+  textOnSoft: '#16245c',
   accent: '#d9932b',
   accentDark: '#8f5a0c',
   accentSoft: '#fbefd9',
   red: '#d0433a',
+  redDark: '#b3322a',
+  redSoft: '#fdeceb',
   text: '#141a2b',
   textMuted: '#5b6378',
   textFaint: '#8891a6',
@@ -41,10 +46,13 @@ export const darkColors: typeof colors = {
   primary: '#2c6be7',
   primaryDark: '#22337a',
   primarySoft: '#162c55',
+  textOnSoft: '#83b0ff',
   accent: '#eab05a',
   accentDark: '#eab05a',
   accentSoft: '#3a2c14',
   red: '#f3625d',
+  redDark: '#ff8a85',
+  redSoft: '#40201f',
   text: '#eef1fa',
   textMuted: '#98a1ba',
   textFaint: '#6c7692',
@@ -89,7 +97,7 @@ export const spacing = {
   sm: 8,
   md: 12,
   lg: 16,
-  gutter: 18,
+  gutter: 16,
   section: 20,
   xl: 24,
   xxl: 32,
@@ -101,12 +109,14 @@ export const spacing = {
 // numbers freely — a grep across src/ turned up 23 distinct values,
 // several a hair apart (9.5, 10.5, 11.5, 12.5, 13.5) for no reason tied to
 // hierarchy. These 9 steps consolidate that spread; where a step's value
-// matches one of theme/typography.ts's `type` variants (11=badge,
-// 12=caption, 14=body/bodyStrong, 22=title, 28=display) it's the same
+// matches one of theme/typography.ts's `type` variants (12=badge/caption,
+// 14=body/bodyStrong, 22=title, 28=display) it's the same
 // pixel size on purpose, so the two systems never drift apart.
+// Nothing is smaller than 12 (brand guide): `tiny` and `small` used to be 10
+// and 11, and keep their names so each use still says how minor the text is.
 export const fontSize = {
-  tiny: 10,
-  small: 11,
+  tiny: 12,
+  small: 12,
   base: 12,
   body: 13,
   bodyLg: 14,
@@ -114,6 +124,17 @@ export const fontSize = {
   title: 18,
   heading: 22,
   hero: 28,
+};
+
+// The five icon sizes (brand guide): xs beside small text, sm in buttons and
+// chips, md on its own or in a small circle, lg in headers and list rows, xl in
+// empty states.
+export const iconSize = {
+  xs: 14,
+  sm: 16,
+  md: 20,
+  lg: 24,
+  xl: 32,
 };
 
 // Matches yalla-handoff/theme/native/tokens.ts's `radius` scale exactly:

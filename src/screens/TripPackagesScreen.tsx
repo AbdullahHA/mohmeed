@@ -9,10 +9,11 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import Text from '../components/Text';
+import BackButton, { HeaderSpacer } from '../components/BackButton';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { fontSize, radius, spacing, cardShadow, type ThemeColors } from '../theme/colors';
+import { fontSize, iconSize, radius, spacing, cardShadow, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import { useContent } from '../context/ContentContext';
 import { supabase } from '../lib/supabase';
@@ -85,11 +86,9 @@ export default function TripPackagesScreen() {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} activeOpacity={0.8} accessibilityLabel="رجوع" hitSlop={12}>
-          <Ionicons name="arrow-forward" size={20} color={colors.text} />
-        </TouchableOpacity>
+        <BackButton onPress={() => navigation.goBack()} />
         <Text style={styles.headerTitle} numberOfLines={1}>باقات التجارب</Text>
-        <View style={{ width: 20 }} />
+        <HeaderSpacer />
       </View>
 
       {loadError ? (
@@ -136,7 +135,7 @@ export default function TripPackagesScreen() {
               ) : (
                 <View style={[styles.cardImage, styles.cardFallback]}>
                   <View style={styles.cardFallbackTop}>
-                    <Ionicons name="map-outline" size={28} color={colors.primary} />
+                    <Ionicons name="map-outline" size={iconSize.xl} color={colors.primary} />
                     {pkg.category ? (
                       <View style={styles.badgeFallback}>
                         <Text style={styles.badgeFallbackText}>{pkg.category}</Text>
@@ -155,7 +154,7 @@ export default function TripPackagesScreen() {
               )}
               {destinationName(pkg.destination_id) ? (
                 <View style={styles.destRow}>
-                  <Ionicons name="location-outline" size={13} color={colors.textMuted} />
+                  <Ionicons name="location-outline" size={iconSize.xs} color={colors.textMuted} />
                   <Text style={styles.destText}>{destinationName(pkg.destination_id)}</Text>
                 </View>
               ) : null}
@@ -174,7 +173,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
+    paddingVertical: spacing.sm,
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
   },
@@ -217,7 +216,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     paddingHorizontal: spacing.sm,
     paddingVertical: 3,
   },
-  badgeText: { color: colors.text, fontSize: fontSize.small, fontWeight: '700' },
+  badgeText: { color: '#141a2b', fontSize: fontSize.small, fontWeight: '700' },
   badgeFallback: {
     backgroundColor: colors.primarySoft,
     borderRadius: radius.pill,

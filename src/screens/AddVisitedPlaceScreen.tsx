@@ -11,11 +11,12 @@ import {
   Platform,
 } from 'react-native';
 import Text from '../components/Text';
+import BackButton, { HeaderSpacer } from '../components/BackButton';
 import { Alert } from '../lib/alert';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { fontSize, radius, spacing, type ThemeColors } from '../theme/colors';
+import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import { useAppState } from '../context/AppState';
 import CountryPickerModal from '../components/CountryPickerModal';
@@ -103,11 +104,9 @@ export default function AddVisitedPlaceScreen() {
     <SafeAreaView style={styles.container}>
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} activeOpacity={0.8} accessibilityLabel="إغلاق" hitSlop={12}>
-          <Ionicons name="close" size={22} color={colors.text} />
-        </TouchableOpacity>
+        <BackButton onPress={() => navigation.goBack()} />
         <Text style={styles.headerTitle}>إضافة ختم جديد</Text>
-        <View style={{ width: 22 }} />
+        <HeaderSpacer />
       </View>
 
       <View style={styles.modeRow}>
@@ -132,7 +131,7 @@ export default function AddVisitedPlaceScreen() {
           <>
             <Text style={styles.label}>اختر الدولة اللي سبق وزرتها</Text>
             <TouchableOpacity style={styles.picker} activeOpacity={0.8} onPress={() => setCountryPickerOpen(true)}>
-              <Ionicons name="chevron-down" size={16} color={colors.textMuted} />
+              <Ionicons name="chevron-down" size={iconSize.sm} color={colors.textMuted} />
               {selectedCountry ? (
                 <View style={styles.pickerValueRow}>
                   <Text style={styles.pickerFlag}>{FLAG_BY_NAME[selectedCountry] ?? '🏳️'}</Text>
@@ -147,7 +146,7 @@ export default function AddVisitedPlaceScreen() {
           <>
             <Text style={styles.label}>ابحث عن المدينة اللي سبق وزرتها</Text>
             <View style={styles.searchBox}>
-              <Ionicons name="search" size={16} color={colors.textFaint} />
+              <Ionicons name="search" size={iconSize.sm} color={colors.textFaint} />
               <TextInput
                 style={styles.searchInput}
                 placeholder="مثال: باريس"
@@ -235,7 +234,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
+    paddingVertical: spacing.sm,
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
   },
@@ -310,7 +309,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     paddingVertical: spacing.md,
     marginTop: spacing.sm,
   },
-  selectedCityText: { color: colors.primaryDark, fontSize: fontSize.bodyLg, fontWeight: '700', textAlign: 'right' },
+  selectedCityText: { color: colors.textOnSoft, fontSize: fontSize.bodyLg, fontWeight: '700', textAlign: 'right' },
   hint: { color: colors.textFaint, fontSize: fontSize.small, textAlign: 'right', marginTop: spacing.sm, lineHeight: 16 },
   submitButton: {
     backgroundColor: colors.primary,

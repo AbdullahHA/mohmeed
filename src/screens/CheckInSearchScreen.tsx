@@ -11,11 +11,12 @@ import {
   Platform,
 } from 'react-native';
 import Text from '../components/Text';
+import BackButton, { HeaderButton } from '../components/BackButton';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { fontSize, radius, spacing, type ThemeColors } from '../theme/colors';
+import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import { useAppState } from '../context/AppState';
 import EmptyState from '../components/EmptyState';
@@ -92,13 +93,9 @@ export default function CheckInSearchScreen() {
     <SafeAreaView style={styles.container}>
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} activeOpacity={0.8} accessibilityLabel="إغلاق" hitSlop={12}>
-          <Ionicons name="close" size={22} color={colors.text} />
-        </TouchableOpacity>
+        <BackButton onPress={() => navigation.goBack()} />
         <Text style={styles.headerTitle}>تسجيل الوصول</Text>
-        <TouchableOpacity onPress={() => navigation.navigate('MyCheckIns')} activeOpacity={0.8} accessibilityLabel="سجل تسجيلات الوصول" hitSlop={12}>
-          <Ionicons name="time-outline" size={22} color={colors.text} />
-        </TouchableOpacity>
+        <HeaderButton icon="time-outline" label="سجل تسجيلات الوصول" onPress={() => navigation.navigate('MyCheckIns')} />
       </View>
 
       <View style={styles.searchRow}>
@@ -115,7 +112,7 @@ export default function CheckInSearchScreen() {
           autoFocus
         />
         <TouchableOpacity style={styles.searchButton} activeOpacity={0.85} onPress={handleSearch} accessibilityLabel="بحث" hitSlop={8}>
-          <Ionicons name="search" size={20} color={colors.textOnPrimary} />
+          <Ionicons name="search" size={iconSize.md} color={colors.textOnPrimary} />
         </TouchableOpacity>
       </View>
 
@@ -150,7 +147,7 @@ export default function CheckInSearchScreen() {
                 onPress={() => runSearch(c.query)}
               >
                 <View style={styles.categoryChipIcon}>
-                  <Ionicons name={VENUE_CATEGORY_ICON[c.category]} size={20} color={colors.primary} />
+                  <Ionicons name={VENUE_CATEGORY_ICON[c.category]} size={iconSize.md} color={colors.primary} />
                 </View>
                 <Text style={styles.categoryChipText}>{VENUE_CATEGORY_LABEL[c.category]}</Text>
               </TouchableOpacity>
@@ -168,11 +165,11 @@ export default function CheckInSearchScreen() {
                       activeOpacity={0.8}
                       onPress={() => runSearch(term)}
                     >
-                      <Ionicons name="time-outline" size={16} color={colors.textFaint} />
+                      <Ionicons name="time-outline" size={iconSize.sm} color={colors.textFaint} />
                       <Text style={styles.recentRowText}>{term}</Text>
                     </TouchableOpacity>
                     <TouchableOpacity onPress={() => removeRecentSearch(term)} activeOpacity={0.7} accessibilityLabel="حذف" hitSlop={8}>
-                      <Ionicons name="close" size={16} color={colors.textFaint} />
+                      <Ionicons name="close" size={iconSize.sm} color={colors.textFaint} />
                     </TouchableOpacity>
                   </View>
                 ))}
@@ -203,7 +200,7 @@ export default function CheckInSearchScreen() {
               onPress={() => navigation.navigate('CheckInVenue', { venue: item })}
             >
               <View style={styles.resultIcon}>
-                <Ionicons name={VENUE_CATEGORY_ICON[item.category]} size={20} color={colors.primary} />
+                <Ionicons name={VENUE_CATEGORY_ICON[item.category]} size={iconSize.md} color={colors.primary} />
               </View>
               <View style={styles.resultTextWrap}>
                 <Text style={styles.resultName}>{item.name}</Text>
@@ -212,7 +209,7 @@ export default function CheckInSearchScreen() {
                   {item.address ? ` · ${item.address}` : ''}
                 </Text>
               </View>
-              <Ionicons name="chevron-back" size={18} color={colors.textFaint} />
+              <Ionicons name="chevron-back" size={iconSize.md} color={colors.primary} />
             </TouchableOpacity>
           )}
         />
@@ -230,7 +227,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
+    paddingVertical: spacing.sm,
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
   },

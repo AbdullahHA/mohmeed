@@ -8,11 +8,12 @@ import {
   TouchableOpacity,
 } from 'react-native';
 import Text from '../components/Text';
+import BackButton from '../components/BackButton';
 import { Alert } from '../lib/alert';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { fontSize, radius, spacing, type ThemeColors } from '../theme/colors';
+import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import { heroDestination } from '../data/destinations';
 import { useAppState } from '../context/AppState';
@@ -74,14 +75,7 @@ export default function TripTemplateDetailScreen() {
       <ScrollView showsVerticalScrollIndicator={false}>
         <View style={styles.imageWrap}>
           <Image source={destination?.image ?? heroDestination.image} style={styles.image} />
-          <TouchableOpacity
-            style={styles.backButton}
-            onPress={() => navigation.goBack()}
-            activeOpacity={0.85}
-           accessibilityLabel="رجوع"
-            hitSlop={8}>
-            <Ionicons name="arrow-forward" size={20} color={colors.textOnPrimary} />
-          </TouchableOpacity>
+          <BackButton variant="overlay" style={styles.backButton} onPress={() => navigation.goBack()} />
         </View>
 
         <View style={styles.body}>
@@ -94,7 +88,7 @@ export default function TripTemplateDetailScreen() {
           <View style={styles.itemsCard}>
             {template.items.map((item) => (
               <View key={item.id} style={styles.itemRow}>
-                <Ionicons name={CATEGORY_ICONS[item.category]} size={16} color={colors.primary} />
+                <Ionicons name={CATEGORY_ICONS[item.category]} size={iconSize.sm} color={colors.primary} />
                 <Text style={styles.itemText}>{item.label}</Text>
                 <Text style={styles.itemCategory}>{BUDGET_CATEGORY_LABELS[item.category]}</Text>
               </View>
@@ -102,13 +96,13 @@ export default function TripTemplateDetailScreen() {
           </View>
 
           <TouchableOpacity style={styles.useButton} activeOpacity={0.85} onPress={handleUse}>
-            <Ionicons name="add-circle-outline" size={16} color={colors.textOnPrimary} />
+            <Ionicons name="add-circle-outline" size={iconSize.sm} color={colors.textOnPrimary} />
             <Text style={styles.useButtonText}>استخدم القالب لرحلتي</Text>
           </TouchableOpacity>
 
           {template.isMine ? (
             <TouchableOpacity style={styles.deleteButton} activeOpacity={0.8} onPress={handleDelete}>
-              <Ionicons name="trash-outline" size={14} color={colors.red} />
+              <Ionicons name="trash-outline" size={iconSize.xs} color={colors.red} />
               <Text style={styles.deleteButtonText}>حذف القالب</Text>
             </TouchableOpacity>
           ) : null}
@@ -123,17 +117,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   notFound: { color: colors.textMuted, textAlign: 'center', marginTop: spacing.xxl },
   imageWrap: { width: '100%', height: 220 },
   image: { width: '100%', height: '100%' },
-  backButton: {
-    position: 'absolute',
-    top: spacing.xl,
-    right: spacing.lg,
-    width: 38,
-    height: 38,
-    borderRadius: radius.pill,
-    backgroundColor: colors.overlay,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  backButton: { position: 'absolute', top: spacing.xl, right: spacing.lg },
   body: { padding: spacing.xl },
   title: { color: colors.text, fontSize: fontSize.heading, fontWeight: '700', textAlign: 'right' },
   subtitle: { color: colors.textMuted, fontSize: fontSize.body, textAlign: 'right', marginTop: 4 },

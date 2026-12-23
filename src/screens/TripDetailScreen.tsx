@@ -12,13 +12,14 @@ import { ActivityIndicator,
   Platform,
 } from 'react-native';
 import Text from '../components/Text';
+import BackButton, { HeaderButton } from '../components/BackButton';
 import RtlScrollRow from '../components/RtlScrollRow';
 import { Alert } from '../lib/alert';
 import { Ionicons } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { fontSize, radius, spacing, type ThemeColors } from '../theme/colors';
+import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import { useRegion } from '../context/RegionContext';
 import { useAppState } from '../context/AppState';
@@ -471,24 +472,11 @@ export default function TripDetailScreen() {
         <View style={styles.imageWrap}>
           <Image source={trip.coverImage} style={styles.image} />
           <View style={styles.headerRow}>
-            <TouchableOpacity style={styles.glassButton} onPress={() => navigation.goBack()} activeOpacity={0.85} accessibilityLabel="رجوع" hitSlop={8}>
-              <Ionicons name="chevron-forward" size={20} color={colors.textOnPrimary} />
-            </TouchableOpacity>
+            <BackButton variant="overlay" onPress={() => navigation.goBack()} />
             <View style={styles.glassGroup}>
-              <TouchableOpacity
-                style={styles.glassButton}
-                activeOpacity={0.85}
-                onPress={() => navigation.navigate('Documents', { tripId: trip.id })}
-               accessibilityLabel="المستندات"
-                hitSlop={8}>
-                <Ionicons name="document-text-outline" size={17} color={colors.textOnPrimary} />
-              </TouchableOpacity>
-              <TouchableOpacity style={styles.glassButton} activeOpacity={0.85} onPress={() => setShowInvite((v) => !v)} hitSlop={8}>
-                <Ionicons name="person-add-outline" size={17} color={colors.textOnPrimary} />
-              </TouchableOpacity>
-              <TouchableOpacity style={styles.glassButton} activeOpacity={0.85} onPress={handleShare} accessibilityLabel="مشاركة" hitSlop={8}>
-                <Ionicons name="share-social-outline" size={17} color={colors.textOnPrimary} />
-              </TouchableOpacity>
+              <HeaderButton variant="overlay" icon="document-text-outline" label="المستندات" onPress={() => navigation.navigate('Documents', { tripId: trip.id })} />
+              <HeaderButton variant="overlay" icon="person-add-outline" label="دعوة" onPress={() => setShowInvite((v) => !v)} />
+              <HeaderButton variant="overlay" icon="share-outline" label="مشاركة" onPress={handleShare} />
             </View>
           </View>
         </View>
@@ -497,12 +485,12 @@ export default function TripDetailScreen() {
           <Text style={styles.title}>{trip.title}</Text>
           {tripsOffline ? (
             <View style={styles.offlineBadge}>
-              <Ionicons name="cloud-offline-outline" size={12} color={colors.textMuted} />
+              <Ionicons name="cloud-offline-outline" size={iconSize.xs} color={colors.textMuted} />
               <Text style={styles.offlineBadgeText}>محفوظ بدون نت</Text>
             </View>
           ) : pendingTripWritesCount > 0 ? (
             <View style={styles.offlineBadge}>
-              <Ionicons name="sync-outline" size={12} color={colors.textMuted} />
+              <Ionicons name="sync-outline" size={iconSize.xs} color={colors.textMuted} />
               <Text style={styles.offlineBadgeText}>
                 {pendingTripWritesCount} تغيير بانتظار الرفع — بترفع تلقائيًا لما يرجع النت
               </Text>
@@ -515,7 +503,7 @@ export default function TripDetailScreen() {
             </Text>
             {isOwner && hasRealDates ? (
               <TouchableOpacity onPress={() => setShowDates(true)} hitSlop={12} activeOpacity={0.7} accessibilityLabel="تعديل تواريخ الرحلة">
-                <Ionicons name="pencil" size={14} color={colors.primary} />
+                <Ionicons name="pencil" size={iconSize.xs} color={colors.primary} />
               </TouchableOpacity>
             ) : null}
             {countdownLabel ? (
@@ -540,7 +528,7 @@ export default function TripDetailScreen() {
               activeOpacity={0.85}
               onPress={() => navigation.navigate('TripSummary', { tripId: trip.id })}
             >
-              <Ionicons name="sparkles-outline" size={16} color={colors.accentDark} />
+              <Ionicons name="sparkles-outline" size={iconSize.sm} color={colors.accentDark} />
               <Text style={styles.summaryBannerText}>شوف ملخص الرحلة</Text>
             </TouchableOpacity>
           ) : null}
@@ -571,7 +559,7 @@ export default function TripDetailScreen() {
                   <Text style={styles.memberName} numberOfLines={1}>{member.id === profile?.id ? 'أنت' : member.name}</Text>
                   {canLeave ? (
                     <View style={styles.memberLeaveRow}>
-                      <Ionicons name="exit-outline" size={10} color={colors.red} />
+                      <Ionicons name="exit-outline" size={iconSize.xs} color={colors.red} />
                       <Text style={[styles.memberRoleText, { color: colors.red }]}>اخرج</Text>
                     </View>
                   ) : (
@@ -600,7 +588,7 @@ export default function TripDetailScreen() {
                     onPress={() => handleInvite(friend.id)}
                   >
                     <Text style={styles.inviteRowName}>{friend.name}</Text>
-                    <Ionicons name={invitingId === friend.id ? 'hourglass-outline' : 'add-circle-outline'} size={20} color={colors.primary} />
+                    <Ionicons name={invitingId === friend.id ? 'hourglass-outline' : 'add-circle-outline'} size={iconSize.md} color={colors.primary} />
                   </TouchableOpacity>
                 ))
               )}
@@ -613,11 +601,11 @@ export default function TripDetailScreen() {
                   setTimeout(() => setShareCodeCopied(false), 1500);
                 }}
               >
-                <Ionicons name="key-outline" size={16} color={colors.primary} />
+                <Ionicons name="key-outline" size={iconSize.sm} color={colors.primary} />
                 <Text style={styles.shareCodeText}>
                   {shareCodeCopied ? 'تم نسخ رمز الدعوة' : `رمز دعوة الرحلة: ${trip.shareCode}`}
                 </Text>
-                <Ionicons name={shareCodeCopied ? 'checkmark' : 'copy-outline'} size={15} color={colors.primary} />
+                <Ionicons name={shareCodeCopied ? 'checkmark' : 'copy-outline'} size={iconSize.sm} color={colors.primary} />
               </TouchableOpacity>
             </View>
           ) : null}
@@ -637,7 +625,7 @@ export default function TripDetailScreen() {
               activeOpacity={0.8}
               onPress={() => navigation.navigate('GroupChat', { tripId: trip.id })}
             >
-              <Ionicons name="chatbubble-ellipses-outline" size={15} color={colors.text} />
+              <Ionicons name="chatbubble-ellipses-outline" size={iconSize.sm} color={colors.text} />
               <Text style={styles.tabText}>الشلة</Text>
             </TouchableOpacity>
             {([
@@ -669,7 +657,7 @@ export default function TripDetailScreen() {
                     onPress={() => navigation.navigate('DayMap', { tripId: trip.id, day: selectedDay ?? undefined })}
                    accessibilityLabel="الخريطة"
                     hitSlop={8}>
-                    <Ionicons name="map-outline" size={18} color={colors.primary} />
+                    <Ionicons name="map-outline" size={iconSize.md} color={colors.primary} />
                   </TouchableOpacity>
                 </View>
               ) : trip.datesMode === 'vote' ? (
@@ -678,18 +666,18 @@ export default function TripDetailScreen() {
                   activeOpacity={0.8}
                   onPress={() => navigation.navigate('TripDatesVote', { tripId: trip.id })}
                 >
-                  <Ionicons name="calendar-outline" size={16} color={colors.primaryDark} />
+                  <Ionicons name="calendar-outline" size={iconSize.sm} color={colors.textOnSoft} />
                   <Text style={styles.noDatesText}>الشلة لسا تصوّت على التواريخ — اضغط هنا للمشاركة</Text>
                 </TouchableOpacity>
               ) : isOwner ? (
                 <TouchableOpacity style={styles.noDatesBanner} activeOpacity={0.8} onPress={() => setShowDates(true)}>
-                  <Ionicons name="calendar-outline" size={16} color={colors.primaryDark} />
+                  <Ionicons name="calendar-outline" size={iconSize.sm} color={colors.textOnSoft} />
                   <Text style={styles.noDatesText}>حدد تواريخ الرحلة عشان نرتب لك الجدول بالأيام</Text>
-                  <Ionicons name="chevron-back" size={16} color={colors.primaryDark} />
+                  <Ionicons name="chevron-back" size={iconSize.sm} color={colors.textOnSoft} />
                 </TouchableOpacity>
               ) : (
                 <View style={styles.noDatesBanner}>
-                  <Ionicons name="calendar-outline" size={16} color={colors.primaryDark} />
+                  <Ionicons name="calendar-outline" size={iconSize.sm} color={colors.textOnSoft} />
                   <Text style={styles.noDatesText}>ما تحددت تواريخ الرحلة بعد، يحددها اللي أنشأها</Text>
                 </View>
               )}
@@ -712,7 +700,7 @@ export default function TripDetailScreen() {
                                 activeOpacity={0.7}
                                 hitSlop={8}
                                accessibilityLabel="حذف">
-                                <Ionicons name="close-circle-outline" size={18} color={colors.textFaint} />
+                                <Ionicons name="close-circle-outline" size={iconSize.md} color={colors.textFaint} />
                               </TouchableOpacity>
                             ) : null}
                             <View style={styles.itineraryTextWrap}>
@@ -735,7 +723,7 @@ export default function TripDetailScreen() {
                         activeOpacity={0.7}
                         hitSlop={8}
                        accessibilityLabel="حذف">
-                        <Ionicons name="close-circle-outline" size={18} color={colors.textFaint} />
+                        <Ionicons name="close-circle-outline" size={iconSize.md} color={colors.textFaint} />
                       </TouchableOpacity>
                     ) : null}
                     <View style={styles.itineraryTextWrap}>
@@ -754,7 +742,7 @@ export default function TripDetailScreen() {
                     <SlotPicker value={itinSlot} onChange={setItinSlot} />
                     <View style={styles.addRow}>
                       <TouchableOpacity style={styles.addButton} activeOpacity={0.85} onPress={handleAddItinerary} disabled={adding}>
-                        {adding ? <ActivityIndicator size="small" color={colors.textOnPrimary} /> : <Ionicons name="add" size={18} color={colors.textOnPrimary} />}
+                        {adding ? <ActivityIndicator size="small" color={colors.textOnPrimary} /> : <Ionicons name="add" size={iconSize.md} color={colors.textOnPrimary} />}
                       </TouchableOpacity>
                       <TextInput
                         style={[styles.miniInput, styles.flex1]}
@@ -827,7 +815,7 @@ export default function TripDetailScreen() {
                   activeOpacity={0.8}
                   onPress={() => setBudgetTotalText(trip.budgetTotal > 0 ? String(trip.budgetTotal) : '')}
                 >
-                  <Ionicons name="pencil" size={13} color={colors.primary} />
+                  <Ionicons name="pencil" size={iconSize.xs} color={colors.primary} />
                   <Text style={styles.budgetTotalButtonText}>
                     {trip.budgetTotal > 0 ? 'عدّل ميزانية الرحلة' : 'حدد ميزانية للرحلة'}
                   </Text>
@@ -835,7 +823,7 @@ export default function TripDetailScreen() {
               ) : (
                 <View style={[styles.addRow, styles.budgetTotalRow]}>
                   <TouchableOpacity style={styles.addButton} activeOpacity={0.85} onPress={handleSaveBudgetTotal} accessibilityLabel="حفظ الميزانية" hitSlop={8}>
-                    <Ionicons name="checkmark" size={18} color={colors.textOnPrimary} />
+                    <Ionicons name="checkmark" size={iconSize.md} color={colors.textOnPrimary} />
                   </TouchableOpacity>
                   <TextInput
                     style={[styles.miniInput, styles.flex1]}
@@ -875,7 +863,7 @@ export default function TripDetailScreen() {
               {trip.budgetItems.map((item) => (
                 <View key={item.id} style={styles.budgetItemRow}>
                   <View style={[styles.budgetItemIcon, { backgroundColor: `${BUDGET_CATEGORY_COLORS[item.category]}22` }]}>
-                    <Ionicons name={BUDGET_CATEGORY_ICONS[item.category]} size={16} color={BUDGET_CATEGORY_COLORS[item.category]} />
+                    <Ionicons name={BUDGET_CATEGORY_ICONS[item.category]} size={iconSize.sm} color={BUDGET_CATEGORY_COLORS[item.category]} />
                   </View>
                   <View style={styles.budgetItemTextWrap}>
                     <Text style={styles.budgetItemLabel}>{item.label}</Text>
@@ -891,7 +879,7 @@ export default function TripDetailScreen() {
                       activeOpacity={0.7}
                       hitSlop={8}
                      accessibilityLabel="حذف">
-                      <Ionicons name="close-circle-outline" size={18} color={colors.textFaint} />
+                      <Ionicons name="close-circle-outline" size={iconSize.md} color={colors.textFaint} />
                     </TouchableOpacity>
                   ) : null}
                 </View>
@@ -915,7 +903,7 @@ export default function TripDetailScreen() {
                   </RtlScrollRow>
                   <View style={styles.addRow}>
                     <TouchableOpacity style={styles.addButton} activeOpacity={0.85} onPress={handleAddBudgetItem} disabled={adding}>
-                      {adding ? <ActivityIndicator size="small" color={colors.textOnPrimary} /> : <Ionicons name="add" size={18} color={colors.textOnPrimary} />}
+                      {adding ? <ActivityIndicator size="small" color={colors.textOnPrimary} /> : <Ionicons name="add" size={iconSize.md} color={colors.textOnPrimary} />}
                     </TouchableOpacity>
                     <TextInput
                       style={[styles.miniInput, styles.amountInput]}
@@ -991,7 +979,7 @@ export default function TripDetailScreen() {
                 }}
               >
                 <View style={styles.suggestIcon}>
-                  <Ionicons name="sparkles" size={16} color={colors.textOnPrimary} />
+                  <Ionicons name="sparkles" size={iconSize.sm} color={colors.textOnPrimary} />
                 </View>
                 <View style={styles.flex1}>
                   <Text style={styles.suggestTitle}>
@@ -1018,7 +1006,7 @@ export default function TripDetailScreen() {
                       >
                         <Ionicons
                           name={item.done ? 'checkmark-circle' : 'ellipse-outline'}
-                          size={24}
+                          size={iconSize.lg}
                           color={item.done ? colors.success : colors.textFaint}
                         />
                         <View style={styles.checklistTextWrap2}>
@@ -1036,7 +1024,7 @@ export default function TripDetailScreen() {
                               ]}
                             />
                           ) : (
-                            <Ionicons name="add" size={14} color={colors.textFaint} />
+                            <Ionicons name="add" size={iconSize.xs} color={colors.textFaint} />
                           )}
                         </View>
                         {!isViewer ? (
@@ -1045,7 +1033,7 @@ export default function TripDetailScreen() {
                             activeOpacity={0.7}
                             hitSlop={8}
                            accessibilityLabel="حذف">
-                            <Ionicons name="close" size={14} color={colors.textFaint} />
+                            <Ionicons name="close" size={iconSize.xs} color={colors.textFaint} />
                           </TouchableOpacity>
                         ) : null}
                       </TouchableOpacity>
@@ -1071,7 +1059,7 @@ export default function TripDetailScreen() {
                   </RtlScrollRow>
                   <View style={styles.addRow}>
                     <TouchableOpacity style={styles.addButton} activeOpacity={0.85} onPress={handleAddChecklist} disabled={adding}>
-                      {adding ? <ActivityIndicator size="small" color={colors.textOnPrimary} /> : <Ionicons name="add" size={18} color={colors.textOnPrimary} />}
+                      {adding ? <ActivityIndicator size="small" color={colors.textOnPrimary} /> : <Ionicons name="add" size={iconSize.md} color={colors.textOnPrimary} />}
                     </TouchableOpacity>
                     <TextInput
                       style={[styles.miniInput, styles.flex1]}
@@ -1090,7 +1078,7 @@ export default function TripDetailScreen() {
 
           {isOwner ? (
             <TouchableOpacity style={styles.deleteTrip} activeOpacity={0.8} onPress={handleDeleteTrip}>
-              <Ionicons name="trash-outline" size={15} color={colors.red} />
+              <Ionicons name="trash-outline" size={iconSize.sm} color={colors.red} />
               <Text style={styles.deleteTripText}>حذف الرحلة</Text>
             </TouchableOpacity>
           ) : null}
@@ -1122,14 +1110,6 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     flexDirection: 'row-reverse',
     alignItems: 'center',
     justifyContent: 'space-between',
-  },
-  glassButton: {
-    width: 38,
-    height: 38,
-    borderRadius: radius.pill,
-    backgroundColor: colors.overlay,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   glassGroup: { flexDirection: 'row-reverse', gap: spacing.sm },
   body: { padding: spacing.xl },
@@ -1240,7 +1220,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     padding: spacing.md,
     marginBottom: spacing.md,
   },
-  noDatesText: { color: colors.primaryDark, fontSize: fontSize.base, fontWeight: '600', flex: 1, textAlign: 'right' },
+  noDatesText: { color: colors.textOnSoft, fontSize: fontSize.base, fontWeight: '600', flex: 1, textAlign: 'right' },
   slotHeading: { color: colors.text, fontSize: fontSize.body, fontWeight: '700', textAlign: 'right', marginTop: spacing.sm, marginBottom: 4 },
   budgetCard: {
     backgroundColor: colors.surface,
@@ -1417,5 +1397,5 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     borderRadius: radius.md,
     padding: spacing.md,
   },
-  shareCodeText: { flex: 1, color: colors.primaryDark, fontSize: fontSize.base, fontWeight: '700', textAlign: 'right' },
+  shareCodeText: { flex: 1, color: colors.textOnSoft, fontSize: fontSize.base, fontWeight: '700', textAlign: 'right' },
 });
