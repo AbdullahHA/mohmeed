@@ -59,6 +59,8 @@ export type ChatMessage = {
   text: string;
   at: number;
   planDays?: GuidePlanDay[];
+  /** Places from the app shown as cards under سند's reply. */
+  placeIds?: string[];
 };
 
 export type TravelerType = 'solo' | 'couple' | 'family' | 'group';

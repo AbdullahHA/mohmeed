@@ -16,6 +16,7 @@ import {
 } from 'react-native';
 import Text from '../components/Text';
 import RtlScrollRow from '../components/RtlScrollRow';
+import PlaceImage from '../components/PlaceImage';
 import { Alert } from '../lib/alert';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
@@ -25,6 +26,9 @@ import { fontSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import { useAppState } from '../context/AppState';
 import { useAuth } from '../context/AuthContext';
+import { useContent } from '../context/ContentContext';
+import { PLACE_TYPE_LABELS } from '../data/places';
+import { guideMessageText, placesForMessage } from '../lib/guideSearch';
 import { supabase } from '../lib/supabase';
 import { tripDateRange, formatIsoDate } from '../components/DayPicker';
 import type { RootStackParamList } from '../navigation/types';
@@ -47,6 +51,7 @@ export default function GuideChatScreen() {
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { guideMessages, guideThinking, sendGuideMessage, resetGuideConversation, trips, addItineraryItem } = useAppState();
   const { profile } = useAuth();
+  const { places, destinations } = useContent();
   const [input, setInput] = useState('');
   const [shareMessage, setShareMessage] = useState<ChatMessage | null>(null);
   const [convertMessage, setConvertMessage] = useState<ChatMessage | null>(null);
@@ -155,6 +160,32 @@ export default function GuideChatScreen() {
                             ))}
                           </View>
                         ))}
+                      </View>
+                    ) : null}
+                    {item.placeIds?.length ? (
+                      <View style={styles.placeCardsWrap}>
+                        {placesForMessage(item, places).map((place) => {
+                          const city = destinations.find((d) => d.id === place.destinationId)?.name;
+                          return (
+                            <TouchableOpacity
+                              key={place.id}
+                              style={styles.placeCard}
+                              activeOpacity={0.8}
+                              accessibilityRole="button"
+                              accessibilityLabel={place.name}
+                              onPress={() => navigation.navigate('PlaceDetail', { placeId: place.id })}
+                            >
+                              <PlaceImage source={place.image} destinationId={place.destinationId} style={styles.placeCardImage} />
+                              <View style={styles.placeCardText}>
+                                <Text style={styles.placeCardName} numberOfLines={2}>{place.name}</Text>
+                                <Text style={styles.placeCardMeta} numberOfLines={1}>
+                                  {[PLACE_TYPE_LABELS[place.type], city].filter(Boolean).join(' · ')}
+                                </Text>
+                              </View>
+                              <Ionicons name="chevron-back" size={16} color={colors.textFaint} />
+                            </TouchableOpacity>
+                          );
+                        })}
                       </View>
                     ) : null}
                   </View>
@@ -285,6 +316,7 @@ function ShareReplySheet({
 }) {
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
+  const { places } = useContent();
   const [sending, setSending] = useState(false);
 
   const handlePick = async (tripId: string) => {
@@ -293,7 +325,7 @@ function ShareReplySheet({
     const { error } = await supabase.from('trip_messages').insert({
       trip_id: tripId,
       from_id: meId,
-      text: `💬 من سند:\n${message.text}`,
+      text: `💬 من سند:\n${guideMessageText(message, places)}`,
     });
     setSending(false);
     if (error) {
@@ -477,6 +509,22 @@ const createStyles = (colors: ThemeColors) =>
     dayCardActivityRow: { flexDirection: 'row-reverse', gap: 6, marginTop: 3 },
     dayCardBullet: { color: colors.textFaint, fontSize: fontSize.body },
     dayCardActivity: { flex: 1, color: colors.text, fontSize: fontSize.body, textAlign: 'right', lineHeight: 19 },
+    placeCardsWrap: { gap: spacing.sm, marginTop: spacing.sm },
+    placeCard: {
+      flexDirection: 'row-reverse',
+      alignItems: 'center',
+      gap: spacing.md,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: radius.md,
+      padding: spacing.sm,
+      paddingLeft: spacing.md,
+    },
+    placeCardImage: { width: 56, height: 56, borderRadius: radius.sm, backgroundColor: colors.surfaceAlt },
+    placeCardText: { flex: 1 },
+    placeCardName: { color: colors.text, fontSize: fontSize.bodyLg, fontWeight: '700', textAlign: 'right' },
+    placeCardMeta: { color: colors.textMuted, fontSize: fontSize.small, textAlign: 'right', marginTop: 2 },
     guideAvatar: {
       width: 26,
       height: 26,

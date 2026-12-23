@@ -10,6 +10,8 @@ import { useAuth } from './AuthContext';
 import { supabase } from '../lib/supabase';
 import { maybeRequestPushPermission, refreshPushToken } from '../lib/pushNotifications';
 import { logEvent } from '../lib/analytics';
+import { foldArabic } from '../lib/arabic';
+import { guideMessageText, searchAppPlaces } from '../lib/guideSearch';
 import { cancelTripReminders } from '../lib/smartReminders';
 import { parseIsoDate, toIsoDate } from '../lib/tripDates';
 import { colors } from '../theme/colors';
@@ -247,17 +249,6 @@ type DistributiveOmit<T, K extends keyof any> = T extends any ? Omit<T, K> : nev
 // Stripped once here, at the one place the reply enters app state.
 function stripMarkdownEmphasis(text: string): string {
   return text.replace(/\*\*(.+?)\*\*/g, '$1').replace(/(?<!\*)\*([^*]+)\*(?!\*)/g, '$1');
-}
-
-// People type "العلا" for "العُلا" and "ابها" for "أبها", so names are
-// compared without diacritics and with letter variants folded together.
-function foldArabic(text: string): string {
-  return text
-    .toLowerCase()
-    .replace(/[\u064B-\u065F\u0670\u0640]/g, '')
-    .replace(/[أإآ]/g, 'ا')
-    .replace(/ى/g, 'ي')
-    .replace(/ة/g, 'ه');
 }
 
 // guide-chat only answers signed-in users, so guests get told how to unlock it.
@@ -1877,12 +1868,27 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     const trimmed = text.trim();
     if (!trimmed) return;
     const userMessage: ChatMessage = { id: uid('gmsg'), fromId: 'me', text: trimmed, at: Date.now() };
+    const fromApp = searchAppPlaces(
+      trimmed,
+      guideMessages.filter((m) => m.fromId === 'me').map((m) => m.text),
+      destinations,
+      contentPlaces
+    );
+    if (fromApp?.complete) {
+      const { text, placeIds } = fromApp;
+      setGuideMessages((prev) => [
+        ...prev,
+        userMessage,
+        { id: uid('gmsg'), fromId: 'guide', text, at: Date.now() + 1, placeIds },
+      ]);
+      return;
+    }
     // The Claude API rejects a conversation that opens with an assistant turn,
     // and this one always starts with سند's welcome message.
     const recent = [...guideMessages, userMessage].slice(-12);
     const history = recent.slice(recent.findIndex((m) => m.fromId === 'me')).map((m) => ({
       role: m.fromId === 'me' ? 'user' : 'assistant',
-      content: m.text,
+      content: guideMessageText(m, contentPlaces),
     }));
     setGuideMessages((prev) => [...prev, userMessage]);
     setGuideThinking(true);
@@ -1953,9 +1959,10 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       const replyMessage: ChatMessage = {
         id: uid('gmsg'),
         fromId: 'guide',
-        text: replyText ?? buildGuideReply(trimmed, destinations, failure),
+        text: replyText ?? fromApp?.text ?? buildGuideReply(trimmed, destinations, failure),
         at: Date.now() + 1,
         planDays,
+        placeIds: fromApp?.placeIds,
       };
       setGuideMessages((prev) => [...prev, replyMessage]);
       setGuideThinking(false);
