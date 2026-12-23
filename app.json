@@ -12,6 +12,7 @@
       "bundleIdentifier": "com.yallansafer.app",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
+        "NSPhotoLibraryUsageDescription": "يحتاج يلا نسافر صورك عشان تختار منها صورة لحسابك أو رحلتك أو مدوناتك.",
         "NSPhotoLibraryAddUsageDescription": "يستخدم يلا نسافر هذا الإذن عشان يحفظ بطاقة رحلتك في صورك لما تختار حفظ الصورة."
       }
     },
@@ -47,6 +48,7 @@
       [
         "expo-location",
         {
+          "locationWhenInUsePermission": "يستخدم يلا نسافر موقعك عشان يحسب المسافة للأماكن ويرتّبها بالأقرب، وعشان تسجيل الوصول.",
           "locationAlwaysAndWhenInUsePermission": "يستخدم يلا نسافر موقعك عشان يحسب المسافة للأماكن ويرتّبها بالأقرب، وعشان تسجيل الوصول."
         }
       ],
