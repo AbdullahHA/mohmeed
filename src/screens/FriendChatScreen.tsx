@@ -365,7 +365,7 @@ export default function FriendChatScreen() {
             onLongPress={() => openMessageMenu(item)}
             onPress={() => navigation.navigate('PlaceDetail', { placeId: sharedPlace.id })}
           >
-            <PlaceImage source={sharedPlace.image} destinationId={sharedPlace.destinationId} style={styles.placeCardImage} />
+            <PlaceImage source={sharedPlace.image} placeType={sharedPlace.type} style={styles.placeCardImage} />
             <View style={styles.placeCardTextWrap}>
               <Text
                 style={[styles.placeCardTitle, mine && styles.bubbleTextMe]}

@@ -33,7 +33,7 @@ import { useContent } from '../context/ContentContext';
 import { supabase } from '../lib/supabase';
 import { toIsoDate } from '../lib/tripDates';
 import type { RootStackParamList } from '../navigation/types';
-import PlaceImage from '../components/PlaceImage';
+import PlaceImage, { isPhotoMissing } from '../components/PlaceImage';
 
 const CITY_STORAGE_KEY = 'yalla-nsafer:discover-city';
 
@@ -59,8 +59,7 @@ export default function DiscoverScreen() {
   const [query, setQuery] = useState('');
   const [refreshing, setRefreshing] = useState(false);
 
-  // Places whose own photo is dead all show the same city photo, so the
-  // picks skip them.
+  // The picks put places with a working photo first.
   const [brokenPhotoIds, setBrokenPhotoIds] = useState<string[]>([]);
   const onRefresh = async () => {
     setBrokenPhotoIds([]);
@@ -144,22 +143,9 @@ export default function DiscoverScreen() {
   }, [query, activeType, cityPlaces]);
 
   const pickedForYou = useMemo(() => {
-    const withPhoto = cityPlaces.filter(
-      (place) =>
-        !brokenPhotoIds.includes(place.id) &&
-        !(typeof place.image === 'object' && 'uri' in place.image && !place.image.uri)
-    );
-    // Several bundled places share one city picture; show each picture once.
-    const seen = new Set<string>();
-    const scored = withPhoto
-      .sort((a, b) => b.rating - a.rating)
-      .filter((place) => {
-        const picture = JSON.stringify(place.image);
-        if (seen.has(picture)) return false;
-        seen.add(picture);
-        return true;
-      })
-      .slice(0, 6);
+    const hasPhoto = (place: Place) => !brokenPhotoIds.includes(place.id) && !isPhotoMissing(place.image);
+    const byRating = [...cityPlaces].sort((a, b) => b.rating - a.rating);
+    const scored = [...byRating.filter(hasPhoto), ...byRating.filter((place) => !hasPhoto(place))].slice(0, 6);
     return scored.map((place) => ({
       place,
       why: recommendedPlaceIds.includes(place.id) ? 'من مفضلاتك' : 'الأعلى تقييمًا',
@@ -321,7 +307,7 @@ export default function DiscoverScreen() {
                         <View style={styles.pcardImageWrap}>
                           <PlaceImage
                             source={place.image}
-                            destinationId={place.destinationId}
+                            placeType={place.type}
                             onFail={() => setBrokenPhotoIds((ids) => (ids.includes(place.id) ? ids : [...ids, place.id]))}
                             style={styles.pcardImage}
                           />
@@ -368,7 +354,7 @@ export default function DiscoverScreen() {
                       activeOpacity={0.8}
                       onPress={() => navigation.navigate('PlaceDetail', { placeId: place.id })}
                     >
-                      <PlaceImage source={place.image} destinationId={place.destinationId} style={styles.rowImage} />
+                      <PlaceImage source={place.image} placeType={place.type} style={styles.rowImage} />
                       <View style={styles.rowBody}>
                         <Text style={styles.rowTitle} numberOfLines={1}>{place.name}</Text>
                         <Text style={styles.rowSubtitle} numberOfLines={1}>
@@ -430,14 +416,17 @@ export default function DiscoverScreen() {
                       activeOpacity={0.8}
                       onPress={() => navigation.navigate('PlaceDetail', { placeId: place.id })}
                     >
-                      <PlaceImage source={place.image} destinationId={place.destinationId} style={styles.rowImage} />
+                      <PlaceImage source={place.image} placeType={place.type} style={styles.rowImage} />
                       <View style={styles.rowBody}>
                         <Text style={styles.rowTitle} numberOfLines={1}>{place.name}</Text>
                         <Text style={styles.rowSubtitle} numberOfLines={1}>
                           {PLACE_TYPE_LABELS[place.type]} · {destinationName(place.destinationId) ?? ''}
                         </Text>
                       </View>
-                      <Text style={styles.rowPrice}>{'$'.repeat(place.priceLevel)}</Text>
+                      <View style={styles.rowRating}>
+                        <Ionicons name="star" size={iconSize.xs} color={colors.accent} />
+                        <Text style={styles.rowRatingText}>{place.rating.toFixed(1)}</Text>
+                      </View>
                     </TouchableOpacity>
                   )}
                 />
@@ -610,7 +599,6 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   rowSubtitle: { color: colors.textMuted, fontSize: fontSize.base, textAlign: 'right' },
   rowRating: { flexDirection: 'row-reverse', alignItems: 'center', gap: 3 },
   rowRatingText: { color: colors.accentDark, fontSize: fontSize.base, fontWeight: '700' },
-  rowPrice: { color: colors.primaryInk, fontSize: fontSize.base, fontWeight: '700' },
   dgrid: { flexDirection: 'row-reverse', flexWrap: 'wrap', gap: spacing.sm },
   dtile: { aspectRatio: 0.75, borderRadius: radius.md, overflow: 'hidden', justifyContent: 'flex-end' },
   dtileImage: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, width: '100%', height: '100%' },

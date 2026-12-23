@@ -90,7 +90,7 @@ export default function PlaceCard({ place, onPress }: Props) {
   return (
     <TouchableOpacity style={styles.card} activeOpacity={0.85} onPress={onPress}>
       <View style={styles.imageWrap}>
-        <PlaceImage source={place.image} destinationId={place.destinationId} style={styles.image} />
+        <PlaceImage source={place.image} placeType={place.type} style={styles.image} />
         <LinearGradient
           colors={['transparent', `${fixedColors.category[place.type]}66`]}
           style={StyleSheet.absoluteFill}
@@ -98,12 +98,6 @@ export default function PlaceCard({ place, onPress }: Props) {
         />
         <View style={styles.typeBadge}>
           <Text style={styles.typeBadgeText}>{PLACE_TYPE_LABELS[place.type]}</Text>
-        </View>
-        <View style={styles.priceBadge}>
-          <Text style={styles.priceBadgeText}>
-            {'$'.repeat(place.priceLevel)}
-            <Text style={styles.priceBadgeMuted}>{'$'.repeat(3 - place.priceLevel)}</Text>
-          </Text>
         </View>
         <TouchableOpacity
           style={styles.favoriteButton}
@@ -232,23 +226,6 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     color: '#FFFFFF',
     fontSize: fontSize.small,
     fontWeight: '700',
-  },
-  priceBadge: {
-    position: 'absolute',
-    bottom: spacing.md,
-    left: spacing.md,
-    backgroundColor: colors.overlay,
-    borderRadius: radius.sm,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 4,
-  },
-  priceBadgeText: {
-    color: '#FFFFFF',
-    fontSize: fontSize.base,
-    fontWeight: '700',
-  },
-  priceBadgeMuted: {
-    color: 'rgba(255,255,255,0.45)',
   },
   body: {
     padding: spacing.lg,

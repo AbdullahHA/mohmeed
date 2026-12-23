@@ -43,7 +43,6 @@ export default function ResultsScreen() {
   const { requireAccount } = useRequireAccount();
   const { status: locationStatus, coords, requestLocation } = useUserLocation();
 
-  const [priceFilter, setPriceFilter] = useState<Set<1 | 2 | 3>>(new Set());
   const [sort, setSort] = useState<SortMode>('default');
   const [viewMode, setViewMode] = useState<ViewMode>('list');
   const [friendSignals, setFriendSignals] = useState<Record<string, string[]>>({});
@@ -65,10 +64,9 @@ export default function ResultsScreen() {
         const q = query.trim().toLowerCase();
         if (!p.name.toLowerCase().includes(q) && !p.description.toLowerCase().includes(q)) return false;
       }
-      if (priceFilter.size > 0 && !priceFilter.has(p.priceLevel)) return false;
       return true;
     });
-  }, [places, category, destinationId, query, priceFilter]);
+  }, [places, category, destinationId, query]);
 
   const distanceFor = (place: Place) =>
     coords ? haversineDistanceKm(coords, place.coordinate) : null;
@@ -105,15 +103,6 @@ export default function ResultsScreen() {
       cancelled = true;
     };
   }, [baseResults, followingIds]);
-
-  const togglePrice = (level: 1 | 2 | 3) => {
-    setPriceFilter((prev) => {
-      const next = new Set(prev);
-      if (next.has(level)) next.delete(level);
-      else next.add(level);
-      return next;
-    });
-  };
 
   const handleNearestToggle = () => {
     if (sort === 'nearest') {
@@ -156,21 +145,6 @@ export default function ResultsScreen() {
           />
           <Text style={[styles.filterChipText, sort === 'nearest' && styles.filterChipTextActive]}>الأقرب</Text>
         </TouchableOpacity>
-        {([1, 2, 3] as const).map((level) => {
-          const active = priceFilter.has(level);
-          return (
-            <TouchableOpacity
-              key={level}
-              style={[styles.filterChip, active && styles.filterChipActive]}
-              activeOpacity={0.8}
-              onPress={() => togglePrice(level)}
-            >
-              <Text style={[styles.filterChipText, active && styles.filterChipTextActive]}>
-                {'$'.repeat(level)}
-              </Text>
-            </TouchableOpacity>
-          );
-        })}
       </View>
 
       {viewMode === 'map' ? (
@@ -181,16 +155,8 @@ export default function ResultsScreen() {
       ) : results.length === 0 ? (
         <EmptyState
           icon="search-outline"
-          title={priceFilter.size > 0 ? 'ما لقينا شي بهالفلاتر' : query?.trim() ? `ما لقينا «${query.trim()}»` : 'ما فيه أماكن هنا حاليًا'}
-          subtitle={
-            priceFilter.size > 0
-              ? 'امسح الفلاتر أو جرّب سعر ثاني.'
-              : query?.trim()
-                ? 'جرّب اسم أقصر أو كلمة ثانية.'
-                : 'نضيف أماكن جديدة باستمرار، جرّب تصنيف ثاني.'
-          }
-          actionLabel={priceFilter.size > 0 ? 'امسح الفلاتر' : undefined}
-          onAction={priceFilter.size > 0 ? () => setPriceFilter(new Set()) : undefined}
+          title={query?.trim() ? `ما لقينا «${query.trim()}»` : 'ما فيه أماكن هنا حاليًا'}
+          subtitle={query?.trim() ? 'جرّب اسم أقصر أو كلمة ثانية.' : 'نضيف أماكن جديدة باستمرار، جرّب تصنيف ثاني.'}
         />
       ) : (
         <FlatList
@@ -210,7 +176,7 @@ export default function ResultsScreen() {
                 onPress={() => navigation.navigate('PlaceDetail', { placeId: place.id })}
               >
                 <View style={styles.cardImageWrap}>
-                  <PlaceImage source={place.image} destinationId={place.destinationId} style={styles.cardImage} />
+                  <PlaceImage source={place.image} placeType={place.type} style={styles.cardImage} />
                   <TouchableOpacity
                     style={styles.heartButton}
                     hitSlop={8}
@@ -232,7 +198,7 @@ export default function ResultsScreen() {
                       <Text style={styles.ratingText}>{place.rating.toFixed(1)}</Text>
                     </View>
                     <Text style={styles.cardMetaText}>
-                      {PLACE_TYPE_LABELS[place.type]} · {'$'.repeat(place.priceLevel)}
+                      {PLACE_TYPE_LABELS[place.type]}
                       {distance !== null ? ` · ${distance < 1 ? Math.round(distance * 1000) + ' م' : distance.toFixed(1) + ' كم'}` : ''}
                     </Text>
                   </View>

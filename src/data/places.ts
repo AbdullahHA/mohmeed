@@ -42,6 +42,9 @@ export type Place = {
   destinationId: string;
 };
 
+// Shows the type's color and icon until the place gets a photo of its own.
+const NO_PHOTO: ImageSourcePropType = { uri: '' };
+
 export const places: Place[] = [
   {
     id: 'kimpton-kafd',
@@ -127,7 +130,7 @@ export const places: Place[] = [
     name: 'جبل الفيل',
     description:
       'تشكيل صخري طبيعي بشكل فيل يرتفع عن الأرض، من أشهر معالم العلا ووجهة مفضلة لمشاهدة الغروب.',
-    image: require('../assets/images/alula.png'),
+    image: NO_PHOTO,
     rating: 4.8,
     priceLevel: 1,
     category: '',
@@ -140,7 +143,7 @@ export const places: Place[] = [
     name: 'مرايا',
     description:
       'أكبر مبنى مكسو بالمرايا في العالم، يقع في وادي أشار ويستضيف الحفلات والفعاليات الثقافية.',
-    image: require('../assets/images/alula.png'),
+    image: NO_PHOTO,
     rating: 4.8,
     priceLevel: 2,
     category: '',
@@ -154,7 +157,7 @@ export const places: Place[] = [
     name: 'البلدة القديمة بالعلا',
     description:
       'حي تاريخي من الطوب اللبن بأزقة ضيقة ومحلات حرفية ومقاهٍ، شاهد على حياة العلا قبل قرن من الزمان.',
-    image: require('../assets/images/alula.png'),
+    image: NO_PHOTO,
     rating: 4.7,
     priceLevel: 1,
     category: '',
@@ -167,7 +170,7 @@ export const places: Place[] = [
     name: 'Habitas AlUla',
     description:
       'منتجع صديق للبيئة بين الصخور الرملية في وادي عشار، يجمع بين التصميم العصري والطبيعة الصحراوية.',
-    image: require('../assets/images/alula.png'),
+    image: NO_PHOTO,
     rating: 4.8,
     priceLevel: 3,
     category: '',
@@ -181,7 +184,7 @@ export const places: Place[] = [
     name: 'Banyan Tree AlUla',
     description:
       'منتجع فاخر محاط بالتشكيلات الصخرية في وادي عشار، يقدم إقامة راقية قريبة من أبرز معالم العلا.',
-    image: require('../assets/images/alula.png'),
+    image: NO_PHOTO,
     rating: 4.9,
     priceLevel: 3,
     category: '',
@@ -195,7 +198,7 @@ export const places: Place[] = [
     name: 'Somewhere Café',
     description:
       'مقهى بأجواء دافئة في قلب البلدة القديمة، محطة مريحة للاستراحة بين جولات التجول والتصوير.',
-    image: require('../assets/images/alula.png'),
+    image: NO_PHOTO,
     rating: 4.5,
     priceLevel: 2,
     category: '',
@@ -208,7 +211,7 @@ export const places: Place[] = [
     name: 'رحلة بالمنطاد فوق العلا',
     description:
       'تحليق بالمنطاد عند الفجر فوق الصحراء والتشكيلات الصخرية، من أشهر الأنشطة السياحية في الوجهة.',
-    image: require('../assets/images/alula.png'),
+    image: NO_PHOTO,
     rating: 4.9,
     priceLevel: 3,
     category: '',

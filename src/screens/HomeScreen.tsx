@@ -414,6 +414,10 @@ export default function HomeScreen() {
             <View style={styles.qactIcon}><Ionicons name="location" size={iconSize.lg} color={colors.primaryInk} /></View>
             <Text style={styles.qactText}>سجّل وصول</Text>
           </TouchableOpacity>
+          <TouchableOpacity style={styles.qactItem} activeOpacity={0.85} onPress={() => navigation.navigate('Translate')}>
+            <View style={styles.qactIcon}><Ionicons name="language" size={iconSize.lg} color={colors.primaryInk} /></View>
+            <Text style={styles.qactText}>ترجمة</Text>
+          </TouchableOpacity>
         </View>
 
         {highlights.length > 0 ? (
@@ -727,8 +731,8 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   },
   qactItem: { flex: 1, alignItems: 'center', gap: spacing.xs },
   qactIcon: {
-    width: 60,
-    height: 60,
+    width: 56,
+    height: 56,
     borderRadius: radius.lg,
     backgroundColor: colors.primarySoft,
     alignItems: 'center',
@@ -736,7 +740,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   },
   qactIconMain: { backgroundColor: colors.primary },
   qactIconBadge: { position: 'absolute', bottom: spacing.sm, left: spacing.sm, backgroundColor: colors.primarySoft, borderRadius: radius.pill },
-  qactText: { color: colors.text, fontSize: fontSize.small, fontWeight: '600' },
+  qactText: { color: colors.text, fontSize: fontSize.small, fontWeight: '600', textAlign: 'center' },
   storiesRow: { flexDirection: 'row-reverse', paddingHorizontal: spacing.lg, gap: spacing.md, marginBottom: spacing.xl },
   storyItem: { alignItems: 'center', width: 84, gap: spacing.xs },
   storyRing: { width: 80, height: 80, borderRadius: radius.pill, padding: 2.5 },

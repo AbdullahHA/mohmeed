@@ -172,7 +172,7 @@ export default function GuideChatScreen() {
                               accessibilityLabel={place.name}
                               onPress={() => navigation.navigate('PlaceDetail', { placeId: place.id })}
                             >
-                              <PlaceImage source={place.image} destinationId={place.destinationId} style={styles.placeCardImage} />
+                              <PlaceImage source={place.image} placeType={place.type} style={styles.placeCardImage} />
                               <View style={styles.placeCardText}>
                                 <Text style={styles.placeCardName} numberOfLines={2}>{place.name}</Text>
                                 <Text style={styles.placeCardMeta} numberOfLines={1}>

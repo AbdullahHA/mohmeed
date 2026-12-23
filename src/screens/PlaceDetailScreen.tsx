@@ -48,12 +48,6 @@ type Nav = NativeStackNavigationProp<RootStackParamList>;
 // Honest price-per-person bucket derived from the real 1–3 price level
 // (we don't have a real per-place SAR range, so this is a bucket, not a
 // made-up number).
-const PRICE_RANGE_LABEL: Record<1 | 2 | 3, string> = {
-  1: 'أقل من 50 ﷼',
-  2: '50 – 150 ﷼',
-  3: '150 ﷼ فأكثر',
-};
-
 export default function PlaceDetailScreen() {
   const navigation = useNavigation<Nav>();
   const route = useRoute<Route>();
@@ -204,7 +198,7 @@ export default function PlaceDetailScreen() {
     <SafeAreaView style={styles.container} edges={TOP_IMAGE_EDGES}>
       <ScrollView {...topImage.scrollProps} showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
         <View style={[styles.imageWrap, topImage.imageStyle]}>
-          <PlaceImage source={place.image} destinationId={place.destinationId} style={styles.image} />
+          <PlaceImage source={place.image} placeType={place.type} style={styles.image} />
           <LinearGradient
             colors={['transparent', `${fixedColors.category[place.type]}59`]}
             style={StyleSheet.absoluteFill}
@@ -258,8 +252,6 @@ export default function PlaceDetailScreen() {
               <Ionicons name="star" size={iconSize.xs} color={colors.accentDark} />
               <Text style={styles.subRateText}>{place.rating.toFixed(1)}</Text>
             </View>
-            <Text style={styles.subDot}>·</Text>
-            <Text style={styles.subText}>{'$'.repeat(place.priceLevel)}</Text>
           </View>
 
           <PlaceStatusBanner flag={statusFlag} />
@@ -291,11 +283,13 @@ export default function PlaceDetailScreen() {
               <Text style={styles.factLabel}>النوع</Text>
               <Text style={styles.factValue}>{PLACE_TYPE_LABELS[place.type]}</Text>
             </View>
-            <View style={styles.factCard}>
-              <Ionicons name="wallet-outline" size={iconSize.md} color={colors.textMuted} />
-              <Text style={styles.factLabel}>للشخص</Text>
-              <Text style={styles.factValue}>{PRICE_RANGE_LABEL[place.priceLevel]}</Text>
-            </View>
+            {destination ? (
+              <View style={styles.factCard}>
+                <Ionicons name="map-outline" size={iconSize.md} color={colors.textMuted} />
+                <Text style={styles.factLabel}>المدينة</Text>
+                <Text style={styles.factValue}>{destination.name}</Text>
+              </View>
+            ) : null}
           </View>
 
           <Text style={styles.sectionTitle}>الموقع</Text>
@@ -459,8 +453,6 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   subRow: { flexDirection: 'row-reverse', alignItems: 'center', gap: spacing.xs },
   subRate: { flexDirection: 'row-reverse', alignItems: 'center', gap: 4 },
   subRateText: { color: colors.accentDark, fontWeight: '700', fontSize: fontSize.body },
-  subDot: { color: colors.textFaint },
-  subText: { color: colors.textMuted, fontSize: fontSize.body },
   qaRow: { flexDirection: 'row-reverse', gap: spacing.sm },
   qaItem: {
     flex: 1,

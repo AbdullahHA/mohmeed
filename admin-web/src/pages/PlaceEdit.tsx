@@ -221,7 +221,7 @@ export default function PlaceEdit() {
               <option value="hotels">فنادق</option>
             </select>
           </Field>
-          <Field label="مستوى السعر">
+          <Field label="مستوى السعر (ما يظهر في التطبيق)">
             <select value={form.price_level} onChange={(e) => setForm({ ...form, price_level: e.target.value as FormState['price_level'] })} className="input">
               <option value="1">﷼</option>
               <option value="2">﷼﷼</option>

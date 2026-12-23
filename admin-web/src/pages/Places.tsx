@@ -6,6 +6,7 @@ import { logAction } from '../lib/auditLog';
 import { useConfirm } from '../context/ConfirmContext';
 import DataTable, { type DataTableColumn } from '../components/DataTable';
 import ImportFromGooglePlaces from '../components/ImportFromGooglePlaces';
+import PlacePhoto from '../components/PlacePhoto';
 import { fetchAll } from '../lib/fetchAll';
 import { findDuplicates, mergePlaces, type DupPair } from '../lib/placeDuplicates';
 import { STATUS_FLAG_LABELS, STATUS_BADGE_CLASS, type FlagStatus } from '../components/StatusFlagEditor';
@@ -96,7 +97,7 @@ export default function Places() {
       sortValue: (p) => p.name,
       render: (p) => (
         <div className="flex items-center gap-3">
-          <img src={p.image_url} alt="" className="h-10 w-10 shrink-0 rounded-md object-cover" />
+          <PlacePhoto src={p.image_url} type={p.type} />
           <span className="font-bold text-foreground">{p.name}</span>
         </div>
       ),

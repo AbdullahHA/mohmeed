@@ -54,7 +54,7 @@ export default function SavedPlacesScreen() {
               activeOpacity={0.85}
               onPress={() => navigation.navigate('PlaceDetail', { placeId: place.id })}
             >
-              <PlaceImage source={place.image} destinationId={place.destinationId} style={styles.rowImage} />
+              <PlaceImage source={place.image} placeType={place.type} style={styles.rowImage} />
               <View style={styles.rowBody}>
                 <Text style={styles.rowTitle} numberOfLines={1}>{place.name}</Text>
                 <Text style={styles.rowSubtitle} numberOfLines={1}>
