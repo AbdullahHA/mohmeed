@@ -21,6 +21,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import DesertHero from '../components/DesertHero';
+import { useTopImage } from '../components/useTopImage';
 import CircularProgress from '../components/CircularProgress';
 import FeedbackCard from '../components/FeedbackCard';
 import PersonAvatar from '../components/PersonAvatar';
@@ -104,6 +105,7 @@ export default function ProfileScreen() {
   } = useAppState();
   const { destinations, places } = useContent();
   const { profile, session, signOut, exitGuestMode, updateProfile } = useAuth();
+  const topImage = useTopImage(130, profile?.coverUrl ? 'photo' : 'desert', onTabBarScroll);
   const { requireAccount } = useRequireAccount();
   const [coverUploading, setCoverUploading] = useState(false);
 
@@ -247,19 +249,18 @@ export default function ProfileScreen() {
   const now = Date.now();
 
   return (
-    <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
+    <SafeAreaView style={styles.container} edges={['left', 'right']}>
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView
         ref={scrollRef}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}
-        onScroll={onTabBarScroll}
-        scrollEventThrottle={16}
+        {...topImage.scrollProps}
       >
-        <DesertHero style={styles.cover} imageUri={profile?.coverUrl} dark={!!profile?.coverUrl}>
+        <DesertHero style={topImage.imageStyle} imageUri={profile?.coverUrl} dark={!!profile?.coverUrl}>
           {profile ? (
             <TouchableOpacity
-              style={styles.editHeroButton}
+              style={[styles.editHeroButton, topImage.buttonsStyle]}
               activeOpacity={0.8}
               onPress={handlePickCover}
               disabled={coverUploading}
@@ -270,7 +271,7 @@ export default function ProfileScreen() {
             </TouchableOpacity>
           ) : null}
           <TouchableOpacity
-            style={styles.settingsButton}
+            style={[styles.settingsButton, topImage.buttonsStyle]}
             activeOpacity={0.8}
             onPress={() => navigation.navigate('Settings')}
            accessibilityLabel="الإعدادات"
@@ -857,6 +858,7 @@ hitSlop={12}
           </TouchableOpacity>
         ) : null}
       </ScrollView>
+      {topImage.statusBar}
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
@@ -866,7 +868,6 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
   flex: { flex: 1 },
   scrollContent: { paddingBottom: 140 },
-  cover: { height: 130 },
   settingsButton: {
     position: 'absolute',
     top: spacing.md,

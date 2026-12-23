@@ -1,15 +1,16 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-  SafeAreaView,
   View,
   StyleSheet,
   ScrollView,
   TouchableOpacity,
     Share,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import Text from '../components/Text';
 import BackButton, { HeaderButton } from '../components/BackButton';
+import { TOP_IMAGE_EDGES, useTopImage } from '../components/useTopImage';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -55,6 +56,7 @@ export default function PlaceDetailScreen() {
   const route = useRoute<Route>();
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
+  const topImage = useTopImage(300);
   const { recommendedPlaceIds, toggleRecommended, trips, addItineraryItem, removeItineraryItem, followingIds, friends } = useAppState();
   const { profile } = useAuth();
   const { requireAccount } = useRequireAccount();
@@ -198,16 +200,16 @@ export default function PlaceDetailScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.container}>
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
-        <View style={styles.imageWrap}>
+    <SafeAreaView style={styles.container} edges={TOP_IMAGE_EDGES}>
+      <ScrollView {...topImage.scrollProps} showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
+        <View style={[styles.imageWrap, topImage.imageStyle]}>
           <PlaceImage source={place.image} destinationId={place.destinationId} style={styles.image} />
           <LinearGradient
             colors={['transparent', `${fixedColors.category[place.type]}59`]}
             style={StyleSheet.absoluteFill}
             pointerEvents="none"
           />
-          <View style={styles.imageHeader}>
+          <View style={[styles.imageHeader, topImage.buttonsStyle]}>
             <BackButton variant="overlay" onPress={() => navigation.goBack()} />
             <View style={styles.glassGroup}>
               <HeaderButton
@@ -353,6 +355,7 @@ export default function PlaceDetailScreen() {
           )}
         </View>
       </ScrollView>
+      {topImage.statusBar}
 
       <View style={styles.footer}>
         <TouchableOpacity style={[styles.footerBtn, styles.footerGhost]} activeOpacity={0.85} onPress={() => openLink(mapsUrl)}>
@@ -413,7 +416,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
   scrollContent: { paddingBottom: 110 },
   notFound: { color: colors.textMuted, textAlign: 'center', marginTop: spacing.xxl },
-  imageWrap: { width: '100%', height: 300 },
+  imageWrap: { width: '100%' },
   image: { width: '100%', height: '100%' },
   imageHeader: {
     position: 'absolute',

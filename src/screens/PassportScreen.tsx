@@ -1,14 +1,15 @@
 import React, { useMemo } from 'react';
 import {
-  SafeAreaView,
   View,
   StyleSheet,
   ScrollView,
   TouchableOpacity,
   Image,
 } from 'react-native';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Text from '../components/Text';
 import BackButton, { HeaderSpacer } from '../components/BackButton';
+import { LightStatusBar, TOP_IMAGE_EDGES } from '../components/useTopImage';
 import RtlScrollRow from '../components/RtlScrollRow';
 import { Alert } from '../lib/alert';
 import { Ionicons } from '@expo/vector-icons';
@@ -43,6 +44,7 @@ export default function PassportScreen() {
   const navigation = useNavigation<Nav>();
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
+  const insets = useSafeAreaInsets();
   const { visitedStamps, manualVisitedPlaces, removeManualVisitedPlace, trips, myPosts, recommendedPlaceIds } = useAppState();
   const { destinations, places } = useContent();
   const { requireAccount } = useRequireAccount();
@@ -130,8 +132,9 @@ export default function PassportScreen() {
     .map((stamp, index) => ({ ...stamp, color: fixedColors.stamps[index % fixedColors.stamps.length] }));
 
   return (
-    <SafeAreaView style={styles.container}>
-      <View style={styles.header}>
+    <SafeAreaView style={styles.container} edges={TOP_IMAGE_EDGES}>
+      <LightStatusBar />
+      <View style={[styles.header, { paddingTop: insets.top + spacing.sm }]}>
         <BackButton variant="overlay" onPress={() => navigation.goBack()} />
         <Text style={styles.headerTitle}>جوازي</Text>
         <HeaderSpacer />

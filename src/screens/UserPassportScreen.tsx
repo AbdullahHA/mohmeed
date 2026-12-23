@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-  SafeAreaView,
   View,
   StyleSheet,
   ScrollView,
@@ -8,8 +7,10 @@ import {
   Image,
   ActivityIndicator,
 } from 'react-native';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Text from '../components/Text';
 import BackButton, { HeaderSpacer } from '../components/BackButton';
+import { LightStatusBar, TOP_IMAGE_EDGES } from '../components/useTopImage';
 import RtlScrollRow from '../components/RtlScrollRow';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
@@ -43,6 +44,7 @@ export default function UserPassportScreen() {
   const { params } = useRoute<Route>();
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
+  const insets = useSafeAreaInsets();
   const { loadUserVisitedPlaces } = useAppState();
   const { destinations } = useContent();
 
@@ -131,8 +133,9 @@ export default function UserPassportScreen() {
     .map((stamp, index) => ({ ...stamp, color: fixedColors.stamps[index % fixedColors.stamps.length] }));
 
   return (
-    <SafeAreaView style={styles.container}>
-      <View style={styles.header}>
+    <SafeAreaView style={styles.container} edges={TOP_IMAGE_EDGES}>
+      <LightStatusBar />
+      <View style={[styles.header, { paddingTop: insets.top + spacing.sm }]}>
         <BackButton variant="overlay" onPress={() => navigation.goBack()} />
         <Text style={styles.headerTitle}>جواز {params.name}</Text>
         <HeaderSpacer />

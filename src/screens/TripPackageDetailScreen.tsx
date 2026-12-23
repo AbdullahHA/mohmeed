@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-  SafeAreaView,
   View,
   Image,
   StyleSheet,
@@ -8,8 +7,10 @@ import {
   TouchableOpacity,
   ActivityIndicator,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import Text from '../components/Text';
 import BackButton, { HeaderSpacer } from '../components/BackButton';
+import { TOP_IMAGE_EDGES, useTopImage } from '../components/useTopImage';
 import { Alert } from '../lib/alert';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
@@ -41,6 +42,7 @@ export default function TripPackageDetailScreen() {
   const route = useRoute<Route>();
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
+  const topImage = useTopImage(220);
   const { createTrip, addItineraryItem } = useAppState();
   const { destinations } = useContent();
   const { requireAccount } = useRequireAccount();
@@ -151,17 +153,17 @@ export default function TripPackageDetailScreen() {
   }
 
   return (
-    <SafeAreaView style={styles.container}>
-      <ScrollView showsVerticalScrollIndicator={false}>
-        <View style={styles.imageWrap}>
+    <SafeAreaView style={styles.container} edges={TOP_IMAGE_EDGES}>
+      <ScrollView {...topImage.scrollProps} showsVerticalScrollIndicator={false}>
+        <View style={[styles.imageWrap, topImage.imageStyle]}>
           <Image
             source={pkg.image_url ? { uri: pkg.image_url } : destination?.image ?? heroDestination.image}
             style={styles.image}
           />
           <View style={styles.imageOverlay} />
-          <BackButton variant="overlay" style={styles.backButton} onPress={() => navigation.goBack()} />
+          <BackButton variant="overlay" style={[styles.backButton, topImage.buttonsStyle]} onPress={() => navigation.goBack()} />
           {pkg.category ? (
-            <View style={styles.imageBadge}>
+            <View style={[styles.imageBadge, topImage.buttonsStyle]}>
               <Text style={styles.imageBadgeText}>{pkg.category}</Text>
             </View>
           ) : null}
@@ -216,6 +218,7 @@ export default function TripPackageDetailScreen() {
           </TouchableOpacity>
         </View>
       </ScrollView>
+      {topImage.statusBar}
     </SafeAreaView>
   );
 }
@@ -238,7 +241,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.sm,
   },
-  imageWrap: { width: '100%', height: 220 },
+  imageWrap: { width: '100%' },
   image: { width: '100%', height: '100%' },
   imageOverlay: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: colors.overlay },
   backButton: { position: 'absolute', top: spacing.xl, right: spacing.lg },

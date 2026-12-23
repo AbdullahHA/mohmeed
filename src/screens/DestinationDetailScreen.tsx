@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-  SafeAreaView,
   View,
   Image,
   StyleSheet,
@@ -12,8 +11,10 @@ import {
   KeyboardAvoidingView,
   Platform,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import Text from '../components/Text';
 import BackButton, { HeaderButton } from '../components/BackButton';
+import { TOP_IMAGE_EDGES, useTopImage } from '../components/useTopImage';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -68,6 +69,7 @@ export default function DestinationDetailScreen() {
   const route = useRoute<Route>();
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
+  const topImage = useTopImage(260);
   const postWidth = useColumnWidth(3, 2, spacing.xl);
   const {
     currentUser,
@@ -243,12 +245,12 @@ export default function DestinationDetailScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={styles.container} edges={TOP_IMAGE_EDGES}>
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
-        <View style={styles.imageWrap}>
+      <ScrollView {...topImage.scrollProps} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
+        <View style={[styles.imageWrap, topImage.imageStyle]}>
           <PlaceImage source={destination.image} destinationId={destination.id} style={styles.image} />
-          <View style={styles.headerRow}>
+          <View style={[styles.headerRow, topImage.buttonsStyle]}>
             <BackButton variant="overlay" onPress={() => navigation.goBack()} />
             <View style={styles.glassGroup}>
               <HeaderButton variant="overlay" icon="share-outline" label="مشاركة" onPress={handleShare} />
@@ -526,6 +528,7 @@ export default function DestinationDetailScreen() {
           </TouchableOpacity>
         </View>
       </ScrollView>
+      {topImage.statusBar}
 
       <View style={styles.stickyBar}>
         <TouchableOpacity
@@ -560,7 +563,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   flex: { flex: 1 },
   notFound: { color: colors.textMuted, textAlign: 'center', marginTop: spacing.xxl },
   scrollContent: { paddingBottom: 100 },
-  imageWrap: { width: '100%', height: 260 },
+  imageWrap: { width: '100%' },
   image: { width: '100%', height: '100%' },
   headerRow: {
     position: 'absolute',

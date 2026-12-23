@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator,
-  SafeAreaView,
   View,
   StyleSheet,
   ScrollView,
@@ -11,8 +10,10 @@ import { ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import Text from '../components/Text';
 import BackButton, { HeaderButton } from '../components/BackButton';
+import { TOP_IMAGE_EDGES, useTopImage } from '../components/useTopImage';
 import RtlScrollRow from '../components/RtlScrollRow';
 import { Alert } from '../lib/alert';
 import { Ionicons } from '@expo/vector-icons';
@@ -81,6 +82,7 @@ export default function TripDetailScreen() {
   const { colors } = useTheme();
   const { currency } = useRegion();
   const styles = useMemo(() => createStyles(colors), [colors]);
+  const topImage = useTopImage(190);
   const { profile } = useAuth();
   const { destinations } = useContent();
   const {
@@ -466,12 +468,12 @@ export default function TripDetailScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={styles.container} edges={TOP_IMAGE_EDGES}>
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-        <View style={styles.imageWrap}>
+        <ScrollView {...topImage.scrollProps} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+        <View style={[styles.imageWrap, topImage.imageStyle]}>
           <Image source={trip.coverImage} style={styles.image} />
-          <View style={styles.headerRow}>
+          <View style={[styles.headerRow, topImage.buttonsStyle]}>
             <BackButton variant="overlay" onPress={() => navigation.goBack()} />
             <View style={styles.glassGroup}>
               <HeaderButton variant="overlay" icon="document-text-outline" label="المستندات" onPress={() => navigation.navigate('Documents', { tripId: trip.id })} />
@@ -1084,6 +1086,7 @@ export default function TripDetailScreen() {
           ) : null}
         </View>
         </ScrollView>
+        {topImage.statusBar}
       </KeyboardAvoidingView>
       <TripDatesSheet
         visible={showDates}
@@ -1100,7 +1103,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
   flex: { flex: 1 },
   notFound: { color: colors.textMuted, textAlign: 'center', marginTop: spacing.xxl },
-  imageWrap: { width: '100%', height: 190 },
+  imageWrap: { width: '100%' },
   image: { width: '100%', height: '100%' },
   headerRow: {
     position: 'absolute',

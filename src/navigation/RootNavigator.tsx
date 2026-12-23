@@ -87,6 +87,7 @@ import TourGuideProfileScreen from '../screens/TourGuideProfileScreen';
 import TourGuideChatScreen from '../screens/TourGuideChatScreen';
 import TourGuideApplyScreen from '../screens/TourGuideApplyScreen';
 import TourGuideInboxScreen from '../screens/TourGuideInboxScreen';
+import { opensFullScreen } from './fullScreen';
 import type { MainTabParamList, RootStackParamList } from './types';
 
 const Tab = createBottomTabNavigator<MainTabParamList>();
@@ -126,42 +127,47 @@ function MainTabs() {
 
 export default function RootNavigator() {
   return (
-    <Stack.Navigator screenOptions={{ headerShown: false }}>
+    <Stack.Navigator
+      screenOptions={({ route, navigation }) => ({
+        headerShown: false,
+        ...(opensFullScreen(route, navigation.getState().routes) ? { presentation: 'fullScreenModal' as const } : null),
+      })}
+    >
       <Stack.Screen name="MainTabs" component={MainTabs} />
       <Stack.Screen name="PlaceDetail" component={PlaceDetailScreen} />
       <Stack.Screen name="DestinationDetail" component={DestinationDetailScreen} />
       <Stack.Screen name="Results" component={ResultsScreen} />
       <Stack.Screen name="TripDetail" component={TripDetailScreen} />
-      <Stack.Screen name="CreateTrip" component={CreateTripScreen} options={{ presentation: 'fullScreenModal' }} />
-      <Stack.Screen name="TripDatesVote" component={TripDatesVoteScreen} options={{ presentation: 'fullScreenModal' }} />
-      <Stack.Screen name="TripSummary" component={TripSummaryScreen} options={{ presentation: 'fullScreenModal' }} />
-      <Stack.Screen name="TripCard" component={TripCardScreen} options={{ presentation: 'fullScreenModal' }} />
-      <Stack.Screen name="DayMap" component={DayMapScreen} options={{ presentation: 'fullScreenModal' }} />
-      <Stack.Screen name="Documents" component={DocumentsScreen} options={{ presentation: 'fullScreenModal' }} />
-      <Stack.Screen name="DocumentView" component={DocumentViewScreen} options={{ presentation: 'fullScreenModal' }} />
-      <Stack.Screen name="JoinTrip" component={JoinTripScreen} options={{ presentation: 'fullScreenModal' }} />
+      <Stack.Screen name="CreateTrip" component={CreateTripScreen} />
+      <Stack.Screen name="TripDatesVote" component={TripDatesVoteScreen} />
+      <Stack.Screen name="TripSummary" component={TripSummaryScreen} />
+      <Stack.Screen name="TripCard" component={TripCardScreen} />
+      <Stack.Screen name="DayMap" component={DayMapScreen} />
+      <Stack.Screen name="Documents" component={DocumentsScreen} />
+      <Stack.Screen name="DocumentView" component={DocumentViewScreen} />
+      <Stack.Screen name="JoinTrip" component={JoinTripScreen} />
       <Stack.Screen name="GroupChat" component={GroupChatScreen} />
       <Stack.Screen name="GuideChat" component={GuideChatScreen} />
       <Stack.Screen name="CommunityChat" component={CommunityChatScreen} />
       <Stack.Screen name="CommunityRequest" component={CommunityRequestScreen} />
       <Stack.Screen name="PublishedTrip" component={PublishedTripScreen} />
-      <Stack.Screen name="AddFriend" component={AddFriendScreen} options={{ presentation: 'fullScreenModal' }} />
+      <Stack.Screen name="AddFriend" component={AddFriendScreen} />
       <Stack.Screen name="Friends" component={FriendsScreen} />
       <Stack.Screen name="Notifications" component={NotificationsScreen} />
       <Stack.Screen name="Events" component={EventsScreen} />
       <Stack.Screen name="EventDetail" component={EventDetailScreen} />
       <Stack.Screen name="Contact" component={ContactScreen} />
       <Stack.Screen name="Support" component={SupportScreen} />
-      <Stack.Screen name="NewSupportTicket" component={NewSupportTicketScreen} options={{ presentation: 'fullScreenModal' }} />
+      <Stack.Screen name="NewSupportTicket" component={NewSupportTicketScreen} />
       <Stack.Screen name="SupportTicket" component={SupportTicketScreen} />
       <Stack.Screen name="CuratedList" component={CuratedListScreen} />
-      <Stack.Screen name="Trending" component={TrendingScreen} options={{ presentation: 'fullScreenModal' }} />
+      <Stack.Screen name="Trending" component={TrendingScreen} />
       <Stack.Screen name="SavedPlaces" component={SavedPlacesScreen} />
       <Stack.Screen name="BlockedUsers" component={BlockedUsersScreen} />
       <Stack.Screen name="FriendChat" component={FriendChatScreen} />
-      <Stack.Screen name="LocationShare" component={LocationShareScreen} options={{ presentation: 'fullScreenModal' }} />
-      <Stack.Screen name="LocationView" component={LocationViewScreen} options={{ presentation: 'fullScreenModal' }} />
-      <Stack.Screen name="EditProfile" component={EditProfileScreen} options={{ presentation: 'fullScreenModal' }} />
+      <Stack.Screen name="LocationShare" component={LocationShareScreen} />
+      <Stack.Screen name="LocationView" component={LocationViewScreen} />
+      <Stack.Screen name="EditProfile" component={EditProfileScreen} />
       <Stack.Screen name="TravelPreferences" component={TravelPreferencesScreen} />
       <Stack.Screen name="Interests" component={InterestsScreen} />
       <Stack.Screen name="FavoriteDestinations" component={FavoriteDestinationsScreen} />
@@ -169,47 +175,27 @@ export default function RootNavigator() {
       <Stack.Screen name="PersonalInfo" component={PersonalInfoScreen} />
       <Stack.Screen name="ChangePassword" component={ChangePasswordScreen} />
       <Stack.Screen name="Translate" component={TranslateScreen} />
-      <Stack.Screen name="YearWrapped" component={YearWrappedScreen} options={{ presentation: 'fullScreenModal' }} />
+      <Stack.Screen name="YearWrapped" component={YearWrappedScreen} />
       <Stack.Screen name="Occasion" component={OccasionScreen} />
       <Stack.Screen name="NotificationDeliveryStatus" component={NotificationDeliveryStatusScreen} />
-      <Stack.Screen
-        name="AddLoyaltyMembership"
-        component={AddLoyaltyMembershipScreen}
-        options={{ presentation: 'fullScreenModal' }}
-      />
-      <Stack.Screen
-        name="AddWishlistItem"
-        component={AddWishlistItemScreen}
-        options={{ presentation: 'fullScreenModal' }}
-      />
-      <Stack.Screen
-        name="AddVisitedPlace"
-        component={AddVisitedPlaceScreen}
-        options={{ presentation: 'fullScreenModal' }}
-      />
-      <Stack.Screen
-        name="CheckInSearch"
-        component={CheckInSearchScreen}
-        options={{ presentation: 'fullScreenModal' }}
-      />
+      <Stack.Screen name="AddLoyaltyMembership" component={AddLoyaltyMembershipScreen} />
+      <Stack.Screen name="AddWishlistItem" component={AddWishlistItemScreen} />
+      <Stack.Screen name="AddVisitedPlace" component={AddVisitedPlaceScreen} />
+      <Stack.Screen name="CheckInSearch" component={CheckInSearchScreen} />
       <Stack.Screen name="CheckInVenue" component={CheckInVenueScreen} />
       <Stack.Screen name="MyCheckIns" component={MyCheckInsScreen} />
       <Stack.Screen name="UserProfile" component={UserProfileScreen} />
       <Stack.Screen name="UserPassport" component={UserPassportScreen} />
       <Stack.Screen name="FollowList" component={FollowListScreen} />
-      <Stack.Screen
-        name="AddTravelPost"
-        component={AddTravelPostScreen}
-        options={{ presentation: 'fullScreenModal' }}
-      />
+      <Stack.Screen name="AddTravelPost" component={AddTravelPostScreen} />
       <Stack.Screen name="Wallet" component={WalletScreen} />
       <Stack.Screen name="PersonalDocuments" component={PersonalDocumentsScreen} />
-      <Stack.Screen name="Settings" component={SettingsScreen} options={{ presentation: 'fullScreenModal' }} />
-      <Stack.Screen name="OnboardingQuiz" component={OnboardingQuizScreen} options={{ presentation: 'fullScreenModal' }} />
-      <Stack.Screen name="CountrySetting" component={CountrySettingScreen} options={{ presentation: 'fullScreenModal' }} />
-      <Stack.Screen name="CurrencySetting" component={CurrencySettingScreen} options={{ presentation: 'fullScreenModal' }} />
-      <Stack.Screen name="CurrencyConverter" component={CurrencyConverterScreen} options={{ presentation: 'fullScreenModal' }} />
-      <Stack.Screen name="AppearanceSetting" component={AppearanceSettingScreen} options={{ presentation: 'fullScreenModal' }} />
+      <Stack.Screen name="Settings" component={SettingsScreen} />
+      <Stack.Screen name="OnboardingQuiz" component={OnboardingQuizScreen} />
+      <Stack.Screen name="CountrySetting" component={CountrySettingScreen} />
+      <Stack.Screen name="CurrencySetting" component={CurrencySettingScreen} />
+      <Stack.Screen name="CurrencyConverter" component={CurrencyConverterScreen} />
+      <Stack.Screen name="AppearanceSetting" component={AppearanceSettingScreen} />
       <Stack.Screen name="About" component={AboutScreen} />
       <Stack.Screen name="Terms" component={TermsScreen} />
       <Stack.Screen name="PrivacyPolicy" component={PrivacyPolicyScreen} />
@@ -218,11 +204,7 @@ export default function RootNavigator() {
       <Stack.Screen name="DiscoverTrips" component={DiscoverTripsScreen} />
       <Stack.Screen name="TripPackages" component={TripPackagesScreen} />
       <Stack.Screen name="TripPackageDetail" component={TripPackageDetailScreen} />
-      <Stack.Screen
-        name="CreateTripTemplate"
-        component={CreateTripTemplateScreen}
-        options={{ presentation: 'fullScreenModal' }}
-      />
+      <Stack.Screen name="CreateTripTemplate" component={CreateTripTemplateScreen} />
       <Stack.Screen name="AdminDashboard" component={AdminDashboardScreen} />
       <Stack.Screen name="AdminEditDestination" component={AdminEditDestinationScreen} />
       <Stack.Screen name="AdminEditPlace" component={AdminEditPlaceScreen} />

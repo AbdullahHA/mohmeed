@@ -1,14 +1,15 @@
 import React, { useMemo } from 'react';
 import {
-  SafeAreaView,
   View,
   Image,
   StyleSheet,
   ScrollView,
   TouchableOpacity,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import Text from '../components/Text';
 import BackButton from '../components/BackButton';
+import { TOP_IMAGE_EDGES, useTopImage } from '../components/useTopImage';
 import { Alert } from '../lib/alert';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
@@ -39,6 +40,7 @@ export default function TripTemplateDetailScreen() {
   const route = useRoute<Route>();
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
+  const topImage = useTopImage(220);
   const { tripTemplates, applyTripTemplate, removeTripTemplate } = useAppState();
   const { destinations } = useContent();
   const { requireAccount } = useRequireAccount();
@@ -71,11 +73,11 @@ export default function TripTemplateDetailScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.container}>
-      <ScrollView showsVerticalScrollIndicator={false}>
-        <View style={styles.imageWrap}>
+    <SafeAreaView style={styles.container} edges={TOP_IMAGE_EDGES}>
+      <ScrollView {...topImage.scrollProps} showsVerticalScrollIndicator={false}>
+        <View style={[styles.imageWrap, topImage.imageStyle]}>
           <Image source={destination?.image ?? heroDestination.image} style={styles.image} />
-          <BackButton variant="overlay" style={styles.backButton} onPress={() => navigation.goBack()} />
+          <BackButton variant="overlay" style={[styles.backButton, topImage.buttonsStyle]} onPress={() => navigation.goBack()} />
         </View>
 
         <View style={styles.body}>
@@ -108,6 +110,7 @@ export default function TripTemplateDetailScreen() {
           ) : null}
         </View>
       </ScrollView>
+      {topImage.statusBar}
     </SafeAreaView>
   );
 }
@@ -115,7 +118,7 @@ export default function TripTemplateDetailScreen() {
 const createStyles = (colors: ThemeColors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
   notFound: { color: colors.textMuted, textAlign: 'center', marginTop: spacing.xxl },
-  imageWrap: { width: '100%', height: 220 },
+  imageWrap: { width: '100%' },
   image: { width: '100%', height: '100%' },
   backButton: { position: 'absolute', top: spacing.xl, right: spacing.lg },
   body: { padding: spacing.xl },

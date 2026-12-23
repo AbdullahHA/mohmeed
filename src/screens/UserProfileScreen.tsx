@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-  SafeAreaView,
   View,
   StyleSheet,
   TouchableOpacity,
@@ -9,8 +8,10 @@ import {
   ActivityIndicator,
   Share,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import Text from '../components/Text';
 import BackButton, { HeaderButton } from '../components/BackButton';
+import { TOP_IMAGE_EDGES, useTopImage } from '../components/useTopImage';
 import RtlScrollRow from '../components/RtlScrollRow';
 import ReportSheet from '../components/ReportSheet';
 import { Alert } from '../lib/alert';
@@ -40,6 +41,7 @@ export default function UserProfileScreen() {
   const { params } = useRoute<Route>();
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
+  const topImage = useTopImage(130, 'desert');
   const {
     friends,
     followingIds,
@@ -204,21 +206,22 @@ export default function UserProfileScreen() {
 
   if (!profile) {
     return (
-      <SafeAreaView style={styles.container}>
-        <DesertHero style={styles.cover}>
-          <BackButton variant="overlay" style={styles.backButton} onPress={() => navigation.goBack()} />
+      <SafeAreaView style={styles.container} edges={TOP_IMAGE_EDGES}>
+        <DesertHero style={topImage.imageStyle}>
+          <BackButton variant="overlay" style={[styles.backButton, topImage.buttonsStyle]} onPress={() => navigation.goBack()} />
         </DesertHero>
         <EmptyState icon="person-outline" title="ما لقينا هذا الملف" subtitle="ممكن الحساب محذوف أو غير متاح" />
+        {topImage.statusBar}
       </SafeAreaView>
     );
   }
 
   return (
-    <SafeAreaView style={styles.container}>
-      <ScrollView showsVerticalScrollIndicator={false}>
-        <DesertHero style={styles.cover}>
-          <BackButton variant="overlay" style={styles.backButton} onPress={() => navigation.goBack()} />
-          <View style={styles.heroActions}>
+    <SafeAreaView style={styles.container} edges={TOP_IMAGE_EDGES}>
+      <ScrollView {...topImage.scrollProps} showsVerticalScrollIndicator={false}>
+        <DesertHero style={topImage.imageStyle}>
+          <BackButton variant="overlay" style={[styles.backButton, topImage.buttonsStyle]} onPress={() => navigation.goBack()} />
+          <View style={[styles.heroActions, topImage.buttonsStyle]}>
             <HeaderButton
               icon="ellipsis-horizontal"
               label="خيارات إضافية"
@@ -357,6 +360,7 @@ export default function UserProfileScreen() {
           </View>
         )}
       </ScrollView>
+      {topImage.statusBar}
 
       <ReportSheet
         visible={reportOpen}
@@ -371,7 +375,6 @@ export default function UserProfileScreen() {
 const createStyles = (colors: ThemeColors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
   centerState: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  cover: { height: 130 },
   backButton: { position: 'absolute', top: spacing.md, right: spacing.lg },
   heroActions: {
     position: 'absolute',
