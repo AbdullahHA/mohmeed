@@ -206,7 +206,7 @@ function ConversationsPanel() {
                 }`}
               >
                 <div className="font-bold text-foreground">{c.tourist_name}</div>
-                <div className="text-xs text-muted-foreground">{new Date(c.last_message_at).toLocaleString('ar-SA-u-ca-gregory')}</div>
+                <div className="text-xs text-muted-foreground">{new Date(c.last_message_at).toLocaleString('ar-SA-u-ca-gregory-nu-latn')}</div>
               </button>
             ))}
           </div>
@@ -228,7 +228,7 @@ function ConversationsPanel() {
                 >
                   <div>{m.body}</div>
                   <div className={`mt-1 text-[10px] ${m.sender_type === 'guide' ? 'text-primary-foreground/70' : 'text-muted-foreground'}`}>
-                    {new Date(m.created_at).toLocaleString('ar-SA-u-ca-gregory')}
+                    {new Date(m.created_at).toLocaleString('ar-SA-u-ca-gregory-nu-latn')}
                   </div>
                 </div>
               ))}
@@ -244,7 +244,7 @@ function ConversationsPanel() {
               <button
                 onClick={sendReply}
                 disabled={sending || !reply.trim()}
-                className="shrink-0 rounded-md bg-primary px-4 py-2 text-xs font-bold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
+                className="shrink-0 rounded-full whitespace-nowrap bg-primary px-4 py-2 text-xs font-bold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
               >
                 إرسال
               </button>
@@ -360,7 +360,7 @@ function ProfilePanel() {
           <button
             onClick={handleSave}
             disabled={saving || photoUploading}
-            className="rounded-md bg-primary px-5 py-2 text-sm font-bold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
+            className="rounded-full whitespace-nowrap bg-primary px-5 py-2 text-sm font-bold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
           >
             {saving ? 'جاري الحفظ...' : 'حفظ'}
           </button>

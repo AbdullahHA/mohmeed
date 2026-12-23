@@ -148,7 +148,7 @@ export default function CommunityRequests() {
       key: 'requester',
       label: 'الطالب',
       className: 'text-xs text-muted-foreground',
-      render: (r) => `${r.requester_name ?? r.requester_id} · ${new Date(r.created_at).toLocaleDateString('ar-u-ca-gregory')}`,
+      render: (r) => `${r.requester_name ?? r.requester_id} · ${new Date(r.created_at).toLocaleDateString('ar-SA-u-ca-gregory-nu-latn')}`,
     },
     {
       key: 'actions',
@@ -161,7 +161,7 @@ export default function CommunityRequests() {
               approve(r);
             }}
             disabled={busyId === r.id}
-            className="rounded-md bg-primary px-3 py-1.5 text-xs font-bold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
+            className="rounded-full whitespace-nowrap bg-primary px-3 py-1.5 text-xs font-bold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
           >
             موافقة
           </button>
@@ -171,7 +171,7 @@ export default function CommunityRequests() {
               reject(r);
             }}
             disabled={busyId === r.id}
-            className="rounded-md border border-border px-3 py-1.5 text-xs font-bold text-destructive disabled:opacity-50"
+            className="rounded-full whitespace-nowrap border border-border px-3 py-1.5 text-xs font-bold text-destructive disabled:opacity-50"
           >
             رفض
           </button>

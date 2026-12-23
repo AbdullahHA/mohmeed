@@ -69,7 +69,7 @@ export default function Users() {
       key: 'created_at',
       label: 'تاريخ الانضمام',
       className: 'num text-xs text-muted-foreground',
-      render: (u) => new Date(u.created_at).toLocaleDateString('ar-SA-u-ca-gregory'),
+      render: (u) => new Date(u.created_at).toLocaleDateString('ar-SA-u-ca-gregory-nu-latn'),
     },
   ];
 
@@ -101,7 +101,7 @@ export default function Users() {
             )
           }
           disabled={filtered.length === 0}
-          className="shrink-0 rounded-md border border-border px-4 py-2 text-xs font-bold text-foreground transition-colors hover:bg-muted disabled:opacity-50"
+          className="shrink-0 rounded-full whitespace-nowrap border border-border px-4 py-2 text-xs font-bold text-foreground transition-colors hover:bg-muted disabled:opacity-50"
         >
           تصدير CSV
         </button>
@@ -137,7 +137,7 @@ export default function Users() {
             </div>
 
             <div className="mb-5 text-xs text-muted-foreground">
-              انضم بتاريخ {new Date(selected.created_at).toLocaleDateString('ar-SA-u-ca-gregory')}
+              انضم بتاريخ {new Date(selected.created_at).toLocaleDateString('ar-SA-u-ca-gregory-nu-latn')}
             </div>
 
             <h3 className="mb-2 text-xs font-bold text-muted-foreground">النشاط</h3>

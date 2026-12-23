@@ -145,7 +145,7 @@ export default function StatusFlagEditor({ placeId, destinationId, targetLabel }
           type="button"
           onClick={handleSave}
           disabled={!dirty || saving}
-          className="shrink-0 rounded-md bg-primary px-4 py-2 text-xs font-bold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
+          className="shrink-0 rounded-full whitespace-nowrap bg-primary px-4 py-2 text-xs font-bold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
         >
           {saving ? 'جاري الحفظ...' : 'حفظ الحالة'}
         </button>

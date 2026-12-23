@@ -132,7 +132,7 @@ export default function Places() {
       label: 'آخر تحديث',
       className: 'num text-xs text-muted-foreground',
       sortValue: (p) => new Date(p.updated_at).getTime(),
-      render: (p) => new Date(p.updated_at).toLocaleDateString('ar-SA-u-ca-gregory'),
+      render: (p) => new Date(p.updated_at).toLocaleDateString('ar-SA-u-ca-gregory-nu-latn'),
     },
   ];
 
@@ -158,10 +158,10 @@ export default function Places() {
     <div>
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-xl font-bold text-foreground">الأماكن</h1>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           <button
             onClick={() => setFlaggedOnly((v) => !v)}
-            className={`rounded-md border px-4 py-2 text-xs font-bold transition-colors ${
+            className={`rounded-full whitespace-nowrap border px-4 py-2 text-xs font-bold transition-colors ${
               flaggedOnly ? 'border-gold bg-gold-soft text-gold-ink' : 'border-border text-foreground hover:bg-muted'
             }`}
           >
@@ -181,19 +181,19 @@ export default function Places() {
               )
             }
             disabled={!rows || rows.length === 0}
-            className="rounded-md border border-border px-4 py-2 text-xs font-bold text-foreground transition-colors hover:bg-muted disabled:opacity-50"
+            className="rounded-full whitespace-nowrap border border-border px-4 py-2 text-xs font-bold text-foreground transition-colors hover:bg-muted disabled:opacity-50"
           >
             تصدير CSV
           </button>
           <button
             onClick={() => setImportOpen(true)}
-            className="rounded-md border border-border px-4 py-2 text-xs font-bold text-foreground transition-colors hover:bg-muted"
+            className="rounded-full whitespace-nowrap border border-border px-4 py-2 text-xs font-bold text-foreground transition-colors hover:bg-muted"
           >
             استيراد من Google Places
           </button>
           <button
             onClick={() => navigate('/places/new')}
-            className="rounded-md bg-primary px-4 py-2 text-sm font-bold text-primary-foreground transition-colors hover:bg-primary/90"
+            className="rounded-full whitespace-nowrap bg-primary px-4 py-2 text-sm font-bold text-primary-foreground transition-colors hover:bg-primary/90"
           >
             + مكان جديد
           </button>
@@ -215,14 +215,14 @@ export default function Places() {
                     <button
                       onClick={() => merge(pair, 'a')}
                       disabled={busy}
-                      className="rounded-md border border-border px-2.5 py-1 font-bold text-foreground transition-colors hover:bg-muted disabled:opacity-50"
+                      className="rounded-full whitespace-nowrap border border-border px-2.5 py-1 font-bold text-foreground transition-colors hover:bg-muted disabled:opacity-50"
                     >
                       الاحتفاظ بالأول
                     </button>
                     <button
                       onClick={() => merge(pair, 'b')}
                       disabled={busy}
-                      className="rounded-md border border-border px-2.5 py-1 font-bold text-foreground transition-colors hover:bg-muted disabled:opacity-50"
+                      className="rounded-full whitespace-nowrap border border-border px-2.5 py-1 font-bold text-foreground transition-colors hover:bg-muted disabled:opacity-50"
                     >
                       الاحتفاظ بالثاني
                     </button>

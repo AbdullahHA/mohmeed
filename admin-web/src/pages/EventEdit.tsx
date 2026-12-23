@@ -4,6 +4,7 @@ import { supabase } from '../lib/supabase';
 import { fetchAll } from '../lib/fetchAll';
 import { logAction } from '../lib/auditLog';
 import { friendlyDbError } from '../lib/friendlyError';
+import { missingFields } from '../lib/missingFields';
 
 type Place = { id: string; name: string };
 
@@ -83,7 +84,14 @@ export default function EventEdit() {
   }, [id, isNew]);
 
   const handleSave = async () => {
-    if (!form.name.trim() || !form.city.trim() || !form.category.trim() || !form.starts_at || !form.ends_at) return;
+    const missing = missingFields({
+      'اسم الفعالية': form.name,
+      المدينة: form.city,
+      التصنيف: form.category,
+      من: form.starts_at,
+      إلى: form.ends_at,
+    });
+    if (missing) return setError(missing);
     if (new Date(form.ends_at) < new Date(form.starts_at)) {
       setError('تاريخ الانتهاء لازم يكون بعد تاريخ البداية');
       return;
@@ -213,7 +221,7 @@ export default function EventEdit() {
           <button
             onClick={handleSave}
             disabled={saving}
-            className="rounded-md bg-primary px-5 py-2 text-sm font-bold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
+            className="rounded-full whitespace-nowrap bg-primary px-5 py-2 text-sm font-bold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
           >
             {saving ? 'جاري الحفظ...' : 'حفظ'}
           </button>

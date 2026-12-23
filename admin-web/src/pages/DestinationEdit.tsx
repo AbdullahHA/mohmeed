@@ -7,6 +7,7 @@ import { useConfirm } from '../context/ConfirmContext';
 import ImageSearchPicker from '../components/ImageSearchPicker';
 import StatusFlagEditor from '../components/StatusFlagEditor';
 import { friendlyDbError } from '../lib/friendlyError';
+import { missingFields } from '../lib/missingFields';
 
 type FormState = {
   id: string;
@@ -64,7 +65,8 @@ export default function DestinationEdit() {
   }, [id, isNew]);
 
   const handleSave = async () => {
-    if (!form.id.trim() || !form.name.trim()) return;
+    const missing = missingFields({ المعرّف: form.id, الاسم: form.name });
+    if (missing) return setError(missing);
     setError(null);
     const latitude = parseNumber(form.latitude);
     const longitude = parseNumber(form.longitude);
@@ -145,7 +147,7 @@ export default function DestinationEdit() {
             <button
               type="button"
               onClick={() => setPickerOpen(true)}
-              className="shrink-0 rounded-md border border-border px-3 py-2 text-xs font-bold text-foreground transition-colors hover:bg-muted"
+              className="shrink-0 rounded-full whitespace-nowrap border border-border px-3 py-2 text-xs font-bold text-foreground transition-colors hover:bg-muted"
             >
               بحث عن صورة
             </button>
@@ -209,7 +211,7 @@ export default function DestinationEdit() {
           <button
             onClick={handleSave}
             disabled={saving}
-            className="rounded-md bg-primary px-5 py-2 text-sm font-bold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
+            className="rounded-full whitespace-nowrap bg-primary px-5 py-2 text-sm font-bold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
           >
             {saving ? 'جاري الحفظ...' : 'حفظ'}
           </button>

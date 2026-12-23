@@ -145,7 +145,7 @@ export default function GuideQuestions() {
       label: 'آخر مرة',
       className: 'num text-xs text-muted-foreground',
       sortValue: (r) => new Date(r.last_asked_at).getTime(),
-      render: (r) => new Date(r.last_asked_at).toLocaleDateString('ar-SA-u-ca-gregory'),
+      render: (r) => new Date(r.last_asked_at).toLocaleDateString('ar-SA-u-ca-gregory-nu-latn'),
     },
   ];
 
@@ -169,7 +169,7 @@ export default function GuideQuestions() {
                   setCity(null);
                 }}
                 aria-pressed={tab === t.key}
-                className={`rounded-md border px-4 py-2 text-xs font-bold transition-colors ${
+                className={`rounded-full whitespace-nowrap border px-4 py-2 text-xs font-bold transition-colors ${
                   tab === t.key ? 'border-primary bg-secondary text-primary-ink' : 'border-border text-foreground hover:bg-muted'
                 }`}
               >
@@ -248,7 +248,7 @@ export default function GuideQuestions() {
             <button
               onClick={() => save(selected, { answer: answer.trim(), status: 'done' }, 'كتابة جواب لسند')}
               disabled={saving || !answer.trim() || answer.trim() === selected.answer}
-              className="rounded-md bg-primary px-5 py-2 text-sm font-bold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
+              className="rounded-full whitespace-nowrap bg-primary px-5 py-2 text-sm font-bold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
             >
               {saving ? 'جاري الحفظ...' : 'حفظ الجواب'}
             </button>
@@ -284,7 +284,7 @@ function SmallButton(props: React.ComponentProps<'button'>) {
   return (
     <button
       {...props}
-      className="rounded-md border border-border px-3 py-2 text-xs font-bold text-foreground transition-colors hover:bg-muted disabled:opacity-50"
+      className="rounded-full whitespace-nowrap border border-border px-3 py-2 text-xs font-bold text-foreground transition-colors hover:bg-muted disabled:opacity-50"
     />
   );
 }

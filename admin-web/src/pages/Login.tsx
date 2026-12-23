@@ -56,7 +56,7 @@ export default function Login() {
         <button
           type="submit"
           disabled={loading}
-          className="w-full rounded-md bg-primary py-2 text-sm font-bold text-primary-foreground disabled:opacity-50"
+          className="w-full rounded-full bg-primary py-2 text-sm font-bold text-primary-foreground disabled:opacity-50"
         >
           {loading ? 'جاري الدخول...' : 'دخول'}
         </button>

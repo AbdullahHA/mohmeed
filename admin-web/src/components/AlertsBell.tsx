@@ -10,6 +10,7 @@ const SOURCES: { to: PageKey; label: string; table: string; column: string; valu
   { to: '/community-requests', label: 'طلبات إنشاء مجتمعات', table: 'community_requests', column: 'status', value: 'pending' },
   { to: '/community-reports', label: 'بلاغات المجتمعات', table: 'community_reports', column: 'status', value: 'open' },
   { to: '/user-reports', label: 'بلاغات المستخدمين', table: 'user_reports', column: 'status', value: 'open' },
+  { to: '/tour-guides', label: 'طلبات مرشدين جديدة', table: 'tour_guides', column: 'status', value: 'pending' },
   { to: '/support', label: 'تذاكر دعم مفتوحة', table: 'support_tickets', column: 'status', value: ['open', 'in_progress'] },
 ];
 

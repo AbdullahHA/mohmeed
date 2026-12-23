@@ -254,7 +254,7 @@ export default function TourGuides() {
         <div>
           <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${STATUS_CLASS[r.status]}`}>{STATUS_LABEL[r.status]}</span>
           <div className="mt-1 text-[10px] text-muted-foreground">
-            {new Date(r.status === 'pending' ? r.submitted_at : r.reviewed_at ?? r.submitted_at).toLocaleDateString('ar-u-ca-gregory')}
+            {new Date(r.status === 'pending' ? r.submitted_at : r.reviewed_at ?? r.submitted_at).toLocaleDateString('ar-SA-u-ca-gregory-nu-latn')}
           </div>
         </div>
       ),
@@ -272,7 +272,7 @@ export default function TourGuides() {
                   review(r, true);
                 }}
                 disabled={busyId === r.id}
-                className="rounded-md bg-primary px-3 py-1.5 text-xs font-bold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
+                className="rounded-full whitespace-nowrap bg-primary px-3 py-1.5 text-xs font-bold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
               >
                 قبول
               </button>
@@ -282,7 +282,7 @@ export default function TourGuides() {
                   review(r, false);
                 }}
                 disabled={busyId === r.id}
-                className="rounded-md border border-border px-3 py-1.5 text-xs font-bold text-destructive transition-colors hover:bg-destructive/10 disabled:opacity-50"
+                className="rounded-full whitespace-nowrap border border-border px-3 py-1.5 text-xs font-bold text-destructive transition-colors hover:bg-destructive/10 disabled:opacity-50"
               >
                 رفض
               </button>
@@ -295,7 +295,7 @@ export default function TourGuides() {
                 suspend(r);
               }}
               disabled={busyId === r.id}
-              className="rounded-md border border-border px-3 py-1.5 text-xs font-bold text-destructive transition-colors hover:bg-destructive/10 disabled:opacity-50"
+              className="rounded-full whitespace-nowrap border border-border px-3 py-1.5 text-xs font-bold text-destructive transition-colors hover:bg-destructive/10 disabled:opacity-50"
             >
               إيقاف
             </button>
@@ -307,7 +307,7 @@ export default function TourGuides() {
                 reinstate(r);
               }}
               disabled={busyId === r.id}
-              className="rounded-md bg-primary px-3 py-1.5 text-xs font-bold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
+              className="rounded-full whitespace-nowrap bg-primary px-3 py-1.5 text-xs font-bold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
             >
               إعادة تفعيل
             </button>

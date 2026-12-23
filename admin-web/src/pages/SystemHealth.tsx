@@ -33,14 +33,14 @@ export default function SystemHealth() {
         <button
           onClick={runChecks}
           disabled={running}
-          className="rounded-md border border-border px-3 py-1.5 text-xs font-bold text-foreground transition-colors hover:bg-muted disabled:opacity-50"
+          className="rounded-full whitespace-nowrap border border-border px-3 py-1.5 text-xs font-bold text-foreground transition-colors hover:bg-muted disabled:opacity-50"
         >
           {running ? 'جاري الفحص...' : 'إعادة الفحص'}
         </button>
       </div>
       <p className="mb-6 text-sm text-muted-foreground">
         فحوصات حقيقية مباشرة من المتصفح — زمن استجابة فعلي، مو حالة ثابتة.
-        {checkedAt ? ` آخر فحص: ${checkedAt.toLocaleTimeString('ar-SA-u-ca-gregory')}` : ''}
+        {checkedAt ? ` آخر فحص: ${checkedAt.toLocaleTimeString('ar-SA-u-ca-gregory-nu-latn')}` : ''}
       </p>
 
       {checks === null ? (

@@ -56,7 +56,7 @@ function computeStatus(row: Row): Status {
 }
 
 function fmtDate(iso: string) {
-  return new Date(iso).toLocaleDateString('ar-SA-u-ca-gregory', { day: 'numeric', month: 'short', year: 'numeric' });
+  return new Date(iso).toLocaleDateString('ar-SA-u-ca-gregory-nu-latn', { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
 export default function Events() {
@@ -135,7 +135,7 @@ export default function Events() {
     <div>
       <div className="mb-1 flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-xl font-bold text-foreground">الفعاليات</h1>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           <button
             onClick={() =>
               downloadCsv(
@@ -152,13 +152,13 @@ export default function Events() {
               )
             }
             disabled={!rows || rows.length === 0}
-            className="rounded-md border border-border px-4 py-2 text-xs font-bold text-foreground transition-colors hover:bg-muted disabled:opacity-50"
+            className="rounded-full whitespace-nowrap border border-border px-4 py-2 text-xs font-bold text-foreground transition-colors hover:bg-muted disabled:opacity-50"
           >
             تصدير CSV
           </button>
           <button
             onClick={() => navigate('/events/new')}
-            className="rounded-md bg-primary px-4 py-2 text-sm font-bold text-primary-foreground transition-colors hover:bg-primary/90"
+            className="rounded-full whitespace-nowrap bg-primary px-4 py-2 text-sm font-bold text-primary-foreground transition-colors hover:bg-primary/90"
           >
             + فعالية جديدة
           </button>

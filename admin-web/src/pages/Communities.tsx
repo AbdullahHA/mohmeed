@@ -5,6 +5,7 @@ import DataTable, { type DataTableColumn } from '../components/DataTable';
 import { logAction } from '../lib/auditLog';
 import { useConfirm } from '../context/ConfirmContext';
 import { friendlyDbError } from '../lib/friendlyError';
+import { missingFields } from '../lib/missingFields';
 
 type Row = { id: string; name: string; tagline: string; emoji: string; color: string; base_member_count: number };
 
@@ -47,7 +48,9 @@ export default function Communities() {
   };
 
   const handleSave = async () => {
-    if (!editing || !editing.id.trim() || !editing.name.trim()) return;
+    if (!editing) return;
+    const missing = missingFields({ المعرّف: editing.id, الاسم: editing.name });
+    if (missing) return setError(missing);
     setSaving(true);
     setError(null);
     const payload = {
@@ -124,7 +127,7 @@ export default function Communities() {
     <div>
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-xl font-bold text-foreground">المجتمعات</h1>
-        <button onClick={openNew} className="rounded-md bg-primary px-4 py-2 text-sm font-bold text-primary-foreground transition-colors hover:bg-primary/90">
+        <button onClick={openNew} className="rounded-full whitespace-nowrap bg-primary px-4 py-2 text-sm font-bold text-primary-foreground transition-colors hover:bg-primary/90">
           + مجتمع جديد
         </button>
       </div>
@@ -172,7 +175,7 @@ export default function Communities() {
           </Field>
           {error ? <p className="text-sm text-destructive">{error}</p> : null}
           <div className="flex items-center gap-3 pt-2">
-            <button onClick={handleSave} disabled={saving} className="rounded-md bg-primary px-5 py-2 text-sm font-bold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50">
+            <button onClick={handleSave} disabled={saving} className="rounded-full whitespace-nowrap bg-primary px-5 py-2 text-sm font-bold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50">
               {saving ? 'جاري الحفظ...' : 'حفظ'}
             </button>
             <button onClick={() => setEditing(null)} className="text-sm font-semibold text-muted-foreground">

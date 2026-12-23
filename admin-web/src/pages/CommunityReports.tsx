@@ -246,7 +246,7 @@ export default function CommunityReports() {
                 <div className="mt-1.5 flex flex-col gap-0.5">
                   {g.reasons.map((r, i) => (
                     <div key={i} className="text-xs text-muted-foreground">
-                      {r.reporter_name}: {r.reason} · {new Date(r.created_at).toLocaleDateString('ar-u-ca-gregory')}
+                      {r.reporter_name}: {r.reason} · {new Date(r.created_at).toLocaleDateString('ar-SA-u-ca-gregory-nu-latn')}
                     </div>
                   ))}
                 </div>
@@ -256,7 +256,7 @@ export default function CommunityReports() {
                   <button
                     onClick={() => deleteMessage(g)}
                     disabled={busyKey === g.targetKey}
-                    className="rounded-md border border-destructive px-4 py-1.5 text-xs font-bold text-destructive transition-colors hover:bg-destructive/10 disabled:opacity-50"
+                    className="rounded-full whitespace-nowrap border border-destructive px-4 py-1.5 text-xs font-bold text-destructive transition-colors hover:bg-destructive/10 disabled:opacity-50"
                   >
                     حذف الرسالة
                   </button>
@@ -264,7 +264,7 @@ export default function CommunityReports() {
                 <button
                   onClick={() => markGroupReviewed(g)}
                   disabled={busyKey === g.targetKey}
-                  className="rounded-md bg-primary px-4 py-1.5 text-xs font-bold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
+                  className="rounded-full whitespace-nowrap bg-primary px-4 py-1.5 text-xs font-bold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
                 >
                   تمت المراجعة
                 </button>

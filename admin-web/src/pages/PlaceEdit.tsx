@@ -7,6 +7,7 @@ import { useConfirm } from '../context/ConfirmContext';
 import ImageSearchPicker from '../components/ImageSearchPicker';
 import StatusFlagEditor from '../components/StatusFlagEditor';
 import { friendlyDbError } from '../lib/friendlyError';
+import { missingFields } from '../lib/missingFields';
 
 type Destination = { id: string; name: string };
 
@@ -92,7 +93,8 @@ export default function PlaceEdit() {
   }, [id, isNew]);
 
   const handleSave = async () => {
-    if (!form.id.trim() || !form.name.trim() || !form.destination_id) return;
+    const missing = missingFields({ المعرّف: form.id, الوجهة: form.destination_id, الاسم: form.name });
+    if (missing) return setError(missing);
     setError(null);
     const rating = parseNumber(form.rating);
     const latitude = parseNumber(form.latitude);
@@ -167,7 +169,7 @@ export default function PlaceEdit() {
           </select>
         </Field>
         <Field label="الاسم">
-          <input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className="input" />
+          <input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} dir="auto" className="input" />
         </Field>
         <Field label="الوصف">
           <textarea value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} rows={3} className="input" />
@@ -186,7 +188,7 @@ export default function PlaceEdit() {
             <button
               type="button"
               onClick={() => setPickerOpen(true)}
-              className="shrink-0 rounded-md border border-border px-3 py-2 text-xs font-bold text-foreground transition-colors hover:bg-muted"
+              className="shrink-0 rounded-full whitespace-nowrap border border-border px-3 py-2 text-xs font-bold text-foreground transition-colors hover:bg-muted"
             >
               بحث عن صورة
             </button>
@@ -253,7 +255,7 @@ export default function PlaceEdit() {
           <button
             onClick={handleSave}
             disabled={saving}
-            className="rounded-md bg-primary px-5 py-2 text-sm font-bold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
+            className="rounded-full whitespace-nowrap bg-primary px-5 py-2 text-sm font-bold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
           >
             {saving ? 'جاري الحفظ...' : 'حفظ'}
           </button>

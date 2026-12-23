@@ -38,7 +38,7 @@ export default function Account() {
       <div className="surface-card mb-6 flex flex-col gap-3 p-5">
         <h2 className="text-sm font-bold text-foreground">بيانات الحساب</h2>
         <InfoRow label="الاسم" value={profile?.name ?? '—'} />
-        <InfoRow label="المعرّف" value={profile?.username ? `@${profile.username}` : '—'} />
+        <InfoRow label="المعرّف" value={profile?.username ? `@${profile.username}` : '—'} dir="ltr" />
         <InfoRow label="البريد الإلكتروني" value={session?.user.email ?? '—'} dir="ltr" />
         <InfoRow label="طريقة الدخول" value={signInMethod} />
       </div>
@@ -59,7 +59,7 @@ export default function Account() {
                 onChange={(e) => setNewPassword(e.target.value)}
                 dir="ltr"
                 className="input"
-                placeholder="6 أحرف على الأقل"
+                placeholder="على الأقل 6 أحرف"
               />
             </div>
             <div>
@@ -81,7 +81,7 @@ export default function Account() {
               <button
                 onClick={handleChangePassword}
                 disabled={!canSubmit}
-                className="rounded-md bg-primary px-5 py-2 text-sm font-bold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
+                className="rounded-full whitespace-nowrap bg-primary px-5 py-2 text-sm font-bold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
               >
                 {saving ? 'جاري الحفظ...' : 'حفظ كلمة المرور'}
               </button>

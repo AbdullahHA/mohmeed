@@ -221,7 +221,7 @@ export default function Support() {
               {age ? <span className={`num shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold ${age.className}`}>{age.text}</span> : null}
             </div>
             <div className="mt-0.5 text-xs text-muted-foreground">
-              {t.user_name} · {TYPE_LABEL[t.type]} · {new Date(t.updated_at).toLocaleString('ar-SA-u-ca-gregory')}
+              {t.user_name} · {TYPE_LABEL[t.type]} · {new Date(t.updated_at).toLocaleString('ar-SA-u-ca-gregory-nu-latn')}
             </div>
           </div>
         );
@@ -231,7 +231,7 @@ export default function Support() {
       key: 'satisfaction',
       label: 'التقييم',
       className: 'num',
-      render: (t) => (t.satisfaction != null ? <span className="font-bold text-gold-ink">{'★'.repeat(t.satisfaction)}</span> : ''),
+      render: (t) => (t.satisfaction != null ? <span className="font-bold text-gold-ink">{'★'.repeat(t.satisfaction)}</span> : '—'),
     },
   ];
 
@@ -308,12 +308,12 @@ export default function Support() {
                 >
                   <div>{m.text}</div>
                   <div className={`mt-1 text-[10px] ${m.from_admin ? 'text-primary-foreground/70' : 'text-muted-foreground'}`}>
-                    {new Date(m.created_at).toLocaleString('ar-SA-u-ca-gregory')}
+                    {new Date(m.created_at).toLocaleString('ar-SA-u-ca-gregory-nu-latn')}
                   </div>
                 </div>
               ))}
             </div>
-            <div className="mt-3 flex gap-2">
+            <div className="mt-3 flex items-end gap-2">
               <textarea
                 value={reply}
                 onChange={(e) => setDrafts((prev) => ({ ...prev, [selected.id]: e.target.value }))}
@@ -324,7 +324,7 @@ export default function Support() {
               <button
                 onClick={sendReply}
                 disabled={sending || !reply.trim()}
-                className="shrink-0 rounded-md bg-primary px-4 py-2 text-xs font-bold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
+                className="shrink-0 rounded-full whitespace-nowrap bg-primary px-4 py-2 text-xs font-bold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
               >
                 إرسال
               </button>

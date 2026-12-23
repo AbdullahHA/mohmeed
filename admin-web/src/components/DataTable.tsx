@@ -138,6 +138,7 @@ export default function DataTable<T>({
     });
   };
 
+  const sortable = columns.filter((c) => c.sortValue);
   const colSpan = columns.length + (selectable ? 1 : 0);
 
   return (
@@ -161,7 +162,7 @@ export default function DataTable<T>({
               <button
                 key={a.label}
                 onClick={() => a.onClick(selectedRows, clearSelection)}
-                className={`rounded-md border px-3 py-1.5 font-bold transition-colors ${
+                className={`rounded-full whitespace-nowrap border px-3 py-1.5 font-bold transition-colors ${
                   a.destructive
                     ? 'border-destructive text-destructive hover:bg-destructive/10'
                     : 'border-border text-foreground hover:bg-muted'
@@ -177,9 +178,31 @@ export default function DataTable<T>({
         </div>
       ) : null}
 
+      {sortable.length > 0 && total > 1 ? (
+        <div className="flex flex-wrap items-center gap-2 border-b border-border bg-muted/50 px-4 py-2 text-xs text-muted-foreground sm:hidden">
+          رتّب حسب
+          {sortable.map((c) => (
+            <button
+              key={c.key}
+              type="button"
+              onClick={() => toggleSort(c.key)}
+              className={`inline-flex min-h-9 items-center gap-1 rounded-full px-3 font-bold ${
+                sort?.key === c.key ? 'bg-secondary text-primary-ink' : 'text-foreground'
+              }`}
+            >
+              {c.label}
+              <SortArrow dir={sort?.key === c.key ? sort.dir : undefined} />
+            </button>
+          ))}
+        </div>
+      ) : null}
+
+      {/* On a phone each row is a card: a wide table would push the action
+          buttons off the edge, where nobody knows to scroll for them. On a wider screen the unlabelled
+          column (the buttons) sticks to the edge for the same reason. */}
       <div className="overflow-x-auto">
-        <table className="w-full min-w-max text-sm">
-          <thead>
+        <table className="w-full text-sm max-sm:block sm:min-w-max">
+          <thead className="max-sm:hidden">
             <tr className="border-b border-border bg-muted/50">
               {selectable ? (
                 <th className="w-10 whitespace-nowrap px-4 py-3">
@@ -210,7 +233,7 @@ export default function DataTable<T>({
               ))}
             </tr>
           </thead>
-          <tbody className="divide-y divide-border">
+          <tbody className="divide-y divide-border max-sm:block">
             {pageRows === null ? (
               <tr>
                 <td colSpan={colSpan} className="p-4 text-sm text-muted-foreground">
@@ -230,10 +253,12 @@ export default function DataTable<T>({
                   <tr
                     key={key}
                     onClick={onRowClick ? () => onRowClick(row) : undefined}
-                    className={onRowClick ? 'cursor-pointer transition-colors hover:bg-muted' : undefined}
+                    className={`max-sm:flex max-sm:flex-wrap max-sm:items-center max-sm:gap-x-5 max-sm:gap-y-2 max-sm:px-4 max-sm:py-3 ${
+                      onRowClick ? 'cursor-pointer transition-colors hover:bg-muted' : ''
+                    }`}
                   >
                     {selectable ? (
-                      <td className="px-4 py-3" onClick={(e) => e.stopPropagation()}>
+                      <td className="px-4 py-3 max-sm:p-0" onClick={(e) => e.stopPropagation()}>
                         <input
                           type="checkbox"
                           checked={selected.has(key)}
@@ -242,9 +267,15 @@ export default function DataTable<T>({
                         />
                       </td>
                     ) : null}
-                    {columns.map((c) => (
-                      <td key={c.key} className={`px-4 py-3 text-foreground ${c.className ?? ''}`}>
-                        <div className="max-w-80 break-words">{c.render(row)}</div>
+                    {columns.map((c, i) => (
+                      <td
+                        key={c.key}
+                        className={`px-4 py-3 text-foreground max-sm:p-0 ${
+                          i === 0 ? 'max-sm:min-w-0 max-sm:flex-1 max-sm:basis-3/4' : c.label ? 'max-sm:max-w-full' : 'max-sm:basis-full sm:sticky sm:left-0 sm:bg-card'
+                        } ${c.className ?? ''}`}
+                      >
+                        {i > 0 && c.label ? <div className="text-xs text-muted-foreground sm:hidden">{c.label}</div> : null}
+                        <div className="max-w-80 break-words max-sm:max-w-full">{c.render(row)}</div>
                       </td>
                     ))}
                   </tr>
@@ -263,7 +294,7 @@ export default function DataTable<T>({
             <button
               onClick={() => setPage((p) => Math.max(0, p - 1))}
               disabled={page === 0}
-              className="rounded-md border border-border px-3 py-1.5 font-semibold text-foreground transition-colors disabled:cursor-not-allowed disabled:opacity-40 enabled:hover:bg-muted"
+              className="rounded-full whitespace-nowrap border border-border px-3 py-1.5 font-semibold text-foreground transition-colors disabled:cursor-not-allowed disabled:opacity-40 enabled:hover:bg-muted"
             >
               السابق
             </button>
@@ -273,7 +304,7 @@ export default function DataTable<T>({
             <button
               onClick={() => setPage((p) => Math.min(pageCount - 1, p + 1))}
               disabled={page >= pageCount - 1}
-              className="rounded-md border border-border px-3 py-1.5 font-semibold text-foreground transition-colors disabled:cursor-not-allowed disabled:opacity-40 enabled:hover:bg-muted"
+              className="rounded-full whitespace-nowrap border border-border px-3 py-1.5 font-semibold text-foreground transition-colors disabled:cursor-not-allowed disabled:opacity-40 enabled:hover:bg-muted"
             >
               التالي
             </button>

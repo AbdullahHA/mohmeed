@@ -202,7 +202,7 @@ export default function Team() {
           <button
             onClick={handleInvite}
             disabled={inviting || !inviteEmail.trim()}
-            className="shrink-0 rounded-md bg-primary px-5 py-2 text-sm font-bold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
+            className="shrink-0 rounded-full whitespace-nowrap bg-primary px-5 py-2 text-sm font-bold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
           >
             {inviting ? 'جاري الإرسال...' : 'دعوة'}
           </button>

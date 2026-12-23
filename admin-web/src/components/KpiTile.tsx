@@ -22,7 +22,8 @@ export default function KpiTile({
   trend?: number[];
 }) {
   const hasDelta = deltaPercent != null && Number.isFinite(deltaPercent);
-  const isUp = hasDelta && deltaPercent! >= 0;
+  const isFlat = hasDelta && Math.abs(deltaPercent!) < 0.5;
+  const isUp = hasDelta && deltaPercent! > 0;
   const magnitude = hasDelta ? Math.abs(deltaPercent!) : 0;
   const capped = magnitude > 999;
   const displayMagnitude = capped ? 999 : magnitude;
@@ -36,10 +37,10 @@ export default function KpiTile({
         {hasDelta ? (
           <span
             className={`flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold ${
-              isUp ? 'bg-success-soft text-success-ink' : 'bg-destructive/10 text-destructive'
+              isFlat ? 'bg-muted text-muted-foreground' : isUp ? 'bg-success-soft text-success-ink' : 'bg-destructive/10 text-destructive'
             }`}
           >
-            {isUp ? <ArrowUp /> : <ArrowDown />}
+            {isFlat ? null : isUp ? <ArrowUp /> : <ArrowDown />}
             {capped ? '+' : ''}
             {displayMagnitude.toFixed(0)}%
           </span>

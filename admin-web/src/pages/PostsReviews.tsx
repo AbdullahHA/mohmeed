@@ -126,7 +126,7 @@ export default function PostsReviews() {
           <img src={p.image_url} alt="" className="h-10 w-10 shrink-0 rounded-md object-cover" />
           <div>
             <div className="max-w-xs truncate text-foreground">{p.caption || <span className="text-muted-foreground">بدون نص</span>}</div>
-            <div className="text-xs text-muted-foreground">{p.user_name} · {new Date(p.created_at).toLocaleDateString('ar-SA-u-ca-gregory')}</div>
+            <div className="text-xs text-muted-foreground">{p.user_name} · {new Date(p.created_at).toLocaleDateString('ar-SA-u-ca-gregory-nu-latn')}</div>
           </div>
         </div>
       ),
@@ -146,7 +146,7 @@ export default function PostsReviews() {
       label: '',
       render: (p) => (
         <div className="flex gap-2">
-          <button onClick={() => toggleHiddenPost(p)} className="rounded-md border border-border px-2.5 py-1 text-xs font-bold text-foreground transition-colors hover:bg-muted">
+          <button onClick={() => toggleHiddenPost(p)} className="rounded-full whitespace-nowrap border border-border px-2.5 py-1 text-xs font-bold text-foreground transition-colors hover:bg-muted">
             {p.hidden ? 'إظهار' : 'إخفاء'}
           </button>
           <button onClick={() => deletePost(p)} className="tap text-xs font-semibold text-destructive">
@@ -167,7 +167,7 @@ export default function PostsReviews() {
             {r.place_name ?? r.place_id} <span className="text-gold-ink">{'★'.repeat(r.stars)}</span>
           </div>
           {r.note ? <div className="max-w-xs truncate text-xs text-muted-foreground">{r.note}</div> : null}
-          <div className="text-xs text-muted-foreground">{r.user_name} · {new Date(r.created_at).toLocaleDateString('ar-SA-u-ca-gregory')}</div>
+          <div className="text-xs text-muted-foreground">{r.user_name} · {new Date(r.created_at).toLocaleDateString('ar-SA-u-ca-gregory-nu-latn')}</div>
         </div>
       ),
     },
@@ -186,7 +186,7 @@ export default function PostsReviews() {
       label: '',
       render: (r) => (
         <div className="flex gap-2">
-          <button onClick={() => toggleHiddenReview(r)} className="rounded-md border border-border px-2.5 py-1 text-xs font-bold text-foreground transition-colors hover:bg-muted">
+          <button onClick={() => toggleHiddenReview(r)} className="rounded-full whitespace-nowrap border border-border px-2.5 py-1 text-xs font-bold text-foreground transition-colors hover:bg-muted">
             {r.hidden ? 'إظهار' : 'إخفاء'}
           </button>
           <button onClick={() => deleteReview(r)} className="tap text-xs font-semibold text-destructive">

@@ -58,7 +58,7 @@ export default function CuratedLists() {
           {r.method === 'seasonal' && r.season_start && r.season_end ? (
             <span className="text-muted-foreground">
               {' '}
-              ({new Date(r.season_start).toLocaleDateString('ar-SA-u-ca-gregory')} – {new Date(r.season_end).toLocaleDateString('ar-SA-u-ca-gregory')})
+              ({new Date(r.season_start).toLocaleDateString('ar-SA-u-ca-gregory-nu-latn')} – {new Date(r.season_end).toLocaleDateString('ar-SA-u-ca-gregory-nu-latn')})
             </span>
           ) : null}
         </span>
@@ -83,7 +83,7 @@ export default function CuratedLists() {
         <h1 className="text-xl font-bold text-foreground">المختارات والمواسم</h1>
         <button
           onClick={() => navigate('/curated-lists/new')}
-          className="rounded-md bg-primary px-4 py-2 text-sm font-bold text-primary-foreground transition-colors hover:bg-primary/90"
+          className="rounded-full whitespace-nowrap bg-primary px-4 py-2 text-sm font-bold text-primary-foreground transition-colors hover:bg-primary/90"
         >
           + قائمة جديدة
         </button>
