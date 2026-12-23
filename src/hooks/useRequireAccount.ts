@@ -22,6 +22,7 @@ const MESSAGES: Record<string, string> = {
   travelPost: 'نشر مدونة سفر تحتاج حساب عشان تُنسب لك.',
   guideChat: 'بدء محادثة مع مرشد سياحي تحتاج حساب حقيقي.',
   guideApply: 'التسجيل كمرشد سياحي يحتاج حساب بالتطبيق عشان يراسلك المسافرين عليه.',
+  support: 'التواصل مع الدعم من داخل التطبيق يحتاج حساب عشان يوصلك الرد.',
   default: 'هذي الميزة تحتاج حساب حقيقي.',
 };
 
@@ -29,14 +30,20 @@ export function useRequireAccount() {
   const { session, guestMode, exitGuestMode } = useAuth();
   const isGuest = !session && guestMode;
 
-  function requireAccount(action: keyof typeof MESSAGES | string, onAllowed: () => void) {
+  function requireAccount(action: keyof typeof MESSAGES | string, onAllowed: () => void, onSignUp?: () => Promise<void>) {
     if (session) {
       onAllowed();
       return;
     }
     Alert.alert('سجّل حساب أول', MESSAGES[action] ?? MESSAGES.default, [
       { text: 'إلغاء', style: 'cancel' },
-      { text: 'سجّل الآن', onPress: () => exitGuestMode() },
+      {
+        text: 'سجّل الآن',
+        onPress: async () => {
+          await onSignUp?.().catch(() => {});
+          exitGuestMode();
+        },
+      },
     ]);
   }
 

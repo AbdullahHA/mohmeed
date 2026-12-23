@@ -273,6 +273,8 @@ export default function SettingsScreen() {
               <Divider />
               <MenuRow icon="people-outline" label="أصدقائي" onPress={() => navigation.navigate('Friends')} />
               <Divider />
+              <MenuRow icon="ban-outline" label="المحظورين" onPress={() => navigation.navigate('BlockedUsers')} />
+              <Divider />
               <MenuRow icon="wallet-outline" label="محفظتي" onPress={() => navigation.navigate('Wallet')} />
               <Divider />
               <MenuRow

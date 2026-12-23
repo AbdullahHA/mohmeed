@@ -11,6 +11,7 @@ import {
 import Text from './Text';
 import { fontSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
+import { parseNumber } from '../lib/parseNumber';
 import { useRegion } from '../context/RegionContext';
 import { BUDGET_CATEGORY_LABELS, type BudgetCategory } from '../types';
 
@@ -36,8 +37,8 @@ export default function LogExpenseSheet({ visible, onClose, onSubmit }: Props) {
     setAmount('');
   };
 
-  const parsedAmount = Number(amount);
-  const canSubmit = label.trim().length > 0 && Number.isFinite(parsedAmount) && parsedAmount > 0;
+  const parsedAmount = parseNumber(amount) ?? 0;
+  const canSubmit = label.trim().length > 0 && parsedAmount > 0;
 
   const handleSubmit = () => {
     if (!canSubmit) return;

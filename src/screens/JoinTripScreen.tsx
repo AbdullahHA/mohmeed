@@ -18,6 +18,9 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { fontSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import { useAppState } from '../context/AppState';
+import { useAuth } from '../context/AuthContext';
+import { useRequireAccount } from '../hooks/useRequireAccount';
+import { extractJoinCode, storePendingJoinCode } from '../lib/pendingDeepLink';
 import { heroDestination } from '../data/destinations';
 import { formatTripDateRange } from '../lib/tripDates';
 import { logEvent } from '../lib/analytics';
@@ -35,6 +38,8 @@ export default function JoinTripScreen() {
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { joinTripByCode, previewTripByCode } = useAppState();
+  const { session } = useAuth();
+  const { requireAccount } = useRequireAccount();
 
   const initialCode = (route.params?.code ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, CODE_LENGTH);
   const [digits, setDigits] = useState<string[]>(() => {
@@ -72,6 +77,19 @@ export default function JoinTripScreen() {
   }, []);
 
   const handleChangeDigit = (index: number, raw: string) => {
+    // Anything longer than the old character plus a new one was pasted: the
+    // code alone, or the whole invite message it came in.
+    if (raw.trim().length > 2) {
+      const pasted = extractJoinCode(raw) ?? raw.match(/[A-Za-z0-9]{8,}/)?.[0] ?? raw.replace(/[^A-Za-z0-9]/g, '');
+      const chars = pasted.toUpperCase().slice(0, CODE_LENGTH).split('');
+      if (chars.length === 0) return;
+      setDigits([...chars, ...Array(CODE_LENGTH - chars.length).fill('')]);
+      setPreview(null);
+      setError('');
+      boxRefs.current[Math.min(chars.length, CODE_LENGTH - 1)]?.focus();
+      if (chars.length === CODE_LENGTH) lookUp(chars.join(''));
+      return;
+    }
     const value = raw.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(-1);
     const next = [...digits];
     next[index] = value;
@@ -97,6 +115,11 @@ export default function JoinTripScreen() {
     if (!preview || joining) return;
     if (preview.alreadyMember) {
       navigation.replace('TripDetail', { tripId: preview.tripId });
+      return;
+    }
+    if (!session) {
+      // Keep the code, so signing in comes back to this trip.
+      requireAccount('trip', () => {}, () => storePendingJoinCode(code));
       return;
     }
     setJoining(true);
@@ -181,7 +204,6 @@ export default function JoinTripScreen() {
                     value={d}
                     onChangeText={(t) => handleChangeDigit(i, t)}
                     onKeyPress={(e) => handleKeyPress(i, e.nativeEvent.key)}
-                    maxLength={1}
                     autoCapitalize="characters"
                     textAlign="center"
                     autoFocus={i === 0}

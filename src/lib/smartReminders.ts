@@ -2,6 +2,7 @@ import * as Notifications from 'expo-notifications';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
 import { getPrayerTimesForDay, PRAYER_LABELS } from './prayerTimes';
+import { toIsoDate } from './tripDates';
 import type { Coordinate } from './geo';
 import type { Trip, TripDocument } from '../types';
 
@@ -49,6 +50,15 @@ export async function getReminderSettings(): Promise<Record<ReminderType, boolea
 export async function setReminderEnabled(type: ReminderType, enabled: boolean): Promise<void> {
   const current = await getReminderSettings();
   await AsyncStorage.setItem(SETTINGS_KEY, JSON.stringify({ ...current, [type]: enabled }));
+  if (enabled || Platform.OS === 'web') return;
+  // Turning one on takes effect the next time its trip is opened, but turning
+  // one off has to reach the reminders already waiting on the phone.
+  const scheduled = await Notifications.getAllScheduledNotificationsAsync();
+  await Promise.all(
+    scheduled
+      .filter((n) => n.content.data?.tripId && n.content.data?.type === type)
+      .map((n) => Notifications.cancelScheduledNotificationAsync(n.identifier).catch(() => {}))
+  );
 }
 
 async function requestPermission(): Promise<boolean> {
@@ -80,6 +90,12 @@ export async function cancelTripReminders(tripId: string): Promise<void> {
     // ignore
   }
   await AsyncStorage.removeItem(SCHEDULED_KEY_PREFIX + tripId).catch(() => {});
+}
+
+/** For signing out: the next person on this phone shouldn't get these. */
+export async function cancelAllTripReminders(): Promise<void> {
+  const keys = (await AsyncStorage.getAllKeys()).filter((k) => k.startsWith(SCHEDULED_KEY_PREFIX));
+  await Promise.all(keys.map((k) => cancelTripReminders(k.slice(SCHEDULED_KEY_PREFIX.length))));
 }
 
 export async function scheduleTripReminders(
@@ -165,7 +181,7 @@ export async function scheduleTripReminders(
 
   const byDay = new Map<string, Candidate[]>();
   future.forEach((c) => {
-    const key = c.at.toISOString().slice(0, 10);
+    const key = toIsoDate(c.at);
     if (!byDay.has(key)) byDay.set(key, []);
     byDay.get(key)!.push(c);
   });

@@ -50,7 +50,7 @@ export default function NewSupportTicketScreen() {
       .single();
     if (ticketError || !ticket) {
       setSaving(false);
-      setError(ticketError?.message ?? 'تعذّر إرسال التذكرة');
+      setError('تعذّر إرسال التذكرة. تأكد من الاتصال وحاول مرة ثانية.');
       return;
     }
     const { error: messageError } = await supabase
@@ -58,7 +58,7 @@ export default function NewSupportTicketScreen() {
       .insert({ ticket_id: ticket.id, author_id: session.user.id, from_admin: false, text: message.trim() });
     setSaving(false);
     if (messageError) {
-      setError(messageError.message);
+      setError('انفتحت التذكرة بس رسالتك ما وصلت. افتحها من صفحة الدعم واكتبها من جديد.');
       return;
     }
     navigation.replace('SupportTicket', { ticketId: ticket.id });

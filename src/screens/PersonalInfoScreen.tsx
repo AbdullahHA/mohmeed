@@ -19,6 +19,7 @@ import { fontSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/AuthContext';
 import CountryPickerModal from '../components/CountryPickerModal';
+import { parseIsoDate, toIsoDate as formatDate } from '../lib/tripDates';
 import type { RootStackParamList } from '../navigation/types';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
@@ -26,10 +27,6 @@ type Nav = NativeStackNavigationProp<RootStackParamList>;
 const TITLE_OPTIONS = ['السيد', 'السيدة'];
 const GENDER_OPTIONS = ['ذكر', 'أنثى'];
 const MARITAL_OPTIONS = ['أعزب', 'متزوج', 'مطلّق', 'أرمل'];
-
-function formatDate(date: Date) {
-  return date.toISOString().slice(0, 10);
-}
 
 export default function PersonalInfoScreen() {
   const navigation = useNavigation<Nav>();
@@ -43,7 +40,7 @@ export default function PersonalInfoScreen() {
   const [lastName, setLastName] = useState(profile?.lastName ?? '');
   const [gender, setGender] = useState(profile?.gender ?? '');
   const [birthDate, setBirthDate] = useState<Date | null>(
-    profile?.birthDate ? new Date(profile.birthDate) : null
+    parseIsoDate(profile?.birthDate)
   );
   const [showDatePicker, setShowDatePicker] = useState(false);
   const [nationality, setNationality] = useState(profile?.nationality ?? '');
@@ -176,7 +173,14 @@ export default function PersonalInfoScreen() {
           />
         ) : null}
         {showDatePicker && Platform.OS === 'ios' ? (
-          <TouchableOpacity style={styles.pickerDoneButton} onPress={() => setShowDatePicker(false)}>
+          <TouchableOpacity
+            style={styles.pickerDoneButton}
+            onPress={() => {
+              // The wheel reports nothing until it's moved, so keep the day it shows.
+              setBirthDate((current) => current ?? new Date(2000, 0, 1));
+              setShowDatePicker(false);
+            }}
+          >
             <Text style={styles.pickerDoneText}>تم</Text>
           </TouchableOpacity>
         ) : null}

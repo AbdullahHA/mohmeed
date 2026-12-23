@@ -148,7 +148,7 @@ export default function TripSummaryScreen() {
         {spent > 0 ? (
           <View style={styles.budgetCard}>
             <Ionicons name="wallet-outline" size={16} color={colors.textMuted} />
-            <Text style={styles.budgetText}>صرفت {spent.toLocaleString()} {currency.symbol} على الرحلة</Text>
+            <Text style={styles.budgetText}>صرفت {spent.toLocaleString('en-US')} {currency.symbol} على الرحلة</Text>
           </View>
         ) : null}
 

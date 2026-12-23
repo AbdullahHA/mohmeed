@@ -21,27 +21,12 @@ import { useTabBarScroll } from '../context/TabBarScrollContext';
 import { useRequireAccount } from '../hooks/useRequireAccount';
 import type { Trip } from '../types';
 import type { RootStackParamList } from '../navigation/types';
-import { formatTripDateRange } from '../lib/tripDates';
+import { formatTripDateRange, tripCountdownLabel, tripPhase } from '../lib/tripDates';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 type TripTab = 'upcoming' | 'past';
 
 const FACE_COLORS = ['#e07b24', '#2a9bb0', '#b2449a', '#2a55d8', '#1f9d63'];
-
-function isTripPast(endDate: string) {
-  if (!endDate || endDate === '—') return false;
-  const parsed = new Date(endDate);
-  if (Number.isNaN(parsed.getTime())) return false;
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  return parsed < today;
-}
-
-function daysUntil(startDate: string) {
-  const parsed = new Date(startDate);
-  if (Number.isNaN(parsed.getTime())) return null;
-  return Math.ceil((parsed.getTime() - Date.now()) / 86400000);
-}
 
 export default function TripsScreen() {
   const navigation = useNavigation<Nav>();
@@ -59,16 +44,16 @@ export default function TripsScreen() {
     setRefreshing(false);
   };
 
-  const upcomingTrips = useMemo(() => trips.filter((t) => !isTripPast(t.endDate)), [trips]);
-  const pastTrips = useMemo(() => trips.filter((t) => isTripPast(t.endDate)), [trips]);
+  const upcomingTrips = useMemo(() => trips.filter((t) => tripPhase(t) !== 'ended'), [trips]);
+  const pastTrips = useMemo(() => trips.filter((t) => tripPhase(t) === 'ended'), [trips]);
   const visibleTrips = activeTab === 'upcoming' ? upcomingTrips : pastTrips;
 
   const renderCard = (item: Trip) => {
     const spent = item.budgetItems.reduce((sum, b) => sum + b.amount, 0);
     const budgetRatio = item.budgetTotal > 0 ? Math.min(1, spent / item.budgetTotal) : 0;
     const budgetWarn = item.budgetTotal > 0 && spent > item.budgetTotal;
-    const hasDate = !!item.startDate && item.startDate !== '—';
-    const days = hasDate ? daysUntil(item.startDate) : null;
+    const countdown = tripCountdownLabel(item);
+    const hasDate = countdown !== null;
     const extraMembers = Math.max(0, item.memberIds.length - 1);
     const checklistTotal = item.checklist.length;
     const checklistDone = item.checklist.filter((c) => c.done).length;
@@ -86,15 +71,7 @@ export default function TripsScreen() {
           <View style={styles.cardOverlay} />
           <View style={[styles.badge2, !hasDate && styles.badge2Muted]}>
             <Text style={[styles.badge2Text, !hasDate && styles.badge2TextMuted]}>
-              {!hasDate
-                ? 'بدون تاريخ'
-                : days !== null
-                ? days > 0
-                  ? `بعد ${days} ${days === 1 ? 'يوم' : 'أيام'}`
-                  : days === 0
-                  ? 'تبدأ اليوم'
-                  : 'انتهت'
-                : ''}
+              {countdown ?? 'بدون تاريخ'}
             </Text>
           </View>
           <View style={styles.cardTextWrap}>
@@ -145,7 +122,7 @@ export default function TripsScreen() {
                 <View style={styles.progTop}>
                   <Text style={styles.progLabel}>الميزانية</Text>
                   <Text style={[styles.progValue, budgetWarn && styles.progValueWarn]}>
-                    {item.budgetTotal.toLocaleString()} / {spent.toLocaleString()}
+                    {item.budgetTotal.toLocaleString('en-US')} / {spent.toLocaleString('en-US')}
                   </Text>
                 </View>
                 <View style={styles.progTrack}>

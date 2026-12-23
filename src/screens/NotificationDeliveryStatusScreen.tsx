@@ -30,7 +30,7 @@ const STATUS_META: Record<NotificationDeliveryStatus, { label: string; icon: key
 function formatTimestamp(iso: string): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '—';
-  return d.toLocaleString('ar-SA-u-ca-gregory', {
+  return d.toLocaleString('ar-SA-u-ca-gregory-nu-latn', {
     day: 'numeric',
     month: 'short',
     hour: 'numeric',

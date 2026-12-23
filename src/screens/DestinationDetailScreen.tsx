@@ -18,6 +18,7 @@ import { useNavigation, useRoute, type RouteProp } from '@react-navigation/nativ
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { fontSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
+import { Alert } from '../lib/alert';
 import { PLACE_TYPE_LABELS, type PlaceType } from '../data/places';
 import PlaceCard from '../components/PlaceCard';
 import PersonAvatar from '../components/PersonAvatar';
@@ -193,23 +194,32 @@ export default function DestinationDetailScreen() {
   const handleGoogleSearch = async () => {
     if (!googleQuery.trim() || !hasCoordinate || googleSearching) return;
     setGoogleSearching(true);
-    const results = await searchGooglePlaces(googleQuery, {
-      latitude: destination.latitude!,
-      longitude: destination.longitude!,
-    });
-    setGoogleResults(results);
-    setGoogleSearching(false);
+    try {
+      const results = await searchGooglePlaces(googleQuery, {
+        latitude: destination.latitude!,
+        longitude: destination.longitude!,
+      });
+      setGoogleResults(results);
+    } catch {
+      Alert.alert('تعذّر البحث', 'تأكد من الاتصال وحاول مرة ثانية.');
+    } finally {
+      setGoogleSearching(false);
+    }
   };
 
   const handleOpenGoogleResult = (result: GooglePlaceResult) => {
     requireAccount('trip', async () => {
       setOpeningResultId(result.id);
-      const placeId = await cacheGooglePlace(result, destination.id);
-      if (placeId) {
+      try {
+        const placeId = await cacheGooglePlace(result, destination.id);
+        if (!placeId) throw new Error('not saved');
         await refresh();
         navigation.navigate('PlaceDetail', { placeId });
+      } catch {
+        Alert.alert('تعذّر فتح المكان', 'تأكد من الاتصال وحاول مرة ثانية.');
+      } finally {
+        setOpeningResultId(null);
       }
-      setOpeningResultId(null);
     });
   };
 

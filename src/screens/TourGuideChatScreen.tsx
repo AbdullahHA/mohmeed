@@ -234,7 +234,7 @@ export default function TourGuideChatScreen() {
                 <View style={[styles.bubble, mine ? styles.bubbleMine : styles.bubbleGuide]}>
                   <Text style={[styles.bubbleText, mine && styles.bubbleTextMine]}>{item.body}</Text>
                   <Text style={[styles.bubbleTime, mine && styles.bubbleTimeMine]}>
-                    {new Date(item.created_at).toLocaleTimeString('ar-SA-u-ca-gregory', {
+                    {new Date(item.created_at).toLocaleTimeString('ar-SA-u-ca-gregory-nu-latn', {
                       hour: '2-digit',
                       minute: '2-digit',
                     })}

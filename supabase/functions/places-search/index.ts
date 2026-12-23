@@ -41,6 +41,31 @@ function toOurCategory(primaryType?: string): OurCategory {
   return CATEGORY_BY_PRIMARY_TYPE[primaryType] ?? "other";
 }
 
+// Records the call, then counts, so a burst of requests sent at the same moment
+// can't all pass the check. A refused call is taken back out of the log, or
+// retrying while over the limit would keep pushing the reset further away.
+async function overDailyLimit(admin: any, profileId: string, endpoint: string, limit: number): Promise<boolean> {
+  const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+  const { data: logged, error } = await admin
+    .from("api_call_log")
+    .insert({ profile_id: profileId, endpoint })
+    .select("id")
+    .single();
+  if (error) console.error(`${endpoint} call log failed:`, error.message);
+  let calls = admin
+    .from("api_call_log")
+    .select("id", { count: "exact", head: true })
+    .eq("profile_id", profileId)
+    .eq("endpoint", endpoint)
+    .gte("created_at", since);
+  // Up to this call only: ones that arrived after it are judged on their own.
+  if (logged) calls = calls.lte("id", logged.id);
+  const { count } = await calls;
+  if ((count ?? 0) <= limit) return false;
+  if (logged) await admin.from("api_call_log").delete().eq("id", logged.id);
+  return true;
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
@@ -76,20 +101,12 @@ Deno.serve(async (req) => {
   // Guards against a runaway client or compromised account running up the
   // Google Places bill — generous enough for real search usage, checked
   // per rolling 24h window.
-  const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
-  const { count } = await admin
-    .from("api_call_log")
-    .select("id", { count: "exact", head: true })
-    .eq("profile_id", userData.user.id)
-    .eq("endpoint", "places-search")
-    .gte("created_at", since);
-  if ((count ?? 0) >= 200) {
+  if (await overDailyLimit(admin, userData.user.id, "places-search", 200)) {
     return new Response(JSON.stringify({ error: "rate_limited" }), {
       status: 429,
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   }
-  await admin.from("api_call_log").insert({ profile_id: userData.user.id, endpoint: "places-search" });
 
   try {
     const { query, lat, lng } = await req.json();
@@ -102,7 +119,7 @@ Deno.serve(async (req) => {
     }
 
     const body: Record<string, unknown> = {
-      textQuery: query.trim(),
+      textQuery: query.trim().slice(0, 200),
       languageCode: "ar",
       regionCode: "SA",
     };

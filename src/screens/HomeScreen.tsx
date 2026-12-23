@@ -34,7 +34,7 @@ import { useAuth } from '../context/AuthContext';
 import { useRegion } from '../context/RegionContext';
 import { useTabBarScroll } from '../context/TabBarScrollContext';
 import { useRequireAccount } from '../hooks/useRequireAccount';
-import { formatTripDateRange } from '../lib/tripDates';
+import { daysUntilTrip, formatTripDateRange, tripPhase } from '../lib/tripDates';
 import { getUrgentPersonalDocuments } from '../lib/personalDocuments';
 import { isBirthdayToday } from '../lib/yearWrapped';
 import { getActiveOccasion } from '../lib/occasions';
@@ -99,35 +99,19 @@ export default function HomeScreen() {
     return matches.length > 0 ? matches : destinations;
   }, [currentMonth, destinations]);
 
-  const ongoingTrip = useMemo(() => {
-    const now = Date.now();
-    const datedTrips = trips.filter(
-      (t) => /^\d{4}-\d{2}-\d{2}$/.test(t.startDate) && /^\d{4}-\d{2}-\d{2}$/.test(t.endDate)
-    );
-    return (
-      datedTrips.find((t) => {
-        const start = new Date(`${t.startDate}T00:00:00`).getTime();
-        const end = new Date(`${t.endDate}T23:59:59`).getTime();
-        return now >= start && now <= end;
-      }) ?? null
-    );
-  }, [trips]);
+  const ongoingTrip = useMemo(() => trips.find((t) => tripPhase(t) === 'ongoing') ?? null, [trips]);
 
   const nextTrip = useMemo(() => {
-    const now = Date.now();
-    const datedTrips = trips.filter(
-      (t) => /^\d{4}-\d{2}-\d{2}$/.test(t.startDate) && /^\d{4}-\d{2}-\d{2}$/.test(t.endDate)
-    );
     if (ongoingTrip) return ongoingTrip;
-    const upcoming = [...datedTrips]
-      .filter((t) => new Date(`${t.startDate}T00:00:00`).getTime() > now)
-      .sort((a, b) => new Date(a.startDate).getTime() - new Date(b.startDate).getTime())[0];
-    if (upcoming) return upcoming;
-    // No trip has real dates yet (still flexible/vote mode) — fall back to the
-    // most recently created one so a trip genuinely being planned isn't hidden.
-    return trips[0] ?? null;
+    const upcoming = trips
+      .filter((t) => tripPhase(t) === 'upcoming')
+      .sort((a, b) => a.startDate.localeCompare(b.startDate))[0];
+    // A trip still without dates is being planned, so it shows too. One that
+    // already ended doesn't.
+    return upcoming ?? trips.find((t) => tripPhase(t) === 'undated') ?? null;
   }, [trips, ongoingTrip]);
-  const daysUntilTrip = nextTrip ? Math.ceil((new Date(nextTrip.startDate).getTime() - Date.now()) / 86400000) : null;
+  const nextTripPhase = nextTrip ? tripPhase(nextTrip) : null;
+  const daysToNextTrip = nextTrip ? daysUntilTrip(nextTrip) : null;
   const tripBudgetSpent = nextTrip ? nextTrip.budgetItems.reduce((sum, i) => sum + i.amount, 0) : 0;
   const checklistTotal = nextTrip?.checklist.length ?? 0;
   const checklistDone = nextTrip?.checklist.filter((c) => c.done).length ?? 0;
@@ -252,26 +236,30 @@ export default function HomeScreen() {
           </TouchableOpacity>
         ) : null}
 
-        {nextTrip && daysUntilTrip !== null ? (
+        {nextTrip ? (
           <TouchableOpacity
             style={styles.nextTripWrap}
             activeOpacity={0.9}
             onPress={() => navigation.navigate('TripDetail', { tripId: nextTrip.id })}
           >
             <DesertHero dark style={styles.nextTripBg}>
-              {daysUntilTrip >= 0 ? (
+              {nextTripPhase === 'upcoming' && daysToNextTrip !== null ? (
                 <View style={styles.countBadge}>
-                  <Text style={styles.countBadgeNum}>{daysUntilTrip}</Text>
-                  <Text style={styles.countBadgeLabel}>{daysUntilTrip === 1 ? 'يوم' : 'أيام'}</Text>
+                  <Text style={styles.countBadgeNum}>{daysToNextTrip}</Text>
+                  <Text style={styles.countBadgeLabel}>{daysToNextTrip >= 3 && daysToNextTrip <= 10 ? 'أيام' : 'يوم'}</Text>
                 </View>
               ) : null}
               <View style={styles.nextTripIn}>
-                <Text style={styles.nextTripLbl}>رحلتك الجاية</Text>
+                <Text style={styles.nextTripLbl}>
+                  {nextTripPhase === 'ongoing' ? 'رحلتك الحين' : nextTripPhase === 'undated' ? 'رحلة تخطط لها' : 'رحلتك الجاية'}
+                </Text>
                 <Text style={styles.nextTripTitle}>{nextTrip.title}</Text>
                 <View style={styles.glassRow}>
                   <View style={styles.glassChip}>
                     <Ionicons name="calendar-outline" size={12} color="#fff" />
-                    <Text style={styles.glassChipText}>{formatTripDateRange(nextTrip.startDate, nextTrip.endDate)}</Text>
+                    <Text style={styles.glassChipText}>
+                      {nextTripPhase === 'undated' ? 'بدون تاريخ' : formatTripDateRange(nextTrip.startDate, nextTrip.endDate)}
+                    </Text>
                   </View>
                   {checklistTotal > 0 ? (
                     <View style={styles.glassChip}>
@@ -283,7 +271,8 @@ export default function HomeScreen() {
                     <View style={styles.glassChip}>
                       <Ionicons name="wallet-outline" size={12} color="#fff" />
                       <Text style={styles.glassChipText}>
-                        {tripBudgetSpent.toLocaleString()} / {nextTrip.budgetTotal.toLocaleString()} {currency.symbol}
+                        صرفت {tripBudgetSpent.toLocaleString('en-US')}
+                        {nextTrip.budgetTotal > 0 ? ` من ${nextTrip.budgetTotal.toLocaleString('en-US')}` : ''} {currency.symbol}
                       </Text>
                     </View>
                   ) : null}
@@ -302,7 +291,7 @@ export default function HomeScreen() {
                   onPress={() => requireAccount('trip', () => navigation.navigate('CreateTrip'))}
                 >
                   <Ionicons name="add" size={14} color="#141a2b" />
-                  <Text style={styles.planTripBtnText}>خطط رحلتك الأولى</Text>
+                  <Text style={styles.planTripBtnText}>{trips.length > 0 ? 'خطط رحلتك الجاية' : 'خطط رحلتك الأولى'}</Text>
                 </TouchableOpacity>
               </View>
             </DesertHero>
@@ -370,7 +359,7 @@ export default function HomeScreen() {
           <TouchableOpacity
             style={styles.qactItem}
             activeOpacity={0.85}
-            onPress={() => navigation.navigate('CheckInSearch')}
+            onPress={() => requireAccount('checkIn', () => navigation.navigate('CheckInSearch'))}
           >
             <View style={styles.qactIcon}><Ionicons name="location-outline" size={20} color={colors.primary} /></View>
             <Text style={styles.qactText}>سجّل وصول</Text>

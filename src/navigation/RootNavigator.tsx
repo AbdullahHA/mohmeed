@@ -34,6 +34,7 @@ import SupportTicketScreen from '../screens/SupportTicketScreen';
 import CuratedListScreen from '../screens/CuratedListScreen';
 import TrendingScreen from '../screens/TrendingScreen';
 import SavedPlacesScreen from '../screens/SavedPlacesScreen';
+import BlockedUsersScreen from '../screens/BlockedUsersScreen';
 import FriendChatScreen from '../screens/FriendChatScreen';
 import LocationShareScreen from '../screens/LocationShareScreen';
 import LocationViewScreen from '../screens/LocationViewScreen';
@@ -151,6 +152,7 @@ export default function RootNavigator() {
       <Stack.Screen name="CuratedList" component={CuratedListScreen} />
       <Stack.Screen name="Trending" component={TrendingScreen} options={{ presentation: 'fullScreenModal' }} />
       <Stack.Screen name="SavedPlaces" component={SavedPlacesScreen} />
+      <Stack.Screen name="BlockedUsers" component={BlockedUsersScreen} />
       <Stack.Screen name="FriendChat" component={FriendChatScreen} />
       <Stack.Screen name="LocationShare" component={LocationShareScreen} options={{ presentation: 'fullScreenModal' }} />
       <Stack.Screen name="LocationView" component={LocationViewScreen} options={{ presentation: 'fullScreenModal' }} />

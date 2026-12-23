@@ -7,6 +7,7 @@ import Text from './Text';
 import RtlScrollRow from './RtlScrollRow';
 import { fontSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
+import { toIsoDate } from '../lib/tripDates';
 
 const WEEKDAY_SHORT = ['أحد', 'اثنين', 'ثلاثاء', 'أربعاء', 'خميس', 'جمعة', 'سبت'];
 const MONTH_SHORT = ['ينا', 'فبر', 'مار', 'أبر', 'ماي', 'يون', 'يول', 'أغس', 'سبت', 'أكت', 'نوف', 'ديس'];
@@ -25,9 +26,7 @@ export function tripDateRange(startDate: string, endDate: string): Date[] {
   return days;
 }
 
-export function formatIsoDate(date: Date): string {
-  return date.toISOString().slice(0, 10);
-}
+export const formatIsoDate = toIsoDate;
 
 type Props = {
   days: Date[];

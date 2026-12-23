@@ -90,7 +90,7 @@ export default function WalletScreen() {
         <View style={styles.balanceCard}>
           <Text style={styles.balanceLabel}>{totalNet === 0 ? 'كل شي متوازن' : totalNet > 0 ? 'لك عند الشلة' : 'عليك للشلة'}</Text>
           <Text style={[styles.balanceValue, totalNet < 0 && styles.balanceValueNegative]}>
-            {Math.abs(totalNet).toLocaleString()} {currency.symbol}
+            {Math.abs(totalNet).toLocaleString('en-US')} {currency.symbol}
           </Text>
         </View>
 
@@ -108,7 +108,7 @@ export default function WalletScreen() {
                   <Text style={styles.number}>{trip.destination}</Text>
                 </View>
                 <Text style={[styles.tripNet, net < 0 && styles.tripNetNegative]}>
-                  {net > 0 ? 'لك' : 'عليك'} {Math.abs(net).toLocaleString()} {currency.symbol}
+                  {net > 0 ? 'لك' : 'عليك'} {Math.abs(net).toLocaleString('en-US')} {currency.symbol}
                 </Text>
               </TouchableOpacity>
             ))}

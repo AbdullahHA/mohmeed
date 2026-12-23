@@ -39,6 +39,7 @@ export type RootStackParamList = {
   CuratedList: { listId: string; title: string };
   Trending: undefined;
   SavedPlaces: undefined;
+  BlockedUsers: undefined;
   FriendChat: { friendId: string };
   LocationShare: { friendId: string };
   LocationView: { channel: string; friendId: string; expiresAtMs: number };

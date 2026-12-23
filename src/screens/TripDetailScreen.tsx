@@ -26,17 +26,20 @@ import { useAuth } from '../context/AuthContext';
 import { supabase } from '../lib/supabase';
 import { logEvent } from '../lib/analytics';
 import PersonAvatar from '../components/PersonAvatar';
-import DayPicker, { tripDateRange, formatIsoDate } from '../components/DayPicker';
+import DayPicker, { tripDateRange } from '../components/DayPicker';
 import SlotPicker, { SLOT_LABELS } from '../components/SlotPicker';
 import { formatHijriDate } from '../lib/hijri';
 import { getHijriDateEnabled } from '../lib/hijriSetting';
 import { scheduleTripReminders } from '../lib/smartReminders';
+import { documentStartsAt } from '../lib/tripDocuments';
 import CountryInfoCard from '../components/CountryInfoCard';
 import { useContent } from '../context/ContentContext';
-import { formatTripDate, formatTripDateRange, formatTripMonth } from '../lib/tripDates';
+import { formatTripDate, formatTripDateRange, formatTripMonth, tripCountdownLabel } from '../lib/tripDates';
 import { BUDGET_CATEGORY_LABELS, type BudgetCategory, type ChecklistGroup, type ItinerarySlot } from '../types';
 import type { RootStackParamList } from '../navigation/types';
 import DonutChart from '../components/DonutChart';
+import TripDatesSheet from '../components/TripDatesSheet';
+import { parseNumber } from '../lib/parseNumber';
 
 const BUDGET_CATEGORY_COLORS: Record<BudgetCategory, string> = {
   hotels: '#2a55d8',
@@ -59,7 +62,11 @@ type Nav = NativeStackNavigationProp<RootStackParamList>;
 type MemberProfile = { id: string; name: string; avatarUrl: string | null };
 type TripMemberRole = 'organizer' | 'member' | 'viewer';
 const ROLE_LABELS: Record<TripMemberRole, string> = { organizer: 'منظّم', member: 'عضو', viewer: 'مشاهد' };
-const ROLE_CYCLE: Record<TripMemberRole, TripMemberRole> = { organizer: 'member', member: 'viewer', viewer: 'organizer' };
+const ROLE_ACTIONS: Record<TripMemberRole, string> = {
+  organizer: 'خلّه منظّم (يعدّل ويضيف أعضاء)',
+  member: 'خلّه عضو (يعدّل على الرحلة)',
+  viewer: 'خلّه مشاهد (يشوف بس)',
+};
 type Tab = 'schedule' | 'budget' | 'checklist';
 
 const CATEGORIES: BudgetCategory[] = ['hotels', 'food', 'transport', 'activities', 'other'];
@@ -90,13 +97,20 @@ export default function TripDetailScreen() {
     removeChecklistItem,
     applyTripRealtimeChange,
     sendGuideMessage,
-    loadTrips,
+    confirmTripDates,
+    updateTripBudget,
+    deleteTrip,
+    leaveTrip,
   } = useAppState();
 
   const trip = trips.find((t) => t.id === route.params.tripId);
 
   const [activeTab, setActiveTab] = useState<Tab>('schedule');
   const [showInvite, setShowInvite] = useState(false);
+  const [showDates, setShowDates] = useState(false);
+  const [invitingId, setInvitingId] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
+  const [budgetTotalText, setBudgetTotalText] = useState<string | null>(null);
   const [shareCodeCopied, setShareCodeCopied] = useState(false);
   const [members, setMembers] = useState<MemberProfile[]>([]);
   const [memberRoles, setMemberRoles] = useState<Record<string, TripMemberRole>>({});
@@ -115,7 +129,7 @@ export default function TripDetailScreen() {
     (async () => {
       const { data: flightDocs } = await supabase
         .from('trip_documents')
-        .select('starts_at')
+        .select('starts_at,data')
         .eq('trip_id', trip.id)
         .eq('kind', 'flight');
       if (cancelled) return;
@@ -126,7 +140,7 @@ export default function TripDetailScreen() {
           : null;
       scheduleTripReminders(
         trip,
-        (flightDocs ?? []).map((d: any) => ({ startsAt: d.starts_at })),
+        (flightDocs ?? []).map((d: any) => ({ startsAt: documentStartsAt(d) })),
         coordinate
       );
     })();
@@ -224,11 +238,22 @@ export default function TripDetailScreen() {
 
   const isOrganizer = memberRoles[profile?.id ?? ''] === 'organizer' || trip?.ownerId === profile?.id;
   const isViewer = memberRoles[profile?.id ?? ''] === 'viewer';
+  // Dates, budget and deleting belong to whoever created the trip.
+  const isOwner = !!profile && trip?.ownerId === profile.id;
 
-  const cycleMemberRole = async (memberId: string) => {
-    if (!trip || memberId === trip.ownerId) return;
+  const openMemberMenu = (memberId: string, name: string) => {
     const current = memberRoles[memberId] ?? 'member';
-    const next = ROLE_CYCLE[current];
+    Alert.alert(name, `دوره بالرحلة: ${ROLE_LABELS[current] ?? ROLE_LABELS.member}`, [
+      { text: 'عرض الملف الشخصي', onPress: () => navigation.navigate('UserProfile', { userId: memberId }) },
+      ...(Object.keys(ROLE_ACTIONS) as TripMemberRole[])
+        .filter((role) => role !== current)
+        .map((role) => ({ text: ROLE_ACTIONS[role], onPress: () => changeMemberRole(memberId, role) })),
+      { text: 'إلغاء', style: 'cancel' as const },
+    ]);
+  };
+
+  const changeMemberRole = async (memberId: string, next: TripMemberRole) => {
+    if (!trip || memberId === trip.ownerId) return;
     const { error } = await supabase
       .from('trip_members')
       .update({ role: next })
@@ -249,16 +274,11 @@ export default function TripDetailScreen() {
         text: 'اطلع',
         style: 'destructive',
         onPress: async () => {
-          const { error } = await supabase
-            .from('trip_members')
-            .delete()
-            .eq('trip_id', trip.id)
-            .eq('profile_id', profile.id);
+          const { error } = await leaveTrip(trip.id);
           if (error) {
-            Alert.alert('تعذّر الخروج من الرحلة', 'حاول مرة ثانية.');
+            Alert.alert('صار خطأ', error);
             return;
           }
-          await loadTrips();
           navigation.goBack();
         },
       },
@@ -276,18 +296,7 @@ export default function TripDetailScreen() {
   const tripDays = tripDateRange(trip.startDate, trip.endDate);
   const hasRealDates = tripDays.length > 0;
 
-  const today = formatIsoDate(new Date());
-  const daysUntil = hasRealDates ? Math.ceil((tripDays[0].getTime() - new Date(today).getTime()) / 86400000) : null;
-  const countdownLabel =
-    daysUntil === null
-      ? null
-      : daysUntil > 0
-        ? `بعد ${daysUntil} يوم`
-        : daysUntil === 0
-          ? 'تبدأ اليوم'
-          : today > formatIsoDate(tripDays[tripDays.length - 1])
-            ? 'انتهت'
-            : 'جارية الآن';
+  const countdownLabel = tripCountdownLabel(trip);
 
   const invitableFriends = friends.filter((f) => !trip.memberIds.includes(f.id));
 
@@ -349,39 +358,102 @@ export default function TripDetailScreen() {
     ]);
   };
 
+  // Runs one add at a time and keeps what was typed when it didn't save.
+  const runAdd = async (add: () => Promise<unknown>, clear: () => void) => {
+    if (adding) return;
+    setAdding(true);
+    const saved = await add();
+    setAdding(false);
+    if (saved) clear();
+    else Alert.alert('ما انحفظت الإضافة', 'تأكد من الاتصال وحاول مرة ثانية.');
+  };
+
   const handleAddBudgetItem = () => {
-    const amount = Number(budgetAmount);
-    if (!budgetLabel.trim() || !Number.isFinite(amount) || amount <= 0) return;
-    addBudgetItem(trip.id, {
-      category: budgetCategory,
-      label: budgetLabel.trim(),
-      amount,
-      paidBy: profile?.id ?? null,
-      splitBetween: trip.memberIds,
-    });
-    setBudgetLabel('');
-    setBudgetAmount('');
+    const amount = parseNumber(budgetAmount);
+    if (!budgetLabel.trim() || amount === null || amount <= 0) {
+      Alert.alert('ناقص', 'اكتب وش المصروف وكم مبلغه.');
+      return;
+    }
+    runAdd(
+      () =>
+        addBudgetItem(trip.id, {
+          category: budgetCategory,
+          label: budgetLabel.trim(),
+          amount,
+          paidBy: profile?.id ?? null,
+          splitBetween: trip.memberIds,
+        }),
+      () => {
+        setBudgetLabel('');
+        setBudgetAmount('');
+      }
+    );
+  };
+
+  const handleSaveBudgetTotal = async () => {
+    const total = budgetTotalText?.trim() ? parseNumber(budgetTotalText) : 0;
+    if (total === null) {
+      Alert.alert('المبلغ مو واضح', 'اكتب الميزانية بالأرقام.');
+      return;
+    }
+    const { error } = await updateTripBudget(trip.id, total);
+    if (error) Alert.alert('صار خطأ', error);
+    else setBudgetTotalText(null);
   };
 
   const handleAddItinerary = () => {
     if (!itinTitle.trim()) return;
-    addItineraryItem(trip.id, {
-      day: selectedDay ?? 'غير محدد',
-      time: itinSlot ? SLOT_LABELS[itinSlot] : '—',
-      title: itinTitle.trim(),
-      itemDate: selectedDay,
-      slot: itinSlot,
-      placeId: null,
-      kind: 'place',
-    });
-    setItinTitle('');
-    setItinSlot(null);
+    runAdd(
+      () =>
+        addItineraryItem(trip.id, {
+          day: selectedDay ?? 'غير محدد',
+          time: itinSlot ? SLOT_LABELS[itinSlot] : '—',
+          title: itinTitle.trim(),
+          itemDate: selectedDay,
+          slot: itinSlot,
+          placeId: null,
+          kind: 'place',
+        }),
+      () => {
+        setItinTitle('');
+        setItinSlot(null);
+      }
+    );
   };
 
   const handleAddChecklist = () => {
     if (!checklistTitle.trim()) return;
-    addChecklistItem(trip.id, { group: checklistGroup, title: checklistTitle.trim(), assigneeId: null, dueDate: null });
-    setChecklistTitle('');
+    runAdd(
+      () => addChecklistItem(trip.id, { group: checklistGroup, title: checklistTitle.trim(), assigneeId: null, dueDate: null }),
+      () => setChecklistTitle('')
+    );
+  };
+
+  const handleInvite = async (friendId: string) => {
+    if (invitingId) return;
+    setInvitingId(friendId);
+    const { error } = await addMember(trip.id, friendId);
+    setInvitingId(null);
+    if (error) Alert.alert('صار خطأ', error);
+  };
+
+  const handleDeleteTrip = () => {
+    Alert.alert(
+      'حذف الرحلة نهائيًا؟',
+      `بتنحذف "${trip.title}" بجدولها ومصاريفها ومستنداتها ومحادثتها${trip.memberIds.length > 1 ? ' عندك وعند كل الأعضاء' : ''}. ما تقدر ترجعها.`,
+      [
+        { text: 'إلغاء', style: 'cancel' },
+        {
+          text: 'حذف الرحلة',
+          style: 'destructive',
+          onPress: async () => {
+            const { error } = await deleteTrip(trip.id);
+            if (error) Alert.alert('صار خطأ', error);
+            else navigation.goBack();
+          },
+        },
+      ]
+    );
   };
 
   const handleShare = () => {
@@ -440,6 +512,11 @@ export default function TripDetailScreen() {
               {trip.destination}
               {hasRealDates ? ` · ${formatTripDateRange(trip.startDate, trip.endDate)}` : ''}
             </Text>
+            {isOwner && hasRealDates ? (
+              <TouchableOpacity onPress={() => setShowDates(true)} hitSlop={12} activeOpacity={0.7} accessibilityLabel="تعديل تواريخ الرحلة">
+                <Ionicons name="pencil" size={14} color={colors.primary} />
+              </TouchableOpacity>
+            ) : null}
             {countdownLabel ? (
               <View style={styles.countdownBadge}>
                 <Text style={styles.countdownText}>{countdownLabel}</Text>
@@ -470,20 +547,24 @@ export default function TripDetailScreen() {
           <View style={styles.membersRow}>
             {members.map((member) => {
               const role = memberRoles[member.id] ?? 'member';
-              const canCycle = isOrganizer && member.id !== trip.ownerId;
-              const canLeave = member.id === profile?.id && member.id !== trip.ownerId;
-              const onPress = canCycle ? () => cycleMemberRole(member.id) : canLeave ? handleLeaveTrip : undefined;
               const isSelf = member.id === profile?.id;
-              const onLongPress = isSelf ? undefined : () => navigation.navigate('UserProfile', { userId: member.id });
+              const canChangeRole = isOrganizer && member.id !== trip.ownerId && !isSelf;
+              const canLeave = member.id === profile?.id && member.id !== trip.ownerId;
+              const onPress = canLeave
+                ? handleLeaveTrip
+                : canChangeRole
+                  ? () => openMemberMenu(member.id, member.name)
+                  : isSelf
+                    ? undefined
+                    : () => navigation.navigate('UserProfile', { userId: member.id });
               return (
                 <TouchableOpacity
                   key={member.id}
                   style={styles.memberChip}
-                  activeOpacity={onPress || onLongPress ? 0.7 : 1}
-                  disabled={!onPress && !onLongPress}
+                  activeOpacity={0.7}
+                  disabled={!onPress}
                   onPress={onPress}
-                  onLongPress={onLongPress}
-                  accessibilityLabel={isSelf ? undefined : `عرض ملف ${member.name}، اضغط مطولًا`}
+                  accessibilityLabel={isSelf ? undefined : canChangeRole ? `خيارات ${member.name}` : `عرض ملف ${member.name}`}
                 >
                   <PersonAvatar avatarUrl={member.avatarUrl} size={36} />
                   <Text style={styles.memberName} numberOfLines={1}>{member.id === profile?.id ? 'أنت' : member.name}</Text>
@@ -493,7 +574,7 @@ export default function TripDetailScreen() {
                       <Text style={[styles.memberRoleText, { color: colors.red }]}>اخرج</Text>
                     </View>
                   ) : (
-                    <Text style={styles.memberRoleText}>{ROLE_LABELS[role]}</Text>
+                    <Text style={styles.memberRoleText}>{ROLE_LABELS[role] ?? ROLE_LABELS.member}</Text>
                   )}
                 </TouchableOpacity>
               );
@@ -502,18 +583,23 @@ export default function TripDetailScreen() {
 
           {showInvite ? (
             <View style={styles.inviteList}>
-              {invitableFriends.length === 0 ? (
-                <Text style={styles.emptyMuted}>كل أصدقائك منضمين للرحلة بالفعل</Text>
+              {!isOrganizer ? (
+                <Text style={styles.emptyMuted}>إضافة الأصدقاء مباشرة للمنظّم. تقدر ترسل لهم رمز الدعوة وينضمون بنفسهم.</Text>
+              ) : invitableFriends.length === 0 ? (
+                <Text style={styles.emptyMuted}>
+                  {friends.length === 0 ? 'ما عندك أصدقاء بالتطبيق بعد. أرسل رمز الدعوة لأي شخص.' : 'كل أصدقائك منضمين للرحلة بالفعل'}
+                </Text>
               ) : (
                 invitableFriends.map((friend) => (
                   <TouchableOpacity
                     key={friend.id}
                     style={styles.inviteRow}
                     activeOpacity={0.8}
-                    onPress={() => addMember(trip.id, friend.id)}
+                    disabled={invitingId !== null}
+                    onPress={() => handleInvite(friend.id)}
                   >
                     <Text style={styles.inviteRowName}>{friend.name}</Text>
-                    <Ionicons name="add-circle-outline" size={20} color={colors.primary} />
+                    <Ionicons name={invitingId === friend.id ? 'hourglass-outline' : 'add-circle-outline'} size={20} color={colors.primary} />
                   </TouchableOpacity>
                 ))
               )}
@@ -593,10 +679,16 @@ export default function TripDetailScreen() {
                   <Ionicons name="calendar-outline" size={16} color={colors.primaryDark} />
                   <Text style={styles.noDatesText}>الشلة لسا تصوّت على التواريخ — اضغط هنا للمشاركة</Text>
                 </TouchableOpacity>
+              ) : isOwner ? (
+                <TouchableOpacity style={styles.noDatesBanner} activeOpacity={0.8} onPress={() => setShowDates(true)}>
+                  <Ionicons name="calendar-outline" size={16} color={colors.primaryDark} />
+                  <Text style={styles.noDatesText}>حدد تواريخ الرحلة عشان نرتب لك الجدول بالأيام</Text>
+                  <Ionicons name="chevron-back" size={16} color={colors.primaryDark} />
+                </TouchableOpacity>
               ) : (
                 <View style={styles.noDatesBanner}>
                   <Ionicons name="calendar-outline" size={16} color={colors.primaryDark} />
-                  <Text style={styles.noDatesText}>حدد تواريخ الرحلة عشان نرتب لك الجدول بالأيام</Text>
+                  <Text style={styles.noDatesText}>ما تحددت تواريخ الرحلة بعد، يحددها اللي أنشأها</Text>
                 </View>
               )}
 
@@ -612,13 +704,15 @@ export default function TripDetailScreen() {
                         <Text style={styles.slotHeading}>{SLOT_LABELS[slot]}</Text>
                         {items.map((item) => (
                           <View key={item.id} style={styles.itineraryRow}>
-                            <TouchableOpacity
-                              onPress={() => handleRemoveItineraryItem(item.id, item.title)}
-                              activeOpacity={0.7}
-                              hitSlop={8}
-                             accessibilityLabel="حذف">
-                              <Ionicons name="close-circle-outline" size={18} color={colors.textFaint} />
-                            </TouchableOpacity>
+                            {!isViewer ? (
+                              <TouchableOpacity
+                                onPress={() => handleRemoveItineraryItem(item.id, item.title)}
+                                activeOpacity={0.7}
+                                hitSlop={8}
+                               accessibilityLabel="حذف">
+                                <Ionicons name="close-circle-outline" size={18} color={colors.textFaint} />
+                              </TouchableOpacity>
+                            ) : null}
                             <View style={styles.itineraryTextWrap}>
                               <Text style={styles.itineraryTitle}>{item.title}</Text>
                               <Text style={styles.itineraryMeta}>
@@ -633,13 +727,15 @@ export default function TripDetailScreen() {
                 )}
                 {visibleItinerary.filter((i) => !i.slot).map((item) => (
                   <View key={item.id} style={styles.itineraryRow}>
-                    <TouchableOpacity
-                      onPress={() => handleRemoveItineraryItem(item.id, item.title)}
-                      activeOpacity={0.7}
-                      hitSlop={8}
-                     accessibilityLabel="حذف">
-                      <Ionicons name="close-circle-outline" size={18} color={colors.textFaint} />
-                    </TouchableOpacity>
+                    {!isViewer ? (
+                      <TouchableOpacity
+                        onPress={() => handleRemoveItineraryItem(item.id, item.title)}
+                        activeOpacity={0.7}
+                        hitSlop={8}
+                       accessibilityLabel="حذف">
+                        <Ionicons name="close-circle-outline" size={18} color={colors.textFaint} />
+                      </TouchableOpacity>
+                    ) : null}
                     <View style={styles.itineraryTextWrap}>
                       <Text style={styles.itineraryTitle}>{item.title}</Text>
                       <Text style={styles.itineraryMeta}>{item.addedBy ? `أضافه ${memberName(item.addedBy)}` : ''}</Text>
@@ -682,14 +778,14 @@ export default function TripDetailScreen() {
                       <View key={cat} style={styles.legendRow}>
                         <View style={[styles.legendDot, { backgroundColor: BUDGET_CATEGORY_COLORS[cat] }]} />
                         <Text style={styles.legendLabel}>{BUDGET_CATEGORY_LABELS[cat]}</Text>
-                        <Text style={styles.legendValue}>{categoryTotals[cat].toLocaleString()}</Text>
+                        <Text style={styles.legendValue}>{categoryTotals[cat].toLocaleString('en-US')}</Text>
                       </View>
                     ))}
                     {remainingBudget > 0 ? (
                       <View style={styles.legendRow}>
                         <View style={[styles.legendDot, { backgroundColor: colors.border }]} />
                         <Text style={styles.legendLabel}>باقي</Text>
-                        <Text style={styles.legendValue}>{remainingBudget.toLocaleString()}</Text>
+                        <Text style={styles.legendValue}>{remainingBudget.toLocaleString('en-US')}</Text>
                       </View>
                     ) : null}
                   </View>
@@ -702,33 +798,65 @@ export default function TripDetailScreen() {
                       { value: remainingBudget, color: colors.border },
                     ]}
                   >
-                    <Text style={styles.donutCenterValue}>{spent.toLocaleString()}</Text>
-                    <Text style={styles.donutCenterLabel}>من {trip.budgetTotal.toLocaleString()} {currency.symbol}</Text>
+                    <Text style={styles.donutCenterValue}>{spent.toLocaleString('en-US')}</Text>
+                    <Text style={styles.donutCenterLabel}>من {trip.budgetTotal.toLocaleString('en-US')} {currency.symbol}</Text>
                   </DonutChart>
                 </View>
               ) : (
                 <>
                   <View style={styles.budgetHeaderRow}>
                     <Text style={styles.budgetSpent}>
-                      {spent.toLocaleString()} من {trip.budgetTotal.toLocaleString()} {currency.symbol}
+                      صرفتوا {spent.toLocaleString('en-US')}
+                      {trip.budgetTotal > 0 ? ` من ${trip.budgetTotal.toLocaleString('en-US')}` : ''} {currency.symbol}
                     </Text>
-                    <Text style={styles.budgetPerPerson}>نصيب الفرد: {perPerson.toLocaleString()} {currency.symbol}</Text>
+                    <Text style={styles.budgetPerPerson}>نصيب الفرد: {perPerson.toLocaleString('en-US')} {currency.symbol}</Text>
                   </View>
-                  <View style={styles.progressTrack}>
-                    <View style={[styles.progressFill, { width: `${spentRatio * 100}%` }]} />
-                  </View>
+                  {trip.budgetTotal > 0 ? (
+                    <View style={styles.progressTrack}>
+                      <View style={[styles.progressFill, { width: `${spentRatio * 100}%` }]} />
+                    </View>
+                  ) : null}
                 </>
+              )}
+
+              {!isOwner ? null : budgetTotalText === null ? (
+                <TouchableOpacity
+                  style={styles.budgetTotalButton}
+                  activeOpacity={0.8}
+                  onPress={() => setBudgetTotalText(trip.budgetTotal > 0 ? String(trip.budgetTotal) : '')}
+                >
+                  <Ionicons name="pencil" size={13} color={colors.primary} />
+                  <Text style={styles.budgetTotalButtonText}>
+                    {trip.budgetTotal > 0 ? 'عدّل ميزانية الرحلة' : 'حدد ميزانية للرحلة'}
+                  </Text>
+                </TouchableOpacity>
+              ) : (
+                <View style={[styles.addRow, styles.budgetTotalRow]}>
+                  <TouchableOpacity style={styles.addButton} activeOpacity={0.85} onPress={handleSaveBudgetTotal} accessibilityLabel="حفظ الميزانية">
+                    <Ionicons name="checkmark" size={18} color={colors.textOnPrimary} />
+                  </TouchableOpacity>
+                  <TextInput
+                    style={[styles.miniInput, styles.flex1]}
+                    placeholder="ميزانية الرحلة كلها"
+                    placeholderTextColor={colors.textFaint}
+                    value={budgetTotalText}
+                    onChangeText={setBudgetTotalText}
+                    keyboardType="numeric"
+                    textAlign="right"
+                    autoFocus
+                  />
+                </View>
               )}
 
               {settlements.length > 0 ? (
                 <View style={styles.settleCard}>
                   <Text style={styles.settleTitle}>التسوية</Text>
-                  <Text style={styles.settleSub}>نصيب كل واحد {perPerson.toLocaleString()} {currency.symbol}</Text>
+                  <Text style={styles.settleSub}>نصيب كل واحد {perPerson.toLocaleString('en-US')} {currency.symbol}</Text>
                   {settlements.map(({ member, net }) => (
                     <View key={member.id} style={styles.settleRow}>
                       <PersonAvatar avatarUrl={member.avatarUrl} size={28} />
                       <Text style={styles.settleName}>{memberName(member.id)} {net > 0 ? 'عليه لك' : 'عليك له'}</Text>
-                      <Text style={styles.settleAmount}>{Math.abs(net).toLocaleString()} {currency.symbol}</Text>
+                      <Text style={styles.settleAmount}>{Math.abs(net).toLocaleString('en-US')} {currency.symbol}</Text>
                     </View>
                   ))}
                   <TouchableOpacity
@@ -754,54 +882,58 @@ export default function TripDetailScreen() {
                       {item.paidBy ? ` · دفعه ${memberName(item.paidBy)}` : ''}
                     </Text>
                   </View>
-                  <Text style={styles.budgetItemAmount}>{item.amount.toLocaleString()} {currency.symbol}</Text>
-                  <TouchableOpacity
-                    onPress={() => handleRemoveBudgetItem(item.id, item.label)}
-                    activeOpacity={0.7}
-                    hitSlop={8}
-                   accessibilityLabel="حذف">
-                    <Ionicons name="close-circle-outline" size={18} color={colors.textFaint} />
-                  </TouchableOpacity>
+                  <Text style={styles.budgetItemAmount}>{item.amount.toLocaleString('en-US')} {currency.symbol}</Text>
+                  {!isViewer ? (
+                    <TouchableOpacity
+                      onPress={() => handleRemoveBudgetItem(item.id, item.label)}
+                      activeOpacity={0.7}
+                      hitSlop={8}
+                     accessibilityLabel="حذف">
+                      <Ionicons name="close-circle-outline" size={18} color={colors.textFaint} />
+                    </TouchableOpacity>
+                  ) : null}
                 </View>
               ))}
 
-              <RtlScrollRow contentContainerStyle={styles.chipsRow}>
-                {CATEGORIES.map((cat) => (
-                  <TouchableOpacity
-                    key={cat}
-                    style={[styles.chip, budgetCategory === cat && styles.chipActive]}
-                    activeOpacity={0.8}
-                    onPress={() => setBudgetCategory(cat)}
-                  >
-                    <Text style={[styles.chipText, budgetCategory === cat && styles.chipTextActive]}>
-                      {BUDGET_CATEGORY_LABELS[cat]}
-                    </Text>
-                  </TouchableOpacity>
-                ))}
-              </RtlScrollRow>
               {!isViewer ? (
-                <View style={styles.addRow}>
-                  <TouchableOpacity style={styles.addButton} activeOpacity={0.85} onPress={handleAddBudgetItem}>
-                    <Ionicons name="add" size={18} color={colors.textOnPrimary} />
-                  </TouchableOpacity>
-                  <TextInput
-                    style={[styles.miniInput, styles.amountInput]}
-                    placeholder="المبلغ"
-                    placeholderTextColor={colors.textFaint}
-                    value={budgetAmount}
-                    onChangeText={setBudgetAmount}
-                    keyboardType="numeric"
-                    textAlign="right"
-                  />
-                  <TextInput
-                    style={[styles.miniInput, styles.flex1]}
-                    placeholder="مثال: فندق الليلة الأولى"
-                    placeholderTextColor={colors.textFaint}
-                    value={budgetLabel}
-                    onChangeText={setBudgetLabel}
-                    textAlign="right"
-                  />
-                </View>
+                <>
+                  <RtlScrollRow contentContainerStyle={styles.chipsRow}>
+                    {CATEGORIES.map((cat) => (
+                      <TouchableOpacity
+                        key={cat}
+                        style={[styles.chip, budgetCategory === cat && styles.chipActive]}
+                        activeOpacity={0.8}
+                        onPress={() => setBudgetCategory(cat)}
+                      >
+                        <Text style={[styles.chipText, budgetCategory === cat && styles.chipTextActive]}>
+                          {BUDGET_CATEGORY_LABELS[cat]}
+                        </Text>
+                      </TouchableOpacity>
+                    ))}
+                  </RtlScrollRow>
+                  <View style={styles.addRow}>
+                    <TouchableOpacity style={styles.addButton} activeOpacity={0.85} onPress={handleAddBudgetItem}>
+                      <Ionicons name="add" size={18} color={colors.textOnPrimary} />
+                    </TouchableOpacity>
+                    <TextInput
+                      style={[styles.miniInput, styles.amountInput]}
+                      placeholder="المبلغ"
+                      placeholderTextColor={colors.textFaint}
+                      value={budgetAmount}
+                      onChangeText={setBudgetAmount}
+                      keyboardType="numeric"
+                      textAlign="right"
+                    />
+                    <TextInput
+                      style={[styles.miniInput, styles.flex1]}
+                      placeholder="مثال: فندق الليلة الأولى"
+                      placeholderTextColor={colors.textFaint}
+                      value={budgetLabel}
+                      onChangeText={setBudgetLabel}
+                      textAlign="right"
+                    />
+                  </View>
+                </>
               ) : null}
             </View>
           ) : null}
@@ -813,6 +945,7 @@ export default function TripDetailScreen() {
                 onInfoLoaded={(info) => {
                   if (
                     info.visaStatus === 'required' &&
+                    !isViewer &&
                     !trip.checklist.some((c) => c.title.includes('تأشيرة'))
                   ) {
                     addChecklistItem(trip.id, { group: 'الأوراق', title: 'تقديم التأشيرة قبل 14 يوم', assigneeId: null, dueDate: null });
@@ -878,15 +1011,14 @@ export default function TripDetailScreen() {
                         key={item.id}
                         style={styles.checklistRow2}
                         activeOpacity={0.7}
+                        disabled={isViewer}
                         onPress={() => toggleChecklistItem(trip.id, item.id)}
                       >
-                        <TouchableOpacity onPress={() => toggleChecklistItem(trip.id, item.id)} activeOpacity={0.7}>
-                          <Ionicons
-                            name={item.done ? 'checkmark-circle' : 'ellipse-outline'}
-                            size={24}
-                            color={item.done ? colors.success : colors.textFaint}
-                          />
-                        </TouchableOpacity>
+                        <Ionicons
+                          name={item.done ? 'checkmark-circle' : 'ellipse-outline'}
+                          size={24}
+                          color={item.done ? colors.success : colors.textFaint}
+                        />
                         <View style={styles.checklistTextWrap2}>
                           <Text style={[styles.checklistTitle, item.done && styles.checklistTitleDone]}>{item.title}</Text>
                           {item.dueDate ? (
@@ -905,13 +1037,15 @@ export default function TripDetailScreen() {
                             <Ionicons name="add" size={14} color={colors.textFaint} />
                           )}
                         </View>
-                        <TouchableOpacity
-                          onPress={() => handleRemoveChecklistItem(item.id, item.title)}
-                          activeOpacity={0.7}
-                          hitSlop={8}
-                         accessibilityLabel="حذف">
-                          <Ionicons name="close" size={14} color={colors.textFaint} />
-                        </TouchableOpacity>
+                        {!isViewer ? (
+                          <TouchableOpacity
+                            onPress={() => handleRemoveChecklistItem(item.id, item.title)}
+                            activeOpacity={0.7}
+                            hitSlop={8}
+                           accessibilityLabel="حذف">
+                            <Ionicons name="close" size={14} color={colors.textFaint} />
+                          </TouchableOpacity>
+                        ) : null}
                       </TouchableOpacity>
                     ))}
                   </View>
@@ -919,39 +1053,55 @@ export default function TripDetailScreen() {
               })}
               {trip.checklist.length === 0 ? <Text style={styles.emptyMuted}>ما فيه مهام تجهيز بعد</Text> : null}
 
-              <RtlScrollRow contentContainerStyle={styles.chipsRow}>
-                {CHECKLIST_GROUPS.map((g) => (
-                  <TouchableOpacity
-                    key={g}
-                    style={[styles.chip, checklistGroup === g && styles.chipActive]}
-                    activeOpacity={0.8}
-                    onPress={() => setChecklistGroup(g)}
-                  >
-                    <Text style={[styles.chipText, checklistGroup === g && styles.chipTextActive]}>{g}</Text>
-                  </TouchableOpacity>
-                ))}
-              </RtlScrollRow>
               {!isViewer ? (
-                <View style={styles.addRow}>
-                  <TouchableOpacity style={styles.addButton} activeOpacity={0.85} onPress={handleAddChecklist}>
-                    <Ionicons name="add" size={18} color={colors.textOnPrimary} />
-                  </TouchableOpacity>
-                  <TextInput
-                    style={[styles.miniInput, styles.flex1]}
-                    placeholder="مثال: احجز الفندق"
-                    placeholderTextColor={colors.textFaint}
-                    value={checklistTitle}
-                    onChangeText={setChecklistTitle}
-                    textAlign="right"
-                  />
-                </View>
+                <>
+                  <RtlScrollRow contentContainerStyle={styles.chipsRow}>
+                    {CHECKLIST_GROUPS.map((g) => (
+                      <TouchableOpacity
+                        key={g}
+                        style={[styles.chip, checklistGroup === g && styles.chipActive]}
+                        activeOpacity={0.8}
+                        onPress={() => setChecklistGroup(g)}
+                      >
+                        <Text style={[styles.chipText, checklistGroup === g && styles.chipTextActive]}>{g}</Text>
+                      </TouchableOpacity>
+                    ))}
+                  </RtlScrollRow>
+                  <View style={styles.addRow}>
+                    <TouchableOpacity style={styles.addButton} activeOpacity={0.85} onPress={handleAddChecklist}>
+                      <Ionicons name="add" size={18} color={colors.textOnPrimary} />
+                    </TouchableOpacity>
+                    <TextInput
+                      style={[styles.miniInput, styles.flex1]}
+                      placeholder="مثال: احجز الفندق"
+                      placeholderTextColor={colors.textFaint}
+                      value={checklistTitle}
+                      onChangeText={setChecklistTitle}
+                      textAlign="right"
+                    />
+                  </View>
+                </>
               ) : null}
               </View>
             </View>
           ) : null}
+
+          {isOwner ? (
+            <TouchableOpacity style={styles.deleteTrip} activeOpacity={0.8} onPress={handleDeleteTrip}>
+              <Ionicons name="trash-outline" size={15} color={colors.red} />
+              <Text style={styles.deleteTripText}>حذف الرحلة</Text>
+            </TouchableOpacity>
+          ) : null}
         </View>
         </ScrollView>
       </KeyboardAvoidingView>
+      <TripDatesSheet
+        visible={showDates}
+        startDate={trip.startDate}
+        endDate={trip.endDate}
+        onClose={() => setShowDates(false)}
+        onSave={(startDate, endDate) => confirmTripDates(trip.id, startDate, endDate)}
+      />
     </SafeAreaView>
   );
 }
@@ -1061,6 +1211,24 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   tabButtonActive: { backgroundColor: colors.text },
   tabText: { color: colors.text, fontSize: fontSize.body, fontWeight: '700' },
   tabTextActive: { color: colors.background },
+  deleteTrip: {
+    flexDirection: 'row-reverse',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.xs,
+    minHeight: 44,
+    marginTop: spacing.xl,
+  },
+  deleteTripText: { color: colors.red, fontSize: fontSize.body, fontWeight: '700' },
+  budgetTotalButton: {
+    flexDirection: 'row-reverse',
+    alignItems: 'center',
+    alignSelf: 'flex-end',
+    gap: spacing.xs,
+    minHeight: 40,
+  },
+  budgetTotalButtonText: { color: colors.primary, fontSize: fontSize.base, fontWeight: '700' },
+  budgetTotalRow: { marginVertical: spacing.sm },
   noDatesBanner: {
     flexDirection: 'row-reverse',
     alignItems: 'center',

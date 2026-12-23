@@ -28,8 +28,62 @@ export function formatTripDateRange(startIso: string, endIso: string): string {
   const start = new Date(`${startIso}T00:00:00`);
   const end = new Date(`${endIso}T00:00:00`);
   if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) return `${startIso} – ${endIso}`;
+  if (startIso === endIso) return formatTripDate(startIso);
   if (start.getMonth() === end.getMonth() && start.getFullYear() === end.getFullYear()) {
     return `${start.getDate()} – ${end.getDate()} ${MONTHS_AR[start.getMonth()]}`;
   }
   return `${formatTripDate(startIso)} – ${formatTripDate(endIso)}`;
+}
+
+/** The calendar day a Date falls on for the person holding the phone.
+ * `toISOString()` gives the UTC day, which is the day before for a date
+ * picked in Riyadh. */
+export function toIsoDate(date: Date): string {
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${date.getFullYear()}-${month}-${day}`;
+}
+
+/** Local midnight of an ISO day, or null for the no-dates placeholder. */
+export function parseIsoDate(isoDate: string | null | undefined): Date | null {
+  if (!isoDate || !ISO_RE.test(isoDate)) return null;
+  const d = new Date(`${isoDate}T00:00:00`);
+  return Number.isNaN(d.getTime()) ? null : d;
+}
+
+export type TripPhase = 'undated' | 'upcoming' | 'ongoing' | 'ended';
+
+type Dated = { startDate: string; endDate: string };
+
+/** Whole calendar days until the trip starts; 0 today, negative after. */
+export function daysUntilTrip(trip: Dated, now = new Date()): number | null {
+  const start = parseIsoDate(trip.startDate);
+  if (!start) return null;
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  return Math.round((start.getTime() - today.getTime()) / 86400000);
+}
+
+export function tripPhase(trip: Dated, now = new Date()): TripPhase {
+  if (!parseIsoDate(trip.startDate) || !parseIsoDate(trip.endDate)) return 'undated';
+  const today = toIsoDate(now);
+  if (today < trip.startDate) return 'upcoming';
+  return today > trip.endDate ? 'ended' : 'ongoing';
+}
+
+/** يوم واحد، يومين، 3 أيام، 11 يوم */
+export function countDays(n: number): string {
+  if (n === 1) return 'يوم واحد';
+  if (n === 2) return 'يومين';
+  return `${n} ${n >= 3 && n <= 10 ? 'أيام' : 'يوم'}`;
+}
+
+/** The badge shown on a trip, or null when it has no dates. */
+export function tripCountdownLabel(trip: Dated, now = new Date()): string | null {
+  const phase = tripPhase(trip, now);
+  if (phase === 'undated') return null;
+  if (phase === 'ended') return 'انتهت';
+  const days = daysUntilTrip(trip, now) ?? 0;
+  if (days === 0) return 'تبدأ اليوم';
+  if (phase === 'ongoing') return 'جارية الآن';
+  return days === 1 ? 'تبدأ بكرة' : `بعد ${countDays(days)}`;
 }

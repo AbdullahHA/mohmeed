@@ -21,6 +21,7 @@ import { useTheme } from '../context/ThemeContext';
 import { useAppState } from '../context/AppState';
 import { useContent } from '../context/ContentContext';
 import PersonAvatar from '../components/PersonAvatar';
+import { countDays, toIsoDate as formatDate } from '../lib/tripDates';
 import type { RootStackParamList } from '../navigation/types';
 import {
   TRAVELER_TYPE_LABELS,
@@ -41,10 +42,6 @@ const MONTH_NAMES = [
 
 const TRAVELER_TYPES: TravelerType[] = ['solo', 'couple', 'family', 'group'];
 const NEEDS: TripNeed[] = ['kids_under_5', 'elderly', 'wheelchair'];
-
-function formatDate(date: Date) {
-  return date.toISOString().slice(0, 10);
-}
 
 export default function CreateTripScreen() {
   const navigation = useNavigation<Nav>();
@@ -80,7 +77,7 @@ export default function CreateTripScreen() {
   const [suggestItinerary, setSuggestItinerary] = useState(true);
   const [creating, setCreating] = useState(false);
 
-  const currentMonth = new Date().getMonth();
+  const currentMonth = new Date().getMonth() + 1;
   const seasonalSuggestions = destinations.filter((d) => d.bestMonths.includes(currentMonth)).slice(0, 6);
   const searchResults = query.trim()
     ? destinations.filter(
@@ -98,14 +95,14 @@ export default function CreateTripScreen() {
 
   const dateSummary = useMemo(() => {
     if (datesMode === 'exact' && startDate && endDate) return `${formatDate(startDate)} → ${formatDate(endDate)}`;
-    if (datesMode === 'flexible' && flexibleMonthIndex !== null) return `${MONTH_NAMES[flexibleMonthIndex]} · ${flexibleDays} أيام`;
+    if (datesMode === 'flexible' && flexibleMonthIndex !== null) return `${MONTH_NAMES[flexibleMonthIndex]} · ${countDays(flexibleDays)}`;
     if (datesMode === 'vote') return 'خل الشلة تصوّت';
     return null;
   }, [datesMode, startDate, endDate, flexibleMonthIndex, flexibleDays]);
 
   const whoSummary = travelerType ? TRAVELER_TYPE_LABELS[travelerType] : null;
 
-  const canSubmit = !!destination && !!datesMode && !!travelerType && !creating;
+  const canSubmit = !!destination && !!datesMode && (datesMode !== 'exact' || (!!startDate && !!endDate)) && !!travelerType && !creating;
 
   const buildTitle = () => {
     if (!destination) return 'رحلة جديدة';
@@ -305,7 +302,7 @@ export default function CreateTripScreen() {
 
                 {activePicker ? (
                   <DateTimePicker
-                    value={(activePicker === 'start' ? startDate : endDate) ?? new Date()}
+                    value={(activePicker === 'start' ? startDate : endDate ?? startDate) ?? new Date()}
                     mode="date"
                     display={Platform.OS === 'ios' ? 'inline' : 'default'}
                     locale="ar"
@@ -323,7 +320,16 @@ export default function CreateTripScreen() {
                   />
                 ) : null}
                 {activePicker && Platform.OS === 'ios' ? (
-                  <TouchableOpacity style={styles.pickerDoneButton} onPress={() => setActivePicker(null)}>
+                  <TouchableOpacity
+                    style={styles.pickerDoneButton}
+                    onPress={() => {
+                      // The calendar reports nothing until a day is tapped, so
+                      // keep the day it's showing.
+                      if (activePicker === 'start') setStartDate((current) => current ?? new Date());
+                      else setEndDate((current) => current ?? startDate ?? new Date());
+                      setActivePicker(null);
+                    }}
+                  >
                     <Text style={styles.pickerDoneText}>تم</Text>
                   </TouchableOpacity>
                 ) : null}

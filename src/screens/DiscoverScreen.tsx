@@ -31,6 +31,7 @@ import { haversineDistanceKm } from '../lib/geo';
 import { PLACE_TYPE_LABELS, PLACE_TYPE_ICONS, type Place, type PlaceType } from '../data/places';
 import { useContent } from '../context/ContentContext';
 import { supabase } from '../lib/supabase';
+import { toIsoDate } from '../lib/tripDates';
 import type { RootStackParamList } from '../navigation/types';
 
 const CITY_STORAGE_KEY = 'yalla-nsafer:discover-city';
@@ -80,7 +81,7 @@ export default function DiscoverScreen() {
         .select('id,title,icon,method,season_start,season_end')
         .eq('is_published', true)
         .order('sort_order', { ascending: true });
-      const today = new Date().toISOString().slice(0, 10);
+      const today = toIsoDate(new Date());
       const visible = (data ?? []).filter(
         (l) => l.method === 'manual' || ((!l.season_start || l.season_start <= today) && (!l.season_end || l.season_end >= today))
       );

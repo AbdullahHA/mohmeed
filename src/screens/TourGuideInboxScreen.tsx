@@ -137,7 +137,7 @@ export default function TourGuideInboxScreen() {
               </View>
               <View style={styles.meta}>
                 <Text style={styles.date}>
-                  {new Date(item.at).toLocaleDateString('ar-SA-u-ca-gregory', { day: 'numeric', month: 'short' })}
+                  {new Date(item.at).toLocaleDateString('ar-SA-u-ca-gregory-nu-latn', { day: 'numeric', month: 'short' })}
                 </Text>
                 <Text style={styles.role}>{item.asGuide ? 'مسافر' : 'مرشد'}</Text>
               </View>

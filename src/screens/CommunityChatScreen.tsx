@@ -161,7 +161,7 @@ export default function CommunityChatScreen() {
         </View>
         <View style={styles.headerTextWrap}>
           <Text style={styles.headerTitle}>{community.name}</Text>
-          <Text style={styles.headerSubtitle}>{community.memberCount.toLocaleString()} عضو</Text>
+          <Text style={styles.headerSubtitle}>{community.memberCount.toLocaleString('en-US')} عضو</Text>
         </View>
         <TouchableOpacity onPress={() => setMenuOpen(true)} activeOpacity={0.8} hitSlop={8} accessibilityLabel="خيارات إضافية">
           <Ionicons name="ellipsis-vertical" size={18} color={colors.textMuted} />

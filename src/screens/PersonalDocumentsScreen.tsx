@@ -47,7 +47,7 @@ function formatDate(date: Date) {
 function formatDisplayDate(isoDate: string) {
   const date = new Date(`${isoDate}T00:00:00`);
   if (Number.isNaN(date.getTime())) return isoDate;
-  return date.toLocaleDateString('ar-SA-u-ca-gregory', { year: 'numeric', month: 'long', day: 'numeric' });
+  return date.toLocaleDateString('ar-SA-u-ca-gregory-nu-latn', { year: 'numeric', month: 'long', day: 'numeric' });
 }
 
 const STATUS_META: Record<DocumentExpiryStatus, { label: string }> = {
@@ -250,7 +250,13 @@ export default function PersonalDocumentsScreen() {
                   />
                 ) : null}
                 {showDatePicker && Platform.OS === 'ios' ? (
-                  <TouchableOpacity style={styles.pickerDoneButton} onPress={() => setShowDatePicker(false)}>
+                  <TouchableOpacity
+                    style={styles.pickerDoneButton}
+                    onPress={() => {
+                      setExpiryDate((current) => current ?? new Date());
+                      setShowDatePicker(false);
+                    }}
+                  >
                     <Text style={styles.pickerDoneText}>تم</Text>
                   </TouchableOpacity>
                 ) : null}

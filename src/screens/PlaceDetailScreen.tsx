@@ -141,8 +141,8 @@ export default function PlaceDetailScreen() {
 
   const mapsUrl = getMapsUrl(place.coordinate);
   const isRecommended = recommendedPlaceIds.includes(place.id);
-  const destinationName = destinations.find((d) => d.id === place.destinationId)?.name;
-  const locationLabel = [destinationName, 'المملكة العربية السعودية'].filter(Boolean).join('، ');
+  const destination = destinations.find((d) => d.id === place.destinationId);
+  const locationLabel = [destination?.name, destination?.country].filter(Boolean).join('، ');
 
   const handleAddToTrip = () => {
     requireAccount('trip', () => {
@@ -167,7 +167,10 @@ export default function PlaceDetailScreen() {
       kind: 'place',
     });
     setPickerVisible(false);
-    if (!created) return;
+    if (!created) {
+      Alert.alert('تعذّر الإضافة للجدول', 'تأكد من الاتصال وحاول مرة ثانية.');
+      return;
+    }
     if (notifyGroup && profile) {
       await supabase.from('trip_messages').insert({
         trip_id: trip.id,

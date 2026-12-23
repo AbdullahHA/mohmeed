@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { Platform } from 'react-native';
 import type { Session } from '@supabase/supabase-js';
+import { cancelAllTripReminders } from '../lib/smartReminders';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as WebBrowser from 'expo-web-browser';
 import { makeRedirectUri } from 'expo-auth-session';
@@ -270,6 +271,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         .trim();
       if (fullName && data.user) {
         await supabase.from('profiles').update({ name: fullName }).eq('id', data.user.id);
+        // The sign-in above already loaded the profile with the fallback name.
+        await loadProfile(data.user.id, data.user.email ?? null);
       }
       return { error: null };
     } catch (e: any) {
@@ -306,6 +309,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       removePushToken().catch(() => {}),
       new Promise((resolve) => setTimeout(resolve, 2500)),
     ]);
+    await cancelAllTripReminders().catch(() => {});
     await supabase.auth.signOut();
     setGuestMode(false);
     AsyncStorage.removeItem(GUEST_MODE_KEY).catch(() => {});
@@ -317,7 +321,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const { data, error } = await supabase.functions.invoke('delete-account');
       if (error) return { error: error.message ?? 'network error', errorKind: 'network' };
       if (data?.error) return { error: data.error, errorKind: 'auth' };
+      const deletedUserId = session.user.id;
+      await cancelAllTripReminders().catch(() => {});
       await supabase.auth.signOut();
+      // Their trips, chat and saved places are also kept on the phone.
+      const keys = await AsyncStorage.getAllKeys().catch(() => []);
+      await AsyncStorage.multiRemove(keys.filter((k) => k.includes(deletedUserId))).catch(() => {});
       setGuestMode(false);
       AsyncStorage.removeItem(GUEST_MODE_KEY).catch(() => {});
       return { error: null };

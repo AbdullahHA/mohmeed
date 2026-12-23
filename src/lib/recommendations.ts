@@ -1,3 +1,4 @@
+import { parseIsoDate } from './tripDates';
 import type { Destination } from '../data/destinations';
 
 // Must match PersonalInfoScreen.tsx's MARITAL_OPTIONS values exactly —
@@ -18,9 +19,8 @@ export type TravelerSignal = {
  * had this year's birthday yet → subtract one" rule), so the two places
  * agree on what "ageApprox" means from the same `profile.birthDate`. */
 export function ageApproxFromBirthDate(birthDate: string | null, now: Date = new Date()): number | null {
-  if (!birthDate) return null;
-  const birth = new Date(birthDate);
-  if (Number.isNaN(birth.getTime())) return null;
+  const birth = parseIsoDate(birthDate);
+  if (!birth) return null;
   let age = now.getFullYear() - birth.getFullYear();
   const hadBirthdayThisYear =
     now.getMonth() > birth.getMonth() || (now.getMonth() === birth.getMonth() && now.getDate() >= birth.getDate());

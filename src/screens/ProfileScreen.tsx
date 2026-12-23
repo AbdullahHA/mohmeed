@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   SafeAreaView,
   View,
@@ -14,10 +14,11 @@ import Text from '../components/Text';
 import RtlScrollRow from '../components/RtlScrollRow';
 import { Alert } from '../lib/alert';
 import { logEvent } from '../lib/analytics';
+import { supabase } from '../lib/supabase';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Clipboard from 'expo-clipboard';
 import { Ionicons } from '@expo/vector-icons';
-import { useNavigation } from '@react-navigation/native';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import DesertHero from '../components/DesertHero';
 import CircularProgress from '../components/CircularProgress';
@@ -32,7 +33,7 @@ import { useTabBarScroll } from '../context/TabBarScrollContext';
 import { useRequireAccount } from '../hooks/useRequireAccount';
 import { computeXp, computeTravelerLevel, nextLevelThreshold } from '../utils/travelerStats';
 import { pickAndUploadCoverPhoto } from '../lib/coverPhoto';
-import { formatTripDate, formatTripDateRange } from '../lib/tripDates';
+import { formatTripDate, formatTripDateRange, tripCountdownLabel, tripPhase } from '../lib/tripDates';
 import type { RootStackParamList } from '../navigation/types';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
@@ -68,6 +69,9 @@ export default function ProfileScreen() {
   const [usernameCopied, setUsernameCopied] = useState(false);
   const [activeTab, setActiveTab] = useState<ProfileTab>('trips');
 
+  // null while loading.
+  const [myRatings, setMyRatings] = useState<{ placeId: string; stars: number }[] | 'failed' | null>(null);
+
   const handleCopyUsername = async () => {
     await Clipboard.setStringAsync(currentUser.username);
     setUsernameCopied(true);
@@ -99,6 +103,29 @@ export default function ProfileScreen() {
   const { profile, session, signOut, exitGuestMode, updateProfile } = useAuth();
   const { requireAccount } = useRequireAccount();
   const [coverUploading, setCoverUploading] = useState(false);
+
+  const loadMyRatings = async () => {
+    if (!profile) return;
+    const { data, error } = await supabase
+      .from('place_quick_ratings')
+      .select('place_id,stars')
+      .eq('user_id', profile.id)
+      .order('created_at', { ascending: false });
+    // Keep what's already showing if a refresh fails.
+    if (error) setMyRatings((current) => (Array.isArray(current) ? current : 'failed'));
+    else setMyRatings((data ?? []).map((r: any) => ({ placeId: r.place_id, stars: r.stars })));
+  };
+
+  useEffect(() => {
+    setMyRatings(null);
+  }, [profile?.id]);
+
+  useFocusEffect(
+    useCallback(() => {
+      if (activeTab === 'reviews') loadMyRatings();
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [activeTab, profile?.id])
+  );
 
   const handlePickCover = async () => {
     if (!profile || coverUploading) return;
@@ -521,8 +548,8 @@ export default function ProfileScreen() {
               <Text style={styles.emptyMuted}>لا توجد رحلات بعد</Text>
             ) : (
               trips.map((trip) => {
-                const ended = new Date(trip.endDate).getTime() < now;
-                const daysUntil = Math.ceil((new Date(trip.startDate).getTime() - now) / 86400000);
+                const countdown = tripCountdownLabel(trip);
+                const ended = tripPhase(trip) === 'ended';
                 return (
                   <TouchableOpacity
                     key={trip.id}
@@ -543,12 +570,10 @@ export default function ProfileScreen() {
                           <Ionicons name="create-outline" size={11} color={colors.primary} />
                           <Text style={styles.upcomingChipText}>اكتب عنها مدونة</Text>
                         </View>
-                      ) : daysUntil >= 0 ? (
+                      ) : countdown ? (
                         <View style={styles.upcomingCount}>
                           <Ionicons name="time-outline" size={11} color={colors.successDark} />
-                          <Text style={styles.upcomingCountText}>
-                            {daysUntil === 0 ? 'تبدأ اليوم' : `بعد ${daysUntil} ${daysUntil === 1 ? 'يوم' : 'أيام'}`}
-                          </Text>
+                          <Text style={styles.upcomingCountText}>{countdown}</Text>
                         </View>
                       ) : null}
                     </View>
@@ -641,9 +666,43 @@ export default function ProfileScreen() {
 
         {activeTab === 'reviews' && (
           <>
+            {!profile ? (
+              <Text style={styles.emptyMuted}>سجّل دخولك عشان تقيّم الأماكن وتشوف تقييماتك هنا</Text>
+            ) : myRatings === 'failed' ? (
+              <TouchableOpacity activeOpacity={0.8} onPress={loadMyRatings}>
+                <Text style={styles.emptyMuted}>تعذّر تحميل تقييماتك. اضغط هنا للمحاولة مرة ثانية</Text>
+              </TouchableOpacity>
+            ) : myRatings === null ? (
+              <Text style={styles.emptyMuted}>جاري التحميل...</Text>
+            ) : myRatings.length === 0 ? (
+              <Text style={styles.emptyMuted}>ما قيّمت أي مكان بعد. افتح صفحة أي مكان زرته وقيّمه</Text>
+            ) : (
+              <View style={[styles.recommendGroup, styles.ratingsGroup]}>
+                {myRatings.map((rating) => (
+                  <TouchableOpacity
+                    key={rating.placeId}
+                    style={styles.recommendRow}
+                    activeOpacity={0.8}
+                    onPress={() => navigation.navigate('PlaceDetail', { placeId: rating.placeId })}
+                  >
+                    <Ionicons name="star" size={14} color={colors.accent} />
+                    <Text style={styles.recommendName}>{places.find((p) => p.id === rating.placeId)?.name ?? 'مكان'}</Text>
+                    <Text style={styles.recommendCity}>{rating.stars} من 5</Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            )}
+          </>
+        )}
+
+        {activeTab === 'saved' && (
+          <>
+            <View style={styles.sectionHeaderRow}>
+              <Text style={styles.sectionTitle}>أماكن حفظتها</Text>
+            </View>
             {recommendedByCity.length === 0 ? (
               <Text style={styles.emptyMuted}>
-                ما ضفت توصيات بعد — اضغط على أيقونة القلب بأي مكان من "اكتشف" عشان تضيفه هنا
+                ما حفظت أي مكان بعد. اضغط على القلب بأي مكان من "اكتشف" ويظهر هنا
               </Text>
             ) : (
               recommendedByCity.map((group) => (
@@ -663,11 +722,7 @@ export default function ProfileScreen() {
                 </View>
               ))
             )}
-          </>
-        )}
 
-        {activeTab === 'saved' && (
-          <>
             <View style={styles.sectionHeaderRow}>
               <Text style={styles.sectionTitle}>وجهاتي المفضلة</Text>
               <TouchableOpacity
@@ -760,7 +815,9 @@ export default function ProfileScreen() {
           </TouchableOpacity>
         )}
 
-        <FeedbackCard feedback={feedback} onSubmit={setFeedback} />
+        <View style={styles.feedbackWrap}>
+          <FeedbackCard feedback={feedback} onSubmit={setFeedback} />
+        </View>
 
         {profile?.isAdmin ? (
           <TouchableOpacity
@@ -1096,6 +1153,8 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   tripTextWrap: { flex: 1 },
   tripTitle: { color: colors.text, fontSize: fontSize.body, fontWeight: '700', textAlign: 'right' },
   tripSubtitle: { color: colors.textFaint, fontSize: fontSize.small, textAlign: 'right', marginTop: 2 },
+  feedbackWrap: { paddingHorizontal: spacing.lg },
+  ratingsGroup: { marginTop: spacing.md },
   recommendGroup: { marginBottom: spacing.md, paddingHorizontal: spacing.lg },
   recommendCity: { color: colors.textMuted, fontSize: fontSize.base, fontWeight: '700', textAlign: 'right', marginBottom: spacing.xs },
   recommendRow: {

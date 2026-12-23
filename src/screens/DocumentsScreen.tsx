@@ -13,6 +13,7 @@ import {
 import Text from '../components/Text';
 import { Alert } from '../lib/alert';
 import { Ionicons } from '@expo/vector-icons';
+import DateTimePicker from '@react-native-community/datetimepicker';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { fontSize, radius, spacing, type ThemeColors } from '../theme/colors';
@@ -20,9 +21,10 @@ import { useTheme } from '../context/ThemeContext';
 import { useAppState } from '../context/AppState';
 import { useAuth } from '../context/AuthContext';
 import { supabase } from '../lib/supabase';
-import { pickAndUploadTripDocumentImage, getTripDocumentSignedUrl } from '../lib/tripDocuments';
+import { documentStartsAt, pickAndUploadTripDocumentImage, toLocalDateTime } from '../lib/tripDocuments';
 import { authenticateWithBiometrics } from '../lib/biometric';
 import { TRIP_DOCUMENT_KIND_LABELS, type TripDocument, type TripDocumentKind, type TripDocumentVisibility } from '../types';
+import { formatTripDate, parseIsoDate, toIsoDate } from '../lib/tripDates';
 import type { RootStackParamList } from '../navigation/types';
 
 type Route = RouteProp<RootStackParamList, 'Documents'>;
@@ -41,10 +43,14 @@ function mapRow(row: any): TripDocument {
     title: row.title,
     data: row.data ?? {},
     fileUrl: row.file_url,
-    startsAt: row.starts_at,
+    startsAt: documentStartsAt(row),
     endsAt: row.ends_at,
     createdAt: new Date(row.created_at).getTime(),
   };
+}
+
+function formatTime(date: Date): string {
+  return date.toLocaleTimeString('ar-SA-u-ca-gregory-nu-latn', { hour: 'numeric', minute: '2-digit' });
 }
 
 export default function DocumentsScreen() {
@@ -64,6 +70,8 @@ export default function DocumentsScreen() {
   const [imagePath, setImagePath] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [startsAt, setStartsAt] = useState<Date | null>(null);
+  const [picker, setPicker] = useState<'date' | 'time' | null>(null);
 
   const loadDocs = async () => {
     if (!trip) return;
@@ -93,6 +101,15 @@ export default function DocumentsScreen() {
     setFields({});
     setImagePath(null);
     setVisibility('shared');
+    setStartsAt(null);
+    setPicker(null);
+  };
+
+  // Opens on the trip's first day, at noon.
+  const defaultBookingStart = () => {
+    const date = parseIsoDate(trip.startDate) ?? new Date();
+    date.setHours(12, 0, 0, 0);
+    return date;
   };
 
   const handlePickImage = async () => {
@@ -109,6 +126,7 @@ export default function DocumentsScreen() {
 
   const handleSave = async () => {
     if (!addingKind || !title.trim() || saving) return;
+    const bookingStart = addingKind === 'flight' || addingKind === 'stay' ? startsAt : null;
     setSaving(true);
     const { data, error } = await supabase
       .from('trip_documents')
@@ -118,9 +136,9 @@ export default function DocumentsScreen() {
         kind: addingKind,
         visibility: addingKind === 'personal' ? 'private' : visibility,
         title: title.trim(),
-        data: fields,
+        data: bookingStart ? { ...fields, startsAt: toLocalDateTime(bookingStart) } : fields,
         file_url: imagePath,
-        starts_at: fields.startsAt || null,
+        starts_at: bookingStart?.toISOString() ?? null,
       })
       .select()
       .single();
@@ -131,20 +149,17 @@ export default function DocumentsScreen() {
     }
     setDocs((prev) => [mapRow(data), ...prev]);
 
-    if ((addingKind === 'flight' || addingKind === 'stay') && fields.startsAt) {
-      const startDate = new Date(fields.startsAt);
-      if (!Number.isNaN(startDate.getTime())) {
-        const itemDate = startDate.toISOString().slice(0, 10);
-        await addItineraryItem(trip.id, {
-          day: WEEKDAY[startDate.getDay()],
-          time: startDate.toLocaleTimeString('ar-SA-u-ca-gregory', { hour: 'numeric', minute: '2-digit' }),
-          title: title.trim(),
-          itemDate,
-          slot: null,
-          placeId: null,
-          kind: addingKind,
-        });
-      }
+    if (bookingStart && (addingKind === 'flight' || addingKind === 'stay')) {
+      const added = await addItineraryItem(trip.id, {
+        day: WEEKDAY[bookingStart.getDay()],
+        time: formatTime(bookingStart),
+        title: title.trim(),
+        itemDate: toIsoDate(bookingStart),
+        slot: null,
+        placeId: null,
+        kind: addingKind,
+      });
+      if (!added) Alert.alert('انحفظ المستند', 'بس ما قدرنا نضيفه لجدول الرحلة. أضفه للجدول بنفسك.');
     }
     resetForm();
   };
@@ -175,7 +190,11 @@ export default function DocumentsScreen() {
             <View key={kind} style={styles.kindSection}>
               <View style={styles.kindHeaderRow}>
                 <Text style={styles.kindTitle}>{TRIP_DOCUMENT_KIND_LABELS[kind]}</Text>
-                <TouchableOpacity activeOpacity={0.8} onPress={() => setAddingKind(addingKind === kind ? null : kind)}>
+                <TouchableOpacity activeOpacity={0.8} onPress={() => {
+                    const next = addingKind === kind ? null : kind;
+                    resetForm();
+                    setAddingKind(next);
+                  }}>
                   <Ionicons name={addingKind === kind ? 'close-circle' : 'add-circle-outline'} size={22} color={colors.primary} />
                 </TouchableOpacity>
               </View>
@@ -253,14 +272,44 @@ export default function DocumentsScreen() {
                   ) : null}
 
                   {kind === 'flight' || kind === 'stay' ? (
-                    <TextInput
-                      style={styles.input}
-                      placeholder="التاريخ والوقت (مثال: 2026-12-05T14:30)"
-                      placeholderTextColor={colors.textFaint}
-                      value={fields.startsAt ?? ''}
-                      onChangeText={(v) => setFields((p) => ({ ...p, startsAt: v }))}
-                      textAlign="left"
-                    />
+                    <>
+                      <View style={styles.whenRow}>
+                        {(['date', 'time'] as const).map((mode) => (
+                          <TouchableOpacity
+                            key={mode}
+                            style={[styles.input, styles.whenField]}
+                            activeOpacity={0.8}
+                            onPress={() => {
+                              setStartsAt((current) => current ?? defaultBookingStart());
+                              setPicker(picker === mode ? null : mode);
+                            }}
+                          >
+                            <Text style={startsAt ? styles.whenValue : styles.whenPlaceholder}>
+                              {!startsAt
+                                ? mode === 'date'
+                                  ? kind === 'flight' ? 'تاريخ الإقلاع' : 'تاريخ الدخول'
+                                  : 'الوقت'
+                                : mode === 'date'
+                                  ? formatTripDate(toIsoDate(startsAt))
+                                  : formatTime(startsAt)}
+                            </Text>
+                          </TouchableOpacity>
+                        ))}
+                      </View>
+                      {picker ? (
+                        <DateTimePicker
+                          key={picker}
+                          value={startsAt ?? defaultBookingStart()}
+                          mode={picker}
+                          display={Platform.OS === 'ios' ? (picker === 'date' ? 'inline' : 'spinner') : 'default'}
+                          locale="ar"
+                          onChange={(_event, selected) => {
+                            if (Platform.OS === 'android') setPicker(null);
+                            if (selected) setStartsAt(selected);
+                          }}
+                        />
+                      ) : null}
+                    </>
                   ) : null}
 
                   {kind !== 'personal' ? (
@@ -327,6 +376,10 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     borderRadius: radius.md,
     padding: spacing.md,
   },
+  whenRow: { flexDirection: 'row-reverse', gap: spacing.sm },
+  whenField: { flex: 1, justifyContent: 'center' },
+  whenValue: { color: colors.text, fontSize: fontSize.base, textAlign: 'right' },
+  whenPlaceholder: { color: colors.textFaint, fontSize: fontSize.base, textAlign: 'right' },
   kindHeaderRow: { flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between', marginBottom: spacing.xs },
   kindTitle: { color: colors.text, fontSize: fontSize.bodyLg, fontWeight: '700' },
   emptyMuted: { color: colors.textFaint, fontSize: fontSize.base, textAlign: 'center', paddingVertical: spacing.sm },

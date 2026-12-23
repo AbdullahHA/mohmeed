@@ -18,6 +18,7 @@ import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { fontSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
+import { parseNumber } from '../lib/parseNumber';
 import { useRegion } from '../context/RegionContext';
 import { CURRENCIES, type Currency } from '../data/currencies';
 import { fetchExchangeRates } from '../lib/exchangeRates';
@@ -79,8 +80,8 @@ export default function CurrencyConverterScreen() {
   }, [fromCode]);
 
   const rate = rates?.[toCode] ?? null;
-  const parsedAmount = Number(amount.replace(/[^\d.]/g, ''));
-  const converted = rate != null && Number.isFinite(parsedAmount) ? parsedAmount * rate : null;
+  const parsedAmount = parseNumber(amount);
+  const converted = rate != null && parsedAmount != null ? parsedAmount * rate : null;
 
   const swap = () => {
     setFromCode(toCode);
@@ -136,7 +137,7 @@ export default function CurrencyConverterScreen() {
             <ActivityIndicator color={colors.primary} />
           ) : (
             <Text style={styles.amountResult} numberOfLines={1}>
-              {converted != null ? converted.toLocaleString('ar-SA', { maximumFractionDigits: 2 }) : '—'}
+              {converted != null ? converted.toLocaleString('en-US', { maximumFractionDigits: 2 }) : '—'}
             </Text>
           )}
         </View>
@@ -146,7 +147,7 @@ export default function CurrencyConverterScreen() {
         ) : rate != null ? (
           <View style={styles.footerInfo}>
             <Text style={styles.rateText}>
-              1 {from.code} = {rate.toLocaleString('ar-SA', { maximumFractionDigits: 4 })} {to.code}
+              1 {from.code} = {rate.toLocaleString('en-US', { maximumFractionDigits: 4 })} {to.code}
             </Text>
             <Text style={styles.updatedText}>
               {stale ? 'غير متصل — ' : ''}

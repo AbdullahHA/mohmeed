@@ -16,6 +16,7 @@ import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { fontSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
+import { parseNumber } from '../lib/parseNumber';
 import { useAppState } from '../context/AppState';
 import { useContent } from '../context/ContentContext';
 import { BUDGET_CATEGORY_LABELS, type BudgetCategory } from '../types';
@@ -58,7 +59,7 @@ export default function CreateTripTemplateScreen() {
     const template = addTripTemplate({
       title: title.trim(),
       destinationId,
-      days: Math.max(1, Number(days) || 1),
+      days: Math.max(1, Math.round(parseNumber(days) ?? 1)),
       items: items.map(({ category, label }) => ({ category, label })),
     });
     navigation.replace('TripTemplateDetail', { templateId: template.id });

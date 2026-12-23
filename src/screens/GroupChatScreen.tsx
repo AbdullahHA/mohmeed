@@ -246,13 +246,17 @@ export default function GroupChatScreen() {
   const handleLogExpense = async (category: BudgetCategory, label: string, amount: number) => {
     if (!meId || !trip) return;
     setExpenseSheetVisible(false);
-    await addBudgetItem(trip.id, {
+    const saved = await addBudgetItem(trip.id, {
       category,
       label,
       amount,
       paidBy: meId,
       splitBetween: trip.memberIds,
     });
+    if (!saved) {
+      Alert.alert('ما انحفظ المصروف', 'حاول مرة ثانية.');
+      return;
+    }
     await supabase.from('trip_messages').insert({
       trip_id: tripId,
       from_id: meId,

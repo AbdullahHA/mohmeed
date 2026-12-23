@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { parseIsoDate } from './tripDates';
 import type { Trip } from '../types';
 
 const ISO_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -8,9 +9,8 @@ const GOAL_KEY_PREFIX = 'yalla-nsafer:year-wrapped-goal:';
  * (`profile.birthDate`), regardless of year — a classic "happy birthday"
  * check. Never throws on a malformed/missing date. */
 export function isBirthdayToday(birthDate: string | null, today: Date = new Date()): boolean {
-  if (!birthDate) return false;
-  const birth = new Date(birthDate);
-  if (Number.isNaN(birth.getTime())) return false;
+  const birth = parseIsoDate(birthDate);
+  if (!birth) return false;
   return birth.getMonth() === today.getMonth() && birth.getDate() === today.getDate();
 }
 

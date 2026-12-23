@@ -14,7 +14,7 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { fontSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import { supabase } from '../lib/supabase';
-import { getTripDocumentSignedUrl } from '../lib/tripDocuments';
+import { documentStartsAt, getTripDocumentSignedUrl } from '../lib/tripDocuments';
 import { TRIP_DOCUMENT_KIND_LABELS, type TripDocument } from '../types';
 import type { RootStackParamList } from '../navigation/types';
 
@@ -44,7 +44,7 @@ export default function DocumentViewScreen() {
           title: data.title,
           data: data.data ?? {},
           fileUrl: data.file_url,
-          startsAt: data.starts_at,
+          startsAt: documentStartsAt(data),
           endsAt: data.ends_at,
           createdAt: new Date(data.created_at).getTime(),
         });
@@ -91,6 +91,19 @@ export default function DocumentViewScreen() {
               {doc.data.phone ? <Text style={styles.detailText}>الهاتف: {doc.data.phone}</Text> : null}
               {doc.data.bookingRef ? <Text style={styles.detailText}>رقم الحجز: {doc.data.bookingRef}</Text> : null}
             </View>
+          ) : null}
+
+          {doc.startsAt && (doc.kind === 'flight' || doc.kind === 'stay') ? (
+            <Text style={styles.detailText}>
+              {doc.kind === 'flight' ? 'الإقلاع: ' : 'الدخول: '}
+              {new Date(doc.startsAt).toLocaleString('ar-SA-u-ca-gregory-nu-latn', {
+                weekday: 'long',
+                day: 'numeric',
+                month: 'long',
+                hour: 'numeric',
+                minute: '2-digit',
+              })}
+            </Text>
           ) : null}
 
           {signedUrl ? (

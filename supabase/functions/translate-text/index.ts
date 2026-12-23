@@ -23,6 +23,31 @@ function buildSystemPrompt(targetLanguage: string, sourceLanguage: string | null
   return `أنت مترجم فوري. ${sourceClause} ترجم النص المُعطى إلى لغة: ${targetLanguage}. أعد الترجمة فقط، بدون أي تعليق أو مقدمة أو شرح أو علامات تنصيص إضافية، وبدون تكرار النص الأصلي.`;
 }
 
+// Records the call, then counts, so a burst of requests sent at the same moment
+// can't all pass the check. A refused call is taken back out of the log, or
+// retrying while over the limit would keep pushing the reset further away.
+async function overDailyLimit(admin: any, profileId: string, endpoint: string, limit: number): Promise<boolean> {
+  const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+  const { data: logged, error } = await admin
+    .from("api_call_log")
+    .insert({ profile_id: profileId, endpoint })
+    .select("id")
+    .single();
+  if (error) console.error(`${endpoint} call log failed:`, error.message);
+  let calls = admin
+    .from("api_call_log")
+    .select("id", { count: "exact", head: true })
+    .eq("profile_id", profileId)
+    .eq("endpoint", endpoint)
+    .gte("created_at", since);
+  // Up to this call only: ones that arrived after it are judged on their own.
+  if (logged) calls = calls.lte("id", logged.id);
+  const { count } = await calls;
+  if ((count ?? 0) <= limit) return false;
+  if (logged) await admin.from("api_call_log").delete().eq("id", logged.id);
+  return true;
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
@@ -52,20 +77,12 @@ Deno.serve(async (req) => {
   // Anthropic bill — a single translation is much cheaper than a guide-chat
   // turn, so this allows more calls per day than guide-chat's 40, checked
   // per rolling 24h window.
-  const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
-  const { count } = await admin
-    .from("api_call_log")
-    .select("id", { count: "exact", head: true })
-    .eq("profile_id", userData.user.id)
-    .eq("endpoint", "translate-text")
-    .gte("created_at", since);
-  if ((count ?? 0) >= 150) {
+  if (await overDailyLimit(admin, userData.user.id, "translate-text", 150)) {
     return new Response(JSON.stringify({ error: "rate_limited" }), {
       status: 429,
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   }
-  await admin.from("api_call_log").insert({ profile_id: userData.user.id, endpoint: "translate-text" });
 
   try {
     const { text, targetLanguage, sourceLanguage } = await req.json();
@@ -85,9 +102,9 @@ Deno.serve(async (req) => {
 
     const trimmedText = text.trim().slice(0, MAX_INPUT_LENGTH);
     const safeSourceLanguage =
-      typeof sourceLanguage === "string" && sourceLanguage.trim() ? sourceLanguage.trim() : null;
+      typeof sourceLanguage === "string" && sourceLanguage.trim() ? sourceLanguage.trim().slice(0, 40) : null;
 
-    const system = buildSystemPrompt(targetLanguage.trim(), safeSourceLanguage);
+    const system = buildSystemPrompt(targetLanguage.trim().slice(0, 40), safeSourceLanguage);
 
     const response = await anthropic.messages.create({
       model: "claude-haiku-5-5",

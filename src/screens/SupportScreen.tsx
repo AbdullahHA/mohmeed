@@ -7,6 +7,7 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { fontSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/AuthContext';
+import { useRequireAccount } from '../hooks/useRequireAccount';
 import EmptyState from '../components/EmptyState';
 import { supabase } from '../lib/supabase';
 import type { RootStackParamList } from '../navigation/types';
@@ -27,6 +28,7 @@ export default function SupportScreen() {
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { session } = useAuth();
+  const { requireAccount } = useRequireAccount();
   const [tickets, setTickets] = useState<Ticket[] | null>(null);
   const [refreshing, setRefreshing] = useState(false);
 
@@ -60,7 +62,7 @@ export default function SupportScreen() {
           <Ionicons name="arrow-forward" size={20} color={colors.text} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>الدعم</Text>
-        <TouchableOpacity onPress={() => navigation.navigate('NewSupportTicket')} activeOpacity={0.8}>
+        <TouchableOpacity onPress={() => requireAccount('support', () => navigation.navigate('NewSupportTicket'))} activeOpacity={0.8}>
           <Ionicons name="add-circle-outline" size={22} color={colors.primary} />
         </TouchableOpacity>
       </View>
@@ -73,7 +75,7 @@ export default function SupportScreen() {
           title="ما عندك تذاكر دعم"
           subtitle="تواجه مشكلة أو عندك اقتراح؟ تواصل معنا وبنرد عليك."
           actionLabel="تواصل مع الدعم"
-          onAction={() => navigation.navigate('NewSupportTicket')}
+          onAction={() => requireAccount('support', () => navigation.navigate('NewSupportTicket'))}
         />
       ) : (
       <ScrollView
@@ -90,7 +92,7 @@ export default function SupportScreen() {
             >
               <View style={styles.rowBody}>
                 <Text style={styles.rowTitle} numberOfLines={1}>{t.subject}</Text>
-                <Text style={styles.rowSubtitle}>{STATUS_LABEL[t.status]} · {new Date(t.updated_at).toLocaleDateString('ar-SA-u-ca-gregory')}</Text>
+                <Text style={styles.rowSubtitle}>{STATUS_LABEL[t.status]} · {new Date(t.updated_at).toLocaleDateString('ar-SA-u-ca-gregory-nu-latn')}</Text>
               </View>
               <Ionicons name="chevron-back" size={16} color={colors.textMuted} />
             </TouchableOpacity>

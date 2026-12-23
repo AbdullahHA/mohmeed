@@ -23,6 +23,16 @@ type DestinationContext = {
   bestMonths?: number[];
 };
 
+// What one call may send to the paid API: enough for a long chat and the whole
+// destination list, not for someone using the function as their own chatbot.
+const MAX_MESSAGES = 20;
+const MAX_MESSAGE_LENGTH = 4000;
+const MAX_DESTINATIONS = 80;
+
+const text = (value: unknown, max: number): string => (typeof value === "string" ? value.slice(0, max) : "");
+const names = (value: unknown): string[] =>
+  Array.isArray(value) ? value.slice(0, 6).map((v) => text(v, 80)).filter(Boolean) : [];
+
 type UserContext = {
   gender?: string | null;
   nationality?: string | null;
@@ -174,6 +184,31 @@ function failureCode(error: unknown): string {
   return typeof status === "number" ? `A${status}` : "S1";
 }
 
+// Records the call, then counts, so a burst of requests sent at the same moment
+// can't all pass the check. A refused call is taken back out of the log, or
+// retrying while over the limit would keep pushing the reset further away.
+async function overDailyLimit(admin: any, profileId: string, endpoint: string, limit: number): Promise<boolean> {
+  const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+  const { data: logged, error } = await admin
+    .from("api_call_log")
+    .insert({ profile_id: profileId, endpoint })
+    .select("id")
+    .single();
+  if (error) console.error(`${endpoint} call log failed:`, error.message);
+  let calls = admin
+    .from("api_call_log")
+    .select("id", { count: "exact", head: true })
+    .eq("profile_id", profileId)
+    .eq("endpoint", endpoint)
+    .gte("created_at", since);
+  // Up to this call only: ones that arrived after it are judged on their own.
+  if (logged) calls = calls.lte("id", logged.id);
+  const { count } = await calls;
+  if ((count ?? 0) <= limit) return false;
+  if (logged) await admin.from("api_call_log").delete().eq("id", logged.id);
+  return true;
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
@@ -202,17 +237,9 @@ Deno.serve(async (req) => {
   // Guards against a runaway client or compromised account running up the
   // Anthropic bill — generous enough for real usage (a travel chat, not a
   // continuous messaging app), checked per rolling 24h window.
-  const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
-  const { count } = await admin
-    .from("api_call_log")
-    .select("id", { count: "exact", head: true })
-    .eq("profile_id", userData.user.id)
-    .eq("endpoint", "guide-chat")
-    .gte("created_at", since);
-  if ((count ?? 0) >= 40) {
+  if (await overDailyLimit(admin, userData.user.id, "guide-chat", 40)) {
     return failureReply("وصلت الحد اليومي للأسئلة. ارجع لي بكرة وأكمل معك.", "L1");
   }
-  await admin.from("api_call_log").insert({ profile_id: userData.user.id, endpoint: "guide-chat" });
 
   try {
     const { messages, destinations, userContext } = await req.json();
@@ -226,9 +253,10 @@ Deno.serve(async (req) => {
 
     const anthropicMessages: any[] = messages
       .filter((m: any) => m && typeof m.content === "string" && m.content.trim())
+      .slice(-MAX_MESSAGES)
       .map((m: any) => ({
         role: m.role === "assistant" ? "assistant" : "user",
-        content: m.content as string,
+        content: text(m.content, MAX_MESSAGE_LENGTH),
       }));
     // The Claude API rejects a conversation that opens with an assistant turn.
     // App versions up to 1.0.0 always send سند's welcome message first.
@@ -244,12 +272,21 @@ Deno.serve(async (req) => {
     const safeUserContext: UserContext =
       userContext && typeof userContext === "object"
         ? {
-            gender: typeof userContext.gender === "string" ? userContext.gender : null,
-            nationality: typeof userContext.nationality === "string" ? userContext.nationality : null,
+            gender: text(userContext.gender, 40) || null,
+            nationality: text(userContext.nationality, 60) || null,
             ageApprox: typeof userContext.ageApprox === "number" ? userContext.ageApprox : null,
           }
         : {};
-    const system = buildSystemPrompt(Array.isArray(destinations) ? destinations : [], canSearchPlaces, safeUserContext);
+    const safeDestinations: DestinationContext[] = (Array.isArray(destinations) ? destinations : [])
+      .slice(0, MAX_DESTINATIONS)
+      .filter((d: any) => d && typeof d.name === "string")
+      .map((d: any) => ({
+        name: text(d.name, 80),
+        whyVisit: text(d.whyVisit, 400),
+        topHotels: names(d.topHotels),
+        topRestaurants: names(d.topRestaurants),
+      }));
+    const system = buildSystemPrompt(safeDestinations, canSearchPlaces, safeUserContext);
 
     const firstResponse = await anthropic.messages.create({
       model: "claude-haiku-5-5",

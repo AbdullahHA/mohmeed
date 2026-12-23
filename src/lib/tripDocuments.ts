@@ -1,5 +1,6 @@
 import * as ImagePicker from 'expo-image-picker';
 import { supabase } from './supabase';
+import { toIsoDate } from './tripDates';
 import type { TripDocumentVisibility } from '../types';
 
 /**
@@ -41,4 +42,25 @@ export async function getTripDocumentSignedUrl(path: string): Promise<string | n
   const { data, error } = await supabase.storage.from('trip-documents').createSignedUrl(path, 60 * 60);
   if (error || !data) return null;
   return data.signedUrl;
+}
+
+const LOCAL_TIME_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
+
+/** "2026-12-05T14:30": the time printed on the ticket, with no time zone. */
+export function toLocalDateTime(date: Date): string {
+  const hours = String(date.getHours()).padStart(2, '0');
+  const minutes = String(date.getMinutes()).padStart(2, '0');
+  return `${toIsoDate(date)}T${hours}:${minutes}`;
+}
+
+/** When a booking starts. Rows saved before the picker existed had the typed
+ * time stored in `starts_at` as if it were UTC (three hours off in Riyadh), so
+ * the time as typed, kept in `data`, wins when it's there. */
+export function documentStartsAt(row: { starts_at: string | null; data?: Record<string, string> | null }): string | null {
+  const typed = row.data?.startsAt;
+  if (typed && LOCAL_TIME_RE.test(typed)) {
+    const date = new Date(typed);
+    if (!Number.isNaN(date.getTime())) return date.toISOString();
+  }
+  return row.starts_at;
 }
