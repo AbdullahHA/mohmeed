@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { logAction } from '../lib/auditLog';
 import Drawer from '../components/Drawer';
@@ -70,7 +70,10 @@ export default function Support() {
   const [tab, setTab] = useState<Tab>('all');
   const [selected, setSelected] = useState<Ticket | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
-  const [reply, setReply] = useState('');
+  // One draft per ticket, so text typed for one user is never sent to another.
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const openTicketId = useRef<string | null>(null);
+  const reply = selected ? drafts[selected.id] ?? '' : '';
   const [sending, setSending] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   const { showToast } = useToast();
@@ -99,14 +102,25 @@ export default function Support() {
     load();
   }, []);
 
-  const openTicket = async (t: Ticket) => {
+  const openTicket = (t: Ticket) => {
+    openTicketId.current = t.id;
     setSelected(t);
+    setMessages([]);
+    loadMessages(t.id);
+  };
+
+  const closeTicket = () => {
+    openTicketId.current = null;
+    setSelected(null);
+  };
+
+  const loadMessages = async (ticketId: string) => {
     const { data } = await supabase
       .from('support_messages')
       .select('id,ticket_id,author_id,from_admin,text,created_at')
-      .eq('ticket_id', t.id)
+      .eq('ticket_id', ticketId)
       .order('created_at', { ascending: true });
-    setMessages(data ?? []);
+    if (openTicketId.current === ticketId) setMessages(data ?? []);
   };
 
   const sendReply = async () => {
@@ -154,10 +168,12 @@ export default function Support() {
       }
     }
     logAction({ type: 'mod', action: 'ردّ على تذكرة دعم', target: selected.subject });
-    setReply('');
+    setDrafts((prev) => ({ ...prev, [selected.id]: '' }));
     setSending(false);
-    await load();
-    await openTicket({ ...selected, status: selected.status === 'open' ? 'in_progress' : selected.status });
+    if (selected.status === 'open') {
+      setSelected((current) => (current?.id === selected.id ? { ...current, status: 'in_progress' } : current));
+    }
+    await Promise.all([load(), loadMessages(selected.id)]);
   };
 
   const setStatus = async (status: Ticket['status']) => {
@@ -173,7 +189,7 @@ export default function Support() {
       target: selected.subject,
       diff: { status: { before: selected.status, after: status } },
     });
-    setSelected({ ...selected, status });
+    setSelected((current) => (current?.id === selected.id ? { ...current, status } : current));
     load();
   };
 
@@ -260,7 +276,7 @@ export default function Support() {
         searchFields={(t) => [t.subject, t.user_name, TYPE_LABEL[t.type]]}
       />
 
-      <Drawer open={!!selected} onClose={() => setSelected(null)} title={selected?.subject ?? ''}>
+      <Drawer open={!!selected} onClose={closeTicket} title={selected?.subject ?? ''}>
         {selected ? (
           <div className="flex h-full flex-col">
             <div className="mb-3 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
@@ -300,7 +316,7 @@ export default function Support() {
             <div className="mt-3 flex gap-2">
               <textarea
                 value={reply}
-                onChange={(e) => setReply(e.target.value)}
+                onChange={(e) => setDrafts((prev) => ({ ...prev, [selected.id]: e.target.value }))}
                 rows={2}
                 placeholder="اكتب ردّك..."
                 className="input flex-1"

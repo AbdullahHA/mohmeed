@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
+import { fetchAll } from '../lib/fetchAll';
 import DataTable, { type DataTableColumn } from '../components/DataTable';
 import { logAction } from '../lib/auditLog';
 import { useConfirm } from '../context/ConfirmContext';
@@ -21,9 +22,11 @@ export default function Communities() {
   const load = async () => {
     const { data } = await supabase.from('communities').select('id,name,tagline,emoji,color,base_member_count');
     setRows(data ?? []);
-    const { data: members } = await supabase.from('community_members').select('community_id');
+    const members = await fetchAll<{ community_id: string }>((from, to) =>
+      supabase.from('community_members').select('community_id').order('community_id').order('profile_id').range(from, to)
+    );
     const tally: Record<string, number> = {};
-    for (const m of members ?? []) tally[m.community_id] = (tally[m.community_id] ?? 0) + 1;
+    for (const m of members) tally[m.community_id] = (tally[m.community_id] ?? 0) + 1;
     setCounts(tally);
   };
 
@@ -109,7 +112,7 @@ export default function Communities() {
             e.stopPropagation();
             handleDelete(c);
           }}
-          className="text-xs font-semibold text-destructive"
+          className="tap text-xs font-semibold text-destructive"
         >
           حذف
         </button>

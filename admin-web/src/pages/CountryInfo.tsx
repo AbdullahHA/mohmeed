@@ -45,6 +45,7 @@ export default function CountryInfo() {
   const [countries, setCountries] = useState<string[] | null>(null);
   const [rows, setRows] = useState<Record<string, Row>>({});
   const [editing, setEditing] = useState<Row | null>(null);
+  const [plugText, setPlugText] = useState('');
   const [saving, setSaving] = useState(false);
   const { showToast } = useToast();
 
@@ -67,6 +68,11 @@ export default function CountryInfo() {
   }, []);
 
   const getRow = (country: string): Row => rows[country] ?? EMPTY(country);
+
+  const startEditing = (row: Row) => {
+    setEditing(row);
+    setPlugText(row.plug_types.join(', '));
+  };
 
   const setField = (patch: Partial<Row>) => {
     if (!editing) return;
@@ -122,7 +128,7 @@ export default function CountryInfo() {
         columns={columns}
         rows={countries}
         rowKey={(c) => c}
-        onRowClick={(c) => setEditing(getRow(c))}
+        onRowClick={(c) => startEditing(getRow(c))}
         emptyMessage="ما فيه وجهات خارج السعودية بعد"
       />
 
@@ -151,8 +157,11 @@ export default function CountryInfo() {
             </Field>
             <Field label="نوع القابس (مفصول بفاصلة)">
               <input
-                value={editing.plug_types.join(', ')}
-                onChange={(e) => setField({ plug_types: e.target.value.split(',').map((s) => s.trim()).filter(Boolean) })}
+                value={plugText}
+                onChange={(e) => {
+                  setPlugText(e.target.value);
+                  setField({ plug_types: e.target.value.split(/[,،]/).map((s) => s.trim()).filter(Boolean) });
+                }}
                 dir="ltr"
                 className="input"
               />

@@ -132,7 +132,9 @@ alter table public.notifications add constraint notifications_type_check
     'guide_application', 'guide_message'
   ));
 
-create or replace function public.review_tour_guide_application(_guide_id uuid, _approve boolean)
+-- _submitted_at is the version the reviewer was looking at: an applicant can
+-- edit the name or licence number while the application is open on screen.
+create or replace function public.review_tour_guide_application(_guide_id uuid, _approve boolean, _submitted_at timestamptz)
 returns void
 language plpgsql
 security definer set search_path = public
@@ -146,6 +148,9 @@ begin
   select * into guide from public.tour_guides where id = _guide_id for update;
   if guide.id is null or guide.status <> 'pending' then
     raise exception 'not_pending';
+  end if;
+  if guide.submitted_at is distinct from _submitted_at then
+    raise exception 'application_changed';
   end if;
   -- Applications from the old web form have no app account to label.
   if _approve and guide.applicant_id is null then
@@ -173,8 +178,29 @@ begin
   end if;
 end;
 $$;
-revoke all on function public.review_tour_guide_application(uuid, boolean) from public, anon;
-grant execute on function public.review_tour_guide_application(uuid, boolean) to authenticated;
+revoke all on function public.review_tour_guide_application(uuid, boolean, timestamptz) from public, anon;
+grant execute on function public.review_tour_guide_application(uuid, boolean, timestamptz) to authenticated;
+
+-- A guide may edit their own listing, but not whose it is. Without this they
+-- could hand it to another user, who would then show as an approved guide and
+-- receive the travellers' message notifications.
+create or replace function public.pin_tour_guide_identity()
+returns trigger
+language plpgsql
+security definer set search_path = public
+as $$
+begin
+  if auth.role() <> 'service_role' and not public.is_admin() then
+    new.id := old.id;
+    new.applicant_id := old.applicant_id;
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists tour_guides_pin_identity on public.tour_guides;
+create trigger tour_guides_pin_identity
+  before update on public.tour_guides
+  for each row execute function public.pin_tour_guide_identity();
 
 -- ── Messaging ──────────────────────────────────────────────────────────────
 

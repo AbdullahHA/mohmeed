@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams, useLocation } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
+import { parseNumber } from '../lib/parseNumber';
 import { logAction } from '../lib/auditLog';
 import { useConfirm } from '../context/ConfirmContext';
 import ImageSearchPicker from '../components/ImageSearchPicker';
@@ -92,8 +93,14 @@ export default function PlaceEdit() {
 
   const handleSave = async () => {
     if (!form.id.trim() || !form.name.trim() || !form.destination_id) return;
-    setSaving(true);
     setError(null);
+    const rating = parseNumber(form.rating);
+    const latitude = parseNumber(form.latitude);
+    const longitude = parseNumber(form.longitude);
+    if (rating === null || rating < 0 || rating > 5) return setError('التقييم لازم يكون رقم من 0 إلى 5');
+    if (latitude === null || Math.abs(latitude) > 90) return setError('خط العرض غير صحيح. اكتب رقم مثل 24.7136');
+    if (longitude === null || Math.abs(longitude) > 180) return setError('خط الطول غير صحيح. اكتب رقم مثل 46.6753');
+    setSaving(true);
     const payload = {
       destination_id: form.destination_id,
       name: form.name.trim(),
@@ -101,11 +108,11 @@ export default function PlaceEdit() {
       image_url: form.image_url.trim(),
       type: form.type,
       category: form.category.trim(),
-      rating: Number(form.rating) || 4.5,
+      rating,
       price_level: Number(form.price_level),
       website: form.website.trim() || null,
-      latitude: Number(form.latitude) || 0,
-      longitude: Number(form.longitude) || 0,
+      latitude,
+      longitude,
     };
     const { error: saveError } = isNew
       ? await supabase.from('places').insert({ id: form.id.trim(), ...payload })

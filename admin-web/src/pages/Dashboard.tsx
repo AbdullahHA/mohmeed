@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
+import { fetchAll } from '../lib/fetchAll';
+import { bucketByDay, lastNDays, startOfLastNDays } from '../lib/riyadhDays';
 import TrendChart from '../components/TrendChart';
 import Gauge from '../components/Gauge';
 import WeekdayBarChart from '../components/WeekdayBarChart';
@@ -12,25 +14,11 @@ import { UsersIcon, RouteIcon, PinIcon, BellIcon } from '../components/icons';
 const TREND_DAYS = 30;
 const WEEKDAY_LABELS = ['أحد', 'اثنين', 'ثلاثاء', 'أربعاء', 'خميس', 'جمعة', 'سبت'];
 
-function lastNDays(n: number): string[] {
-  const out: string[] = [];
-  const today = new Date();
-  for (let i = n - 1; i >= 0; i--) {
-    const d = new Date(today);
-    d.setDate(d.getDate() - i);
-    out.push(d.toISOString().slice(0, 10));
-  }
-  return out;
-}
-
-function bucketByDay(timestamps: string[], days: string[]): { date: string; value: number }[] {
-  const counts: Record<string, number> = {};
-  for (const day of days) counts[day] = 0;
-  for (const ts of timestamps) {
-    const day = ts.slice(0, 10);
-    if (day in counts) counts[day] += 1;
-  }
-  return days.map((date) => ({ date, value: counts[date] }));
+async function createdSince(table: 'profiles' | 'trips' | 'check_ins' | 'push_tokens', since: Date): Promise<string[]> {
+  const rows = await fetchAll<{ created_at: string }>((from, to) =>
+    supabase.from(table).select('created_at').gte('created_at', since.toISOString()).order('created_at').order('id').range(from, to)
+  );
+  return rows.map((r) => r.created_at);
 }
 
 function bucketByWeekday(timestamps: string[]): { label: string; value: number }[] {
@@ -91,15 +79,10 @@ export default function Dashboard() {
   useEffect(() => {
     (async () => {
       const days = lastNDays(TREND_DAYS);
-      const since = new Date();
-      since.setDate(since.getDate() - (TREND_DAYS - 1));
-      since.setHours(0, 0, 0, 0);
-      const [{ data: profileRows }, { data: tripRows }] = await Promise.all([
-        supabase.from('profiles').select('created_at').gte('created_at', since.toISOString()),
-        supabase.from('trips').select('created_at').gte('created_at', since.toISOString()),
-      ]);
-      setUserTrend(bucketByDay((profileRows ?? []).map((r) => r.created_at), days));
-      setTripTrend(bucketByDay((tripRows ?? []).map((r) => r.created_at), days));
+      const since = startOfLastNDays(TREND_DAYS);
+      const [userTimes, tripTimes] = await Promise.all([createdSince('profiles', since), createdSince('trips', since)]);
+      setUserTrend(bucketByDay(userTimes, days));
+      setTripTrend(bucketByDay(tripTimes, days));
     })();
 
     (async () => {
@@ -139,16 +122,15 @@ export default function Dashboard() {
       const start7 = new Date(now);
       start7.setDate(start7.getDate() - 7);
 
-      const [{ data: profileRows }, { data: tripRows }, { data: checkInRows }, { data: pushRows }] = await Promise.all([
-        supabase.from('profiles').select('created_at').gte('created_at', start14.toISOString()),
-        supabase.from('trips').select('created_at').gte('created_at', start14.toISOString()),
-        supabase.from('check_ins').select('created_at').gte('created_at', start14.toISOString()),
-        supabase.from('push_tokens').select('created_at').gte('created_at', start14.toISOString()),
+      const [userTimes, tripTimes, checkInTimes, pushTimes] = await Promise.all([
+        createdSince('profiles', start14),
+        createdSince('trips', start14),
+        createdSince('check_ins', start14),
+        createdSince('push_tokens', start14),
       ]);
 
       const days14 = lastNDays(14);
-      const makeWindowCounts = (rows: { created_at: string }[] | null) => {
-        const ts = (rows ?? []).map((r) => r.created_at);
+      const makeWindowCounts = (ts: string[]) => {
         return {
           curr: countInWindow(ts, start7, now),
           prev: countInWindow(ts, start14, start7),
@@ -157,10 +139,10 @@ export default function Dashboard() {
       };
 
       setKpis({
-        users: makeWindowCounts(profileRows),
-        trips: makeWindowCounts(tripRows),
-        checkIns: makeWindowCounts(checkInRows),
-        pushTokens: makeWindowCounts(pushRows),
+        users: makeWindowCounts(userTimes),
+        trips: makeWindowCounts(tripTimes),
+        checkIns: makeWindowCounts(checkInTimes),
+        pushTokens: makeWindowCounts(pushTimes),
       });
     })();
 
@@ -175,14 +157,15 @@ export default function Dashboard() {
     (async () => {
       const since90 = new Date();
       since90.setDate(since90.getDate() - 90);
-      const { data } = await supabase.from('trips').select('created_at').gte('created_at', since90.toISOString());
-      setWeekdayActivity(bucketByWeekday((data ?? []).map((r) => r.created_at)));
+      setWeekdayActivity(bucketByWeekday(await createdSince('trips', since90)));
     })();
 
     (async () => {
-      const { data } = await supabase.from('trips').select('destination');
+      const data = await fetchAll<{ destination: string }>((from, to) =>
+        supabase.from('trips').select('destination').order('id').range(from, to)
+      );
       const tally: Record<string, number> = {};
-      for (const r of data ?? []) tally[r.destination] = (tally[r.destination] ?? 0) + 1;
+      for (const r of data) tally[r.destination] = (tally[r.destination] ?? 0) + 1;
       setTopDestinations(
         Object.entries(tally)
           .sort((a, b) => b[1] - a[1])
@@ -194,19 +177,24 @@ export default function Dashboard() {
     (async () => {
       const since30 = new Date();
       since30.setDate(since30.getDate() - 30);
-      const { data } = await supabase
-        .from('guide_messages')
-        .select('profile_id')
-        .eq('from_id', 'me')
-        .gte('at', since30.toISOString());
-      const rows = data ?? [];
+      const rows = await fetchAll<{ profile_id: string }>((from, to) =>
+        supabase
+          .from('guide_messages')
+          .select('profile_id')
+          .eq('from_id', 'me')
+          .gte('at', since30.toISOString())
+          .order('id')
+          .range(from, to)
+      );
       setGuideUsage({ messages: rows.length, uniqueUsers: new Set(rows.map((r) => r.profile_id)).size });
     })();
 
     (async () => {
-      const { data: recs } = await supabase.from('recommended_places').select('place_id');
+      const recs = await fetchAll<{ place_id: string }>((from, to) =>
+        supabase.from('recommended_places').select('place_id').order('place_id').order('profile_id').range(from, to)
+      );
       const tally: Record<string, number> = {};
-      for (const r of recs ?? []) tally[r.place_id] = (tally[r.place_id] ?? 0) + 1;
+      for (const r of recs) tally[r.place_id] = (tally[r.place_id] ?? 0) + 1;
       const topIds = Object.entries(tally)
         .sort((a, b) => b[1] - a[1])
         .slice(0, 5)
@@ -375,30 +363,14 @@ export default function Dashboard() {
         })}
       </div>
 
-      <h2 className="mb-3 mt-8 text-sm font-bold text-foreground">تحميلات التطبيق (App Store + Google Play)</h2>
-      <div className="surface-card divide-y divide-border">
-        <div className="flex items-center justify-between p-4">
-          <div>
-            <div className="text-sm font-bold text-foreground">iOS</div>
-            <div className="text-xs text-muted-foreground">متوفر حاليًا على TestFlight (تجريبي) فقط — ما نُشر بعد على App Store رسميًا</div>
-          </div>
-          <div className="num text-lg font-bold text-foreground">0</div>
-        </div>
-        <div className="flex items-center justify-between p-4">
-          <div>
-            <div className="text-sm font-bold text-foreground">أندرويد</div>
-            <div className="text-xs text-muted-foreground">ما فيه نسخة أندرويد مبنية بعد</div>
-          </div>
-          <div className="num text-lg font-bold text-foreground">0</div>
-        </div>
-        <div className="flex items-center justify-between p-4">
-          <div className="text-sm font-bold text-foreground">الإجمالي</div>
-          <div className="num text-lg font-bold text-primary-ink">0</div>
-        </div>
+      <h2 className="mb-3 mt-8 text-sm font-bold text-foreground">تحميلات التطبيق</h2>
+      <div className="surface-card p-4 text-sm text-muted-foreground">
+        أرقام التحميل ما تنقرأ هنا. تلقاها في{' '}
+        <a href="https://appstoreconnect.apple.com/analytics" target="_blank" rel="noreferrer" className="font-bold text-primary-ink">
+          App Store Connect
+        </a>
+        .
       </div>
-      <p className="mt-2 text-xs text-muted-foreground">
-        هذا رقم حقيقي وليس تقديريًا — التطبيق لسه ما نُشر للعموم على أي من المتجرين، فمافيه تحميلات فعلية يتم قياسها حاليًا. لما يُنشر، هذا القسم يحتاج ربط حقيقي بـ App Store Connect و Google Play Console API لعرض الأرقام الفعلية.
-      </p>
     </div>
   );
 }

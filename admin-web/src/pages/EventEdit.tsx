@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
+import { fetchAll } from '../lib/fetchAll';
 import { logAction } from '../lib/auditLog';
 import { friendlyDbError } from '../lib/friendlyError';
 
@@ -49,11 +50,10 @@ export default function EventEdit() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    supabase
-      .from('places')
-      .select('id,name')
-      .order('name')
-      .then(({ data }) => setPlaces(data ?? []));
+    fetchAll<Place>((from, to) => supabase.from('places').select('id,name').order('name').order('id').range(from, to)).then(
+      setPlaces,
+      () => {}
+    );
   }, []);
 
   useEffect(() => {

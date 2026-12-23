@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { supabase } from '../lib/supabase';
 import { logAction } from '../lib/auditLog';
-import { friendlyDbError } from '../lib/friendlyError';
+import { fetchAll } from '../lib/fetchAll';
+import { useConfirm } from '../context/ConfirmContext';
 
 type LogEntry = { id: string; title: string; body: string; recipient_count: number; sent_at: string };
 type Segment = 'all' | 'new_7d' | 'has_trip';
@@ -15,6 +16,7 @@ const SEGMENT_OPTIONS: { value: Segment; label: string }[] = [
 
 export default function Notifications() {
   const { profile } = useAuth();
+  const confirm = useConfirm();
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
   const [segment, setSegment] = useState<Segment>('all');
@@ -37,33 +39,43 @@ export default function Notifications() {
     load();
   }, []);
 
-  const resolveSegmentProfileIds = async (): Promise<string[] | null> => {
-    if (segment === 'all') return null;
+  // Users in the segment who have a registered phone. Null means everyone.
+  // Throws when it can't be worked out, so a failed lookup never turns into
+  // a broadcast.
+  const loadAudience = async (): Promise<{ profileIds: string[] | null; devices: number }> => {
+    const tokens = await fetchAll<{ profile_id: string }>((from, to) =>
+      supabase.from('push_tokens').select('profile_id').order('id').range(from, to)
+    );
+    if (segment === 'all') return { profileIds: null, devices: tokens.length };
+    let members: Set<string>;
     if (segment === 'new_7d') {
       const since = new Date(Date.now() - 7 * 86400000).toISOString();
-      const { data } = await supabase.from('profiles').select('id').gte('created_at', since);
-      return (data ?? []).map((r) => r.id);
+      const rows = await fetchAll<{ id: string }>((from, to) =>
+        supabase.from('profiles').select('id').gte('created_at', since).order('id').range(from, to)
+      );
+      members = new Set(rows.map((r) => r.id));
+    } else {
+      const rows = await fetchAll<{ owner_id: string }>((from, to) =>
+        supabase.from('trips').select('owner_id').order('id').range(from, to)
+      );
+      members = new Set(rows.map((r) => r.owner_id));
     }
-    // has_trip
-    const { data } = await supabase.from('trips').select('owner_id');
-    return Array.from(new Set((data ?? []).map((r) => r.owner_id)));
+    const reachable = tokens.filter((t) => members.has(t.profile_id));
+    return { profileIds: Array.from(new Set(reachable.map((t) => t.profile_id))), devices: reachable.length };
   };
 
   useEffect(() => {
-    (async () => {
-      if (segment === 'all') {
-        setAudienceCount(tokenCount);
-        return;
-      }
-      const ids = await resolveSegmentProfileIds();
-      if (!ids) {
-        setAudienceCount(null);
-        return;
-      }
-      const { count } = await supabase.from('push_tokens').select('id', { count: 'exact', head: true }).in('profile_id', ids);
-      setAudienceCount(count ?? 0);
-    })();
-  }, [segment, tokenCount]);
+    let active = true;
+    setAudienceCount(null);
+    loadAudience().then(
+      ({ devices }) => active && setAudienceCount(devices),
+      () => {}
+    );
+    return () => {
+      active = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [segment]);
 
   const canSubmit = title.trim().length > 0 && body.trim().length > 0 && !sending;
 
@@ -72,32 +84,69 @@ export default function Notifications() {
     setSending(true);
     setError(null);
 
-    const profileIds = await resolveSegmentProfileIds();
-    const { data: pushResult, error: pushError } = await supabase.functions.invoke('smart-api', {
-      body: { title: title.trim(), body: body.trim(), ...(profileIds ? { profileIds } : {}) },
-    });
-    if (pushError) {
+    let audience: Awaited<ReturnType<typeof loadAudience>>;
+    try {
+      audience = await loadAudience();
+    } catch {
       setSending(false);
-      setError(`تعذّر إرسال الإشعار: ${pushError.message}`);
+      setError('ما قدرنا نحسب الجمهور، فما انرسل شي. تأكد من الاتصال وحاول مرة ثانية.');
+      return;
+    }
+    if (audience.devices === 0) {
+      setSending(false);
+      setError('ما فيه ولا جهاز ضمن هذا الجمهور، فما انرسل شي.');
+      return;
+    }
+    const segmentLabel = SEGMENT_OPTIONS.find((o) => o.value === segment)?.label;
+    const confirmed = await confirm({
+      title: `إرسال الإشعار إلى ${audience.devices} جهاز؟`,
+      description: `الجمهور: ${segmentLabel}. الإشعار يوصل فورًا وما ينسحب.`,
+      confirmLabel: 'إرسال',
+    });
+    if (!confirmed) {
+      setSending(false);
       return;
     }
 
-    const { error: sendError } = await supabase.from('notifications_log').insert({
+    // Long id lists don't fit in one request.
+    const batches: (string[] | null)[] = [];
+    if (audience.profileIds === null) batches.push(null);
+    else for (let i = 0; i < audience.profileIds.length; i += 100) batches.push(audience.profileIds.slice(i, i + 100));
+
+    let delivered = 0;
+    let failure: string | null = null;
+    let anySent = false;
+    for (const profileIds of batches) {
+      const { data, error: pushError } = await supabase.functions.invoke('smart-api', {
+        body: { title: title.trim(), body: body.trim(), ...(profileIds ? { profileIds } : {}) },
+      });
+      if (pushError) {
+        failure = pushError.message;
+        break;
+      }
+      anySent = true;
+      delivered += data?.delivered ?? 0;
+    }
+    if (!anySent) {
+      setSending(false);
+      setError(`تعذّر إرسال الإشعار: ${failure}`);
+      return;
+    }
+
+    const { error: logError } = await supabase.from('notifications_log').insert({
       sent_by: profile.id,
       title: title.trim(),
       body: body.trim(),
-      recipient_count: pushResult?.delivered ?? 0,
+      recipient_count: delivered,
     });
     setSending(false);
-    if (sendError) {
-      setError(friendlyDbError(sendError));
-      return;
-    }
+    if (failure) setError(`وصل الإشعار إلى ${delivered} جهاز ثم توقف: ${failure}. لا تعيد الإرسال للكل، بيتكرر عليهم.`);
+    else if (logError) setError('انرسل الإشعار، لكن ما انحفظ في السجل تحت. لا تعيد إرساله.');
     logAction({
       type: 'data',
       action: 'إرسال إشعار جماعي',
       target: title.trim(),
-      diff: { recipient_count: pushResult?.delivered ?? 0, segment },
+      diff: { recipient_count: delivered, segment },
     });
     setTitle('');
     setBody('');
@@ -108,11 +157,10 @@ export default function Notifications() {
     <div className="max-w-xl">
       <h1 className="mb-6 text-xl font-bold text-foreground">الإشعارات</h1>
 
-      <div className="mb-4 flex items-start gap-2 rounded-md bg-secondary p-3 text-xs leading-5 text-foreground">
-        الإرسال هنا فعلي ويوصل كإشعار Push حقيقي عبر خدمة Expo. عدد الأجهزة المسجّلة إجمالاً:{' '}
-        <span className="font-bold text-primary-ink">{tokenCount ?? '...'}</span>. الجدولة واختبار A/B غير مبنية — تحتاج بنية
-        جدولة (cron) غير موجودة بالمشروع حاليًا، فكل إرسال هنا فوري.
-      </div>
+      <p className="mb-4 rounded-md bg-secondary p-3 text-xs leading-5 text-foreground">
+        الإشعار يوصل فورًا لجوالات الجمهور اللي تختاره. الأجهزة المسجّلة كلها:{' '}
+        <span className="font-bold text-primary-ink">{tokenCount ?? '...'}</span>
+      </p>
 
       <div className="surface-card flex flex-col gap-4 p-5">
         <div>

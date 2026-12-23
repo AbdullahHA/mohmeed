@@ -42,35 +42,9 @@ export function findDuplicates(places: DupCandidate[]): DupPair[] {
   return pairs;
 }
 
-// Repoints every real reference from `loserId` to `keeperId`, merging
-// conflicting composite-key rows instead of erroring on them, then deletes
-// the loser place. Covers every table that actually has a place_id FK:
-// events, itinerary_items, recommended_places, place_quick_ratings.
-export async function mergePlaces(keeperId: string, loserId: string) {
-  await supabase.from('events').update({ place_id: keeperId }).eq('place_id', loserId);
-  await supabase.from('itinerary_items').update({ place_id: keeperId }).eq('place_id', loserId);
-
-  const { data: loserRecs } = await supabase.from('recommended_places').select('profile_id').eq('place_id', loserId);
-  if (loserRecs?.length) {
-    await supabase
-      .from('recommended_places')
-      .upsert(
-        loserRecs.map((r) => ({ profile_id: r.profile_id, place_id: keeperId })),
-        { onConflict: 'profile_id,place_id', ignoreDuplicates: true }
-      );
-  }
-  await supabase.from('recommended_places').delete().eq('place_id', loserId);
-
-  const { data: loserRatings } = await supabase.from('place_quick_ratings').select('user_id,stars,tags,note').eq('place_id', loserId);
-  if (loserRatings?.length) {
-    await supabase
-      .from('place_quick_ratings')
-      .upsert(
-        loserRatings.map((r) => ({ place_id: keeperId, user_id: r.user_id, stars: r.stars, tags: r.tags, note: r.note })),
-        { onConflict: 'place_id,user_id', ignoreDuplicates: true }
-      );
-  }
-  await supabase.from('place_quick_ratings').delete().eq('place_id', loserId);
-
-  await supabase.from('places').delete().eq('id', loserId);
+// Moves everything attached to the duplicate (trip items, recommendations,
+// ratings, events, lists, status) to the kept place, then deletes the
+// duplicate. One transaction in the database: see migration 0078.
+export async function mergePlaces(keeperId: string, duplicateId: string) {
+  return supabase.rpc('merge_places', { _keeper_id: keeperId, _duplicate_id: duplicateId });
 }

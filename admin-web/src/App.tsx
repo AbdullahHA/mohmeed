@@ -37,12 +37,22 @@ import SystemHealth from './pages/SystemHealth';
 import RequireRole from './components/RequireRole';
 
 function Gate({ children }: { children: React.ReactNode }) {
-  const { session, profile, loading } = useAuth();
+  const { session, profile, loading, profileError, retryProfile } = useAuth();
 
   if (loading) {
     return <div className="flex min-h-screen items-center justify-center text-sm text-muted-foreground">جاري التحميل...</div>;
   }
   if (!session) return <Navigate to="/login" replace />;
+  if (profileError && !profile) {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center gap-3 bg-background p-6 text-center">
+        <p className="text-sm font-semibold text-foreground">تعذّر تحميل بيانات حسابك. تأكد من الاتصال وحاول مرة ثانية.</p>
+        <button onClick={retryProfile} className="rounded-md bg-primary px-5 py-2 text-sm font-bold text-primary-foreground">
+          إعادة المحاولة
+        </button>
+      </div>
+    );
+  }
   if (!profile?.isAdmin) {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center gap-2 bg-background p-6 text-center">

@@ -29,6 +29,7 @@ export default function CuratedListEdit() {
   const [loading, setLoading] = useState(!isNew);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [itemsError, setItemsError] = useState<string | null>(null);
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<{ id: string; name: string; image_url: string }[]>([]);
 
@@ -116,16 +117,25 @@ export default function CuratedListEdit() {
 
   const addItem = async (place: { id: string; name: string; image_url: string }) => {
     if (!id || isNew) return;
-    const sort_order = items.length;
-    await supabase.from('curated_list_items').insert({ list_id: id, place_id: place.id, sort_order });
+    const sort_order = Math.max(-1, ...items.map((i) => i.sort_order)) + 1;
+    const { error: addError } = await supabase
+      .from('curated_list_items')
+      .insert({ list_id: id, place_id: place.id, sort_order });
+    setItemsError(addError ? friendlyDbError(addError) : null);
     setQuery('');
     setResults([]);
     loadItems(id);
   };
 
-  const removeItem = async (placeId: string) => {
+  const removeItem = async (item: Item) => {
     if (!id || isNew) return;
-    await supabase.from('curated_list_items').delete().eq('list_id', id).eq('place_id', placeId);
+    if (!(await confirm({ title: `إزالة "${item.name}" من القائمة؟`, confirmLabel: 'إزالة', destructive: true }))) return;
+    const { error: removeError } = await supabase
+      .from('curated_list_items')
+      .delete()
+      .eq('list_id', id)
+      .eq('place_id', item.place_id);
+    setItemsError(removeError ? friendlyDbError(removeError) : null);
     loadItems(id);
   };
 
@@ -135,8 +145,11 @@ export default function CuratedListEdit() {
     if (target < 0 || target >= items.length) return;
     const a = items[index];
     const b = items[target];
-    await supabase.from('curated_list_items').update({ sort_order: b.sort_order }).eq('list_id', id).eq('place_id', a.place_id);
-    await supabase.from('curated_list_items').update({ sort_order: a.sort_order }).eq('list_id', id).eq('place_id', b.place_id);
+    const setOrder = (placeId: string, sort_order: number) =>
+      supabase.from('curated_list_items').update({ sort_order }).eq('list_id', id).eq('place_id', placeId);
+    const first = await setOrder(a.place_id, b.sort_order);
+    const moveError = first.error ?? (await setOrder(b.place_id, a.sort_order)).error;
+    setItemsError(moveError ? friendlyDbError(moveError) : null);
     loadItems(id);
   };
 
@@ -226,6 +239,7 @@ export default function CuratedListEdit() {
               </div>
             ) : null}
           </div>
+          {itemsError ? <p className="mb-3 text-sm text-destructive">{itemsError}</p> : null}
           <div className="surface-card divide-y divide-border">
             {items.length === 0 ? (
               <div className="p-4 text-sm text-muted-foreground">ما فيه أماكن بالقائمة بعد</div>
@@ -234,13 +248,13 @@ export default function CuratedListEdit() {
                 <div key={item.place_id} className="flex items-center gap-3 p-3">
                   <img src={item.image_url} alt="" className="h-9 w-9 rounded object-cover" />
                   <span className="flex-1 text-sm font-semibold text-foreground">{item.name}</span>
-                  <button onClick={() => move(i, -1)} disabled={i === 0} className="text-muted-foreground disabled:opacity-30">
+                  <button onClick={() => move(i, -1)} disabled={i === 0} aria-label="نقل لفوق" className="tap text-muted-foreground disabled:opacity-30">
                     ↑
                   </button>
-                  <button onClick={() => move(i, 1)} disabled={i === items.length - 1} className="text-muted-foreground disabled:opacity-30">
+                  <button onClick={() => move(i, 1)} disabled={i === items.length - 1} aria-label="نقل لتحت" className="tap text-muted-foreground disabled:opacity-30">
                     ↓
                   </button>
-                  <button onClick={() => removeItem(item.place_id)} className="text-xs font-semibold text-destructive">
+                  <button onClick={() => removeItem(item)} className="tap text-xs font-semibold text-destructive">
                     حذف
                   </button>
                 </div>

@@ -6,6 +6,7 @@ import { logAction } from '../lib/auditLog';
 import { useConfirm } from '../context/ConfirmContext';
 import DataTable, { type DataTableColumn } from '../components/DataTable';
 import ImportFromGooglePlaces from '../components/ImportFromGooglePlaces';
+import { fetchAll } from '../lib/fetchAll';
 import { findDuplicates, mergePlaces, type DupPair } from '../lib/placeDuplicates';
 import { STATUS_FLAG_LABELS, STATUS_BADGE_CLASS, type FlagStatus } from '../components/StatusFlagEditor';
 import { friendlyDbError } from '../lib/friendlyError';
@@ -45,11 +46,15 @@ export default function Places() {
   const [bulkError, setBulkError] = useState<string | null>(null);
 
   const load = async () => {
-    const [{ data }, { data: destinations }, { data: flags }] = await Promise.all([
-      supabase
-        .from('places')
-        .select('id,name,image_url,destination_id,type,rating,updated_at,latitude,longitude')
-        .order('updated_at', { ascending: false }),
+    const [data, { data: destinations }, { data: flags }] = await Promise.all([
+      fetchAll((from, to) =>
+        supabase
+          .from('places')
+          .select('id,name,image_url,destination_id,type,rating,updated_at,latitude,longitude')
+          .order('updated_at', { ascending: false })
+          .order('id')
+          .range(from, to)
+      ),
       supabase.from('destinations').select('id,name'),
       supabase.from('place_status_flags').select('place_id,status').not('place_id', 'is', null),
     ]);
@@ -58,7 +63,7 @@ export default function Places() {
     setDestNames(names);
     const statusByPlace: Record<string, FlagStatus> = {};
     (flags ?? []).forEach((f: any) => (statusByPlace[f.place_id] = f.status));
-    setRows((data ?? []).map((p) => ({ ...p, status: statusByPlace[p.id] })));
+    setRows(data.map((p) => ({ ...p, status: statusByPlace[p.id] })));
   };
 
   useEffect(() => {
@@ -72,7 +77,13 @@ export default function Places() {
     const loser = keep === 'a' ? pair.b : pair.a;
     if (!(await confirm({ title: `دمج "${loser.name}" داخل "${keeper.name}"؟`, description: 'ما ينرجع.', confirmLabel: 'دمج', destructive: true }))) return;
     setMerging(pair.a.id + pair.b.id);
-    await mergePlaces(keeper.id, loser.id);
+    setBulkError(null);
+    const { error } = await mergePlaces(keeper.id, loser.id);
+    if (error) {
+      setMerging(null);
+      setBulkError(`ما اندمج المكانان ولا انحذف شي: ${friendlyDbError(error)}`);
+      return;
+    }
     logAction({ type: 'content', action: 'دمج مكانين مكررين', target: `${loser.name} ← ${keeper.name}` });
     setMerging(null);
     load();

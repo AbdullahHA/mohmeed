@@ -1,7 +1,8 @@
-import { useState, type ComponentType } from 'react';
+import { useEffect, useState, type ComponentType } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
+import { LOAD_FAILED_EVENT } from '../lib/supabase';
 import CommandPalette from './CommandPalette';
 import AlertsBell from './AlertsBell';
 import { PreviewRoleProvider, usePreviewRole } from '../context/PreviewRoleContext';
@@ -88,7 +89,17 @@ function LayoutInner() {
   const { profile, signOut } = useAuth();
   const { theme, resolved, setTheme } = useTheme();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
   const location = useLocation();
+
+  useEffect(() => {
+    const onLoadFailed = () => setLoadFailed(true);
+    window.addEventListener(LOAD_FAILED_EVENT, onLoadFailed);
+    return () => window.removeEventListener(LOAD_FAILED_EVENT, onLoadFailed);
+  }, []);
+  useEffect(() => setLoadFailed(false), [location.pathname]);
+
   const { realRole, displayRole: role, isPreviewing, canPreview, previewRole, setPreviewRole } = usePreviewRole();
 
   const visibleGroups = NAV_GROUPS.map((g) => ({
@@ -229,9 +240,23 @@ function LayoutInner() {
           <div className="max-w-xl flex-1">
             <CommandPalette items={allVisibleItems} />
           </div>
-          <AlertsBell role={role} />
+          <AlertsBell key={reloadKey} role={role} />
         </div>
-        <Outlet />
+        {loadFailed ? (
+          <div role="alert" className="mb-4 flex items-center justify-between gap-3 rounded-md bg-destructive/10 px-4 py-2.5 text-sm font-semibold text-destructive">
+            <span>بعض البيانات ما انحمّلت، فاللي تشوفه بالصفحة ناقص.</span>
+            <button
+              onClick={() => {
+                setLoadFailed(false);
+                setReloadKey((n) => n + 1);
+              }}
+              className="shrink-0 rounded-md bg-card px-3 py-1.5 text-xs font-bold text-foreground"
+            >
+              إعادة التحميل
+            </button>
+          </div>
+        ) : null}
+        <Outlet key={reloadKey} />
       </main>
     </div>
   );

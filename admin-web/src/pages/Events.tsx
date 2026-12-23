@@ -123,7 +123,7 @@ export default function Events() {
             ev.stopPropagation();
             remove(e);
           }}
-          className="text-xs font-semibold text-destructive"
+          className="tap text-xs font-semibold text-destructive"
         >
           حذف
         </button>

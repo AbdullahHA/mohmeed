@@ -149,7 +149,7 @@ export default function PostsReviews() {
           <button onClick={() => toggleHiddenPost(p)} className="rounded-md border border-border px-2.5 py-1 text-xs font-bold text-foreground transition-colors hover:bg-muted">
             {p.hidden ? 'إظهار' : 'إخفاء'}
           </button>
-          <button onClick={() => deletePost(p)} className="text-xs font-semibold text-destructive">
+          <button onClick={() => deletePost(p)} className="tap text-xs font-semibold text-destructive">
             حذف
           </button>
         </div>
@@ -189,7 +189,7 @@ export default function PostsReviews() {
           <button onClick={() => toggleHiddenReview(r)} className="rounded-md border border-border px-2.5 py-1 text-xs font-bold text-foreground transition-colors hover:bg-muted">
             {r.hidden ? 'إظهار' : 'إخفاء'}
           </button>
-          <button onClick={() => deleteReview(r)} className="text-xs font-semibold text-destructive">
+          <button onClick={() => deleteReview(r)} className="tap text-xs font-semibold text-destructive">
             حذف
           </button>
         </div>

@@ -230,4 +230,14 @@
   font-size: 0.875rem;
   color: var(--color-foreground);
   outline: none;
+  /* iOS zooms the page into any field under 16px. */
+  @media (width < 48rem) {
+    font-size: 1rem;
+  }
+}
+
+/* Makes a text-only button big enough for a finger without moving the layout. */
+@utility tap {
+  padding: 0.875rem;
+  margin: -0.875rem -0.25rem;
 }

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
+import { fetchAll } from '../lib/fetchAll';
 import { downloadCsv } from '../lib/csv';
 import Drawer from '../components/Drawer';
 import DataTable, { type DataTableColumn } from '../components/DataTable';
@@ -30,13 +31,12 @@ export default function Users() {
 
   useEffect(() => {
     (async () => {
-      const { data } = await supabase.rpc('admin_list_profiles');
-      const sorted = ((data ?? []) as any[]).sort(
-        (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+      const data = await fetchAll<any>((from, to) =>
+        supabase.rpc('admin_list_profiles').order('created_at', { ascending: false }).order('id').range(from, to)
       );
-      setRows(sorted);
+      setRows(data);
       if (openUserId) {
-        const match = (data ?? []).find((r: any) => r.id === openUserId);
+        const match = data.find((r) => r.id === openUserId);
         if (match) openUser(match);
       }
     })();

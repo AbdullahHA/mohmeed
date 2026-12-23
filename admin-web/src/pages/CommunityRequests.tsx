@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { logAction } from '../lib/auditLog';
+import { friendlyDbError, type DbErrorLike } from '../lib/friendlyError';
+import { useConfirm } from '../context/ConfirmContext';
 import DataTable, { type DataTableColumn } from '../components/DataTable';
 
 type Row = {
@@ -29,6 +31,7 @@ export default function CommunityRequests() {
   const [rows, setRows] = useState<Row[] | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const confirm = useConfirm();
 
   const load = async () => {
     const { data } = await supabase
@@ -51,55 +54,74 @@ export default function CommunityRequests() {
   const approve = async (row: Row) => {
     setBusyId(row.id);
     setError(null);
-    // Upsert both steps so a retry after a partial failure (e.g. the
-    // community got created but the moderator insert was rejected) never
-    // hits a duplicate-key error on the part that already succeeded.
-    const communityId = row.community_id ?? slugify(row.name);
-    const { error: communityError } = await supabase.from('communities').upsert(
-      {
-        id: communityId,
-        name: row.name,
-        tagline: row.tagline,
-        emoji: row.emoji,
-        color: '#1359D3',
-        base_member_count: 0,
-      },
-      { onConflict: 'id' }
-    );
-    if (communityError) {
+    const fail = (step: string, stepError: DbErrorLike) => {
       setBusyId(null);
-      setError(`تعذّر إنشاء المجتمع: ${communityError.message}`);
-      return;
+      setError(`${step}: ${friendlyDbError(stepError)}`);
+      load();
+    };
+
+    // community_id is saved on the request as soon as the community exists,
+    // so retrying after a later step fails doesn't create a second one.
+    let communityId = row.community_id;
+    if (!communityId) {
+      communityId = slugify(row.name);
+      const createCommunity = (id: string) =>
+        supabase.from('communities').insert({
+          id,
+          name: row.name,
+          tagline: row.tagline,
+          emoji: row.emoji,
+          color: '#1359D3',
+          base_member_count: 0,
+        });
+      let { error: communityError } = await createCommunity(communityId);
+      if (communityError?.code === '23505') {
+        // Another community already uses this id.
+        communityId = `${communityId}-${Date.now().toString(36)}`;
+        ({ error: communityError } = await createCommunity(communityId));
+      }
+      if (communityError) return fail('تعذّر إنشاء المجتمع', communityError);
+      const { error: linkError } = await supabase
+        .from('community_requests')
+        .update({ community_id: communityId })
+        .eq('id', row.id);
+      if (linkError) {
+        await supabase.from('communities').delete().eq('id', communityId);
+        return fail('تعذّرت الموافقة', linkError);
+      }
     }
     const { error: memberError } = await supabase
       .from('community_members')
       .upsert(
         { community_id: communityId, profile_id: row.requester_id, role: 'moderator' },
-        { onConflict: 'community_id,profile_id' }
+        { onConflict: 'community_id,profile_id', ignoreDuplicates: true }
       );
-    if (memberError) {
-      setBusyId(null);
-      setError(`تعذّر تعيين المشرف: ${memberError.message}`);
-      return;
-    }
+    if (memberError) return fail('انفتح المجتمع لكن تعذّر تعيين المشرف، اضغط موافقة مرة ثانية', memberError);
     const { data: me } = await supabase.auth.getUser();
-    await supabase
+    const { error: statusError } = await supabase
       .from('community_requests')
       .update({ status: 'approved', community_id: communityId, reviewed_by: me.user?.id, reviewed_at: new Date().toISOString() })
       .eq('id', row.id);
+    if (statusError) return fail('انفتح المجتمع لكن الطلب ما تحدّث، اضغط موافقة مرة ثانية', statusError);
     setBusyId(null);
     logAction({ type: 'mod', action: 'موافقة على طلب إنشاء مجتمع', target: row.name });
     load();
   };
 
   const reject = async (row: Row) => {
+    if (!(await confirm({ title: `رفض طلب "${row.name}"؟`, confirmLabel: 'رفض', destructive: true }))) return;
     setBusyId(row.id);
+    setError(null);
     const { data: me } = await supabase.auth.getUser();
-    await supabase
+    const { error: statusError } = await supabase
       .from('community_requests')
       .update({ status: 'rejected', reviewed_by: me.user?.id, reviewed_at: new Date().toISOString() })
       .eq('id', row.id);
     setBusyId(null);
+    if (statusError) {
+      setError(`تعذّر رفض الطلب: ${friendlyDbError(statusError)}`);
+      return;
+    }
     logAction({ type: 'mod', action: 'رفض طلب إنشاء مجتمع', target: row.name });
     load();
   };
@@ -185,7 +207,7 @@ export default function CommunityRequests() {
       <div className="mb-6">
         <h1 className="text-xl font-bold text-foreground">طلبات إنشاء مجتمعات</h1>
         <p className="mt-1 text-xs text-muted-foreground">
-          كل طلب معتمد يُنشئ مجتمعًا حقيقيًا ويجعل صاحب الطلب مشرفًا عليه (community_members.role = moderator).
+          لما تعتمد الطلب ينفتح المجتمع في التطبيق، وصاحب الطلب يصير مشرفه.
         </p>
       </div>
 

@@ -74,11 +74,30 @@ Deno.serve(async (req) => {
     // profileIds narrows delivery to a real audience segment computed by
     // the caller (e.g. "signed up this week", "has a trip") — omit it for
     // the original broadcast-to-everyone behavior.
-    let tokenQuery = admin.from("push_tokens").select("profile_id, expo_push_token");
-    if (Array.isArray(profileIds) && profileIds.length > 0) {
-      tokenQuery = tokenQuery.in("profile_id", profileIds);
+    // An empty list means an empty audience, never everyone.
+    const tokenRows: { profile_id: string | null; expo_push_token: string }[] = [];
+    if (Array.isArray(profileIds)) {
+      for (const ids of chunk(profileIds, 100)) {
+        const { data: rows, error: tokenError } = await admin
+          .from("push_tokens")
+          .select("profile_id, expo_push_token")
+          .in("profile_id", ids);
+        if (tokenError) throw tokenError;
+        tokenRows.push(...(rows ?? []));
+      }
+    } else {
+      // The API returns at most 1000 rows per request.
+      for (;;) {
+        const { data: rows, error: tokenError } = await admin
+          .from("push_tokens")
+          .select("profile_id, expo_push_token")
+          .order("id")
+          .range(tokenRows.length, tokenRows.length + 999);
+        if (tokenError) throw tokenError;
+        tokenRows.push(...(rows ?? []));
+        if ((rows ?? []).length < 1000) break;
+      }
     }
-    const { data: tokenRows } = await tokenQuery;
 
     // Dedupe by token (a profile could theoretically have registered the
     // same token twice) while keeping the profile_id it belongs to. Each
@@ -89,7 +108,7 @@ Deno.serve(async (req) => {
     // (src/lib/notificationDelivery.ts).
     const seenTokens = new Set<string>();
     const recipients: { profileId: string | null; token: string; deliveryId: string }[] = [];
-    for (const row of tokenRows ?? []) {
+    for (const row of tokenRows) {
       if (!row.expo_push_token || seenTokens.has(row.expo_push_token)) continue;
       seenTokens.add(row.expo_push_token);
       recipients.push({ profileId: row.profile_id ?? null, token: row.expo_push_token, deliveryId: crypto.randomUUID() });

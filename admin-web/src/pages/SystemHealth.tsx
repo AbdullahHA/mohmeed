@@ -24,7 +24,7 @@ export default function SystemHealth() {
     runChecks();
   }, []);
 
-  const allOk = checks?.every((c) => c.status === 'ok');
+  const allOk = checks?.every((c) => c.status === 'ok' || c.status === 'reachable');
 
   return (
     <div>

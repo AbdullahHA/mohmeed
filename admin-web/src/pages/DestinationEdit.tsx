@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
+import { parseNumber } from '../lib/parseNumber';
 import { logAction } from '../lib/auditLog';
 import { useConfirm } from '../context/ConfirmContext';
 import ImageSearchPicker from '../components/ImageSearchPicker';
@@ -64,8 +65,14 @@ export default function DestinationEdit() {
 
   const handleSave = async () => {
     if (!form.id.trim() || !form.name.trim()) return;
-    setSaving(true);
     setError(null);
+    const latitude = parseNumber(form.latitude);
+    const longitude = parseNumber(form.longitude);
+    if (form.latitude.trim() && (latitude === null || Math.abs(latitude) > 90))
+      return setError('خط العرض غير صحيح. اكتب رقم مثل 24.7136');
+    if (form.longitude.trim() && (longitude === null || Math.abs(longitude) > 180))
+      return setError('خط الطول غير صحيح. اكتب رقم مثل 46.6753');
+    setSaving(true);
     const payload = {
       name: form.name.trim(),
       country: form.country.trim(),
@@ -73,8 +80,8 @@ export default function DestinationEdit() {
       image_url: form.image_url.trim(),
       why_visit: form.why_visit.trim(),
       trending: form.trending,
-      latitude: form.latitude.trim() ? Number(form.latitude) : null,
-      longitude: form.longitude.trim() ? Number(form.longitude) : null,
+      latitude,
+      longitude,
     };
     const { error: saveError } = isNew
       ? await supabase.from('destinations').insert({ id: form.id.trim(), ...payload })

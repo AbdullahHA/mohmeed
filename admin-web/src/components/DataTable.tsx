@@ -244,7 +244,7 @@ export default function DataTable<T>({
                     ) : null}
                     {columns.map((c) => (
                       <td key={c.key} className={`px-4 py-3 text-foreground ${c.className ?? ''}`}>
-                        {c.render(row)}
+                        <div className="max-w-80 break-words">{c.render(row)}</div>
                       </td>
                     ))}
                   </tr>

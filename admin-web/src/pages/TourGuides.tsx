@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { supabase } from '../lib/supabase';
+import { HANDLED_READ_HEADER, supabase } from '../lib/supabase';
 import { logAction } from '../lib/auditLog';
 import { useConfirm } from '../context/ConfirmContext';
 import DataTable, { type DataTableColumn } from '../components/DataTable';
@@ -55,6 +55,7 @@ const BASE_COLUMNS =
 const REVIEW_ERRORS: Record<string, string> = {
   forbidden: 'ما عندك صلاحية مراجعة المرشدين',
   not_pending: 'هذا الطلب تمت مراجعته مسبقًا',
+  application_changed: 'صاحب الطلب عدّل بياناته وأنت تراجعه. البيانات الجديدة ظاهرة الحين، راجعها ثم قرر.',
   no_account: 'هذا طلب قديم من نموذج الموقع وما له حساب بالتطبيق. اطلب من صاحبه يقدّم من داخل التطبيق.',
 };
 
@@ -70,6 +71,7 @@ export default function TourGuides() {
     const withAccount = await supabase
       .from('tour_guides')
       .select(`${BASE_COLUMNS},applicant:profiles!applicant_id(username),contact:tour_guide_contacts(phone,license_number)`)
+      .setHeader(HANDLED_READ_HEADER, '1')
       .order('submitted_at', { ascending: false });
     const result = withAccount.error
       ? await supabase.from('tour_guides').select(BASE_COLUMNS).order('submitted_at', { ascending: false })
@@ -109,9 +111,11 @@ export default function TourGuides() {
     const { error: reviewError } = await supabase.rpc('review_tour_guide_application', {
       _guide_id: row.id,
       _approve: approve,
+      _submitted_at: row.submitted_at,
     });
     setBusyId(null);
     if (reviewError) {
+      if (reviewError.message === 'application_changed') await load();
       setError(REVIEW_ERRORS[reviewError.message] ?? friendlyDbError(reviewError));
       return;
     }

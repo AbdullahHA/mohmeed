@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { supabase } from '../lib/supabase';
+import { fetchAll } from '../lib/fetchAll';
+import { bucketByDay, lastNDays, startOfLastNDays } from '../lib/riyadhDays';
 import TrendChart from '../components/TrendChart';
 import RankedBarList from '../components/RankedBarList';
 import KpiTile from '../components/KpiTile';
@@ -53,27 +55,6 @@ const SCREEN_PROXY_EVENTS: Record<string, string> = {
 
 const RANGE_OPTIONS = [7, 30, 90] as const;
 
-function lastNDays(n: number): string[] {
-  const out: string[] = [];
-  const today = new Date();
-  for (let i = n - 1; i >= 0; i--) {
-    const d = new Date(today);
-    d.setDate(d.getDate() - i);
-    out.push(d.toISOString().slice(0, 10));
-  }
-  return out;
-}
-
-function bucketByDay(timestamps: string[], days: string[]): { date: string; value: number }[] {
-  const counts: Record<string, number> = {};
-  for (const day of days) counts[day] = 0;
-  for (const ts of timestamps) {
-    const day = ts.slice(0, 10);
-    if (day in counts) counts[day] += 1;
-  }
-  return days.map((date) => ({ date, value: counts[date] }));
-}
-
 export default function Analytics() {
   const [funnel, setFunnel] = useState<FunnelStep[] | null>(null);
   const [retention, setRetention] = useState<Retention | null>(null);
@@ -85,17 +66,19 @@ export default function Analytics() {
   // below (they're lifetime/cohort metrics, not "last N days" counters).
   useEffect(() => {
     (async () => {
-      const [{ data: profiles }, { data: trips }, { data: checkIns }, { data: guideMsgs }] = await Promise.all([
-        supabase.from('profiles').select('id,created_at'),
-        supabase.from('trips').select('owner_id,created_at'),
-        supabase.from('check_ins').select('user_id,created_at'),
-        supabase.from('guide_messages').select('profile_id,at').eq('from_id', 'me'),
+      const [profiles, trips, checkIns, guideMsgs] = await Promise.all([
+        fetchAll<any>((from, to) => supabase.from('profiles').select('id,created_at').order('id').range(from, to)),
+        fetchAll<any>((from, to) => supabase.from('trips').select('owner_id,created_at').order('id').range(from, to)),
+        fetchAll<any>((from, to) => supabase.from('check_ins').select('user_id,created_at').order('id').range(from, to)),
+        fetchAll<any>((from, to) =>
+          supabase.from('guide_messages').select('profile_id,at').eq('from_id', 'me').order('id').range(from, to)
+        ),
       ]);
 
-      const allUsers = profiles ?? [];
-      const tripUsers = new Set((trips ?? []).map((t: any) => t.owner_id));
-      const checkInUsers = new Set((checkIns ?? []).map((c: any) => c.user_id));
-      const guideUsers = new Set((guideMsgs ?? []).map((g: any) => g.profile_id));
+      const allUsers = profiles;
+      const tripUsers = new Set(trips.map((t: any) => t.owner_id));
+      const checkInUsers = new Set(checkIns.map((c: any) => c.user_id));
+      const guideUsers = new Set(guideMsgs.map((g: any) => g.profile_id));
 
       setFunnel([
         { label: 'سجّلوا حساب', count: allUsers.length },
@@ -117,9 +100,9 @@ export default function Analytics() {
         list.push(t);
         actionTimesByUser.set(userId, list);
       };
-      (trips ?? []).forEach((t: any) => t.owner_id && addAction(t.owner_id, t.created_at));
-      (checkIns ?? []).forEach((c: any) => c.user_id && addAction(c.user_id, c.created_at));
-      (guideMsgs ?? []).forEach((g: any) => g.profile_id && addAction(g.profile_id, g.at));
+      trips.forEach((t: any) => t.owner_id && addAction(t.owner_id, t.created_at));
+      checkIns.forEach((c: any) => c.user_id && addAction(c.user_id, c.created_at));
+      guideMsgs.forEach((g: any) => g.profile_id && addAction(g.profile_id, g.at));
 
       const now = Date.now();
       const isActiveAfter = (userId: string, signupMs: number, windowMs: number) => {
@@ -145,16 +128,24 @@ export default function Analytics() {
 
   // Behavior section: reloads whenever the selected range changes.
   useEffect(() => {
+    let active = true;
     setRangeEvents(null);
     (async () => {
-      const since = new Date(Date.now() - rangeDays * 86400000).toISOString();
-      const { data } = await supabase
-        .from('analytics_events')
-        .select('name,created_at,profile_id')
-        .gte('created_at', since)
-        .order('created_at', { ascending: true });
-      setRangeEvents((data as EventRow[] | null) ?? []);
+      const since = startOfLastNDays(rangeDays).toISOString();
+      const events = await fetchAll<EventRow>((from, to) =>
+        supabase
+          .from('analytics_events')
+          .select('name,created_at,profile_id')
+          .gte('created_at', since)
+          .order('created_at', { ascending: true })
+          .order('id')
+          .range(from, to)
+      );
+      if (active) setRangeEvents(events);
     })();
+    return () => {
+      active = false;
+    };
   }, [rangeDays]);
 
   const dailySeries = useMemo(() => {

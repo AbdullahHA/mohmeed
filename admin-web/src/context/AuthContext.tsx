@@ -14,6 +14,9 @@ type AuthState = {
   session: Session | null;
   profile: AdminProfile | null;
   loading: boolean;
+  /** Signed in, but the account's role could not be loaded. */
+  profileError: boolean;
+  retryProfile: () => void;
   signIn: (email: string, password: string) => Promise<{ error: string | null }>;
   signInWithGoogle: () => Promise<{ error: string | null }>;
   signOut: () => Promise<void>;
@@ -25,29 +28,49 @@ const AuthContext = createContext<AuthState | undefined>(undefined);
 // admin_role directly; get_my_profile() (security definer, scoped to
 // auth.uid()) is the one shared way to read your own full row — same RPC
 // the main app uses for the same reason.
-async function loadProfile(_userId: string): Promise<AdminProfile | null> {
-  const { data } = await supabase.rpc('get_my_profile');
+async function loadProfile(): Promise<AdminProfile | null> {
+  const { data, error } = await supabase.rpc('get_my_profile');
+  if (error) throw new Error(error.message);
   if (!data) return null;
   return { id: data.id, name: data.name, username: data.username, isAdmin: data.is_admin, adminRole: data.admin_role };
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
-  const [profile, setProfile] = useState<AdminProfile | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [sessionLoading, setSessionLoading] = useState(true);
+  const [loaded, setLoaded] = useState<{ userId: string; profile: AdminProfile | null } | null>(null);
+  const [profileError, setProfileError] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const userId = session?.user.id ?? null;
 
   useEffect(() => {
-    supabase.auth.getSession().then(async ({ data }) => {
+    supabase.auth.getSession().then(({ data }) => {
       setSession(data.session);
-      if (data.session) setProfile(await loadProfile(data.session.user.id));
-      setLoading(false);
+      setSessionLoading(false);
     });
-    const { data: sub } = supabase.auth.onAuthStateChange(async (_event, newSession) => {
-      setSession(newSession);
-      setProfile(newSession ? await loadProfile(newSession.user.id) : null);
-    });
+    const { data: sub } = supabase.auth.onAuthStateChange((_event, newSession) => setSession(newSession));
     return () => sub.subscription.unsubscribe();
   }, []);
+
+  // Keyed on the user, not the session: the library signals a sign-in every
+  // time the tab regains focus, and reloading then would drop open forms.
+  useEffect(() => {
+    if (!userId) return;
+    let active = true;
+    setProfileError(false);
+    loadProfile().then(
+      (profile) => active && setLoaded({ userId, profile }),
+      () => active && setProfileError(true)
+    );
+    return () => {
+      active = false;
+    };
+  }, [userId, attempt]);
+
+  const profileReady = userId !== null && loaded?.userId === userId;
+  const profile = profileReady ? loaded.profile : null;
+  const loading = sessionLoading || (userId !== null && !profileReady && !profileError);
+  const retryProfile = () => setAttempt((n) => n + 1);
 
   const signIn: AuthState['signIn'] = async (email, password) => {
     const { error } = await supabase.auth.signInWithPassword({ email, password });
@@ -69,7 +92,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <AuthContext.Provider value={{ session, profile, loading, signIn, signInWithGoogle, signOut }}>
+    <AuthContext.Provider value={{ session, profile, loading, profileError, retryProfile, signIn, signInWithGoogle, signOut }}>
       {children}
     </AuthContext.Provider>
   );
