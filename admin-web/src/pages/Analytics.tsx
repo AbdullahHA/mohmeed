@@ -235,14 +235,14 @@ export default function Analytics() {
         <div className="surface-card p-5">
           <div className="num text-2xl font-bold text-foreground">{retention?.d7Pct == null ? '—' : `${retention.d7Pct}%`}</div>
           <div className="mt-1 text-sm text-muted-foreground">فعّالون بعد 7 أيام من التسجيل</div>
-          <div className="mt-0.5 text-[11px] text-muted-foreground">
+          <div className="mt-0.5 text-xs text-muted-foreground">
             {retention ? `من ${retention.eligibleD7} مستخدم عمره أسبوع فأكثر` : ''}
           </div>
         </div>
         <div className="surface-card p-5">
           <div className="num text-2xl font-bold text-foreground">{retention?.d30Pct == null ? '—' : `${retention.d30Pct}%`}</div>
           <div className="mt-1 text-sm text-muted-foreground">فعّالون بعد 30 يوم من التسجيل</div>
-          <div className="mt-0.5 text-[11px] text-muted-foreground">
+          <div className="mt-0.5 text-xs text-muted-foreground">
             {retention ? `من ${retention.eligibleD30} مستخدم عمره شهر فأكثر` : ''}
           </div>
         </div>
@@ -315,7 +315,7 @@ export default function Analytics() {
           ) : (
             <RankedBarList title="الشاشات الأكثر زيارة (تقريبي)" items={screenProxy} />
           )}
-          <p className="mt-2 text-[11px] text-muted-foreground">
+          <p className="mt-2 text-xs text-muted-foreground">
             تقريب مبني على أحداث فتح/مشاهدة شاشة محددة فقط — التطبيق حاليًا ما يسجّل حدث "مشاهدة شاشة" عام لكل الشاشات، فهذا
             تقدير جزئي وليس تتبّع كامل للشاشات.
           </p>

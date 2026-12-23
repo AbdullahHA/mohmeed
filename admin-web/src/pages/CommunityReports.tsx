@@ -34,8 +34,8 @@ type Group = {
 const SLA_HOURS: Record<Severity, number> = { high: 24, medium: 72, low: 72 };
 const SEVERITY_LABEL: Record<Severity, string> = { high: 'عالية', medium: 'متوسطة', low: 'منخفضة' };
 const SEVERITY_CLASS: Record<Severity, string> = {
-  high: 'bg-destructive/10 text-destructive',
-  medium: 'bg-gold-soft text-gold-ink',
+  high: 'bg-destructive-soft text-destructive-ink',
+  medium: 'bg-warning-soft text-warning-ink',
   low: 'bg-muted text-muted-foreground',
 };
 
@@ -57,11 +57,11 @@ function slaBadge(deadline: Date, now: number): { text: string; className: strin
     const overdueHours = Math.abs(remainingMs) / (1000 * 60 * 60);
     return {
       text: overdueHours < 1 ? 'متأخر' : `متأخر ${Math.round(overdueHours)} س`,
-      className: 'bg-destructive/10 text-destructive',
+      className: 'bg-destructive-soft text-destructive-ink',
     };
   }
-  if (remainingHours < 1) return { text: `متبقي ${Math.round(remainingMs / 60000)} د`, className: 'bg-destructive/10 text-destructive' };
-  if (remainingHours < 3) return { text: `متبقي ${Math.round(remainingHours)} س`, className: 'bg-gold-soft text-gold-ink' };
+  if (remainingHours < 1) return { text: `متبقي ${Math.round(remainingMs / 60000)} د`, className: 'bg-destructive-soft text-destructive-ink' };
+  if (remainingHours < 3) return { text: `متبقي ${Math.round(remainingHours)} س`, className: 'bg-warning-soft text-warning-ink' };
   return { text: `متبقي ${Math.round(remainingHours)} س`, className: 'bg-success-soft text-success-ink' };
 }
 
@@ -230,13 +230,13 @@ export default function CommunityReports() {
                     {g.community_name} — {g.reported_message_id ? 'بلاغ عن رسالة' : 'بلاغ عن عضو'}
                     {g.reported_user_name ? `: ${g.reported_user_name}` : ''}
                   </span>
-                  <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-bold text-muted-foreground">
+                  <span className="badge bg-muted text-muted-foreground">
                     {g.reportIds.length} بلاغ
                   </span>
-                  <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${SEVERITY_CLASS[severity]}`}>
+                  <span className={`badge ${SEVERITY_CLASS[severity]}`}>
                     شدة {SEVERITY_LABEL[severity]}
                   </span>
-                  <span className={`num rounded-full px-2 py-0.5 text-[10px] font-bold ${sla.className}`}>{sla.text}</span>
+                  <span className={`num badge ${sla.className}`}>{sla.text}</span>
                 </div>
                 {g.message_text ? (
                   <div className="mt-1.5 rounded-md bg-secondary p-2 text-xs text-foreground">

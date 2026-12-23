@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Navigate } from 'react-router-dom';
 import { useGuidePortalAuth } from '../context/GuidePortalAuthContext';
+import logo from '../assets/logo.png';
 
 export default function GuidePortalLogin() {
   const { session, loading, signIn } = useGuidePortalAuth();
@@ -27,6 +28,7 @@ export default function GuidePortalLogin() {
   return (
     <div className="flex min-h-screen items-center justify-center bg-background p-4">
       <form onSubmit={handleSubmit} className="surface-card w-full max-w-sm p-6">
+        <img src={logo} alt="" className="mb-4 h-12 w-auto dark:brightness-0 dark:invert" />
         <h1 className="mb-1 text-xl font-bold text-foreground">بوابة المرشدين السياحيين</h1>
         <p className="mb-6 text-sm text-muted-foreground">سجّل دخولك بالحساب اللي استلمت بريد تفعيله بعد اعتماد طلبك.</p>
 

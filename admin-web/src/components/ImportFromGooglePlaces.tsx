@@ -105,7 +105,7 @@ export default function ImportFromGooglePlaces({ onClose }: { onClose: () => voi
             ))
           )}
         </div>
-        <div className="border-t border-border p-3 text-[11px] text-muted-foreground">
+        <div className="border-t border-border p-3 text-xs text-muted-foreground">
           يعبّي الاسم والموقع والنوع تلقائيًا — الصورة والوصف والسعر تضيفها يدويًا بعد الاستيراد.
         </div>
       </div>

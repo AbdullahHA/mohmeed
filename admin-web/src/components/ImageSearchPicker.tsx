@@ -84,14 +84,14 @@ export default function ImageSearchPicker({
                   className="group flex flex-col overflow-hidden rounded-md border border-border text-right transition-colors hover:border-primary"
                 >
                   <img src={p.thumbUrl} alt={p.description ?? ''} className="h-24 w-full object-cover" loading="lazy" />
-                  <span className="truncate px-2 py-1.5 text-[11px] text-muted-foreground">تصوير {p.authorName}</span>
+                  <span className="truncate px-2 py-1.5 text-xs text-muted-foreground">تصوير {p.authorName}</span>
                 </button>
               ))}
             </div>
           )}
         </div>
 
-        <div className="border-t border-border p-3 text-[11px] text-muted-foreground">
+        <div className="border-t border-border p-3 text-xs text-muted-foreground">
           الصور من Unsplash (ترخيص مجاني للاستخدام) — يُعرض اسم المصوّر مع كل صورة كاعتمادية.
         </div>
       </div>

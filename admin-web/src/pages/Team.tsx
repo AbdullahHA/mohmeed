@@ -137,7 +137,7 @@ export default function Team() {
           <div>
             <div className="font-bold text-foreground">
               {r.name}
-              {r.id === profile?.id ? <span className="mr-1 text-[10px] font-normal text-muted-foreground">(أنت)</span> : null}
+              {r.id === profile?.id ? <span className="mr-1 text-xs font-normal text-muted-foreground">(أنت)</span> : null}
             </div>
             <div className="text-xs text-muted-foreground" dir="ltr">@{r.username}</div>
           </div>

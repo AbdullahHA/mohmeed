@@ -172,7 +172,7 @@ export default function Notifications() {
               </option>
             ))}
           </select>
-          <p className="mt-1 text-[11px] text-muted-foreground">
+          <p className="mt-1 text-xs text-muted-foreground">
             {audienceCount == null ? 'جاري الحساب...' : `بيوصل فعليًا لـ ${audienceCount} جهاز مسجَّل ضمن هذا الجمهور`}
           </p>
         </div>
@@ -203,7 +203,7 @@ export default function Notifications() {
             <div key={item.id} className="p-3">
               <div className="text-sm font-bold text-foreground">{item.title}</div>
               <div className="mt-0.5 text-xs text-muted-foreground">{item.body}</div>
-              <div className="mt-1 text-[11px] text-muted-foreground">
+              <div className="mt-1 text-xs text-muted-foreground">
                 {new Date(item.sent_at).toLocaleString('ar-SA-u-ca-gregory-nu-latn')} · وصل إلى {item.recipient_count} جهاز
               </div>
             </div>

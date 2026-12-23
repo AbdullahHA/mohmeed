@@ -36,8 +36,8 @@ export default function KpiTile({
         </div>
         {hasDelta ? (
           <span
-            className={`flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold ${
-              isFlat ? 'bg-muted text-muted-foreground' : isUp ? 'bg-success-soft text-success-ink' : 'bg-destructive/10 text-destructive'
+            className={`badge gap-1 ${
+              isFlat ? 'bg-muted text-muted-foreground' : isUp ? 'bg-success-soft text-success-ink' : 'bg-destructive-soft text-destructive-ink'
             }`}
           >
             {isFlat ? null : isUp ? <ArrowUp /> : <ArrowDown />}
@@ -53,21 +53,21 @@ export default function KpiTile({
         </div>
       ) : null}
       <div className="mt-1 text-sm text-muted-foreground">{label}</div>
-      {hasDelta ? <div className="mt-0.5 text-[11px] text-muted-foreground">{deltaLabel}</div> : null}
+      {hasDelta ? <div className="mt-0.5 text-xs text-muted-foreground">{deltaLabel}</div> : null}
     </div>
   );
 }
 
 function ArrowUp() {
   return (
-    <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
       <path d="M12 19V5M5 12l7-7 7 7" />
     </svg>
   );
 }
 function ArrowDown() {
   return (
-    <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
       <path d="M12 5v14M5 12l7 7 7-7" />
     </svg>
   );

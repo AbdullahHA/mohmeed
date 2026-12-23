@@ -50,8 +50,8 @@ export const STATUS_CLASS: Record<Status, string> = {
   checking: 'bg-muted text-muted-foreground',
   ok: 'bg-success-soft text-success-ink',
   reachable: 'bg-success-soft text-success-ink',
-  warn: 'bg-gold-soft text-gold-ink',
-  down: 'bg-destructive/10 text-destructive',
+  warn: 'bg-warning-soft text-warning-ink',
+  down: 'bg-destructive-soft text-destructive-ink',
 };
 export const STATUS_DOT_CLASS: Record<Status, string> = {
   checking: 'bg-muted-foreground',

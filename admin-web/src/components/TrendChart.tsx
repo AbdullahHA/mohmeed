@@ -117,7 +117,7 @@ export default function TrendChart({
 
         {hovered ? (
           <div
-            className="surface-float pointer-events-none absolute -translate-x-1/2 -translate-y-full rounded-md px-2.5 py-1.5 text-[11px]"
+            className="surface-float pointer-events-none absolute -translate-x-1/2 -translate-y-full rounded-md px-2.5 py-1.5 text-xs"
             style={{
               left: `${(hovered.x / WIDTH) * 100}%`,
               top: `${(hovered.y / HEIGHT) * 100}%`,
@@ -128,7 +128,7 @@ export default function TrendChart({
           </div>
         ) : null}
       </div>
-      <div className="mt-1 flex justify-between text-[11px] text-muted-foreground">
+      <div className="mt-1 flex justify-between text-xs text-muted-foreground">
         <span>{data[0] ? formatShortDate(data[0].date) : ''}</span>
         <span>{data[data.length - 1] ? formatShortDate(data[data.length - 1].date) : ''}</span>
       </div>

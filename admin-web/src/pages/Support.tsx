@@ -47,8 +47,8 @@ const TYPE_LABEL: Record<Ticket['type'], string> = {
 
 const STATUS_LABEL: Record<Ticket['status'], string> = { open: 'مفتوحة', in_progress: 'قيد المتابعة', closed: 'مغلقة' };
 const STATUS_CLASS: Record<Ticket['status'], string> = {
-  open: 'bg-gold-soft text-gold-ink',
-  in_progress: 'bg-secondary text-primary-ink',
+  open: 'bg-warning-soft text-warning-ink',
+  in_progress: 'bg-warning-soft text-warning-ink',
   closed: 'bg-success-soft text-success-ink',
 };
 
@@ -61,8 +61,8 @@ function ageBadge(ticket: Ticket, now: number): { text: string; className: strin
   const openedMs = now - new Date(ticket.created_at).getTime();
   const hours = openedMs / (1000 * 60 * 60);
   if (hours < 24) return { text: `مفتوحة منذ ${Math.max(1, Math.round(hours))} س`, className: 'bg-success-soft text-success-ink' };
-  if (hours < 72) return { text: `مفتوحة منذ ${Math.round(hours / 24)} يوم`, className: 'bg-gold-soft text-gold-ink' };
-  return { text: `مفتوحة منذ ${Math.round(hours / 24)} يوم`, className: 'bg-destructive/10 text-destructive' };
+  if (hours < 72) return { text: `مفتوحة منذ ${Math.round(hours / 24)} يوم`, className: 'bg-warning-soft text-warning-ink' };
+  return { text: `مفتوحة منذ ${Math.round(hours / 24)} يوم`, className: 'bg-destructive-soft text-destructive-ink' };
 }
 
 export default function Support() {
@@ -217,8 +217,8 @@ export default function Support() {
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <span className="font-bold text-foreground">{t.subject}</span>
-              <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold ${STATUS_CLASS[t.status]}`}>{STATUS_LABEL[t.status]}</span>
-              {age ? <span className={`num shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold ${age.className}`}>{age.text}</span> : null}
+              <span className={`shrink-0 badge ${STATUS_CLASS[t.status]}`}>{STATUS_LABEL[t.status]}</span>
+              {age ? <span className={`num shrink-0 badge ${age.className}`}>{age.text}</span> : null}
             </div>
             <div className="mt-0.5 text-xs text-muted-foreground">
               {t.user_name} · {TYPE_LABEL[t.type]} · {new Date(t.updated_at).toLocaleString('ar-SA-u-ca-gregory-nu-latn')}
@@ -290,7 +290,7 @@ export default function Support() {
                 <button
                   key={s}
                   onClick={() => setStatus(s)}
-                  className={`rounded-full px-3 py-1 text-[11px] font-bold ${
+                  className={`rounded-full px-3 py-1 text-xs font-bold ${
                     selected.status === s ? STATUS_CLASS[s] : 'bg-muted text-muted-foreground hover:bg-secondary'
                   }`}
                 >
@@ -307,7 +307,7 @@ export default function Support() {
                   }`}
                 >
                   <div>{m.text}</div>
-                  <div className={`mt-1 text-[10px] ${m.from_admin ? 'text-primary-foreground/70' : 'text-muted-foreground'}`}>
+                  <div className={`mt-1 text-xs ${m.from_admin ? 'text-primary-foreground/70' : 'text-muted-foreground'}`}>
                     {new Date(m.created_at).toLocaleString('ar-SA-u-ca-gregory-nu-latn')}
                   </div>
                 </div>
@@ -341,7 +341,7 @@ function StatTile({ label, value, hint }: { label: string; value: string; hint?:
     <div className="surface-card p-4">
       <div className="num text-2xl font-bold text-foreground">{value}</div>
       <div className="mt-1 text-xs text-muted-foreground">{label}</div>
-      {hint ? <div className="mt-0.5 text-[10px] text-muted-foreground">{hint}</div> : null}
+      {hint ? <div className="mt-0.5 text-xs text-muted-foreground">{hint}</div> : null}
     </div>
   );
 }

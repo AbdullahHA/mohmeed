@@ -112,7 +112,7 @@ export default function StatusFlagEditor({ placeId, destinationId, targetLabel }
       <div className="mb-3 flex items-center justify-between">
         <h2 className="text-sm font-bold text-foreground">الحالة</h2>
         {status !== 'none' ? (
-          <span className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${STATUS_BADGE_CLASS[status]}`}>
+          <span className={`badge ${STATUS_BADGE_CLASS[status]}`}>
             {STATUS_FLAG_LABELS[status]}
           </span>
         ) : null}

@@ -70,9 +70,9 @@ export default function CuratedLists() {
       label: 'الحالة',
       render: (r) =>
         r.is_published ? (
-          <span className="rounded-full bg-success-soft px-2 py-0.5 text-[11px] font-bold text-success-ink">منشورة</span>
+          <span className="badge bg-success-soft text-success-ink">منشورة</span>
         ) : (
-          <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-bold text-muted-foreground">مسودة</span>
+          <span className="badge bg-muted text-muted-foreground">مسودة</span>
         ),
     },
   ];

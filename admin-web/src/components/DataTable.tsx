@@ -270,7 +270,7 @@ export default function DataTable<T>({
                     {columns.map((c, i) => (
                       <td
                         key={c.key}
-                        className={`px-4 py-3 text-foreground max-sm:p-0 ${
+                        className={`px-4 py-3 text-foreground max-sm:p-0 sm:h-13 ${
                           i === 0 ? 'max-sm:min-w-0 max-sm:flex-1 max-sm:basis-3/4' : c.label ? 'max-sm:max-w-full' : 'max-sm:basis-full sm:sticky sm:left-0 sm:bg-card'
                         } ${c.className ?? ''}`}
                       >
@@ -317,7 +317,7 @@ export default function DataTable<T>({
 
 function SortArrow({ dir }: { dir?: 'asc' | 'desc' }) {
   return (
-    <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className={dir ? 'opacity-100' : 'opacity-30'}>
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className={dir ? 'opacity-100' : 'opacity-30'}>
       {dir === 'desc' ? <path d="M6 9l6 6 6-6" /> : <path d="M6 15l6-6 6 6" />}
     </svg>
   );

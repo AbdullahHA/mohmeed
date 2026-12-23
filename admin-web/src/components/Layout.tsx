@@ -5,6 +5,7 @@ import { useTheme } from '../context/ThemeContext';
 import { LOAD_FAILED_EVENT } from '../lib/supabase';
 import CommandPalette from './CommandPalette';
 import AlertsBell from './AlertsBell';
+import logo from '../assets/logo.png';
 import { PreviewRoleProvider, usePreviewRole } from '../context/PreviewRoleContext';
 import { canAccess, effectiveRole, ALL_ROLES, ROLE_LABELS, type PageKey } from '../lib/roles';
 import {
@@ -115,9 +116,12 @@ function LayoutInner() {
   const sidebarContent = (
     <>
       <div className="mb-4 flex items-center justify-between px-2">
-        <div>
-          <div className="text-lg font-bold text-primary-ink">يلا نسافر</div>
-          <div className="text-xs text-muted-foreground">لوحة الإدارة</div>
+        <div className="flex items-center gap-2.5">
+          <img src={logo} alt="" className="h-9 w-auto dark:brightness-0 dark:invert" />
+          <div>
+            <div className="text-lg font-bold leading-tight text-foreground">يلا نسافر</div>
+            <div className="text-xs text-muted-foreground">لوحة الإدارة</div>
+          </div>
         </div>
         <button
           onClick={() => setMobileOpen(false)}
@@ -130,7 +134,7 @@ function LayoutInner() {
 
       {visibleGroups.map((group) => (
         <div key={group.label} className="mb-1">
-          <div className="px-3 pb-1 pt-2 text-[11px] font-bold text-muted-foreground">{group.label}</div>
+          <div className="px-3 pb-1 pt-2 text-xs font-bold text-muted-foreground">{group.label}</div>
           {group.items.map((item) => {
             const Icon = item.icon;
             return (
@@ -145,7 +149,7 @@ function LayoutInner() {
                   }`
                 }
               >
-                <Icon size={17} />
+                <Icon />
                 <span>{item.label}</span>
               </NavLink>
             );
@@ -156,7 +160,7 @@ function LayoutInner() {
       <div className="mt-auto flex flex-col gap-2 pt-4">
         {canPreview ? (
           <div className="px-1">
-            <label htmlFor="previewRole" className="mb-1 block text-[11px] font-semibold text-muted-foreground">
+            <label htmlFor="previewRole" className="mb-1 block text-xs font-semibold text-muted-foreground">
               معاينة كدور (صلاحياتك الحقيقية لا تتغير)
             </label>
             <select
@@ -185,7 +189,7 @@ function LayoutInner() {
           className="flex items-center justify-between rounded-md px-2 py-1 text-xs font-semibold text-muted-foreground hover:bg-muted hover:text-foreground"
         >
           <span>{profile?.name} · إعدادات الحساب</span>
-          <span className="rounded-full bg-secondary px-2 py-0.5 text-[10px] font-bold text-primary-ink">{ROLE_LABELS[realRole]}</span>
+          <span className="badge bg-secondary text-primary-ink">{ROLE_LABELS[realRole]}</span>
         </Link>
         <button
           onClick={() => signOut()}
@@ -276,7 +280,7 @@ function MenuIcon() {
 
 function CloseIcon() {
   return (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
       <line x1="5" y1="5" x2="19" y2="19" />
       <line x1="19" y1="5" x2="5" y2="19" />
     </svg>

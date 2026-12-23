@@ -227,7 +227,7 @@ function ConversationsPanel() {
                   }`}
                 >
                   <div>{m.body}</div>
-                  <div className={`mt-1 text-[10px] ${m.sender_type === 'guide' ? 'text-primary-foreground/70' : 'text-muted-foreground'}`}>
+                  <div className={`mt-1 text-xs ${m.sender_type === 'guide' ? 'text-primary-foreground/70' : 'text-muted-foreground'}`}>
                     {new Date(m.created_at).toLocaleString('ar-SA-u-ca-gregory-nu-latn')}
                   </div>
                 </div>
@@ -348,8 +348,8 @@ function ProfilePanel() {
 
         <Field label="صورتك الشخصية">
           <input type="file" accept="image/*" onChange={handlePhotoChange} className="block w-full text-xs text-muted-foreground" />
-          {photoUploading ? <p className="mt-1 text-[11px] text-muted-foreground">جاري رفع الصورة...</p> : null}
-          {photoError ? <p className="mt-1 text-[11px] text-destructive">{photoError}</p> : null}
+          {photoUploading ? <p className="mt-1 text-xs text-muted-foreground">جاري رفع الصورة...</p> : null}
+          {photoError ? <p className="mt-1 text-xs text-destructive">{photoError}</p> : null}
           {photoUrl ? <img src={photoUrl} alt="" className="mt-2 h-24 w-24 rounded-full object-cover" /> : null}
         </Field>
 

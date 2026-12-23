@@ -50,7 +50,7 @@ export default function Destinations() {
       label: 'الحالة',
       render: (d) =>
         d.status ? (
-          <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${STATUS_BADGE_CLASS[d.status]}`}>
+          <span className={`badge ${STATUS_BADGE_CLASS[d.status]}`}>
             {STATUS_FLAG_LABELS[d.status]}
           </span>
         ) : (

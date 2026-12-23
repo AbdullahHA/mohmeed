@@ -136,9 +136,9 @@ export default function PostsReviews() {
       label: 'الحالة',
       render: (p) =>
         p.hidden ? (
-          <span className="rounded-full bg-destructive/10 px-2 py-0.5 text-[11px] font-bold text-destructive">مخفي</span>
+          <span className="badge bg-destructive-soft text-destructive-ink">مخفي</span>
         ) : (
-          <span className="rounded-full bg-success-soft px-2 py-0.5 text-[11px] font-bold text-success-ink">ظاهر</span>
+          <span className="badge bg-success-soft text-success-ink">ظاهر</span>
         ),
     },
     {
@@ -176,9 +176,9 @@ export default function PostsReviews() {
       label: 'الحالة',
       render: (r) =>
         r.hidden ? (
-          <span className="rounded-full bg-destructive/10 px-2 py-0.5 text-[11px] font-bold text-destructive">مخفي</span>
+          <span className="badge bg-destructive-soft text-destructive-ink">مخفي</span>
         ) : (
-          <span className="rounded-full bg-success-soft px-2 py-0.5 text-[11px] font-bold text-success-ink">ظاهر</span>
+          <span className="badge bg-success-soft text-success-ink">ظاهر</span>
         ),
     },
     {

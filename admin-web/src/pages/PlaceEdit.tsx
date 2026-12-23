@@ -196,7 +196,7 @@ export default function PlaceEdit() {
           {form.image_url ? (
             <img src={form.image_url} alt="" className="mt-2 h-28 w-full rounded-md object-cover" />
           ) : null}
-          {imageNote ? <p className="mt-1 text-[11px] text-muted-foreground">{imageNote}</p> : null}
+          {imageNote ? <p className="mt-1 text-xs text-muted-foreground">{imageNote}</p> : null}
         </Field>
         {pickerOpen ? (
           <ImageSearchPicker

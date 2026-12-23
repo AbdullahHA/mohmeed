@@ -43,10 +43,10 @@ const STATUS_LABEL: Record<Status, string> = {
   suspended: 'موقوف',
 };
 const STATUS_CLASS: Record<Status, string> = {
-  pending: 'bg-gold-soft text-gold-ink',
+  pending: 'bg-warning-soft text-warning-ink',
   approved: 'bg-success-soft text-success-ink',
-  rejected: 'bg-destructive/10 text-destructive',
-  suspended: 'bg-destructive/10 text-destructive',
+  rejected: 'bg-destructive-soft text-destructive-ink',
+  suspended: 'bg-destructive-soft text-destructive-ink',
 };
 
 const BASE_COLUMNS =
@@ -223,7 +223,7 @@ export default function TourGuides() {
             <span className="text-xs text-muted-foreground">—</span>
           ) : (
             [...r.languages, ...r.specialties].map((tag, i) => (
-              <span key={`${tag}-${i}`} className="rounded-full bg-secondary px-2 py-0.5 text-[10px] font-bold text-primary-ink">
+              <span key={`${tag}-${i}`} className="badge bg-secondary text-primary-ink">
                 {tag}
               </span>
             ))
@@ -252,8 +252,8 @@ export default function TourGuides() {
       sortValue: (r) => r.status === 'pending' ? r.submitted_at : r.reviewed_at ?? r.submitted_at,
       render: (r) => (
         <div>
-          <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${STATUS_CLASS[r.status]}`}>{STATUS_LABEL[r.status]}</span>
-          <div className="mt-1 text-[10px] text-muted-foreground">
+          <span className={`badge ${STATUS_CLASS[r.status]}`}>{STATUS_LABEL[r.status]}</span>
+          <div className="mt-1 text-xs text-muted-foreground">
             {new Date(r.status === 'pending' ? r.submitted_at : r.reviewed_at ?? r.submitted_at).toLocaleDateString('ar-SA-u-ca-gregory-nu-latn')}
           </div>
         </div>

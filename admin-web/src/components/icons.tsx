@@ -1,6 +1,6 @@
 type IconProps = { size?: number };
 
-export function UsersIcon({ size = 18 }: IconProps) {
+export function UsersIcon({ size = 20 }: IconProps) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
       <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
@@ -11,7 +11,7 @@ export function UsersIcon({ size = 18 }: IconProps) {
   );
 }
 
-export function RouteIcon({ size = 18 }: IconProps) {
+export function RouteIcon({ size = 20 }: IconProps) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
       <circle cx="6" cy="19" r="3" />
@@ -21,7 +21,7 @@ export function RouteIcon({ size = 18 }: IconProps) {
   );
 }
 
-export function PinIcon({ size = 18 }: IconProps) {
+export function PinIcon({ size = 20 }: IconProps) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
       <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z" />
@@ -30,7 +30,7 @@ export function PinIcon({ size = 18 }: IconProps) {
   );
 }
 
-export function BellIcon({ size = 18 }: IconProps) {
+export function BellIcon({ size = 20 }: IconProps) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
       <path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" />
@@ -39,7 +39,7 @@ export function BellIcon({ size = 18 }: IconProps) {
   );
 }
 
-export function ActivityIcon({ size = 18 }: IconProps) {
+export function ActivityIcon({ size = 20 }: IconProps) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
       <path d="M22 12h-4l-3 9L9 3l-3 9H2" />
@@ -50,7 +50,7 @@ export function ActivityIcon({ size = 18 }: IconProps) {
 // --- Sidebar nav icons (Layout.tsx's NAV_GROUPS) — same hand-drawn,
 // currentColor, size-prop style as the five above, one per nav item.
 
-export function HomeIcon({ size = 18 }: IconProps) {
+export function HomeIcon({ size = 20 }: IconProps) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
       <path d="M3 11.5 12 4l9 7.5" />
@@ -59,7 +59,7 @@ export function HomeIcon({ size = 18 }: IconProps) {
   );
 }
 
-export function MapIcon({ size = 18 }: IconProps) {
+export function MapIcon({ size = 20 }: IconProps) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
       <path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2Z" />
@@ -68,7 +68,7 @@ export function MapIcon({ size = 18 }: IconProps) {
   );
 }
 
-export function InfoIcon({ size = 18 }: IconProps) {
+export function InfoIcon({ size = 20 }: IconProps) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
       <circle cx="12" cy="12" r="9" />
@@ -78,7 +78,7 @@ export function InfoIcon({ size = 18 }: IconProps) {
   );
 }
 
-export function ListIcon({ size = 18 }: IconProps) {
+export function ListIcon({ size = 20 }: IconProps) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
       <path d="M9 6h11M9 12h11M9 18h11" />
@@ -87,7 +87,7 @@ export function ListIcon({ size = 18 }: IconProps) {
   );
 }
 
-export function ChatIcon({ size = 18 }: IconProps) {
+export function ChatIcon({ size = 20 }: IconProps) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
       <path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5 8.4 8.4 0 0 1-4-1L3 20l1.1-3.3A8.4 8.4 0 0 1 3 12.5 8.5 8.5 0 1 1 21 11.5Z" />
@@ -95,7 +95,7 @@ export function ChatIcon({ size = 18 }: IconProps) {
   );
 }
 
-export function InboxIcon({ size = 18 }: IconProps) {
+export function InboxIcon({ size = 20 }: IconProps) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
       <path d="M22 12h-6l-2 3h-4l-2-3H2" />
@@ -104,7 +104,7 @@ export function InboxIcon({ size = 18 }: IconProps) {
   );
 }
 
-export function FlagIcon({ size = 18 }: IconProps) {
+export function FlagIcon({ size = 20 }: IconProps) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
       <path d="M5 21V4" />
@@ -113,7 +113,7 @@ export function FlagIcon({ size = 18 }: IconProps) {
   );
 }
 
-export function AlertIcon({ size = 18 }: IconProps) {
+export function AlertIcon({ size = 20 }: IconProps) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
       <path d="M12 3 2 20h20L12 3Z" />
@@ -123,7 +123,7 @@ export function AlertIcon({ size = 18 }: IconProps) {
   );
 }
 
-export function GridIcon({ size = 18 }: IconProps) {
+export function GridIcon({ size = 20 }: IconProps) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
       <rect x="3" y="3" width="7" height="7" rx="1" />
@@ -134,7 +134,7 @@ export function GridIcon({ size = 18 }: IconProps) {
   );
 }
 
-export function LifeBuoyIcon({ size = 18 }: IconProps) {
+export function LifeBuoyIcon({ size = 20 }: IconProps) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
       <circle cx="12" cy="12" r="9" />
@@ -144,7 +144,7 @@ export function LifeBuoyIcon({ size = 18 }: IconProps) {
   );
 }
 
-export function CalendarIcon({ size = 18 }: IconProps) {
+export function CalendarIcon({ size = 20 }: IconProps) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
       <rect x="3" y="5" width="18" height="16" rx="2" />
@@ -153,7 +153,7 @@ export function CalendarIcon({ size = 18 }: IconProps) {
   );
 }
 
-export function ToggleIcon({ size = 18 }: IconProps) {
+export function ToggleIcon({ size = 20 }: IconProps) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
       <rect x="2" y="7" width="20" height="10" rx="5" />
@@ -162,7 +162,7 @@ export function ToggleIcon({ size = 18 }: IconProps) {
   );
 }
 
-export function ShieldIcon({ size = 18 }: IconProps) {
+export function ShieldIcon({ size = 20 }: IconProps) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
       <path d="M12 3 4 6v6c0 5 3.4 8 8 9 4.6-1 8-4 8-9V6l-8-3Z" />
@@ -170,7 +170,7 @@ export function ShieldIcon({ size = 18 }: IconProps) {
   );
 }
 
-export function RadioIcon({ size = 18 }: IconProps) {
+export function RadioIcon({ size = 20 }: IconProps) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
       <circle cx="12" cy="12" r="2" />
@@ -179,7 +179,7 @@ export function RadioIcon({ size = 18 }: IconProps) {
   );
 }
 
-export function ClipboardIcon({ size = 18 }: IconProps) {
+export function ClipboardIcon({ size = 20 }: IconProps) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
       <rect x="5" y="4" width="14" height="17" rx="2" />

@@ -109,9 +109,9 @@ export default function CountryInfo() {
       label: 'الحالة',
       render: (c) =>
         rows[c] ? (
-          <span className="rounded-full bg-success-soft px-2 py-0.5 text-[11px] font-bold text-success-ink">مُعدّة</span>
+          <span className="badge bg-success-soft text-success-ink">مُعدّة</span>
         ) : (
-          <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-bold text-muted-foreground">غير معدّة</span>
+          <span className="badge bg-muted text-muted-foreground">غير معدّة</span>
         ),
     },
   ];

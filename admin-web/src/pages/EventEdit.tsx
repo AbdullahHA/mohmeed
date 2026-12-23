@@ -197,7 +197,7 @@ export default function EventEdit() {
             <option value="women_only">نساء فقط</option>
           </select>
           {form.audience === 'kids' || form.audience === 'women_only' ? (
-            <p className="mt-1 text-[11px] text-muted-foreground">
+            <p className="mt-1 text-xs text-muted-foreground">
               شارة توضيحية فقط — ما عندنا بيانات عمر أو جنس للمستخدمين، فما فيه تصفية فعلية حسبها.
             </p>
           ) : null}

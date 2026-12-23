@@ -120,7 +120,7 @@ export default function Places() {
       label: 'الحالة',
       render: (p) =>
         p.status ? (
-          <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${STATUS_BADGE_CLASS[p.status]}`}>
+          <span className={`badge ${STATUS_BADGE_CLASS[p.status]}`}>
             {STATUS_FLAG_LABELS[p.status]}
           </span>
         ) : (

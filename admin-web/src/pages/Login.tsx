@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
+import logo from '../assets/logo.png';
 
 export default function Login() {
   const { signIn, signInWithGoogle } = useAuth();
@@ -30,6 +31,7 @@ export default function Login() {
   return (
     <div className="flex min-h-screen items-center justify-center bg-background p-4">
       <form onSubmit={handleSubmit} className="surface-card w-full max-w-sm p-6">
+        <img src={logo} alt="" className="mb-4 h-12 w-auto dark:brightness-0 dark:invert" />
         <h1 className="mb-1 text-xl font-bold text-foreground">لوحة إدارة يلا نسافر</h1>
         <p className="mb-6 text-sm text-muted-foreground">سجّل دخولك بحساب إداري</p>
 

@@ -100,8 +100,8 @@ export default function Events() {
         <div>
           <div className="flex items-center gap-2">
             <span className="font-bold text-foreground">{e.name}</span>
-            <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${STATUS_CLASS[e.status]}`}>{STATUS_LABEL[e.status]}</span>
-            <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-bold text-muted-foreground">{AUDIENCE_LABEL[e.audience]}</span>
+            <span className={`badge ${STATUS_CLASS[e.status]}`}>{STATUS_LABEL[e.status]}</span>
+            <span className="badge bg-muted text-muted-foreground">{AUDIENCE_LABEL[e.audience]}</span>
           </div>
         </div>
       ),

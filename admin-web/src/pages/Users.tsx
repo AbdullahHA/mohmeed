@@ -58,7 +58,7 @@ export default function Users() {
           <div>
             <div className="font-bold text-foreground">
               {u.name}
-              {u.is_admin ? <span className="mr-1 rounded bg-gold-soft px-1.5 py-0.5 text-[10px] font-bold text-gold-ink">مدير</span> : null}
+              {u.is_admin ? <span className="mr-1 badge bg-gold-soft text-gold-ink">مدير</span> : null}
             </div>
             <div className="text-xs text-muted-foreground" dir="ltr">@{u.username}</div>
           </div>
@@ -129,7 +129,7 @@ export default function Users() {
                 <div className="text-base font-bold text-foreground">
                   {selected.name}
                   {selected.is_admin ? (
-                    <span className="mr-1 rounded bg-gold-soft px-1.5 py-0.5 text-[10px] font-bold text-gold-ink">مدير</span>
+                    <span className="mr-1 badge bg-gold-soft text-gold-ink">مدير</span>
                   ) : null}
                 </div>
                 <div className="text-xs text-muted-foreground" dir="ltr">@{selected.username}</div>
@@ -144,15 +144,15 @@ export default function Users() {
             <div className="grid grid-cols-3 gap-3">
               <div className="surface-card p-3 text-center">
                 <div className="num text-lg font-bold text-foreground">{stats?.trips ?? '—'}</div>
-                <div className="mt-0.5 text-[11px] text-muted-foreground">رحلة أنشأها</div>
+                <div className="mt-0.5 text-xs text-muted-foreground">رحلة أنشأها</div>
               </div>
               <div className="surface-card p-3 text-center">
                 <div className="num text-lg font-bold text-foreground">{stats?.recommendations ?? '—'}</div>
-                <div className="mt-0.5 text-[11px] text-muted-foreground">مكان أعجبه</div>
+                <div className="mt-0.5 text-xs text-muted-foreground">مكان أعجبه</div>
               </div>
               <div className="surface-card p-3 text-center">
                 <div className="num text-lg font-bold text-foreground">{stats?.checkIns ?? '—'}</div>
-                <div className="mt-0.5 text-[11px] text-muted-foreground">تسجيل حضور</div>
+                <div className="mt-0.5 text-xs text-muted-foreground">تسجيل حضور</div>
               </div>
             </div>
           </div>

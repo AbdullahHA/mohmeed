@@ -28,8 +28,8 @@ function severityOf(reportCount: number): 'low' | 'medium' | 'high' {
 
 const SEVERITY_LABEL = { high: 'عالية', medium: 'متوسطة', low: 'منخفضة' } as const;
 const SEVERITY_CLASS = {
-  high: 'bg-destructive/10 text-destructive',
-  medium: 'bg-gold-soft text-gold-ink',
+  high: 'bg-destructive-soft text-destructive-ink',
+  medium: 'bg-warning-soft text-warning-ink',
   low: 'bg-muted text-muted-foreground',
 } as const;
 
@@ -134,10 +134,10 @@ export default function UserReports() {
               <div className="flex-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="text-sm font-bold text-foreground">{g.reported_user_name}</span>
-                  <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-bold text-muted-foreground">
+                  <span className="badge bg-muted text-muted-foreground">
                     {g.reportIds.length} بلاغ
                   </span>
-                  <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${SEVERITY_CLASS[severity]}`}>
+                  <span className={`badge ${SEVERITY_CLASS[severity]}`}>
                     شدة {SEVERITY_LABEL[severity]}
                   </span>
                 </div>

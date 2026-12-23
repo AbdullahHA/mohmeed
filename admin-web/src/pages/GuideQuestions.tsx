@@ -197,7 +197,7 @@ export default function GuideQuestions() {
                     </button>
                   ) : c.key !== NO_CITY ? (
                     <span className="flex items-center gap-2 text-xs">
-                      <span className="rounded-full bg-gold-soft px-2 py-0.5 font-bold text-gold-ink">مو في التطبيق</span>
+                      <span className="badge bg-gold-soft text-gold-ink">مو في التطبيق</span>
                       {canAccess(displayRole, '/destinations') ? (
                         <button onClick={() => navigate('/destinations/new')} className="font-bold text-primary-ink">
                           + أضفها وجهة

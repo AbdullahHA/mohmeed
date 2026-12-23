@@ -52,7 +52,7 @@ export default function Audit() {
       label: 'النوع',
       sortValue: (r) => TYPE_LABELS[r.type] ?? r.type,
       render: (r) => (
-        <span className="rounded-full bg-secondary px-2 py-0.5 text-[10px] font-bold text-primary-ink">
+        <span className="badge bg-secondary text-primary-ink">
           {TYPE_LABELS[r.type] ?? r.type}
         </span>
       ),

@@ -90,7 +90,7 @@ export default function CommandPalette({ items }: { items: Item[] }) {
       >
         <SearchIcon />
         <span className="flex-1 text-right">ابحث عن مكان، مستخدم، أو أمر...</span>
-        <kbd className="hidden rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-[10px] md:inline">⌘K</kbd>
+        <kbd className="hidden rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-xs md:inline">⌘K</kbd>
       </button>
 
       {open
@@ -113,7 +113,7 @@ export default function CommandPalette({ items }: { items: Item[] }) {
                   ) : (
                     groups.map((group) => (
                       <div key={group} className="mb-1">
-                        <div className="px-3 pb-1 pt-2 text-[11px] font-bold text-muted-foreground">{group}</div>
+                        <div className="px-3 pb-1 pt-2 text-xs font-bold text-muted-foreground">{group}</div>
                         {allResults
                           .filter((r) => r.group === group)
                           .map((r) => (

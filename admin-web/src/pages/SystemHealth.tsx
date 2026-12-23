@@ -55,7 +55,7 @@ export default function SystemHealth() {
                 {c.detail ? <div className="mt-0.5 text-xs text-destructive">{c.detail}</div> : null}
               </div>
               {c.latencyMs != null ? <span className="num text-xs text-muted-foreground">{c.latencyMs}ms</span> : null}
-              <span className={`rounded-full px-3 py-1 text-xs font-bold ${STATUS_CLASS[c.status]}`}>
+              <span className={`badge ${STATUS_CLASS[c.status]}`}>
                 {STATUS_LABEL[c.status]}
               </span>
             </div>

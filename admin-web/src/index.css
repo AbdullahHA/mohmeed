@@ -42,6 +42,8 @@
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
+  --color-destructive-soft: var(--destructive-soft);
+  --color-destructive-ink: var(--destructive-ink);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
@@ -107,18 +109,20 @@
   --accent-foreground: oklch(0.5 0.23 262);
   --destructive: oklch(0.583 0.179 27.7);        /* #d0433a */
   --destructive-foreground: oklch(0.99 0.005 240);
+  --destructive-soft: #fdeceb;                   /* redSoft  شارة "مرفوض" */
+  --destructive-ink: #b3322a;                    /* redDark */
   --border: oklch(0.928 0.013 266.7);            /* #e3e7f0 */
   --input: oklch(0.928 0.013 266.7);
   --ring: oklch(0.5 0.23 262);
 
   --gold: oklch(0.717 0.14 71.6);                /* #d9932b  المستوى، النجوم، تنبيه الميزانية */
   --gold-soft: oklch(0.956 0.032 82.8);          /* #fbefd9 */
-  --gold-ink: oklch(0.5 0.1 70);                 /* #8f5a0c  النص الذهبي، تباين 5.1:1 */
+  --gold-ink: #8f5a0c;                             /* #8f5a0c  النص الذهبي، تباين 5.1:1 */
   --navy: oklch(0.286 0.102 268.5);              /* #16245c  بطاقة الجواز */
   --navy-foreground: oklch(0.95 0.02 265);
   --success: oklch(0.616 0.137 157.2);           /* #1f9d63  مفتوح الآن، منجز */
   --success-soft: oklch(0.95 0.04 157);
-  --success-ink: oklch(0.49 0.1 157);            /* #13744a  النص الأخضر، تباين 5.1:1 */
+  --success-ink: #13744a;                        /* #13744a  النص الأخضر، تباين 5.1:1 */
   /* مضافة لاحقًا لحالات "يوشك الإغلاق"/"تنتهي الحجوزات قريبًا" (place_status_flags) —
      لون التنبيه ما كان له زوج soft/ink متكامل زي النجاح والذهبي. قيم hex مباشرة
      (نفس warning/warningSoft/warningDark بملف الموبايل src/theme/colors.ts) بدل
@@ -167,6 +171,8 @@
   --accent-foreground: oklch(0.82 0.1 262);
   --destructive: oklch(0.68 0.18 25);
   --destructive-foreground: oklch(0.99 0.005 240);
+  --destructive-soft: #40201f;
+  --destructive-ink: #ff8a85;
   --border: oklch(0.318 0.062 270.2);            /* #263052 */
   --input: oklch(0.318 0.062 270.2);
   --ring: oklch(0.76 0.13 262);
@@ -176,9 +182,9 @@
   --gold-ink: oklch(0.794 0.123 75.1);
   --navy: oklch(0.352 0.123 269);                /* #22337a */
   --navy-foreground: oklch(0.95 0.02 265);
-  --success: oklch(0.7 0.14 157);
+  --success: #3fbf85;
   --success-soft: oklch(0.3 0.05 157);
-  --success-ink: oklch(0.72 0.14 157);
+  --success-ink: #3fbf85;
   --warning: #F2B900;
   --warning-soft: #3a3210;
   --warning-ink: #F2B900;
@@ -199,6 +205,10 @@
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
   }
+  /* الأزرار والفلاتر على الجوال: حجم يناسب الإصبع */
+  @media (width < 48rem) {
+    button[class*="rounded-full"] { min-height: 2.5rem; }
+  }
   /* الأرقام في الإحصائيات والأسعار والتواريخ */
   .num { font-variant-numeric: tabular-nums; }
   @media (prefers-reduced-motion: reduce) {
@@ -211,6 +221,18 @@
   background-color: var(--color-card);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-xl);
+}
+/* شارة الحالة: نفس StatusPill في التطبيق (حافة 8، نص 12، وزن 600).
+   أخضر = تم، ذهبي (warning) = ينتظر، أحمر = مرفوض أو موقوف. */
+@utility badge {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 8px;
+  padding: 0.25rem 0.625rem;
+  font-size: 0.75rem;
+  line-height: 1.25;
+  font-weight: 600;
+  white-space: nowrap;
 }
 @utility surface-float {
   background-color: color-mix(in oklab, var(--color-card) 92%, transparent);
