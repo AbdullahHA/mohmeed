@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Linking, SafeAreaView, View, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
 import Text from '../components/Text';
+import BrandIcon, { type Brand } from '../components/BrandIcon';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -19,14 +20,14 @@ import type { RootStackParamList } from '../navigation/types';
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 type IconName = keyof typeof Ionicons.glyphMap;
 
-const SOCIALS: { key: Exclude<ContactKey, 'hours'>; label: string; icon: IconName }[] = [
-  { key: 'instagram', label: 'إنستغرام', icon: 'logo-instagram' },
-  { key: 'x', label: 'إكس', icon: 'logo-x' },
-  { key: 'tiktok', label: 'تيك توك', icon: 'logo-tiktok' },
-  { key: 'snapchat', label: 'سناب شات', icon: 'logo-snapchat' },
-  { key: 'youtube', label: 'يوتيوب', icon: 'logo-youtube' },
-  { key: 'linkedin', label: 'لينكدإن', icon: 'logo-linkedin' },
-  { key: 'facebook', label: 'فيسبوك', icon: 'logo-facebook' },
+const SOCIALS: { key: Brand; label: string }[] = [
+  { key: 'instagram', label: 'إنستغرام' },
+  { key: 'x', label: 'إكس' },
+  { key: 'tiktok', label: 'تيك توك' },
+  { key: 'snapchat', label: 'سناب شات' },
+  { key: 'youtube', label: 'يوتيوب' },
+  { key: 'linkedin', label: 'لينكدإن' },
+  { key: 'facebook', label: 'فيسبوك' },
 ];
 
 export default function ContactScreen() {
@@ -119,7 +120,7 @@ export default function ContactScreen() {
 
         {socials.length > 0 ? (
           <>
-            <Text style={styles.sectionTitle}>حساباتنا الرسمية</Text>
+            <Text style={styles.sectionTitle}>تابعنا</Text>
             <View style={styles.socials}>
               {socials.map((s) => (
                 <TouchableOpacity
@@ -130,9 +131,7 @@ export default function ContactScreen() {
                   accessibilityRole="link"
                   accessibilityLabel={s.label}
                 >
-                  <View style={styles.socialIcon}>
-                    <Ionicons name={s.icon} size={22} color={colors.text} />
-                  </View>
+                  <BrandIcon brand={s.key} />
                 </TouchableOpacity>
               ))}
             </View>
@@ -175,18 +174,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   divider: { height: 1, backgroundColor: colors.border, marginHorizontal: spacing.lg },
   loading: { marginTop: spacing.xl },
   sectionTitle: { color: colors.text, fontSize: fontSize.bodyLg, fontWeight: '700', textAlign: 'center', marginTop: spacing.xl, marginBottom: spacing.md },
-  // Always one line: the circles shrink when all seven accounts are filled in.
-  socials: { flexDirection: 'row-reverse', justifyContent: 'center', gap: 6 },
-  social: { flex: 1, maxWidth: 64, alignItems: 'center' },
-  socialIcon: {
-    width: '100%',
-    maxWidth: 48,
-    aspectRatio: 1,
-    borderRadius: radius.pill,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  // Always one line: the logos move closer when all seven accounts are filled in.
+  socials: { flexDirection: 'row-reverse', justifyContent: 'center' },
+  social: { flex: 1, maxWidth: 64, height: 48, alignItems: 'center', justifyContent: 'center' },
 });
