@@ -54,6 +54,7 @@ export type RootStackParamList = {
   ChangePassword: undefined;
   Translate: undefined;
   YearWrapped: undefined;
+  Occasion: undefined;
   NotificationDeliveryStatus: undefined;
   AddLoyaltyMembership: undefined;
   AddWishlistItem: undefined;

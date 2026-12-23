@@ -1,24 +1,28 @@
 import React, { useMemo } from 'react';
-import { View, StyleSheet } from 'react-native';
+import { View, StyleSheet, TouchableOpacity } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import Text from './Text';
-import { fontSize, radius, spacing, type ThemeColors } from '../theme/colors';
+import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import type { Occasion } from '../lib/occasions';
 
 type Props = {
   occasion: Occasion;
+  onPress: () => void;
 };
 
-// A lightweight, themed banner for today's notable occasion (New Year's
-// countdown, يوم التأسيس, ...) — see src/lib/occasions.ts for the date
-// logic. Uses theme tokens only (colors.accentSoft/accentDark), so it reads
-// correctly in both light and dark mode and never clashes with the rest of
-// HomeScreen's banner family.
-export default function OccasionBanner({ occasion }: Props) {
+/** Home's banner for the season (see src/lib/occasions.ts). Opens OccasionScreen. */
+export default function OccasionBanner({ occasion, onPress }: Props) {
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   return (
-    <View style={styles.banner}>
+    <TouchableOpacity
+      style={styles.banner}
+      activeOpacity={0.85}
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={`${occasion.title}، ${occasion.subtitle}`}
+    >
       <View style={styles.emojiWrap}>
         <Text style={styles.emoji}>{occasion.emoji}</Text>
       </View>
@@ -26,7 +30,8 @@ export default function OccasionBanner({ occasion }: Props) {
         <Text style={styles.title}>{occasion.title}</Text>
         <Text style={styles.subtitle}>{occasion.subtitle}</Text>
       </View>
-    </View>
+      <Ionicons name="chevron-back" size={iconSize.sm} color={colors.accentDark} />
+    </TouchableOpacity>
   );
 }
 

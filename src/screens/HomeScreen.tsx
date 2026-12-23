@@ -39,6 +39,7 @@ import { daysUntilTrip, formatTripDateRange, tripPhase } from '../lib/tripDates'
 import { getUrgentPersonalDocuments } from '../lib/personalDocuments';
 import { isBirthdayToday } from '../lib/yearWrapped';
 import { getActiveOccasion } from '../lib/occasions';
+import useCurrentHour from '../hooks/useCurrentHour';
 import { getRecommendedDestinations, ageApproxFromBirthDate } from '../lib/recommendations';
 import type { FeedPost } from '../types';
 import type { RootStackParamList } from '../navigation/types';
@@ -55,9 +56,8 @@ const MONTH_NAMES = [
 
 const GUIDE_SUGGESTIONS = ['ويكند قريب من الرياض', 'رحلة بميزانية محدودة', 'وجهة تناسب العائلة'];
 
-function greeting() {
-  const hour = new Date().getHours();
-  return hour >= 5 && hour < 17 ? 'صباح الخير' : 'مساء الخير';
+function greeting(hour: number) {
+  return hour >= 4 && hour < 12 ? 'صباح الخير' : 'مساء الخير';
 }
 
 export default function HomeScreen() {
@@ -74,6 +74,7 @@ export default function HomeScreen() {
   const { currency } = useRegion();
   const { destinations, offline } = useContent();
   const { profile } = useAuth();
+  const currentHour = useCurrentHour();
   const [query, setQuery] = useState('');
   const [activeInterest, setActiveInterest] = useState<string | null>(null);
   const [feed, setFeed] = useState<FeedPost[]>([]);
@@ -143,9 +144,8 @@ export default function HomeScreen() {
   }, [activeInterest, destinations]);
 
   // Today's occasion theming (New Year's countdown, يوم التأسيس, ...) — see
-  // src/lib/occasions.ts. Computed once per mount; the active occasion
-  // doesn't need to change mid-session.
-  const occasion = useMemo(() => getActiveOccasion(), []);
+  // src/lib/occasions.ts.
+  const occasion = useMemo(() => getActiveOccasion(new Date(currentHour)), [currentHour]);
 
   // Birthday banner → "يلا نسافر — ملخص سنتك" (see src/lib/yearWrapped.ts).
   const showBirthdayBanner = useMemo(() => isBirthdayToday(profile?.birthDate ?? null), [profile?.birthDate]);
@@ -195,7 +195,7 @@ export default function HomeScreen() {
         <View style={styles.apphead}>
           <View style={styles.hi}>
             <View>
-              <Text style={styles.hiGreeting}>{greeting()}</Text>
+              <Text style={styles.hiGreeting}>{greeting(new Date(currentHour).getHours())}</Text>
               <Text style={styles.hiName}>{currentUser.name}</Text>
             </View>
             <PersonAvatar avatarUrl={currentUser.avatarUrl} size={40} />
@@ -212,7 +212,7 @@ export default function HomeScreen() {
           ) : null}
         </View>
 
-        {occasion ? <OccasionBanner occasion={occasion} /> : null}
+        {occasion ? <OccasionBanner occasion={occasion} onPress={() => navigation.navigate('Occasion')} /> : null}
         {showBirthdayBanner ? <BirthdayBanner onPress={navigateToYearWrapped} /> : null}
 
         {recentlyEndedTrip ? (
