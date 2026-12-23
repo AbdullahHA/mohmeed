@@ -80,7 +80,15 @@ export default function JoinTripScreen() {
     // Anything longer than the old character plus a new one was pasted: the
     // code alone, or the whole invite message it came in.
     if (raw.trim().length > 2) {
-      const pasted = extractJoinCode(raw) ?? raw.match(/[A-Za-z0-9]{8,}/)?.[0] ?? raw.replace(/[^A-Za-z0-9]/g, '');
+      // The box's own character stays before or after what was pasted.
+      const old = digits[index];
+      const added =
+        old && raw.toUpperCase().startsWith(old) && raw.trim().length !== CODE_LENGTH
+          ? raw.slice(1)
+          : old && raw.toUpperCase().endsWith(old) && raw.trim().length !== CODE_LENGTH
+            ? raw.slice(0, -1)
+            : raw;
+      const pasted = extractJoinCode(raw) ?? added.match(/[A-Za-z0-9]{8,}/)?.[0] ?? added.replace(/[^A-Za-z0-9]/g, '');
       const chars = pasted.toUpperCase().slice(0, CODE_LENGTH).split('');
       if (chars.length === 0) return;
       setDigits([...chars, ...Array(CODE_LENGTH - chars.length).fill('')]);
@@ -206,6 +214,7 @@ export default function JoinTripScreen() {
                     onKeyPress={(e) => handleKeyPress(i, e.nativeEvent.key)}
                     autoCapitalize="characters"
                     textAlign="center"
+                    selectTextOnFocus
                     autoFocus={i === 0}
                   />
                 ))}

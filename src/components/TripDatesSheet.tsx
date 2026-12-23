@@ -16,7 +16,7 @@ type Props = {
 
 /** Sets or changes a trip's start and return dates. */
 export default function TripDatesSheet({ visible, startDate, endDate, onClose, onSave }: Props) {
-  const { colors } = useTheme();
+  const { colors, scheme } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const [start, setStart] = useState<Date>(new Date());
   const [end, setEnd] = useState<Date>(new Date());
@@ -72,6 +72,7 @@ export default function TripDatesSheet({ visible, startDate, endDate, onClose, o
               mode="date"
               display={Platform.OS === 'ios' ? 'inline' : 'default'}
               locale="ar"
+              themeVariant={scheme}
               minimumDate={editing === 'end' ? start : undefined}
               onChange={(_event, selected) => {
                 if (Platform.OS === 'android') setEditing(null);

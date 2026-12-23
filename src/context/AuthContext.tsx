@@ -7,7 +7,7 @@ import * as WebBrowser from 'expo-web-browser';
 import { makeRedirectUri } from 'expo-auth-session';
 import * as AppleAuthentication from 'expo-apple-authentication';
 import * as Crypto from 'expo-crypto';
-import { supabase } from '../lib/supabase';
+import { readStoredSession, supabase } from '../lib/supabase';
 import { removePushToken } from '../lib/pushNotifications';
 import { logEvent } from '../lib/analytics';
 
@@ -111,6 +111,15 @@ function mapProfileRow(row: any, email: string | null): Profile {
   };
 }
 
+async function readCachedProfile(userId: string): Promise<Profile | null> {
+  try {
+    const raw = await AsyncStorage.getItem(profileCacheKey(userId));
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
@@ -130,26 +139,33 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       // Network/Supabase unavailable — fall back to the last cached profile so
       // the session doesn't vanish and the rest of the app (trips cache included)
       // stays reachable without internet (SPEC §22.2).
-      try {
-        const raw = await AsyncStorage.getItem(profileCacheKey(userId));
-        if (raw) setProfile(JSON.parse(raw));
-      } catch {
-        // corrupt cache — leave profile as-is
-      }
+      const cached = await readCachedProfile(userId);
+      if (cached) setProfile(cached);
     }
   };
 
   useEffect(() => {
-    Promise.all([supabase.auth.getSession(), AsyncStorage.getItem(GUEST_MODE_KEY)]).then(
-      ([{ data }, storedGuestMode]) => {
-        setSession(data.session);
-        if (data.session) loadProfile(data.session.user.id, data.session.user.email ?? null);
-        else if (storedGuestMode === '1') setGuestMode(true);
+    (async () => {
+      const [stored, storedGuestMode] = await Promise.all([readStoredSession(), AsyncStorage.getItem(GUEST_MODE_KEY)]);
+      if (stored) {
+        // Opens straight away with what's on the phone. Renewing an expired
+        // token without a connection takes about half a minute to give up.
+        setSession(stored);
+        const cached = await readCachedProfile(stored.user.id);
+        if (cached) setProfile((current) => current ?? cached);
         setLoading(false);
+        return;
       }
-    );
+      const { data } = await supabase.auth.getSession();
+      setSession(data.session);
+      if (data.session) loadProfile(data.session.user.id, data.session.user.email ?? null);
+      else if (storedGuestMode === '1') setGuestMode(true);
+      setLoading(false);
+    })();
 
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, newSession) => {
+    const { data: listener } = supabase.auth.onAuthStateChange(async (event, newSession) => {
+      // No connection to renew the token isn't signing out.
+      if (!newSession && event !== 'SIGNED_OUT' && (await readStoredSession())) return;
       setSession(newSession);
       if (newSession) {
         setGuestMode(false);

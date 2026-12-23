@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import {
+import { ActivityIndicator,
   SafeAreaView,
   View,
   StyleSheet,
@@ -751,8 +751,8 @@ export default function TripDetailScreen() {
                   <View style={styles.addItinerarySection}>
                     <SlotPicker value={itinSlot} onChange={setItinSlot} />
                     <View style={styles.addRow}>
-                      <TouchableOpacity style={styles.addButton} activeOpacity={0.85} onPress={handleAddItinerary}>
-                        <Ionicons name="add" size={18} color={colors.textOnPrimary} />
+                      <TouchableOpacity style={styles.addButton} activeOpacity={0.85} onPress={handleAddItinerary} disabled={adding}>
+                        {adding ? <ActivityIndicator size="small" color={colors.textOnPrimary} /> : <Ionicons name="add" size={18} color={colors.textOnPrimary} />}
                       </TouchableOpacity>
                       <TextInput
                         style={[styles.miniInput, styles.flex1]}
@@ -912,8 +912,8 @@ export default function TripDetailScreen() {
                     ))}
                   </RtlScrollRow>
                   <View style={styles.addRow}>
-                    <TouchableOpacity style={styles.addButton} activeOpacity={0.85} onPress={handleAddBudgetItem}>
-                      <Ionicons name="add" size={18} color={colors.textOnPrimary} />
+                    <TouchableOpacity style={styles.addButton} activeOpacity={0.85} onPress={handleAddBudgetItem} disabled={adding}>
+                      {adding ? <ActivityIndicator size="small" color={colors.textOnPrimary} /> : <Ionicons name="add" size={18} color={colors.textOnPrimary} />}
                     </TouchableOpacity>
                     <TextInput
                       style={[styles.miniInput, styles.amountInput]}
@@ -1068,8 +1068,8 @@ export default function TripDetailScreen() {
                     ))}
                   </RtlScrollRow>
                   <View style={styles.addRow}>
-                    <TouchableOpacity style={styles.addButton} activeOpacity={0.85} onPress={handleAddChecklist}>
-                      <Ionicons name="add" size={18} color={colors.textOnPrimary} />
+                    <TouchableOpacity style={styles.addButton} activeOpacity={0.85} onPress={handleAddChecklist} disabled={adding}>
+                      {adding ? <ActivityIndicator size="small" color={colors.textOnPrimary} /> : <Ionicons name="add" size={18} color={colors.textOnPrimary} />}
                     </TouchableOpacity>
                     <TextInput
                       style={[styles.miniInput, styles.flex1]}

@@ -4,7 +4,7 @@ import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SecureStore from 'expo-secure-store';
 import * as aesjs from 'aes-js';
-import { createClient } from '@supabase/supabase-js';
+import { createClient, type Session } from '@supabase/supabase-js';
 
 const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL;
 const supabaseAnonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY;
@@ -116,8 +116,40 @@ const resilientStorage = {
   },
 };
 
+// The library's own default name, spelled out so the code below can read it.
+const SESSION_KEY = `sb-${new URL(supabaseUrl).hostname.split('.')[0]}-auth-token`;
+
+/** The signed-in session kept on the phone, even when its token has expired
+ * and there's no connection to renew it. `supabase.auth.getSession()` answers
+ * "no session" in that case, which would look like being signed out. */
+export async function readStoredSession(): Promise<Session | null> {
+  try {
+    const raw = await resilientStorage.getItem(SESSION_KEY);
+    const session = raw ? (JSON.parse(raw) as Session) : null;
+    return session?.refresh_token && session.user?.id ? session : null;
+  } catch {
+    return null;
+  }
+}
+
+// For about a minute after a failed token renewal the library sends requests
+// as a guest. The database then hides the user's own rows and refuses their
+// writes, as if they had lost access. Failing like a dropped connection
+// instead keeps the saved copy on screen and the write waiting for a retry.
+const fetchAsUser: typeof fetch = async (input, init) => {
+  const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+  if (!url.includes('/auth/v1/')) {
+    const authorization = new Headers(init?.headers).get('Authorization');
+    const asGuest = !authorization || authorization === `Bearer ${supabaseAnonKey}`;
+    if (asGuest && (await readStoredSession())) throw new TypeError('Network request failed');
+  }
+  return fetch(input, init);
+};
+
 export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
+  global: { fetch: fetchAsUser },
   auth: {
+    storageKey: SESSION_KEY,
     storage: resilientStorage,
     autoRefreshToken: true,
     persistSession: true,

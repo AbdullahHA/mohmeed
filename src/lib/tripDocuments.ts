@@ -3,28 +3,30 @@ import { supabase } from './supabase';
 import { toIsoDate } from './tripDates';
 import type { TripDocumentVisibility } from '../types';
 
-/**
- * Opens the photo library, uploads the chosen image to the trip-documents
- * bucket under a path that encodes visibility (shared docs are readable by
- * any trip member, private docs only by their owner — enforced by storage
- * RLS, not just app logic), and returns a signed URL (the bucket is
- * private, so there is no public URL).
- */
-export async function pickAndUploadTripDocumentImage(
-  tripId: string,
-  ownerId: string,
-  visibility: TripDocumentVisibility
-): Promise<string | null> {
+export async function pickTripDocumentImage(): Promise<ImagePicker.ImagePickerAsset | null> {
   const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
   if (!permission.granted) return null;
 
   const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.85 });
-  if (result.canceled || !result.assets?.[0]) return null;
+  return result.canceled ? null : (result.assets?.[0] ?? null);
+}
 
-  const asset = result.assets[0];
+/**
+ * Uploads to the trip-documents bucket under a path that encodes visibility
+ * (shared docs are readable by any trip member, private docs only by their
+ * owner, enforced by storage RLS) and returns that path. Call it when saving,
+ * with the visibility the document is saved with: a photo uploaded before the
+ * choice was final could land where the whole trip can read it.
+ */
+export async function uploadTripDocumentImage(
+  tripId: string,
+  ownerId: string,
+  visibility: TripDocumentVisibility,
+  asset: ImagePicker.ImagePickerAsset
+): Promise<string> {
   const response = await fetch(asset.uri);
   const blob = await response.blob();
-  const ext = asset.uri.split('.').pop()?.split('?')[0] || 'jpg';
+  const ext = asset.uri.match(/\.([a-z0-9]{1,5})(?:\?|$)/i)?.[1] ?? 'jpg';
   const path =
     visibility === 'private'
       ? `${tripId}/private/${ownerId}/${Date.now()}.${ext}`

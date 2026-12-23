@@ -21,10 +21,11 @@ import { useTheme } from '../context/ThemeContext';
 import { useAppState } from '../context/AppState';
 import { useAuth } from '../context/AuthContext';
 import { supabase } from '../lib/supabase';
-import { documentStartsAt, pickAndUploadTripDocumentImage, toLocalDateTime } from '../lib/tripDocuments';
+import { documentStartsAt, pickTripDocumentImage, uploadTripDocumentImage, toLocalDateTime } from '../lib/tripDocuments';
 import { authenticateWithBiometrics } from '../lib/biometric';
 import { TRIP_DOCUMENT_KIND_LABELS, type TripDocument, type TripDocumentKind, type TripDocumentVisibility } from '../types';
 import { formatTripDate, parseIsoDate, toIsoDate } from '../lib/tripDates';
+import type { ImagePickerAsset } from 'expo-image-picker';
 import type { RootStackParamList } from '../navigation/types';
 
 type Route = RouteProp<RootStackParamList, 'Documents'>;
@@ -56,7 +57,7 @@ function formatTime(date: Date): string {
 export default function DocumentsScreen() {
   const navigation = useNavigation<Nav>();
   const route = useRoute<Route>();
-  const { colors } = useTheme();
+  const { colors, scheme } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { trips, addItineraryItem } = useAppState();
   const { profile } = useAuth();
@@ -67,8 +68,7 @@ export default function DocumentsScreen() {
   const [title, setTitle] = useState('');
   const [visibility, setVisibility] = useState<TripDocumentVisibility>('shared');
   const [fields, setFields] = useState<Record<string, string>>({});
-  const [imagePath, setImagePath] = useState<string | null>(null);
-  const [uploading, setUploading] = useState(false);
+  const [image, setImage] = useState<ImagePickerAsset | null>(null);
   const [saving, setSaving] = useState(false);
   const [startsAt, setStartsAt] = useState<Date | null>(null);
   const [picker, setPicker] = useState<'date' | 'time' | null>(null);
@@ -99,7 +99,7 @@ export default function DocumentsScreen() {
     setAddingKind(null);
     setTitle('');
     setFields({});
-    setImagePath(null);
+    setImage(null);
     setVisibility('shared');
     setStartsAt(null);
     setPicker(null);
@@ -113,28 +113,36 @@ export default function DocumentsScreen() {
   };
 
   const handlePickImage = async () => {
-    setUploading(true);
     try {
-      const path = await pickAndUploadTripDocumentImage(trip.id, profile.id, visibility);
-      if (path) setImagePath(path);
+      const picked = await pickTripDocumentImage();
+      if (picked) setImage(picked);
     } catch {
-      Alert.alert('تعذّر رفع الصورة', 'حاول مرة ثانية');
-    } finally {
-      setUploading(false);
+      Alert.alert('تعذّر فتح الصورة', 'حاول مرة ثانية');
     }
   };
 
   const handleSave = async () => {
     if (!addingKind || !title.trim() || saving) return;
     const bookingStart = addingKind === 'flight' || addingKind === 'stay' ? startsAt : null;
+    const savedVisibility: TripDocumentVisibility = addingKind === 'personal' ? 'private' : visibility;
     setSaving(true);
+    let imagePath: string | null = null;
+    if (image) {
+      try {
+        imagePath = await uploadTripDocumentImage(trip.id, profile.id, savedVisibility, image);
+      } catch {
+        setSaving(false);
+        Alert.alert('تعذّر رفع الصورة', 'المستند ما انحفظ. حاول مرة ثانية.');
+        return;
+      }
+    }
     const { data, error } = await supabase
       .from('trip_documents')
       .insert({
         trip_id: trip.id,
         owner_id: profile.id,
         kind: addingKind,
-        visibility: addingKind === 'personal' ? 'private' : visibility,
+        visibility: savedVisibility,
         title: title.trim(),
         data: bookingStart ? { ...fields, startsAt: toLocalDateTime(bookingStart) } : fields,
         file_url: imagePath,
@@ -144,6 +152,7 @@ export default function DocumentsScreen() {
       .single();
     setSaving(false);
     if (error || !data) {
+      if (imagePath) supabase.storage.from('trip-documents').remove([imagePath]);
       Alert.alert('تعذّر الحفظ', 'حاول مرة ثانية');
       return;
     }
@@ -303,6 +312,7 @@ export default function DocumentsScreen() {
                           mode={picker}
                           display={Platform.OS === 'ios' ? (picker === 'date' ? 'inline' : 'spinner') : 'default'}
                           locale="ar"
+                          themeVariant={scheme}
                           onChange={(_event, selected) => {
                             if (Platform.OS === 'android') setPicker(null);
                             if (selected) setStartsAt(selected);
@@ -330,9 +340,9 @@ export default function DocumentsScreen() {
                     <Text style={styles.lockedHint}>هذا القسم مقفل عليك بس تلقائيًا</Text>
                   )}
 
-                  <TouchableOpacity style={styles.imagePickButton} activeOpacity={0.8} onPress={handlePickImage} disabled={uploading}>
+                  <TouchableOpacity style={styles.imagePickButton} activeOpacity={0.8} onPress={handlePickImage} disabled={saving}>
                     <Ionicons name="image-outline" size={16} color={colors.primary} />
-                    <Text style={styles.imagePickText}>{uploading ? 'جاري الرفع...' : imagePath ? 'تم اختيار صورة' : 'أضف صورة'}</Text>
+                    <Text style={styles.imagePickText}>{image ? 'تم اختيار صورة' : 'أضف صورة'}</Text>
                   </TouchableOpacity>
 
                   <TouchableOpacity

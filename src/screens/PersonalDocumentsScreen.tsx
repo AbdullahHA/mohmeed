@@ -58,7 +58,7 @@ const STATUS_META: Record<DocumentExpiryStatus, { label: string }> = {
 
 export default function PersonalDocumentsScreen() {
   const navigation = useNavigation<Nav>();
-  const { colors } = useTheme();
+  const { colors, scheme } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { personalDocuments, addPersonalDocument, updatePersonalDocument, removePersonalDocument } = useAppState();
   const { requireAccount } = useRequireAccount();
@@ -243,6 +243,7 @@ export default function PersonalDocumentsScreen() {
                     mode="date"
                     display={Platform.OS === 'ios' ? 'inline' : 'default'}
                     locale="ar"
+                    themeVariant={scheme}
                     onChange={(_event, selected) => {
                       if (Platform.OS === 'android') setShowDatePicker(false);
                       if (selected) setExpiryDate(selected);

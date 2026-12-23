@@ -7,6 +7,7 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { fontSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import { useAppState } from '../context/AppState';
+import { useAuth } from '../context/AuthContext';
 import { supabase } from '../lib/supabase';
 import { Alert } from '../lib/alert';
 import EmptyState from '../components/EmptyState';
@@ -20,21 +21,22 @@ export default function BlockedUsersScreen() {
   const navigation = useNavigation<Nav>();
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  const { blockedUserIds, unblockUser } = useAppState();
+  const { unblockUser } = useAppState();
+  const { profile } = useAuth();
   const [users, setUsers] = useState<BlockedUser[]>([]);
   const [status, setStatus] = useState<'loading' | 'ready' | 'failed'>('loading');
   const [busyId, setBusyId] = useState<string | null>(null);
 
   const load = async () => {
-    if (blockedUserIds.length === 0) {
+    if (!profile) {
       setStatus('ready');
       return;
     }
     setStatus('loading');
-    const { data, error } = await supabase
-      .from('profiles')
-      .select('id,name,username,avatar_url')
-      .in('id', blockedUserIds);
+    const { data: rows, error: listError } = await supabase.from('blocked_users').select('blocked_id').eq('blocker_id', profile.id);
+    const { data, error } = listError
+      ? { data: null, error: listError }
+      : await supabase.from('profiles').select('id,name,username,avatar_url').in('id', (rows ?? []).map((r: any) => r.blocked_id));
     if (error) {
       setStatus('failed');
       return;
@@ -60,12 +62,11 @@ export default function BlockedUsersScreen() {
           const { error } = await unblockUser(user.id);
           setBusyId(null);
           if (error) Alert.alert('صار خطأ', error);
+          else setUsers((prev) => prev.filter((u) => u.id !== user.id));
         },
       },
     ]);
   };
-
-  const visible = users.filter((u) => blockedUserIds.includes(u.id));
 
   return (
     <SafeAreaView style={styles.container}>
@@ -87,11 +88,11 @@ export default function BlockedUsersScreen() {
           actionLabel="إعادة المحاولة"
           onAction={load}
         />
-      ) : visible.length === 0 ? (
+      ) : users.length === 0 ? (
         <EmptyState icon="ban-outline" title="ما حظرت أحد" subtitle="أي شخص تحظره يظهر هنا، وتقدر تلغي حظره متى ما بغيت." />
       ) : (
         <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.list}>
-          {visible.map((user) => (
+          {users.map((user) => (
             <View key={user.id} style={styles.row}>
               <PersonAvatar avatarUrl={user.avatarUrl} size={40} />
               <View style={styles.rowBody}>

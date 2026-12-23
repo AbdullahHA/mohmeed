@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, View, AppState as RNAppState, type ImageSourcePropType } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as Crypto from 'expo-crypto';
 import { Alert } from '../lib/alert';
 import { seedTripTemplates } from '../data/tripTemplates';
 import { tripDateRange, formatIsoDate } from '../components/DayPicker';
@@ -324,6 +325,8 @@ function isRejectedWrite(error: { code?: string }): boolean {
   return /^[0-9A-Z]{5}$/.test(code) && !/^(08|40|53|57|58)/.test(code);
 }
 
+const UUID_RE = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
 // The realtime copy of a new row can arrive before the insert's own reply.
 function withItem<T extends { id: string }>(list: T[], item: T): T[] {
   return list.some((i) => i.id === item.id) ? list.map((i) => (i.id === item.id ? item : i)) : [...list, item];
@@ -559,7 +562,8 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       setBlockedUserIds([]);
       return;
     }
-    const { data } = await supabase.from('blocked_users').select('blocked_id').eq('blocker_id', profile.id);
+    const { data, error } = await supabase.from('blocked_users').select('blocked_id').eq('blocker_id', profile.id);
+    if (error) return;
     setBlockedUserIds((data ?? []).map((r: any) => r.blocked_id));
   };
 
@@ -1016,8 +1020,19 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   // Expenses added offline aren't on the server yet, so a fresh load (or the
   // saved copy after a restart) doesn't have them.
   const pendingTripMutationsRef = useRef<PendingTripMutation[]>([]);
-  const withPendingBudgetItems = (list: Trip[]): Trip[] =>
-    list.map((trip) => {
+  const syncedWritesRef = useRef(0);
+  const withPendingWrites = (list: Trip[]): Trip[] =>
+    list.map((loaded) => {
+      const ticks = pendingTripMutationsRef.current.flatMap((m) =>
+        m.kind === 'toggleChecklist' && m.tripId === loaded.id ? [m] : []
+      );
+      const trip =
+        ticks.length > 0
+          ? {
+              ...loaded,
+              checklist: loaded.checklist.map((c) => ({ ...c, done: ticks.find((m) => m.itemId === c.id)?.done ?? c.done })),
+            }
+          : loaded;
       const missing = pendingTripMutationsRef.current.flatMap((m) =>
         m.kind === 'addBudgetItem' && m.tripId === trip.id && !trip.budgetItems.some((b) => b.id === m.tempId)
           ? [{ id: m.tempId, ...m.item }]
@@ -1043,31 +1058,43 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       return;
     }
     setTripsLoading(true);
+    const showSavedCopy = async () => {
+      try {
+        const raw = await AsyncStorage.getItem(tripsCacheKey(profile.id));
+        if (!raw || answered) return;
+        setTrips(withPendingWrites(JSON.parse(raw)));
+        setTripsOffline(true);
+        setTripsLoading(false);
+      } catch {
+        // corrupt cache: leave trips as they were
+      }
+    };
+    let answered = false;
+    // Without a connection the request can take half a minute to give up.
+    const slow = tripsLoadedForRef.current === profile.id ? null : setTimeout(showSavedCopy, 3000);
     try {
-      const { data, error } = await supabase
-        .from('trips')
-        .select(TRIP_SELECT)
-        .order('created_at', { ascending: false });
-      if (error) throw error;
-      const mapped = ((data ?? []) as any[]).map(mapTripRow);
-      setTrips(withPendingBudgetItems(mapped));
+      let data: any[] | null = null;
+      let writesSeen: number;
+      do {
+        // A write that landed while the list was loading may be missing from it.
+        writesSeen = syncedWritesRef.current;
+        const result = await supabase.from('trips').select(TRIP_SELECT).order('created_at', { ascending: false });
+        if (result.error) throw result.error;
+        data = result.data as any[] | null;
+      } while (writesSeen !== syncedWritesRef.current);
+      answered = true;
+      const mapped = (data ?? []).map(mapTripRow);
+      setTrips(withPendingWrites(mapped));
       setTripsOffline(false);
       tripsLoadedForRef.current = profile.id;
       flushPendingMutations();
     } catch {
       // Network/Supabase unavailable — fall back to the last offline-saved copy
       // (SPEC §22.2: the trip schedule stays viewable without internet).
-      try {
-        const raw = await AsyncStorage.getItem(tripsCacheKey(profile.id));
-        if (raw) {
-          setTrips(withPendingBudgetItems(JSON.parse(raw)));
-          setTripsOffline(true);
-        }
-      } catch {
-        // corrupt cache — leave trips as they were
-      }
+      await showSavedCopy();
       tripsLoadedForRef.current = profile.id;
     } finally {
+      if (slow) clearTimeout(slow);
       setTripsLoading(false);
     }
   };
@@ -1124,6 +1151,15 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   }, [trips, tripsLoading]);
 
   const pendingMutationsKey = (userId: string) => `yalla-nsafer:pending-trip-writes:${userId}`;
+  // Every write waits here while it's being sent. Only one still here after a
+  // few seconds is worth telling the user about.
+  const [pendingTripWritesCount, setPendingTripWritesCount] = useState(0);
+  useEffect(() => {
+    const count = pendingTripMutations.length;
+    const timer = setTimeout(() => setPendingTripWritesCount(count), count === 0 ? 0 : 4000);
+    return () => clearTimeout(timer);
+  }, [pendingTripMutations.length]);
+
   const pendingMutationsLoadedForRef = useRef<string | null>(null);
 
   const changePendingMutations = (change: (prev: PendingTripMutation[]) => PendingTripMutation[]) => {
@@ -1153,8 +1189,9 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       pendingMutationsLoadedForRef.current = userId;
       if (saved.length === 0 && pendingTripMutationsRef.current.length === 0) return;
       changePendingMutations((prev) => [...saved, ...prev]);
-      setTrips(withPendingBudgetItems);
-      flushPendingMutations();
+      setTrips(withPendingWrites);
+      // Otherwise the trips are still loading, and that sends the queue when done.
+      if (tripsLoadedForRef.current === userId) flushPendingMutations();
     })();
     return () => {
       cancelled = true;
@@ -1166,57 +1203,86 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     changePendingMutations((prev) => [...prev, { ...mutation, id: uid('pending') } as PendingTripMutation]);
   };
 
-  // Replays writes that failed while offline, in order, against Supabase.
-  // Called once we know we're back online (a trips reload just succeeded,
-  // or the app came back to the foreground) — never on a timer/poll.
-  const flushingRef = useRef(false);
-  const flushPendingMutations = async () => {
-    // Two replays at once would add the same expense twice.
-    if (flushingRef.current) return;
-    flushingRef.current = true;
-    let rejected = 0;
+  // Sends the waiting writes in order: right after each one is made, once a
+  // trips reload succeeds, and when the app comes back to the foreground.
+  const flushRef = useRef<Promise<void> | null>(null);
+  // Adds whose screen is still waiting to hear whether they were refused.
+  const watchedAddsRef = useRef(new Map<string, boolean>());
+  const flushPendingMutations = (): Promise<void> => {
+    // Two at once would send the same write twice. The one running picks up
+    // anything added meanwhile.
+    if (!flushRef.current) flushRef.current = sendPendingMutations();
+    return flushRef.current;
+  };
+  const sendPendingMutations = async () => {
+    await Promise.resolve();
+    const tried = new Set<string>();
+    let refusedExpense = false;
+    let refusedTick = false;
     try {
-      for (const mutation of [...pendingTripMutationsRef.current]) {
-        // Removed (or the account changed) while an earlier one was sending.
-        if (!pendingTripMutationsRef.current.some((m) => m.id === mutation.id)) continue;
+      while (true) {
+        const mutation = pendingTripMutationsRef.current.find((m) => !tried.has(m.id));
+        if (!mutation) break;
+        tried.add(mutation.id);
+        // Only ever as the person who made it.
+        const { data: auth } = await supabase.auth.getSession();
+        if (!auth.session || auth.session.user.id !== pendingMutationsLoadedForRef.current) break;
+        const waiting = () => pendingTripMutationsRef.current.some((m) => m.id === mutation.id);
+        if (!waiting()) continue;
+        let error: { code?: string } | null;
         if (mutation.kind === 'toggleChecklist') {
-          const { error } = await supabase
-            .from('trip_checklist')
-            .update({ done: mutation.done })
-            .eq('id', mutation.itemId);
-          if (error && !isRejectedWrite(error)) continue;
+          ({ error } = await supabase.from('trip_checklist').update({ done: mutation.done }).eq('id', mutation.itemId));
         } else {
-          const { data, error } = await supabase
-            .from('budget_items')
-            .insert({
-              trip_id: mutation.tripId,
-              category: mutation.item.category,
-              label: mutation.item.label,
-              amount: mutation.item.amount,
-              paid_by: mutation.item.paidBy,
-              split_between: mutation.item.splitBetween,
-            })
-            .select()
-            .single();
-          if (error && !isRejectedWrite(error)) continue;
-          if (error) rejected += 1;
-          const synced = data ? mapBudgetRow(data) : null;
+          ({ error } = await supabase.from('budget_items').insert({
+            // The id is made on the phone, so sending it again after a lost
+            // reply can't add the expense twice.
+            ...(UUID_RE.test(mutation.tempId) ? { id: mutation.tempId } : null),
+            trip_id: mutation.tripId,
+            category: mutation.item.category,
+            label: mutation.item.label,
+            amount: mutation.item.amount,
+            paid_by: mutation.item.paidBy,
+            split_between: mutation.item.splitBetween,
+          }));
+          if (error?.code === '23505') error = null;
+        }
+        if (error && !isRejectedWrite(error)) {
+          // No code means no connection: the rest would fail the same way.
+          if (!error.code) break;
+          continue;
+        }
+        if (!error) syncedWritesRef.current += 1;
+        // Removed or tapped again while it was being sent.
+        if (!waiting()) continue;
+        changePendingMutations((prev) => prev.filter((m) => m.id !== mutation.id));
+        if (!error) continue;
+        if (mutation.kind === 'toggleChecklist') {
+          refusedTick = true;
           updateTripLocal(mutation.tripId, (t) => ({
             ...t,
-            budgetItems: synced
-              ? withItem(t.budgetItems.filter((b) => b.id !== mutation.tempId), synced)
-              : t.budgetItems.filter((b) => b.id !== mutation.tempId),
+            checklist: t.checklist.map((c) => (c.id === mutation.itemId ? { ...c, done: !mutation.done } : c)),
           }));
+        } else {
+          updateTripLocal(mutation.tripId, (t) => ({
+            ...t,
+            budgetItems: t.budgetItems.filter((b) => b.id !== mutation.tempId),
+          }));
+          if (watchedAddsRef.current.has(mutation.tempId)) watchedAddsRef.current.set(mutation.tempId, true);
+          else refusedExpense = true;
         }
-        changePendingMutations((prev) => prev.filter((m) => m.id !== mutation.id));
       }
     } finally {
-      flushingRef.current = false;
+      flushRef.current = null;
     }
-    if (rejected > 0) {
-      Alert.alert('مصروف ما انحفظ', 'أضفته وأنت بدون نت، وما عاد عندك صلاحية تضيف على هذي الرحلة.');
-    }
+    if (refusedExpense) Alert.alert('مصروف ما انحفظ', 'ما عندك صلاحية تضيف على هذي الرحلة.');
+    else if (refusedTick) alertNotSaved();
   };
+
+  // Back online after opening without a connection.
+  useEffect(() => {
+    if (tripsOffline) loadTrips();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [session?.access_token]);
 
   useEffect(() => {
     const subscription = RNAppState.addEventListener('change', (nextState) => {
@@ -1664,39 +1730,27 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     return { error: null };
   };
 
+  // Shows the expense at once and sends it in the background, so it also works
+  // without a connection (SPEC §22.2). False means the database refused it.
   const addBudgetItem = async (tripId: string, item: Omit<BudgetItem, 'id'>): Promise<boolean> => {
-    const { data, error } = await supabase
-      .from('budget_items')
-      .insert({
-        trip_id: tripId,
-        category: item.category,
-        label: item.label,
-        amount: item.amount,
-        paid_by: item.paidBy,
-        split_between: item.splitBetween,
-      })
-      .select()
-      .single();
-    if (error && isRejectedWrite(error)) return false;
-    if (error || !data) {
-      // Offline (or Supabase briefly unreachable): show it immediately with a
-      // temp id and replay the real insert once we're back — SPEC §22.2's
-      // "schedule stays viewable offline" extended to the most common write.
-      const tempId = uid('pending-budget');
-      updateTripLocal(tripId, (t) => ({ ...t, budgetItems: [...t.budgetItems, { id: tempId, ...item }] }));
-      queuePendingMutation({ kind: 'addBudgetItem', tripId, tempId, item });
-      return true;
-    }
-    updateTripLocal(tripId, (t) => ({ ...t, budgetItems: withItem(t.budgetItems, mapBudgetRow(data)) }));
-    return true;
+    const id = Crypto.randomUUID();
+    updateTripLocal(tripId, (t) => ({ ...t, budgetItems: withItem(t.budgetItems, { id, ...item }) }));
+    watchedAddsRef.current.set(id, false);
+    queuePendingMutation({ kind: 'addBudgetItem', tripId, tempId: id, item });
+    await Promise.race([flushPendingMutations(), new Promise((resolve) => setTimeout(resolve, 4000))]);
+    const refused = watchedAddsRef.current.get(id) === true;
+    watchedAddsRef.current.delete(id);
+    return !refused;
   };
 
   const removeBudgetItem = async (tripId: string, itemId: string) => {
     const removed = trips.find((t) => t.id === tripId)?.budgetItems.find((b) => b.id === itemId);
     updateTripLocal(tripId, (t) => ({ ...t, budgetItems: t.budgetItems.filter((b) => b.id !== itemId) }));
     if (pendingTripMutationsRef.current.some((m) => m.kind === 'addBudgetItem' && m.tempId === itemId)) {
-      // Never reached the server.
       changePendingMutations((prev) => prev.filter((m) => m.kind !== 'addBudgetItem' || m.tempId !== itemId));
+      // It may have reached the server without the reply reaching us.
+      await flushRef.current;
+      if (UUID_RE.test(itemId)) await supabase.from('budget_items').delete().eq('id', itemId);
       return;
     }
     const { error } = await supabase.from('budget_items').delete().eq('id', itemId);
@@ -1813,16 +1867,8 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       ...t,
       checklist: t.checklist.map((c) => (c.id === itemId ? { ...c, done } : c)),
     }));
-    const { error } = await supabase.from('trip_checklist').update({ done }).eq('id', itemId);
-    if (error && isRejectedWrite(error)) {
-      updateTripLocal(tripId, (t) => ({
-        ...t,
-        checklist: t.checklist.map((c) => (c.id === itemId ? { ...c, done: item.done } : c)),
-      }));
-      alertNotSaved();
-    } else if (error) {
-      queuePendingMutation({ kind: 'toggleChecklist', tripId, itemId, done });
-    }
+    queuePendingMutation({ kind: 'toggleChecklist', tripId, itemId, done });
+    await flushPendingMutations();
   };
 
   const removeChecklistItem = async (tripId: string, itemId: string) => {
@@ -2518,7 +2564,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       trips,
       tripsLoading,
       tripsOffline,
-      pendingTripWritesCount: pendingTripMutations.length,
+      pendingTripWritesCount,
       guideMessages,
       guideThinking,
       communities,
@@ -2627,7 +2673,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       trips,
       tripsLoading,
       tripsOffline,
-      pendingTripMutations.length,
+      pendingTripWritesCount,
       guideMessages,
       guideThinking,
       communities,

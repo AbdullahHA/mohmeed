@@ -46,7 +46,7 @@ const NEEDS: TripNeed[] = ['kids_under_5', 'elderly', 'wheelchair'];
 export default function CreateTripScreen() {
   const navigation = useNavigation<Nav>();
   const route = useRoute<Route>();
-  const { colors } = useTheme();
+  const { colors, scheme } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { friends, createTrip, sendGuideMessage } = useAppState();
   const { destinations } = useContent();
@@ -306,6 +306,7 @@ export default function CreateTripScreen() {
                     mode="date"
                     display={Platform.OS === 'ios' ? 'inline' : 'default'}
                     locale="ar"
+                    themeVariant={scheme}
                     minimumDate={activePicker === 'end' && startDate ? startDate : undefined}
                     onChange={(_e, selected) => {
                       if (Platform.OS === 'android') setActivePicker(null);

@@ -30,7 +30,7 @@ const MARITAL_OPTIONS = ['أعزب', 'متزوج', 'مطلّق', 'أرمل'];
 
 export default function PersonalInfoScreen() {
   const navigation = useNavigation<Nav>();
-  const { colors } = useTheme();
+  const { colors, scheme } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { profile, updateProfile } = useAuth();
 
@@ -165,6 +165,7 @@ export default function PersonalInfoScreen() {
             mode="date"
             display={Platform.OS === 'ios' ? 'inline' : 'default'}
             locale="ar"
+            themeVariant={scheme}
             maximumDate={new Date()}
             onChange={(_event, selected) => {
               if (Platform.OS === 'android') setShowDatePicker(false);
