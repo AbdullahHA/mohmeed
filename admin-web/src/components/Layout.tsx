@@ -67,6 +67,7 @@ const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
   {
     label: 'النظام',
     items: [
+      { to: '/contact', label: 'تواصل معنا', icon: ChatIcon },
       { to: '/flags', label: 'مفاتيح الميزات', icon: ToggleIcon },
       { to: '/team', label: 'الفريق والصلاحيات', icon: ShieldIcon },
       { to: '/system-health', label: 'صحة النظام', icon: RadioIcon },

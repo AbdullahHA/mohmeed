@@ -35,6 +35,7 @@ export type PageKey =
   | '/support'
   | '/tour-guides'
   | '/analytics'
+  | '/contact'
   | '/flags'
   | '/team'
   | '/audit'
@@ -61,6 +62,7 @@ export const PAGE_ROLES: Record<PageKey, AdminRole[] | '*'> = {
   // nav item either.
   '/tour-guides': ['owner', 'mod'],
   '/analytics': ['owner', 'analyst'],
+  '/contact': ['owner'],
   '/flags': ['owner'],
   '/team': ['owner'],
   '/audit': ['owner'],

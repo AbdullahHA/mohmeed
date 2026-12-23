@@ -455,7 +455,7 @@ export default function SettingsScreen() {
 
         <Text style={styles.sectionTitle}>معلومات ومساعدة</Text>
         <View style={styles.card}>
-          <MenuRow icon="chatbubbles-outline" label="تواصل مع الدعم" onPress={() => navigation.navigate('Support')} />
+          <MenuRow icon="chatbubbles-outline" label="تواصل معنا" onPress={() => navigation.navigate('Contact')} />
           <Divider />
           <MenuRow icon="information-circle-outline" label="من نحن" onPress={() => navigation.navigate('About')} />
           <Divider />

@@ -33,6 +33,7 @@ export type RootStackParamList = {
   Notifications: undefined;
   Events: undefined;
   EventDetail: { eventId: string };
+  Contact: undefined;
   Support: undefined;
   NewSupportTicket: undefined;
   SupportTicket: { ticketId: string };
