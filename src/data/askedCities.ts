@@ -3,6 +3,8 @@ import { COUNTRIES } from './countries';
 // Cities and short country names people ask سند about that the app may not have
 // yet. Only used to tell the dashboard which city a question was about.
 const CITIES = [
+  // In the app already. Here too in case one is renamed in the dashboard.
+  'الرياض', 'جدة', 'العلا', 'أبها', 'البحر الأحمر',
   'مكة', 'المدينة المنورة', 'المدينة', 'الدمام', 'الخبر', 'الظهران', 'الأحساء', 'الهفوف', 'الجبيل', 'القطيف',
   'الطائف', 'الباحة', 'جازان', 'جيزان', 'فرسان', 'نجران', 'تبوك', 'أملج', 'الوجه', 'ضباء', 'نيوم', 'ينبع', 'حائل',
   'القصيم', 'بريدة', 'عنيزة', 'النماص', 'خميس مشيط', 'السودة', 'رجال ألمع', 'سكاكا', 'الجوف', 'عرعر', 'الخرج',

@@ -86,6 +86,11 @@ function asksForAnyPlace(words: string[]): boolean {
   return words.some((w) => ANY_PLACE_WORDS.some((t) => sameWord(w, t)));
 }
 
+function onlyPlaceWords(words: string[], types: PlaceType[]): boolean {
+  const understood = [...ANY_PLACE_WORDS, ...types.flatMap((type) => TYPE_WORDS[type]!)];
+  return words.every((w) => understood.some((t) => sameWord(w, t)));
+}
+
 function byRating(a: Place, b: Place): number {
   return b.rating - a.rating;
 }
@@ -131,8 +136,7 @@ export function searchAppPlaces(
 
   // "مطاعم رومانسية" or a city the app doesn't have: a list of every
   // restaurant would answer a different question.
-  const understood = [...ANY_PLACE_WORDS, ...types.flatMap((type) => TYPE_WORDS[type]!)];
-  if (rest.some((w) => !understood.some((t) => sameWord(w, t)))) return null;
+  if (!onlyPlaceWords(rest, types)) return null;
 
   // "اقترح مطاعم بس" carries on from the city asked about before it.
   let destination = found?.destination;
@@ -213,8 +217,10 @@ export function describeGuideQuestion(
   const core = (found ? found.rest : words).filter((w) => !FILLER_WORDS.has(w));
   const types = findTypes(core);
   const asksPlaces = types.length > 0 || asksForAnyPlace(core);
-  // "اقترح مطاعم بس" is about the city asked about before it.
-  for (let i = earlierQuestions.length - 1; asksPlaces && !city && i >= 0; i -= 1) {
+  // "اقترح مطاعم بس" is about the city asked about before it. With a word left
+  // over ("مطاعم العلا") it may name a city we don't know, so nothing is guessed.
+  const carriesOn = asksPlaces && onlyPlaceWords(core, types);
+  for (let i = earlierQuestions.length - 1; carriesOn && !city && i >= 0; i -= 1) {
     city = findCity(tokenize(earlierQuestions[i]));
   }
   if (!city && !asksPlaces && core.length <= 2) return null;
