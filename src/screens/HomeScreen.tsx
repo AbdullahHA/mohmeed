@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-  SafeAreaView,
   View,
   StyleSheet,
   ScrollView,
@@ -10,6 +9,7 @@ import {
   KeyboardAvoidingView,
   Platform,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import Text from '../components/Text';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -26,6 +26,7 @@ import BirthdayBanner from '../components/BirthdayBanner';
 import OccasionBanner from '../components/OccasionBanner';
 import { fontSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
+import { useColumnWidth } from '../lib/columns';
 import { INTEREST_TAGS } from '../data/destinations';
 import { seasonalHighlights } from '../data/seasonalHighlights';
 import { useAppState } from '../context/AppState';
@@ -62,6 +63,9 @@ export default function HomeScreen() {
   const navigation = useNavigation<Nav>();
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
+  const fullCard = useColumnWidth(1, spacing.md, spacing.lg);
+  const halfCard = useColumnWidth(2, spacing.md, spacing.lg);
+  const shortRowWidth = (count: number) => (count === 1 ? fullCard : count === 2 ? halfCard : undefined);
   const onTabBarScroll = useTabBarScroll();
   const { trips, sendGuideMessage, currentUser, loadFollowingFeed, followingIds, notifications, personalDocuments } =
     useAppState();
@@ -171,7 +175,7 @@ export default function HomeScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       {offline ? (
         <View style={styles.offlineBanner}>
@@ -400,7 +404,7 @@ export default function HomeScreen() {
             <DestinationCard
               key={destination.id}
               destination={destination}
-              fill={monthlyDestinations.length <= 2}
+              width={shortRowWidth(monthlyDestinations.length)}
               onPress={() => navigation.navigate('DestinationDetail', { destinationId: destination.id })}
             />
           ))}
@@ -414,7 +418,7 @@ export default function HomeScreen() {
                 <DestinationCard
                   key={destination.id}
                   destination={destination}
-                  fill={recommendedDestinations.length <= 2}
+                  width={shortRowWidth(recommendedDestinations.length)}
                   onPress={() => navigation.navigate('DestinationDetail', { destinationId: destination.id })}
                 />
               ))}
@@ -465,7 +469,7 @@ export default function HomeScreen() {
               <DestinationCard
                 key={destination.id}
                 destination={destination}
-                fill={filteredAllDestinations.length <= 2}
+                width={shortRowWidth(filteredAllDestinations.length)}
                 onPress={() => navigation.navigate('DestinationDetail', { destinationId: destination.id })}
               />
             ))
@@ -513,7 +517,7 @@ export default function HomeScreen() {
 const createStyles = (colors: ThemeColors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
   flex: { flex: 1 },
-  scrollContent: { paddingBottom: 120 },
+  scrollContent: { paddingBottom: 140 },
   offlineBanner: {
     flexDirection: 'row-reverse',
     alignItems: 'center',
@@ -543,7 +547,6 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     borderColor: colors.red,
     borderRadius: radius.md,
     marginHorizontal: spacing.lg,
-    marginTop: spacing.sm,
     marginBottom: spacing.md,
     padding: spacing.md,
   },

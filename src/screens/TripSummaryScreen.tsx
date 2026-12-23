@@ -195,9 +195,9 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   body: { padding: spacing.xl, paddingBottom: spacing.xxl },
   heroTitle: { color: colors.text, fontSize: fontSize.heading, fontWeight: '700', textAlign: 'center' },
   heroSubtitle: { color: colors.textMuted, fontSize: fontSize.body, textAlign: 'center', marginTop: spacing.xs, marginBottom: spacing.xl },
-  statsGrid: { flexDirection: 'row-reverse', flexWrap: 'wrap', gap: spacing.sm },
+  statsGrid: { flexDirection: 'row-reverse', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: spacing.sm },
   statCard: {
-    width: '47%',
+    width: '48.5%',
     backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.border,

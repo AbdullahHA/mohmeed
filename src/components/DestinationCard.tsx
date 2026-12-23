@@ -13,15 +13,15 @@ import type { Destination } from '../data/destinations';
 type Props = {
   destination: Destination;
   onPress?: () => void;
-  /** Share the row's width instead of the fixed size, for rows too short to scroll. */
-  fill?: boolean;
+  /** Overrides the fixed width, for rows too short to scroll. */
+  width?: number;
 };
 
-export default function DestinationCard({ destination, onPress, fill }: Props) {
+export default function DestinationCard({ destination, onPress, width }: Props) {
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   return (
-    <TouchableOpacity style={[styles.card, fill && styles.cardFill]} activeOpacity={0.85} onPress={onPress}>
+    <TouchableOpacity style={[styles.card, width != null && { width }]} activeOpacity={0.85} onPress={onPress}>
       <ImageBackground
         source={destination.image}
         style={styles.image}
@@ -53,7 +53,6 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     borderRadius: radius.md,
     overflow: 'hidden',
   },
-  cardFill: { flex: 1, width: undefined, minWidth: CARD_WIDTH },
   image: {
     flex: 1,
     justifyContent: 'flex-end',

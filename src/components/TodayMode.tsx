@@ -380,9 +380,9 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     gap: spacing.xs,
   },
   doneCardText: { color: colors.text, fontSize: fontSize.bodyLg, fontWeight: '700' },
-  cardsGrid: { flexDirection: 'row-reverse', flexWrap: 'wrap', gap: spacing.sm },
+  cardsGrid: { flexDirection: 'row-reverse', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: spacing.sm },
   infoCard: {
-    width: '47%',
+    width: '48.5%',
     backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.border,

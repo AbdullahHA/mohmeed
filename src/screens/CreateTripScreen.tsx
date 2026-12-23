@@ -619,9 +619,9 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     marginTop: spacing.md,
   },
   confirmStepText: { color: colors.textOnPrimary, fontSize: fontSize.body, fontWeight: '700' },
-  whoGrid: { flexDirection: 'row-reverse', flexWrap: 'wrap', gap: spacing.sm },
+  whoGrid: { flexDirection: 'row-reverse', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: spacing.sm },
   whoCard: {
-    width: '47%',
+    width: '48.5%',
     paddingVertical: spacing.md,
     borderRadius: radius.md,
     backgroundColor: colors.surfaceAlt,

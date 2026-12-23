@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  SafeAreaView,
   View,
   StyleSheet,
   ScrollView,
@@ -10,6 +9,7 @@ import {
   KeyboardAvoidingView,
   Platform,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import Text from '../components/Text';
 import RtlScrollRow from '../components/RtlScrollRow';
 import { Alert } from '../lib/alert';
@@ -26,6 +26,7 @@ import FeedbackCard from '../components/FeedbackCard';
 import PersonAvatar from '../components/PersonAvatar';
 import { fontSize, radius, spacing, fixedColors, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
+import { useColumnWidth } from '../lib/columns';
 import { useAppState } from '../context/AppState';
 import { useContent } from '../context/ContentContext';
 import { useAuth } from '../context/AuthContext';
@@ -63,6 +64,7 @@ export default function ProfileScreen() {
   const navigation = useNavigation<Nav>();
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
+  const postWidth = useColumnWidth(3, 2, spacing.lg);
   const scrollRef = useRef<React.ElementRef<typeof ScrollView>>(null);
   const onTabBarScroll = useTabBarScroll();
   const [tabsSectionY, setTabsSectionY] = useState(0);
@@ -244,7 +246,7 @@ export default function ProfileScreen() {
   const now = Date.now();
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView
         ref={scrollRef}
@@ -650,7 +652,7 @@ export default function ProfileScreen() {
                 {myPosts.map((post) => (
                   <TouchableOpacity
                     key={post.id}
-                    style={styles.postTile}
+                    style={[styles.postTile, { width: postWidth }]}
                     activeOpacity={0.85}
                     onLongPress={() =>
                       Alert.alert('حذف المدونة؟', 'بتُحذف هذي الصورة من مدوناتك نهائيًا.', [
@@ -857,7 +859,7 @@ export default function ProfileScreen() {
 const createStyles = (colors: ThemeColors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
   flex: { flex: 1 },
-  scrollContent: { paddingBottom: 120 },
+  scrollContent: { paddingBottom: 140 },
   cover: { height: 130 },
   settingsButton: {
     position: 'absolute',
@@ -1069,7 +1071,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   meetupBottomRow: { flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'flex-end', gap: 4 },
   meetupGo: { color: colors.primary, fontSize: fontSize.base, fontWeight: '700' },
   postsGrid: { flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 2, paddingHorizontal: spacing.lg },
-  postTile: { width: '32.5%', aspectRatio: 1 },
+  postTile: { aspectRatio: 1 },
   postImage: { width: '100%', height: '100%', borderRadius: radius.sm },
   ctaCard: {
     flexDirection: 'row-reverse',

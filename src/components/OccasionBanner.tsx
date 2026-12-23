@@ -38,7 +38,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     backgroundColor: colors.accentSoft,
     borderRadius: radius.md,
     marginHorizontal: spacing.lg,
-    marginTop: spacing.sm,
+    marginBottom: spacing.md,
     padding: spacing.md,
   },
   emojiWrap: {

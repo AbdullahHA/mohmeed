@@ -18,6 +18,7 @@ import { useNavigation, useRoute, type RouteProp } from '@react-navigation/nativ
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { fontSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
+import { useColumnWidth } from '../lib/columns';
 import { Alert } from '../lib/alert';
 import { PLACE_TYPE_LABELS, type PlaceType } from '../data/places';
 import PlaceCard from '../components/PlaceCard';
@@ -66,6 +67,7 @@ export default function DestinationDetailScreen() {
   const route = useRoute<Route>();
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
+  const postWidth = useColumnWidth(3, 2, spacing.xl);
   const {
     currentUser,
     visitedStamps,
@@ -480,7 +482,7 @@ export default function DestinationDetailScreen() {
           ) : (
             <View style={styles.postsGrid}>
               {posts.map((post) => (
-                <View key={post.id} style={styles.postTile}>
+                <View key={post.id} style={[styles.postTile, { width: postWidth }]}>
                   <Image source={{ uri: post.imageUrl }} style={styles.postImage} />
                   <View style={styles.postAuthorRow}>
                     <PersonAvatar avatarUrl={post.authorAvatarUrl ?? undefined} size={18} />
@@ -739,7 +741,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   googleResultRatingText: { color: colors.accentDark, fontSize: fontSize.small, fontWeight: '700' },
   googleResultRatingCount: { color: colors.textFaint, fontSize: fontSize.tiny },
   postsGrid: { flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 2, marginBottom: spacing.lg },
-  postTile: { width: '32.5%', aspectRatio: 4 / 5 },
+  postTile: { aspectRatio: 4 / 5 },
   postImage: { width: '100%', height: '100%', borderRadius: radius.sm },
   postAuthorRow: {
     position: 'absolute',

@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-  SafeAreaView,
   View,
   StyleSheet,
   ScrollView,
@@ -13,6 +12,7 @@ import {
   Platform,
   RefreshControl,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import Text from '../components/Text';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
@@ -22,6 +22,7 @@ import PlacesMapView from '../components/PlacesMapView';
 import RtlScrollRow from '../components/RtlScrollRow';
 import { fontSize, radius, spacing, fixedColors, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
+import { useColumnWidth } from '../lib/columns';
 import { useAppState } from '../context/AppState';
 import { useTabBarScroll } from '../context/TabBarScrollContext';
 import { useRequireAccount } from '../hooks/useRequireAccount';
@@ -48,6 +49,8 @@ export default function DiscoverScreen() {
   const navigation = useNavigation<Nav>();
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
+  const placeWidth = useColumnWidth(2, spacing.md, spacing.lg);
+  const destinationWidth = useColumnWidth(3, spacing.sm, spacing.lg);
   const { places, destinations, refresh } = useContent();
   const { recommendedPlaceIds, toggleRecommended, currentUser } = useAppState();
   const firstName = currentUser.name.trim().split(/\s+/)[0];
@@ -149,7 +152,7 @@ export default function DiscoverScreen() {
   const destinationName = (id: string) => destinations.find((d) => d.id === id)?.name;
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView
         showsVerticalScrollIndicator={false}
@@ -290,7 +293,7 @@ export default function DiscoverScreen() {
                   return (
                     <TouchableOpacity
                       key={place.id}
-                      style={styles.pcard}
+                      style={[styles.pcard, { width: placeWidth }]}
                       activeOpacity={0.9}
                       onPress={() => navigation.navigate('PlaceDetail', { placeId: place.id })}
                     >
@@ -362,7 +365,7 @@ export default function DiscoverScreen() {
                 {destinations.map((destination) => (
                   <TouchableOpacity
                     key={destination.id}
-                    style={styles.dtile}
+                    style={[styles.dtile, { width: destinationWidth }]}
                     activeOpacity={0.85}
                     onPress={() => navigation.navigate('DestinationDetail', { destinationId: destination.id })}
                   >
@@ -445,15 +448,16 @@ export default function DiscoverScreen() {
 const createStyles = (colors: ThemeColors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
   flex: { flex: 1 },
-  scroll: { paddingBottom: 120 },
+  scroll: { paddingBottom: 140 },
   top: {
     backgroundColor: colors.background,
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.sm,
     paddingBottom: spacing.md,
-    gap: spacing.md,
   },
-  topRow: { flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between' },
+  // The sticky header wrapper takes over `top`'s style, so a `gap` there never
+  // reaches these rows on iOS.
+  topRow: { marginBottom: spacing.md, flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between' },
   topTitle: { color: colors.text, fontSize: fontSize.title, fontWeight: '700' },
   topIcons: { flexDirection: 'row-reverse', gap: spacing.sm },
   cityKicker: { color: colors.textMuted, fontSize: fontSize.small, textAlign: 'right' },
@@ -536,7 +540,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   curatedEmoji: { fontSize: fontSize.hero },
   curatedTitle: { color: colors.text, fontSize: fontSize.base, fontWeight: '700', textAlign: 'center' },
   pgrid: { flexDirection: 'row-reverse', flexWrap: 'wrap', gap: spacing.md },
-  pcard: { width: '47%', gap: spacing.xs },
+  pcard: { gap: spacing.xs },
   pcardImageWrap: { width: '100%', height: 130, borderRadius: radius.lg, overflow: 'hidden' },
   pcardImage: { width: '100%', height: '100%' },
   pcardHeart: {
@@ -573,7 +577,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   rowRatingText: { color: colors.accentDark, fontSize: fontSize.base, fontWeight: '700' },
   rowPrice: { color: colors.primary, fontSize: fontSize.base, fontWeight: '700' },
   dgrid: { flexDirection: 'row-reverse', flexWrap: 'wrap', gap: spacing.sm },
-  dtile: { width: '31.5%', aspectRatio: 0.75, borderRadius: radius.md, overflow: 'hidden', justifyContent: 'flex-end' },
+  dtile: { aspectRatio: 0.75, borderRadius: radius.md, overflow: 'hidden', justifyContent: 'flex-end' },
   dtileImage: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, width: '100%', height: '100%' },
   dtileOverlay: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: colors.overlay },
   dtileName: { color: '#fff', fontSize: fontSize.body, fontWeight: '700', textAlign: 'center', paddingVertical: spacing.sm },

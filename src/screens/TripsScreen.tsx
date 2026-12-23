@@ -1,6 +1,5 @@
 import React, { useMemo, useState } from 'react';
 import {
-  SafeAreaView,
   View,
   StyleSheet,
   FlatList,
@@ -9,6 +8,7 @@ import {
   ActivityIndicator,
   RefreshControl,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import Text from '../components/Text';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
@@ -137,7 +137,7 @@ export default function TripsScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
       <View style={styles.headerRow}>
         <Text style={styles.headerTitle}>رحلاتي</Text>
         <View style={styles.headerActions}>
@@ -376,7 +376,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   segNActive: { backgroundColor: colors.primarySoft },
   segNText: { color: colors.textMuted, fontSize: fontSize.tiny, fontWeight: '700' },
   segNTextActive: { color: colors.primary },
-  list: { paddingHorizontal: spacing.lg, paddingBottom: 120 },
+  list: { paddingHorizontal: spacing.lg, paddingBottom: 140 },
   card: {
     borderRadius: radius.lg,
     overflow: 'hidden',
