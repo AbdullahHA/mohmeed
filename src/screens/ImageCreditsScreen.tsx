@@ -15,7 +15,7 @@ function open(url: string | null) {
 }
 
 // The licenses of the photos the app uses ask for the photographer's name,
-// the license and a link to each. Reached from "من نحن".
+// the license and a link to each. Reached from the terms page.
 export default function ImageCreditsScreen() {
   const navigation = useNavigation();
   const { colors } = useTheme();

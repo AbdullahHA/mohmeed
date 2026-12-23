@@ -17,9 +17,11 @@ type Props = {
   title: string;
   intro?: string;
   sections: Section[];
+  /** Shown after the last section. */
+  footer?: React.ReactNode;
 };
 
-export default function LegalScreen({ title, intro, sections }: Props) {
+export default function LegalScreen({ title, intro, sections, footer }: Props) {
   const navigation = useNavigation();
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
@@ -40,6 +42,7 @@ export default function LegalScreen({ title, intro, sections }: Props) {
             <Text style={styles.text}>{section.body}</Text>
           </View>
         ))}
+        {footer}
       </ScrollView>
     </SafeAreaView>
   );

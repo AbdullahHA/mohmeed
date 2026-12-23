@@ -8,16 +8,13 @@ import {
 } from 'react-native';
 import Text from '../components/Text';
 import BackButton, { HeaderSpacer } from '../components/BackButton';
-import ListRow from '../components/ListRow';
 import { useNavigation } from '@react-navigation/native';
-import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import type { RootStackParamList } from '../navigation/types';
 import { fontSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import appConfig from '../../app.json';
 
 export default function AboutScreen() {
-  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+  const navigation = useNavigation();
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
 
@@ -43,10 +40,6 @@ export default function AboutScreen() {
         <Text style={styles.paragraph}>
           نضيف ونطوّر مزايا جديدة باستمرار بناءً على ملاحظاتكم.
         </Text>
-
-        <View style={styles.links}>
-          <ListRow icon="images-outline" label="حقوق الصور" onPress={() => navigation.navigate('ImageCredits')} />
-        </View>
       </ScrollView>
     </SafeAreaView>
   );
@@ -76,7 +69,6 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   icon: { width: '100%', height: '100%' },
   appName: { color: colors.text, fontSize: fontSize.title, fontWeight: '700' },
   version: { color: colors.textFaint, fontSize: fontSize.base, marginTop: 2, marginBottom: spacing.xl },
-  links: { alignSelf: 'stretch', marginTop: spacing.lg },
   paragraph: {
     color: colors.textMuted,
     fontSize: fontSize.body,
