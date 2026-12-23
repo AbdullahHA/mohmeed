@@ -599,7 +599,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     alignItems: 'center',
   },
   countBadgeNum: { color: '#141a2b', fontSize: fontSize.title, fontWeight: '700' },
-  countBadgeLabel: { color: '#6b7389', fontSize: fontSize.tiny },
+  countBadgeLabel: { color: '#5b6378', fontSize: fontSize.tiny },
   nextTripIn: { position: 'absolute', bottom: spacing.md, right: spacing.lg, left: spacing.lg, gap: spacing.xs },
   nextTripLbl: { color: 'rgba(255,255,255,0.9)', fontSize: fontSize.small, fontWeight: '600', textAlign: 'right' },
   nextTripTitle: { color: '#fff', fontSize: fontSize.title, fontWeight: '700', textAlign: 'right' },

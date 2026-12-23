@@ -107,25 +107,17 @@ export const spacing = {
   xxl: 32,
 };
 
-// Named fontSize steps for screens that set raw `fontSize` inline (most of
-// them, historically) instead of spreading a full `type.*` variant from
-// theme/typography.ts. Before this existed, screens invented their own
-// numbers freely — a grep across src/ turned up 23 distinct values,
-// several a hair apart (9.5, 10.5, 11.5, 12.5, 13.5) for no reason tied to
-// hierarchy. These 9 steps consolidate that spread; where a step's value
-// matches one of theme/typography.ts's `type` variants (12=badge/caption,
-// 14=body/bodyStrong, 22=title, 28=display) it's the same
-// pixel size on purpose, so the two systems never drift apart.
-// Nothing is smaller than 12 (brand guide): `tiny` and `small` used to be 10
-// and 11, and keep their names so each use still says how minor the text is.
+// The brand guide's text sizes: 12, 14, 15, 17, 22, 28, the same as `type` in
+// theme/typography.ts and the dashboard's `--text-*`. Several names share a
+// size so each use still says how minor the text is.
 export const fontSize = {
   tiny: 12,
   small: 12,
   base: 12,
-  body: 13,
+  body: 14,
   bodyLg: 14,
-  subtitle: 16,
-  title: 18,
+  subtitle: 15,
+  title: 17,
   heading: 22,
   hero: 28,
 };
@@ -141,15 +133,15 @@ export const iconSize = {
   xl: 32,
 };
 
-// Matches yalla-handoff/theme/native/tokens.ts's `radius` scale exactly:
-// sm = small chips, md = buttons, lg = small cards, card = standard
-// cards, xl = large rounded corners, sheet = bottom-sheet modals.
+// The five corners in the brand guide: 8 chips and badges, 12 fields and small
+// cards, 18 cards, 28 bottom sheets, and pill. `lg` and `xl` used to be 14 and
+// 22, and keep their names so call sites don't have to change.
 export const radius = {
   sm: 8,
   md: 12,
-  lg: 14,
+  lg: 12,
   card: 18,
-  xl: 22,
+  xl: 18,
   sheet: 28,
   pill: 999,
 };

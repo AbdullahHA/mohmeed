@@ -45,7 +45,7 @@ function TripCountdownWidgetLayout(
 ) {
   'widget';
 
-  const backgroundColor = '#0B5FFF';
+  const backgroundColor = '#0151e3';
   const isMedium = environmentInfo.widgetFamily === 'systemMedium';
   const hasTrip = props.destination.length > 0;
 

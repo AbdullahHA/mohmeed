@@ -9,7 +9,7 @@ import { missingFields } from '../lib/missingFields';
 
 type Row = { id: string; name: string; tagline: string; emoji: string; color: string; base_member_count: number };
 
-const EMPTY: Row = { id: '', name: '', tagline: '', emoji: '🧭', color: '#1359D3', base_member_count: 0 };
+const EMPTY: Row = { id: '', name: '', tagline: '', emoji: '🧭', color: '#0151e3', base_member_count: 0 };
 
 export default function Communities() {
   const [rows, setRows] = useState<Row[] | null>(null);
@@ -57,7 +57,7 @@ export default function Communities() {
       name: editing.name.trim(),
       tagline: editing.tagline.trim(),
       emoji: editing.emoji.trim() || '🧭',
-      color: editing.color.trim() || '#1359D3',
+      color: editing.color.trim() || '#0151e3',
       base_member_count: Number(editing.base_member_count) || 0,
     };
     const { error: saveError } = isNew

@@ -30,7 +30,7 @@ export const lightMapStyle = [
   {
     featureType: 'road.highway',
     elementType: 'geometry',
-    stylers: [{ color: '#1359D3' }],
+    stylers: [{ color: '#0151E3' }],
   },
   {
     featureType: 'transit',

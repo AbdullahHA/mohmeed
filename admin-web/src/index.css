@@ -76,16 +76,29 @@
   --color-cat-nature: var(--cat-nature);
   --color-cat-shopping: var(--cat-shopping);
 
-  /* الحواف: rounded-md 12px (أزرار) · rounded-lg 14px · rounded-xl 18px (بطاقات) · rounded-2xl 22px · rounded-3xl 28px (نوافذ سفلية) */
+  /* الحواف: rounded-md وrounded-lg 12px (أزرار وحقول) · rounded-xl وrounded-2xl 18px (بطاقات) · rounded-3xl 28px (نوافذ سفلية) */
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
+  --radius-lg: calc(var(--radius) - 2px);
   --radius-xl: calc(var(--radius) + 4px);
-  --radius-2xl: calc(var(--radius) + 8px);
+  --radius-2xl: calc(var(--radius) + 4px);
   --radius-3xl: calc(var(--radius) + 14px);
 
   --shadow-card: var(--shadow-card);
   --shadow-float: var(--shadow-float);
+
+  /* مقاسات الخط من دليل الهوية، نفس type في التطبيق: 12 · 14 · 15 · 17 · 22 · 28 */
+  --text-xs: 0.75rem;
+  --text-xs--line-height: 1.125rem;
+  --text-sm: 0.875rem;
+  --text-base: 0.9375rem;
+  --text-base--line-height: 1.5rem;
+  --text-lg: 1.0625rem;
+  --text-lg--line-height: 1.625rem;
+  --text-xl: 1.375rem;
+  --text-xl--line-height: 2rem;
+  --text-2xl: 1.75rem;
+  --text-2xl--line-height: 2.5rem;
 }
 
 /* ========== الوضع الفاتح ========== */

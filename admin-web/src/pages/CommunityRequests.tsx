@@ -71,7 +71,7 @@ export default function CommunityRequests() {
           name: row.name,
           tagline: row.tagline,
           emoji: row.emoji,
-          color: '#1359D3',
+          color: '#0151e3',
           base_member_count: 0,
         });
       let { error: communityError } = await createCommunity(communityId);

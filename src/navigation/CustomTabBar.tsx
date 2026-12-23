@@ -41,7 +41,7 @@ const GLASS = {
     fill: Platform.OS === 'android' ? 'rgba(255,255,255,0.88)' : 'rgba(255,255,255,0.12)',
     sheen: ['rgba(255,255,255,0.55)', 'rgba(255,255,255,0)'],
     rim: 'rgba(255,255,255,0.7)',
-    pill: 'rgba(19,89,211,0.12)',
+    pill: 'rgba(1,81,227,0.12)',
     pillRim: 'rgba(255,255,255,0.8)',
   },
   dark: {
