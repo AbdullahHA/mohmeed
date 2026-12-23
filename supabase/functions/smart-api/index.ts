@@ -41,7 +41,7 @@ Deno.serve(async (req) => {
 
     const { data: callerProfile } = await admin
       .from("profiles")
-      .select("is_admin")
+      .select("is_admin, admin_role")
       .eq("id", userData.user.id)
       .single();
     if (!callerProfile?.is_admin) {
@@ -57,6 +57,27 @@ Deno.serve(async (req) => {
         status: 400,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
+    }
+    // Same roles as the dashboard's pages (admin-web/src/lib/roles.ts): owners
+    // and editors send to anyone. Moderators and support only notify the
+    // person whose ticket they are answering. No role yet means owner.
+    const role = callerProfile.admin_role ?? "owner";
+    if (role !== "owner" && role !== "editor") {
+      let ticketOwner: string | null = null;
+      if ((role === "mod" || role === "support") && typeof data?.ticketId === "string") {
+        const { data: ticket } = await admin
+          .from("support_tickets")
+          .select("user_id")
+          .eq("id", data.ticketId)
+          .maybeSingle();
+        ticketOwner = ticket?.user_id ?? null;
+      }
+      if (!ticketOwner || !Array.isArray(profileIds) || profileIds.length !== 1 || profileIds[0] !== ticketOwner) {
+        return new Response(JSON.stringify({ error: "role_not_allowed" }), {
+          status: 403,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
     }
     // Optional deep-link payload (e.g. { type: "support_reply", ticketId })
     // for callers that target a specific event rather than a broadcast —

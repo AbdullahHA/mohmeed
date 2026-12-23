@@ -11,7 +11,7 @@ const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 
 function soundCategory(type: string): string {
-  if (type === "guide_message") return "chat";
+  if (type === "guide_message" || type === "direct_message") return "chat";
   if (type.startsWith("trip_")) return "trip";
   return "social";
 }
@@ -19,7 +19,7 @@ function soundCategory(type: string): string {
 Deno.serve(async (req) => {
   try {
     const { id } = await req.json();
-    if (typeof id !== "string") return json({ error: "missing_id" }, 400);
+    if (typeof id !== "string" || !/^[0-9a-f-]{36}$/i.test(id)) return json({ error: "missing_id" }, 400);
 
     // Claims the row in one statement, so a repeated call finds nothing.
     const { data: row, error } = await admin
