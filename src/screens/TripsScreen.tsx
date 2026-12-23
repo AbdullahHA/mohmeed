@@ -139,6 +139,7 @@ export default function TripsScreen() {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.headerRow}>
+        <Text style={styles.headerTitle}>رحلاتي</Text>
         <View style={styles.headerActions}>
           <TouchableOpacity
             style={styles.newButton}
@@ -157,7 +158,6 @@ export default function TripsScreen() {
             <Ionicons name="key-outline" size={18} color={colors.text} />
           </TouchableOpacity>
         </View>
-        <Text style={styles.headerTitle}>رحلاتي</Text>
       </View>
 
       {tripsLoading ? (

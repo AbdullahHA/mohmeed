@@ -206,6 +206,7 @@ export default function PassportScreen() {
         ) : null}
 
         <View style={styles.sectionHeaderRow}>
+          <Text style={styles.sectionTitle}>كل الأختام ({combinedStamps.length})</Text>
           <TouchableOpacity
             style={styles.linkButton}
             activeOpacity={0.85}
@@ -214,7 +215,6 @@ export default function PassportScreen() {
             <Ionicons name="add" size={14} color={colors.primary} />
             <Text style={styles.linkButtonText}>أضف ختم</Text>
           </TouchableOpacity>
-          <Text style={styles.sectionTitle}>كل الأختام ({combinedStamps.length})</Text>
         </View>
 
         {combinedStamps.length === 0 ? (

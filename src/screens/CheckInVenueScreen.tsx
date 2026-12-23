@@ -238,15 +238,15 @@ export default function CheckInVenueScreen() {
 
       <View style={styles.footer}>
         <View style={styles.privateRow}>
+          <View style={styles.privateTextWrap}>
+            <Text style={styles.privateLabel}>تسجيل وصول خاص</Text>
+            <Text style={styles.privateHint}>ما يشوفه أصدقاؤك، بس يبقى بسجلك إنت</Text>
+          </View>
           <Switch
             value={isPrivate}
             onValueChange={setIsPrivate}
             trackColor={{ false: colors.border, true: colors.primary }}
           />
-          <View style={styles.privateTextWrap}>
-            <Text style={styles.privateLabel}>تسجيل وصول خاص</Text>
-            <Text style={styles.privateHint}>ما يشوفه أصدقاؤك، بس يبقى بسجلك إنت</Text>
-          </View>
         </View>
         <TouchableOpacity
           style={[styles.checkInButton, submitting && styles.checkInButtonDisabled]}

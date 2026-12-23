@@ -142,6 +142,7 @@ export default function TranslateScreen() {
           {translation ? (
             <View style={styles.resultBox}>
               <View style={styles.resultHeader}>
+                <Text style={styles.resultLabel}>الترجمة</Text>
                 <TouchableOpacity onPress={handleCopy} activeOpacity={0.8} style={styles.copyButton}>
                   <Ionicons
                     name={copied ? 'checkmark' : 'copy-outline'}
@@ -152,7 +153,6 @@ export default function TranslateScreen() {
                     {copied ? 'تم النسخ' : 'نسخ'}
                   </Text>
                 </TouchableOpacity>
-                <Text style={styles.resultLabel}>الترجمة</Text>
               </View>
               <Text style={styles.resultText}>{translation}</Text>
             </View>

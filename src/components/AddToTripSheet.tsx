@@ -160,7 +160,6 @@ export default function AddToTripSheet({ visible, placeName, isRestaurant, trips
 
                 {members.length > 1 ? (
                   <View style={styles.notifyRow}>
-                    <Switch value={notifyGroup} onValueChange={setNotifyGroup} />
                     <View style={styles.notifyTextWrap}>
                       <Text style={styles.notifyTitle}>خبّر الشلة</Text>
                       <View style={styles.memberFaces}>
@@ -169,6 +168,7 @@ export default function AddToTripSheet({ visible, placeName, isRestaurant, trips
                         ))}
                       </View>
                     </View>
+                    <Switch value={notifyGroup} onValueChange={setNotifyGroup} />
                   </View>
                 ) : null}
               </>

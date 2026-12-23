@@ -200,6 +200,7 @@ export default function SettingsScreen() {
           <Ionicons name="close" size={20} color={colors.text} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>الإعدادات</Text>
+        <View style={styles.headerSpacer} />
       </View>
 
       <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
@@ -298,12 +299,9 @@ export default function SettingsScreen() {
                 </>
               ) : null}
               <View style={styles.switchRow}>
-                <Switch
-                  value={biometricEnabled}
-                  onValueChange={handleToggleBiometric}
-                  disabled={biometricLoading || !biometricAvailable}
-                  trackColor={{ false: colors.border, true: colors.primary }}
-                />
+                <View style={styles.rowIconBadge}>
+                  <Ionicons name="lock-closed-outline" size={16} color={colors.primary} />
+                </View>
                 <View style={styles.switchTextWrap}>
                   <Text style={styles.switchLabel}>تفعيل بصمة الوجه / الإصبع</Text>
                   {!biometricLoading && !biometricAvailable ? (
@@ -312,20 +310,23 @@ export default function SettingsScreen() {
                     <Text style={styles.switchHint}>يطلب فتح قفل جهازك كل ما تفتح التطبيق</Text>
                   )}
                 </View>
-                <View style={styles.rowIconBadge}>
-                  <Ionicons name="lock-closed-outline" size={16} color={colors.primary} />
-                </View>
+                <Switch
+                  value={biometricEnabled}
+                  onValueChange={handleToggleBiometric}
+                  disabled={biometricLoading || !biometricAvailable}
+                  trackColor={{ false: colors.border, true: colors.primary }}
+                />
               </View>
             </View>
           </>
         ) : (
           <TouchableOpacity style={styles.guestCard} activeOpacity={0.85} onPress={() => exitGuestMode()}>
-            <Ionicons name="chevron-back" size={16} color={colors.primary} />
+            <Ionicons name="log-in-outline" size={20} color={colors.primary} />
             <View style={styles.guestCardTextWrap}>
               <Text style={styles.guestCardTitle}>سجّل دخول أو أنشئ حساب</Text>
               <Text style={styles.guestCardSubtitle}>عشان تقدر تعدّل معلومات حسابك وتحفظ بياناتك</Text>
             </View>
-            <Ionicons name="log-in-outline" size={20} color={colors.primary} />
+            <Ionicons name="chevron-back" size={16} color={colors.primary} />
           </TouchableOpacity>
         )}
 
@@ -358,18 +359,18 @@ export default function SettingsScreen() {
           />
           <Divider />
           <View style={styles.switchRow}>
+            <View style={styles.rowIconBadge}>
+              <Ionicons name="moon-outline" size={16} color={colors.primary} />
+            </View>
+            <View style={styles.switchTextWrap}>
+              <Text style={styles.switchLabel}>التاريخ الهجري</Text>
+              <Text style={styles.switchHint}>يظهر جنب التاريخ الميلادي في تفاصيل الرحلة</Text>
+            </View>
             <Switch
               value={hijriEnabled}
               onValueChange={handleToggleHijri}
               trackColor={{ false: colors.border, true: colors.primary }}
             />
-            <View style={styles.switchTextWrap}>
-              <Text style={styles.switchLabel}>التاريخ الهجري</Text>
-              <Text style={styles.switchHint}>يظهر جنب التاريخ الميلادي في تفاصيل الرحلة</Text>
-            </View>
-            <View style={styles.rowIconBadge}>
-              <Ionicons name="moon-outline" size={16} color={colors.primary} />
-            </View>
           </View>
           <Divider />
           <View style={styles.preferenceBlock}>
@@ -392,14 +393,14 @@ export default function SettingsScreen() {
               {(Object.keys(REMINDER_TYPE_LABELS) as ReminderType[]).map((type, index, arr) => (
                 <React.Fragment key={type}>
                   <View style={styles.switchRow}>
+                    <View style={styles.switchTextWrap}>
+                      <Text style={styles.switchLabel}>{REMINDER_TYPE_LABELS[type]}</Text>
+                    </View>
                     <Switch
                       value={reminderSettings[type]}
                       onValueChange={(v) => handleToggleReminder(type, v)}
                       trackColor={{ false: colors.border, true: colors.primary }}
                     />
-                    <View style={styles.switchTextWrap}>
-                      <Text style={styles.switchLabel}>{REMINDER_TYPE_LABELS[type]}</Text>
-                    </View>
                   </View>
                   {index < arr.length - 1 ? <Divider /> : null}
                 </React.Fragment>
@@ -432,19 +433,19 @@ export default function SettingsScreen() {
               {MARKETING_CHANNELS.map((channel, index, arr) => (
                 <React.Fragment key={channel.key}>
                   <View style={styles.switchRow}>
+                    <View style={styles.rowIconBadge}>
+                      <Ionicons name={channel.icon} size={16} color={colors.primary} />
+                    </View>
+                    <View style={styles.switchTextWrap}>
+                      <Text style={styles.switchLabel}>{channel.label}</Text>
+                      <Text style={styles.switchHint}>{channel.hint}</Text>
+                    </View>
                     <Switch
                       value={marketingConsent[channel.key]}
                       onValueChange={(v) => handleToggleMarketing(channel.key, v)}
                       disabled={marketingLoading}
                       trackColor={{ false: colors.border, true: colors.primary }}
                     />
-                    <View style={styles.switchTextWrap}>
-                      <Text style={styles.switchLabel}>{channel.label}</Text>
-                      <Text style={styles.switchHint}>{channel.hint}</Text>
-                    </View>
-                    <View style={styles.rowIconBadge}>
-                      <Ionicons name={channel.icon} size={16} color={colors.primary} />
-                    </View>
                   </View>
                   {index < arr.length - 1 ? <Divider /> : null}
                 </React.Fragment>
@@ -501,6 +502,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     borderBottomColor: colors.border,
   },
   headerTitle: { color: colors.text, fontSize: fontSize.title, fontWeight: '700' },
+  headerSpacer: { width: 36 },
   closeButton: {
     width: 36,
     height: 36,

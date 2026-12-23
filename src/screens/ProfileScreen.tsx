@@ -454,10 +454,10 @@ export default function ProfileScreen() {
         </TouchableOpacity>
 
         <View style={[styles.sectionHeaderRow, styles.sectionHeaderRowTight]}>
+          <Text style={styles.sectionTitle}>أختامي</Text>
           <TouchableOpacity style={styles.linkButton} activeOpacity={0.85} onPress={() => navigation.navigate('Passport')}>
             <Text style={styles.linkButtonText}>الكل ({combinedStamps.length})</Text>
           </TouchableOpacity>
-          <Text style={styles.sectionTitle}>أختامي</Text>
         </View>
         {combinedStamps.length === 0 ? (
           <Text style={styles.emptyMuted}>
@@ -630,6 +630,7 @@ export default function ProfileScreen() {
         {activeTab === 'posts' && profile && (
           <>
             <View style={styles.sectionHeaderRow}>
+              <Text style={styles.sectionTitle}>مدوناتي</Text>
               <TouchableOpacity
                 style={styles.linkButton}
                 activeOpacity={0.85}
@@ -638,7 +639,6 @@ export default function ProfileScreen() {
                 <Ionicons name="add" size={14} color={colors.primary} />
                 <Text style={styles.linkButtonText}>أضف مدونة</Text>
               </TouchableOpacity>
-              <Text style={styles.sectionTitle}>مدوناتي</Text>
             </View>
             {myPostsLoading ? null : myPosts.length === 0 ? (
               <Text style={styles.emptyMuted}>شارك صور رحلاتك مع متابعينك — أول مدونة توصلك هنا</Text>
