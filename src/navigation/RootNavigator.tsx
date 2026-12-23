@@ -70,6 +70,7 @@ import CurrencySettingScreen from '../screens/CurrencySettingScreen';
 import CurrencyConverterScreen from '../screens/CurrencyConverterScreen';
 import AppearanceSettingScreen from '../screens/AppearanceSettingScreen';
 import AboutScreen from '../screens/AboutScreen';
+import ImageCreditsScreen from '../screens/ImageCreditsScreen';
 import TermsScreen from '../screens/TermsScreen';
 import PrivacyPolicyScreen from '../screens/PrivacyPolicyScreen';
 import TripTemplatesScreen from '../screens/TripTemplatesScreen';
@@ -197,6 +198,7 @@ export default function RootNavigator() {
       <Stack.Screen name="CurrencyConverter" component={CurrencyConverterScreen} />
       <Stack.Screen name="AppearanceSetting" component={AppearanceSettingScreen} />
       <Stack.Screen name="About" component={AboutScreen} />
+      <Stack.Screen name="ImageCredits" component={ImageCreditsScreen} />
       <Stack.Screen name="Terms" component={TermsScreen} />
       <Stack.Screen name="PrivacyPolicy" component={PrivacyPolicyScreen} />
       <Stack.Screen name="TripTemplates" component={TripTemplatesScreen} />

@@ -75,6 +75,7 @@ export type RootStackParamList = {
   CurrencyConverter: undefined;
   AppearanceSetting: undefined;
   About: undefined;
+  ImageCredits: undefined;
   Terms: undefined;
   PrivacyPolicy: undefined;
   TripTemplates: undefined;
