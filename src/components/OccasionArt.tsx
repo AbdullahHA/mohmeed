@@ -1,135 +1,20 @@
 import React from 'react';
-import { View, useWindowDimensions } from 'react-native';
-import Svg, { Circle, ClipPath, Defs, Ellipse, G, Line, LinearGradient, Path, Polygon, Rect, Stop } from 'react-native-svg';
+import Svg, { Circle, Defs, Ellipse, G, Line, LinearGradient, Path, Polygon, Rect, Stop } from 'react-native-svg';
 import type { OccasionId } from '../lib/occasions';
 
 const W = 360;
 const H = 270;
 
-const SKIN = '#d9a07a';
-const THOBE = '#fbfaf6';
-const THOBE_SHADE = '#dcd8cf';
-const HAIR = '#2b1c16';
-
-const SKY: Record<OccasionId, [string, string]> = {
-  'new-year': ['#0c1233', '#3a3f8f'],
-  ramadan: ['#10183f', '#5a3f7a'],
-  'eid-fitr': ['#1f8a86', '#f3c98b'],
-  'eid-adha': ['#5aa9d6', '#f6d9a6'],
-  'founding-day': ['#c9743f', '#f3cf96'],
-  'national-day': ['#0a5c36', '#49a56f'],
+/** The page continues the drawing: sky behind the words, ground behind the buttons. The
+ * first sky color is dark enough for white text. */
+export const OCCASION_COLORS: Record<OccasionId, { sky: [string, string]; ground: string }> = {
+  'new-year': { sky: ['#0c1233', '#3a3f8f'], ground: '#0f1640' },
+  ramadan: { sky: ['#10183f', '#5a3f7a'], ground: '#17173f' },
+  'eid-fitr': { sky: ['#125f5c', '#f3c98b'], ground: '#c98a4e' },
+  'eid-adha': { sky: ['#2a688f', '#f6d9a6'], ground: '#cf9450' },
+  'founding-day': { sky: ['#8f4a24', '#f3cf96'], ground: '#8a4f2a' },
+  'national-day': { sky: ['#0a5c36', '#49a56f'], ground: '#053a22' },
 };
-
-type Pose = 'wave' | 'coffee' | 'case' | 'down';
-
-/** A man in a thobe, shemagh and agal. (x, y) is between his feet. */
-function Man({ x, y, scale = 1, pose, id, white }: { x: number; y: number; scale?: number; pose: Pose; id: string; white?: boolean }) {
-  const drape =
-    'M0,-151 C-17,-151 -21,-138 -20,-126 C-20,-112 -27,-100 -30,-86 C-20,-82 -12,-86 -9,-96 C-15,-106 -15,-122 -11,-131 C-4,-136 4,-136 11,-131 C15,-122 15,-106 9,-96 C12,-86 20,-82 30,-86 C27,-100 20,-112 20,-126 C21,-138 17,-151 0,-151 Z';
-  const lines = [];
-  for (let i = -110; i <= 110; i += 5) {
-    lines.push(<Line key={`a${i}`} x1={i} y1={-155} x2={i + 80} y2={-75} stroke="#c22f33" strokeWidth={1.5} />);
-    lines.push(<Line key={`b${i}`} x1={i} y1={-155} x2={i - 80} y2={-75} stroke="#c22f33" strokeWidth={1.5} />);
-  }
-  const arm = (d: string) => (
-    <>
-      <Path d={d} stroke={THOBE_SHADE} strokeWidth={15} strokeLinecap="round" strokeLinejoin="round" fill="none" />
-      <Path d={d} stroke={THOBE} strokeWidth={12.5} strokeLinecap="round" strokeLinejoin="round" fill="none" />
-    </>
-  );
-  return (
-    <G transform={`translate(${x} ${y}) scale(${scale})`}>
-      <Ellipse cx={0} cy={1} rx={44} ry={6} fill="#000" opacity={0.18} />
-      <Path d="M-16,-3 q-9,0 -9,5 h17 v-5 Z M16,-3 q9,0 9,5 h-17 v-5 Z" fill="#6b4226" />
-      {pose === 'case' ? (
-        <G transform="translate(46 0)">
-          <Path d="M-8,-46 v-22 h16 v22" stroke="#7a8296" strokeWidth={3} fill="none" />
-          <Rect x={-17} y={-48} width={34} height={46} rx={6} fill="#0151e3" />
-          <Path d="M-8,-42 v34 M0,-42 v34 M8,-42 v34" stroke="#3f7ff0" strokeWidth={2.5} strokeLinecap="round" />
-          <Circle cx={-10} cy={0} r={3} fill="#2a2f3f" />
-          <Circle cx={10} cy={0} r={3} fill="#2a2f3f" />
-        </G>
-      ) : null}
-      {pose !== 'wave' ? arm('M-23,-84 L-31,-60 L-30,-42') : arm('M-23,-84 L-31,-60 L-30,-42')}
-      <Circle cx={-30} cy={-34} r={5.5} fill={SKIN} />
-      <Path d="M-15,-97 C-27,-95 -31,-88 -31,-78 L-36,-5 Q0,3 36,-5 L31,-78 C31,-88 27,-95 15,-97 Z" fill={THOBE} />
-      <Path d="M31,-78 L36,-5 Q26,-2 15,-1 L20,-78 Z" fill={THOBE_SHADE} opacity={0.6} />
-      <Path d="M0,-94 V-58" stroke={THOBE_SHADE} strokeWidth={1.6} />
-      <Circle cx={0} cy={-84} r={1.4} fill="#b9b4a8" />
-      <Circle cx={0} cy={-74} r={1.4} fill="#b9b4a8" />
-      <Circle cx={0} cy={-64} r={1.4} fill="#b9b4a8" />
-      <Rect x={9} y={-82} width={11} height={12} rx={1.5} fill="none" stroke={THOBE_SHADE} strokeWidth={1.4} />
-      <Rect x={-6} y={-103} width={12} height={10} fill="#c78d68" />
-      <Path d="M-9,-97 Q0,-90 9,-97 L9,-93 Q0,-87 -9,-93 Z" fill={THOBE} stroke={THOBE_SHADE} strokeWidth={1} />
-      <Ellipse cx={0} cy={-118} rx={14} ry={17} fill={SKIN} />
-      <Path d="M-14,-119 C-13,-98 13,-98 14,-119 C11,-112 7,-112 0,-112 C-7,-112 -11,-112 -14,-119 Z" fill={HAIR} />
-      <Path d="M-4.5,-108.5 Q0,-105 4.5,-108.5 Z" fill="#fff" />
-      <Circle cx={-5.4} cy={-121} r={1.7} fill={HAIR} />
-      <Circle cx={5.4} cy={-121} r={1.7} fill={HAIR} />
-      <Path d="M-8.5,-125.5 q3,-2 6,0 M2.5,-125.5 q3,-2 6,0" stroke={HAIR} strokeWidth={1.5} fill="none" strokeLinecap="round" />
-      <Defs>
-        <ClipPath id={`drape-${id}`}>
-          <Path d={drape} />
-        </ClipPath>
-      </Defs>
-      <Path d={drape} fill="#fffdf8" />
-      {white ? null : <G clipPath={`url(#drape-${id})`}>{lines}</G>}
-      <Path d={drape} fill="none" stroke={white ? '#d5d0c4' : '#a8282c'} strokeWidth={1} />
-      <Path d="M-19.5,-135 Q0,-144 19.5,-135" stroke="#17130f" strokeWidth={4} fill="none" strokeLinecap="round" />
-      <Path d="M-19.5,-140 Q0,-149 19.5,-140" stroke="#17130f" strokeWidth={3.6} fill="none" strokeLinecap="round" />
-      {pose === 'wave' ? (
-        <>
-          {arm('M24,-86 L40,-100 L45,-122')}
-          <Circle cx={46} cy={-131} r={6} fill={SKIN} />
-        </>
-      ) : null}
-      {pose === 'case' ? (
-        <>
-          {arm('M24,-86 L36,-78 L44,-74')}
-          <Circle cx={47} cy={-69} r={5.5} fill={SKIN} />
-        </>
-      ) : null}
-      {pose === 'down' ? (
-        <>
-          {arm('M23,-84 L31,-60 L30,-42')}
-          <Circle cx={30} cy={-34} r={5.5} fill={SKIN} />
-        </>
-      ) : null}
-      {pose === 'coffee' ? (
-        <>
-          {arm('M24,-85 L36,-68 L49,-76')}
-          <Circle cx={54} cy={-78} r={5.5} fill={SKIN} />
-          <Path d="M49,-93 h12 l-3,11 h-6 Z" fill="#fff" stroke="#d9932b" strokeWidth={1.2} />
-          <Path d="M52,-97 q-2,-4 1,-7 M58,-97 q-2,-4 1,-7" stroke="#fff" strokeWidth={1.4} fill="none" opacity={0.8} strokeLinecap="round" />
-        </>
-      ) : null}
-    </G>
-  );
-}
-
-/** A boy in a thobe and a white cap, holding whatever is passed in at his raised hand. */
-function Boy({ x, y, scale = 1, children }: { x: number; y: number; scale?: number; children?: React.ReactNode }) {
-  return (
-    <G transform={`translate(${x} ${y}) scale(${scale})`}>
-      <Ellipse cx={0} cy={1} rx={27} ry={4.5} fill="#000" opacity={0.18} />
-      <Path d="M-10,-2 q-7,0 -7,4 h12 v-4 Z M10,-2 q7,0 7,4 h-12 v-4 Z" fill="#6b4226" />
-      {children}
-      <Path d="M15,-54 L26,-66 L28,-78" stroke={THOBE} strokeWidth={9} strokeLinecap="round" strokeLinejoin="round" fill="none" />
-      <Circle cx={28} cy={-84} r={4.6} fill={SKIN} />
-      <Path d="M-15,-54 L-21,-40 L-20,-29" stroke={THOBE_SHADE} strokeWidth={9} strokeLinecap="round" strokeLinejoin="round" fill="none" />
-      <Circle cx={-20} cy={-23} r={4.4} fill={SKIN} />
-      <Path d="M-10,-64 C-18,-62 -20,-57 -20,-50 L-24,-3 Q0,2 24,-3 L20,-50 C20,-57 18,-62 10,-64 Z" fill={THOBE} />
-      <Path d="M0,-62 V-38" stroke={THOBE_SHADE} strokeWidth={1.4} />
-      <Rect x={-5} y={-69} width={10} height={8} fill="#c78d68" />
-      <Circle cx={0} cy={-80} r={15} fill={SKIN} />
-      <Path d="M-15,-82 C-16,-101 16,-101 15,-82 C9,-88 -9,-88 -15,-82 Z" fill={HAIR} />
-      <Path d="M-14.5,-87 C-13,-102 13,-102 14.5,-87 C8,-92 -8,-92 -14.5,-87 Z" fill="#fff" stroke={THOBE_SHADE} strokeWidth={1} />
-      <Circle cx={-5} cy={-79} r={1.7} fill={HAIR} />
-      <Circle cx={5} cy={-79} r={1.7} fill={HAIR} />
-      <Path d="M-5,-73 Q0,-67 5,-73 Z" fill="#fff" stroke="#a45f45" strokeWidth={0.8} />
-    </G>
-  );
-}
 
 function Stars({ points }: { points: [number, number, number][] }) {
   return (
@@ -179,7 +64,7 @@ function Crescent({ x, y, r }: { x: number; y: number; r: number }) {
 function Lantern({ x, y, scale = 1 }: { x: number; y: number; scale?: number }) {
   return (
     <G transform={`translate(${x} ${y}) scale(${scale})`}>
-      <Line x1={0} y1={-300} x2={0} y2={0} stroke="#d9a24a" strokeWidth={1.4} />
+      <Rect x={-0.7} y={-90} width={1.4} height={92} fill="url(#cord)" />
       <Circle cx={0} cy={26} r={34} fill="#ffd27a" opacity={0.16} />
       <Path d="M-9,8 Q0,-6 9,8 Z" fill="#c98a2e" />
       <Path d="M-12,8 h24 l5,22 l-8,14 h-18 l-8,-14 Z" fill="#ffcf70" stroke="#c98a2e" strokeWidth={2} />
@@ -236,7 +121,6 @@ function NewYear() {
       <Firework x={290} y={92} r={36} color="#ff8f7a" />
       <Riyadh color="#1b2358" windows="#ffd98a" />
       <Path d="M0,228 Q180,208 360,228 V270 H0 Z" fill="#0f1640" />
-      <Man x={180} y={256} pose="case" id="ny" scale={0.98} />
     </>
   );
 }
@@ -249,11 +133,17 @@ function Ramadan() {
       <Path d="M20,235 V150 l5,-18 l5,18 V235 Z M330,235 V150 l5,-18 l5,18 V235 Z" fill="#2a2a60" />
       <Path d="M58,235 V196 Q58,152 96,140 L98,128 L100,140 Q138,152 138,196 V235 Z M222,235 V200 Q222,164 256,154 L258,143 L260,154 Q294,164 294,200 V235 Z" fill="#2a2a60" />
       <Path d="M88,235 v-24 q10,-14 20,0 v24 Z M248,235 v-22 q10,-13 20,0 v22 Z" fill="#ffd98a" opacity={0.85} />
+      <Defs>
+        {/* The cords fade in, since they hang from nothing. */}
+        <LinearGradient id="cord" gradientUnits="userSpaceOnUse" x1={0} y1={-90} x2={0} y2={0}>
+          <Stop offset="0" stopColor="#d9a24a" stopOpacity={0} />
+          <Stop offset="1" stopColor="#d9a24a" stopOpacity={1} />
+        </LinearGradient>
+      </Defs>
       <Lantern x={236} y={54} />
       <Lantern x={300} y={88} scale={0.8} />
       <Lantern x={176} y={30} scale={0.65} />
       <Path d="M0,230 Q180,212 360,230 V270 H0 Z" fill="#17173f" />
-      <Man x={180} y={258} pose="coffee" id="rm" scale={0.94} white />
     </>
   );
 }
@@ -270,46 +160,27 @@ function EidFitr() {
       <Path d="M12,235 v-26 q9,-12 18,0 v26 Z M52,196 h10 v14 h-10 Z M276,235 v-30 q10,-13 20,0 v30 Z M322,190 h12 v14 h-12 Z" fill="#a8683c" />
       <Palm x={332} y={236} scale={0.95} />
       <Path d="M0,230 Q180,214 360,230 V270 H0 Z" fill="#c98a4e" />
-      <Man x={150} y={258} pose="wave" id="ef" scale={0.98} />
-      <Boy x={236} y={260} scale={0.98}>
-        <Balloon x={24} y={-146} color="#d0433a" toX={28} toY={-86} />
-        <Balloon x={48} y={-132} color="#0151e3" toX={28} toY={-86} />
-        <Balloon x={2} y={-128} color="#ffcf70" toX={28} toY={-86} />
-      </Boy>
+      <Balloon x={150} y={118} color="#d0433a" toX={176} toY={222} />
+      <Balloon x={204} y={114} color="#0151e3" toX={176} toY={222} />
+      <Balloon x={177} y={92} color="#ffcf70" toX={176} toY={222} />
+      <Rect x={158} y={222} width={36} height={26} rx={3} fill="#0a5c5a" />
+      <Path d="M176,222 V248 M158,232 H194" stroke="#ffcf70" strokeWidth={4} />
     </>
-  );
-}
-
-function Sheep({ x, y, scale = 1 }: { x: number; y: number; scale?: number }) {
-  return (
-    <G transform={`translate(${x} ${y}) scale(${scale})`}>
-      <Ellipse cx={0} cy={1} rx={34} ry={5} fill="#000" opacity={0.16} />
-      <Path d="M-16,-14 V0 M-6,-12 V0 M10,-12 V0 M19,-14 V0" stroke="#4a3527" strokeWidth={5} strokeLinecap="round" />
-      {[[-20, -26, 12], [-10, -36, 13], [6, -38, 14], [19, -30, 12], [14, -20, 13], [-6, -20, 14], [-18, -18, 10], [0, -28, 16]].map(([cx, cy, r]) => (
-        <Circle key={`${cx}${cy}`} cx={cx} cy={cy} r={r} fill="#fdf8ee" />
-      ))}
-      <Ellipse cx={-34} cy={-36} rx={9.5} ry={12} fill="#4a3527" transform="rotate(18 -34 -36)" />
-      <Ellipse cx={-23} cy={-42} rx={7} ry={3.6} fill="#4a3527" transform="rotate(24 -23 -42)" />
-      <Circle cx={-37} cy={-39} r={1.8} fill="#fff" />
-      <Circle cx={-30} cy={-48} r={6.5} fill="#fdf8ee" />
-    </G>
   );
 }
 
 function EidAdha() {
   return (
     <>
-      <Circle cx={74} cy={80} r={26} fill="#fff1c9" />
-      <Path d="M220,70 q12,-16 28,-6 q18,-10 28,8 h-60 Z M120,48 q8,-11 20,-4 q12,-7 20,6 h-42 Z" fill="#fff" opacity={0.75} />
+      <Circle cx={92} cy={78} r={28} fill="#fff1c9" />
+      <Path d="M206,64 q12,-16 28,-6 q18,-10 28,8 h-60 Z M132,40 q8,-11 20,-4 q12,-7 20,6 h-42 Z" fill="#fff" opacity={0.75} />
       <Path d="M0,190 Q70,140 150,184 T360,168 V270 H0 Z" fill="#e3b06d" />
-      <Path d="M212,232 L246,158 L282,178 L318,156 L352,232 Z" fill="#2f2723" />
-      <Path d="M224,206 L342,206 M232,190 L336,190" stroke="#d0433a" strokeWidth={4} />
-      <Path d="M264,232 L282,180 L300,232 Z" fill="#7d3b2c" />
-      <Palm x={34} y={226} scale={0.9} />
+      <Path d="M130,232 L170,150 L212,174 L254,148 L300,232 Z" fill="#2f2723" />
+      <Path d="M144,204 L284,204 M152,187 L275,187" stroke="#d0433a" strokeWidth={4} />
+      <Path d="M190,232 L212,176 L234,232 Z" fill="#7d3b2c" />
+      <Palm x={78} y={230} scale={1.05} />
+      <Palm x={312} y={232} scale={0.75} />
       <Path d="M0,224 Q180,204 360,226 V270 H0 Z" fill="#cf9450" />
-      <Man x={170} y={256} pose="wave" id="ea" scale={0.98} />
-      <Sheep x={84} y={258} />
-      <Sheep x={268} y={262} scale={0.8} />
     </>
   );
 }
@@ -335,7 +206,6 @@ function FoundingDay() {
       <Palm x={112} y={236} scale={1.05} color="#3f6b3a" />
       <Palm x={250} y={236} scale={0.85} color="#3f6b3a" />
       <Path d="M0,230 Q180,214 360,230 V270 H0 Z" fill="#8a4f2a" />
-      <Man x={180} y={258} pose="coffee" id="fd" scale={0.98} />
     </>
   );
 }
@@ -348,13 +218,8 @@ function NationalDay() {
       <Firework x={300} y={74} r={34} color="#c9f2d8" />
       <Riyadh color="#07472a" windows="#d8ffe6" />
       <Path d="M0,230 Q180,212 360,230 V270 H0 Z" fill="#053a22" />
-      <Man x={150} y={258} pose="wave" id="nd" scale={0.98} />
-      <Path d="M195,130 V68" stroke="#f0e2c0" strokeWidth={2.6} strokeLinecap="round" />
-      <Path d="M196,69 Q212,60 226,69 T256,69 V94 Q242,102 226,94 T196,94 Z" fill="#12a35c" stroke="#fff" strokeWidth={1.4} />
-      <Boy x={240} y={260} scale={0.95}>
-        <Balloon x={26} y={-140} color="#12a35c" toX={28} toY={-86} />
-        <Balloon x={4} y={-126} color="#ffffff" toX={28} toY={-86} />
-      </Boy>
+      <Path d="M170,236 V92" stroke="#f0e2c0" strokeWidth={3.4} strokeLinecap="round" />
+      <Path d="M172,94 Q196,81 218,94 T264,94 V134 Q242,147 218,134 T172,134 Z" fill="#12a35c" stroke="#fff" strokeWidth={1.6} />
     </>
   );
 }
@@ -368,37 +233,19 @@ const SCENES: Record<OccasionId, () => React.JSX.Element> = {
   'national-day': NationalDay,
 };
 
-/** Height of the drawing on this screen: its own shape, but never most of a tablet or a sideways phone. */
-export function useOccasionArtHeight() {
-  const { width } = useWindowDimensions();
-  return Math.round(Math.min((width * H) / W, 340));
-}
-
-/** The picture at the top of an occasion's page. Drawn, so it needs no photo or licence. */
-export default function OccasionArt({ id, topInset = 0 }: { id: OccasionId; topInset?: number }) {
-  const { width } = useWindowDimensions();
-  // In points, not percentages: on iPhone "100%" of a scrolling page let the
-  // drawing grow until it filled the screen.
-  const height = useOccasionArtHeight();
+/**
+ * The drawing on an occasion's page: a skyline, a tent, lanterns. No people in
+ * it, by the owner's choice. It fills the space it's given and stands on its
+ * bottom edge. Every scene keeps what matters between x = 30 and 330, because a
+ * tall space cuts the sides.
+ */
+export default function OccasionArt({ id, width, height }: { id: OccasionId; width: number; height: number }) {
   const Scene = SCENES[id];
-  const [top, bottom] = SKY[id];
+  const w = Math.min(W, Math.max(300, (250 * width) / height));
+  const h = (w * height) / width;
   return (
-    <View
-      style={{ width, height: height + topInset, paddingTop: topInset, backgroundColor: top, overflow: 'hidden' }}
-      accessible
-      accessibilityRole="image"
-      accessibilityLabel="رسمة المناسبة"
-    >
-      <Svg width={width} height={height} viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMax slice">
-        <Defs>
-          <LinearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
-            <Stop offset="0" stopColor={top} />
-            <Stop offset="1" stopColor={bottom} />
-          </LinearGradient>
-        </Defs>
-        <Rect width={W} height={H} fill="url(#sky)" />
-        <Scene />
-      </Svg>
-    </View>
+    <Svg width={width} height={height} viewBox={`${(W - w) / 2} ${H - h} ${w} ${h}`}>
+      <Scene />
+    </Svg>
   );
 }

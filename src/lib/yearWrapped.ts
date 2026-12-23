@@ -15,35 +15,44 @@ export function isBirthdayToday(birthDate: string | null, today: Date = new Date
 }
 
 export type YearWrappedStats = {
+  /** The calendar year the summary is about. */
+  year: number;
   tripsCount: number;
-  destinationNames: string[];
+  /** Where the trips went, the most visited first. */
+  destinations: { name: string; trips: number }[];
   totalDays: number;
   highlightTrip: Trip | null;
 };
 
-/** Trips whose real (non-placeholder) start date falls within the last 12
- * months — same ISO-date guard HomeScreen already uses for
- * `ongoingTrip`/`nextTrip`, so a trip still in flexible/vote mode (no real
- * dates yet, start/endDate === '—') is simply excluded rather than
- * mis-sorted. `highlightTrip` is the longest trip in that window (by real
- * day count); ties keep the first one found. */
-export function getYearWrappedStats(trips: Trip[], now: Date = new Date()): YearWrappedStats {
-  const yearAgo = new Date(now);
-  yearAgo.setFullYear(yearAgo.getFullYear() - 1);
+/** The first two weeks of January still look back at the year that just ended. */
+export function wrappedYear(now: Date = new Date()): number {
+  return now.getMonth() === 0 && now.getDate() <= 14 ? now.getFullYear() - 1 : now.getFullYear();
+}
 
-  const recentTrips = trips.filter((t) => {
-    if (!ISO_RE.test(t.startDate)) return false;
+/** Around New Year, when Home invites people to see their year. */
+export function isWrappedSeason(now: Date = new Date()): boolean {
+  return (now.getMonth() === 11 && now.getDate() >= 20) || (now.getMonth() === 0 && now.getDate() <= 14);
+}
+
+/** Trips that started in the year and aren't still ahead. One without dates
+ * yet (start/endDate === '—') isn't counted. `highlightTrip` is the longest;
+ * ties keep the first one found. */
+export function getYearWrappedStats(trips: Trip[], now: Date = new Date()): YearWrappedStats {
+  const year = wrappedYear(now);
+  const yearTrips = trips.filter((t) => {
+    if (!ISO_RE.test(t.startDate) || !t.startDate.startsWith(`${year}-`)) return false;
     const start = new Date(`${t.startDate}T00:00:00`);
-    if (Number.isNaN(start.getTime())) return false;
-    return start >= yearAgo && start <= now;
+    return !Number.isNaN(start.getTime()) && start <= now;
   });
 
-  const destinationNames = Array.from(new Set(recentTrips.map((t) => t.destination)));
+  const visits = new Map<string, number>();
+  for (const trip of yearTrips) visits.set(trip.destination, (visits.get(trip.destination) ?? 0) + 1);
+  const destinations = [...visits].map(([name, count]) => ({ name, trips: count })).sort((a, b) => b.trips - a.trips);
 
   let totalDays = 0;
   let highlightTrip: Trip | null = null;
   let longestDays = 0;
-  for (const trip of recentTrips) {
+  for (const trip of yearTrips) {
     if (!ISO_RE.test(trip.endDate)) continue;
     const start = new Date(`${trip.startDate}T00:00:00`);
     const end = new Date(`${trip.endDate}T00:00:00`);
@@ -56,7 +65,7 @@ export function getYearWrappedStats(trips: Trip[], now: Date = new Date()): Year
     }
   }
 
-  return { tripsCount: recentTrips.length, destinationNames, totalDays, highlightTrip };
+  return { year, tripsCount: yearTrips.length, destinations, totalDays, highlightTrip };
 }
 
 function goalKey(profileId: string) {

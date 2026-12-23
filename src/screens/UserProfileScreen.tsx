@@ -14,6 +14,7 @@ import BackButton, { HeaderButton } from '../components/BackButton';
 import { TOP_IMAGE_EDGES, useTopImage } from '../components/useTopImage';
 import RtlScrollRow from '../components/RtlScrollRow';
 import ReportSheet from '../components/ReportSheet';
+import PersonAlertsSheet from '../components/PersonAlertsSheet';
 import { Alert } from '../lib/alert';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
@@ -28,6 +29,8 @@ import { supabase } from '../lib/supabase';
 import { loadApprovedGuideOf, type TourGuideRow } from '../lib/tourGuides';
 import { computeTravelerLevel } from '../utils/travelerStats';
 import { useGuideChat } from '../hooks/useGuideChat';
+import { hasAlerts, loadPersonAlerts, savePersonAlerts, type PersonAlerts } from '../lib/personAlerts';
+import { maybeRequestPushPermission } from '../lib/pushNotifications';
 import { profileLink } from '../lib/shareLinks';
 import { storePendingProfileId } from '../lib/pendingDeepLink';
 import ProfileIdentity from '../components/ProfileIdentity';
@@ -77,11 +80,11 @@ function ActionButton({ icon, label, filled, busy, onPress }: ActionButtonProps)
 
 export default function UserProfileScreen() {
   const { params } = useRoute<Route>();
-  return <UserProfile userId={params.userId} />;
+  return <UserProfile userId={params.userId} postId={params.postId} />;
 }
 
 /** Anyone's profile, a tour guide's too: TourGuideProfileScreen renders it. */
-export function UserProfile({ userId }: { userId: string }) {
+export function UserProfile({ userId, postId }: { userId: string; postId?: string }) {
   const navigation = useNavigation<Nav>();
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
@@ -126,6 +129,8 @@ export function UserProfile({ userId }: { userId: string }) {
   const [friendBusy, setFriendBusy] = useState(false);
   const [openPost, setOpenPost] = useState<TravelPost | null>(null);
   const [reportOpen, setReportOpen] = useState(false);
+  const [alerts, setAlerts] = useState<PersonAlerts | null>(null);
+  const [alertsOpen, setAlertsOpen] = useState(false);
 
   const tile = useColumnWidth(3, spacing.sm, spacing.lg);
   const isFollowing = followingIds.includes(userId);
@@ -188,6 +193,45 @@ export function UserProfile({ userId }: { userId: string }) {
       requestRef.current++;
     };
   }, [isGuest, load]);
+
+  const myId = me?.id;
+  useEffect(() => {
+    setAlerts(null);
+    if (!myId || myId === userId) return;
+    let cancelled = false;
+    loadPersonAlerts(myId, userId)
+      .then((a) => {
+        if (!cancelled) setAlerts(a);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [myId, userId]);
+
+  // A notification about a post opens that post, once.
+  const openedPostRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!postId || openedPostRef.current === postId) return;
+    const post = posts.find((x) => x.id === postId);
+    if (!post) return;
+    openedPostRef.current = postId;
+    setOpenPost(post);
+  }, [postId, posts]);
+
+  const saveAlerts = async (next: PersonAlerts) => {
+    if (!myId) return;
+    const saved = await savePersonAlerts(myId, userId, next);
+    setAlertsOpen(false);
+    if (!saved) {
+      Alert.alert('ما انحفظت التنبيهات', 'تأكد من اتصالك بالإنترنت وحاول مرة ثانية.');
+      return;
+    }
+    setAlerts(next);
+    if (hasAlerts(next)) {
+      void maybeRequestPushPermission(myId, `انحفظت التنبيهات. فعّل الإشعارات عشان يوصلك جديد ${profile?.name ?? 'المستخدم'} على جوالك.`);
+    }
+  };
 
   const runFriendAction = async (action: () => Promise<{ error: string | null }>) => {
     setFriendBusy(true);
@@ -364,6 +408,15 @@ export function UserProfile({ userId }: { userId: string }) {
         <DesertHero style={topImage.imageStyle} imageUri={profile.coverUrl} dark={!!profile.coverUrl}>
           <BackButton variant="overlay" style={[styles.backButton, topImage.buttonsStyle]} onPress={() => navigation.goBack()} />
           <View style={[styles.heroActions, topImage.buttonsStyle]}>
+            {alerts && !isMe && !isBlocked ? (
+              <HeaderButton
+                icon={hasAlerts(alerts) ? 'notifications' : 'notifications-outline'}
+                label={hasAlerts(alerts) ? `تنبيهات ${profile.name}، مفعّلة` : `نبهني عن ${profile.name}`}
+                variant="overlay"
+                style={hasAlerts(alerts) ? { backgroundColor: colors.primary } : undefined}
+                onPress={() => setAlertsOpen(true)}
+              />
+            ) : null}
             {isMe ? null : (
               <HeaderButton
                 icon="ellipsis-horizontal"
@@ -503,6 +556,15 @@ export function UserProfile({ userId }: { userId: string }) {
         author={isMe ? undefined : { id: profile.id, name: profile.name }}
         onClose={() => setOpenPost(null)}
       />
+      {alerts ? (
+        <PersonAlertsSheet
+          visible={alertsOpen}
+          name={profile.name}
+          alerts={alerts}
+          onClose={() => setAlertsOpen(false)}
+          onSave={saveAlerts}
+        />
+      ) : null}
       <ReportSheet
         visible={reportOpen}
         title={`إبلاغ عن ${profile.name}`}

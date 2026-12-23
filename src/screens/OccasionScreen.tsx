@@ -1,44 +1,32 @@
-import React, { useMemo } from 'react';
-import { ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
+import React, { useMemo, useState } from 'react';
+import { ScrollView, StyleSheet, TouchableOpacity, View, useWindowDimensions } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import Text from '../components/Text';
-import BackButton from '../components/BackButton';
-import DestinationCard from '../components/DestinationCard';
-import OccasionArt, { useOccasionArtHeight } from '../components/OccasionArt';
-import { useTopImage } from '../components/useTopImage';
-import RtlScrollRow from '../components/RtlScrollRow';
-import SectionHeader from '../components/SectionHeader';
+import BackButton, { HEADER_BUTTON_SIZE } from '../components/BackButton';
+import OccasionArt, { OCCASION_COLORS } from '../components/OccasionArt';
+import { LightStatusBar } from '../components/useTopImage';
 import EmptyState from '../components/EmptyState';
-import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
+import { colors as light, fontSize, radius, spacing } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import { useAppState } from '../context/AppState';
-import { useContent } from '../context/ContentContext';
 import { getActiveOccasion } from '../lib/occasions';
 import type { RootStackParamList } from '../navigation/types';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 
-/** Opened from Home's seasonal banner: a picture for the occasion and a way to plan for it. */
+/** Opened from Home's seasonal banner: one full-screen picture for the occasion and a way to plan for it. */
 export default function OccasionScreen() {
   const navigation = useNavigation<Nav>();
   const insets = useSafeAreaInsets();
+  const { width, height } = useWindowDimensions();
   const { colors } = useTheme();
-  const styles = useMemo(() => createStyles(colors), [colors]);
   const { sendGuideMessage } = useAppState();
-  const { destinations } = useContent();
-  const topImage = useTopImage(useOccasionArtHeight());
   // Kept for the whole visit, even past midnight.
   const occasion = useMemo(() => getActiveOccasion(), []);
-
-  const suggested = useMemo(() => {
-    if (!occasion) return [];
-    const pool = occasion.saudiOnly ? destinations.filter((d) => d.country === 'السعودية') : destinations;
-    const inSeason = pool.filter((d) => d.bestMonths.includes(occasion.month));
-    return inSeason.length > 0 ? inSeason : pool;
-  }, [occasion, destinations]);
+  const [artHeight, setArtHeight] = useState(0);
 
   const back = (
     <BackButton variant="overlay" onPress={() => navigation.goBack()} style={[styles.back, { top: insets.top + spacing.sm }]} />
@@ -46,7 +34,7 @@ export default function OccasionScreen() {
 
   if (!occasion) {
     return (
-      <View style={[styles.container, styles.center]}>
+      <View style={[styles.flex, styles.center, { backgroundColor: colors.background }]}>
         <EmptyState icon="calendar-outline" title="انتهت المناسبة" subtitle="أول ما تقرب مناسبة جديدة تلقاها في الرئيسية." />
         {back}
       </View>
@@ -57,18 +45,35 @@ export default function OccasionScreen() {
     sendGuideMessage(occasion.question);
     navigation.navigate('GuideChat');
   };
+  const { sky, ground } = OCCASION_COLORS[occasion.id];
 
   return (
-    <View style={styles.container}>
-      <ScrollView {...topImage.scrollProps} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: insets.bottom + spacing.xl }}>
-        <OccasionArt id={occasion.id} topInset={insets.top} />
-        <View style={styles.body}>
-          <Text style={styles.countdown}>{occasion.subtitle}</Text>
-          <Text style={styles.headline}>{occasion.headline}</Text>
-          <Text style={styles.text}>{occasion.body}</Text>
-          {occasion.sighting ? (
-            <Text style={styles.note}>التاريخ حسب تقويم أم القرى، ويتأكد بعد رؤية الهلال.</Text>
-          ) : null}
+    <View style={[styles.flex, { backgroundColor: ground }]}>
+      {/* Fits one screen. It only scrolls with very large text or on a sideways phone. */}
+      <ScrollView bounces={false} showsVerticalScrollIndicator={false} contentContainerStyle={{ minHeight: height }}>
+        <LinearGradient colors={sky} locations={[0.5, 1]} style={styles.grow}>
+          <View style={[styles.words, { paddingTop: insets.top + HEADER_BUTTON_SIZE + spacing.xl }]}>
+            <Text style={styles.countdown}>{occasion.subtitle}</Text>
+            <Text style={styles.headline}>{occasion.headline}</Text>
+            <Text style={styles.text}>{occasion.body}</Text>
+            {occasion.sighting ? (
+              <Text style={styles.note}>التاريخ حسب تقويم أم القرى، ويتأكد بعد رؤية الهلال.</Text>
+            ) : null}
+          </View>
+          <View
+            style={[styles.art, { minHeight: Math.min(width * 0.62, 300) }]}
+            onLayout={(e) => setArtHeight(e.nativeEvent.layout.height)}
+            importantForAccessibility="no-hide-descendants"
+            accessibilityElementsHidden
+          >
+            {artHeight > 0 ? (
+              <View style={styles.artIn}>
+                <OccasionArt id={occasion.id} width={width} height={artHeight} />
+              </View>
+            ) : null}
+          </View>
+        </LinearGradient>
+        <View style={[styles.buttons, { paddingBottom: Math.max(insets.bottom, spacing.md) + spacing.md }]}>
           <TouchableOpacity
             style={styles.primary}
             activeOpacity={0.85}
@@ -78,71 +83,56 @@ export default function OccasionScreen() {
             <Text style={styles.primaryText}>خطط رحلتك من الحين</Text>
           </TouchableOpacity>
           <TouchableOpacity style={styles.secondary} activeOpacity={0.85} accessibilityRole="button" onPress={askGuide}>
-            <Ionicons name="compass-outline" size={iconSize.md} color={colors.primaryInk} />
             <Text style={styles.secondaryText}>خل سند يقترح لك</Text>
           </TouchableOpacity>
         </View>
-        {suggested.length > 0 ? (
-          <>
-            <SectionHeader title="وجهات تناسب هالوقت" />
-            <RtlScrollRow contentContainerStyle={styles.row}>
-              {suggested.map((destination) => (
-                <DestinationCard
-                  key={destination.id}
-                  destination={destination}
-                  onPress={() => navigation.navigate('DestinationDetail', { destinationId: destination.id })}
-                />
-              ))}
-            </RtlScrollRow>
-          </>
-        ) : null}
       </ScrollView>
-      {topImage.statusBar}
+      <LightStatusBar />
       {back}
     </View>
   );
 }
 
-const createStyles = (colors: ThemeColors) =>
-  StyleSheet.create({
-    container: { flex: 1, backgroundColor: colors.background },
-    center: { justifyContent: 'center' },
-    back: { position: 'absolute', right: spacing.lg },
-    body: { padding: spacing.lg, gap: spacing.sm, marginBottom: spacing.md },
-    countdown: {
-      alignSelf: 'flex-end',
-      backgroundColor: colors.accentSoft,
-      color: colors.accentDark,
-      borderRadius: radius.tag,
-      overflow: 'hidden',
-      paddingHorizontal: spacing.md,
-      paddingVertical: spacing.xs,
-      fontSize: fontSize.base,
-      fontWeight: '700',
-    },
-    headline: { color: colors.text, fontSize: fontSize.title, fontWeight: '800', textAlign: 'right' },
-    text: { color: colors.textMuted, fontSize: fontSize.bodyLg, textAlign: 'right' },
-    note: { color: colors.textFaint, fontSize: fontSize.small, textAlign: 'right' },
-    primary: {
-      minHeight: 48,
-      marginTop: spacing.md,
-      borderRadius: radius.button,
-      backgroundColor: colors.primary,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    primaryText: { color: colors.textOnPrimary, fontSize: fontSize.bodyLg, fontWeight: '700' },
-    secondary: {
-      minHeight: 48,
-      flexDirection: 'row-reverse',
-      gap: spacing.sm,
-      borderRadius: radius.button,
-      borderWidth: 1,
-      borderColor: colors.border,
-      backgroundColor: colors.surface,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    secondaryText: { color: colors.primaryInk, fontSize: fontSize.bodyLg, fontWeight: '700' },
-    row: { flexDirection: 'row-reverse', gap: spacing.md, paddingHorizontal: spacing.lg },
-  });
+// The picture looks the same in both modes, so these are the light colors.
+const styles = StyleSheet.create({
+  flex: { flex: 1 },
+  center: { justifyContent: 'center' },
+  grow: { flexGrow: 1 },
+  back: { position: 'absolute', right: spacing.lg },
+  words: { alignItems: 'center', paddingHorizontal: spacing.xl, paddingBottom: spacing.lg, gap: spacing.sm },
+  countdown: {
+    backgroundColor: light.surface,
+    color: light.text,
+    borderRadius: radius.tag,
+    overflow: 'hidden',
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs,
+    fontSize: fontSize.body,
+    fontWeight: '700',
+  },
+  headline: { color: '#fff', fontSize: fontSize.hero, fontWeight: '700', textAlign: 'center', lineHeight: 42 },
+  text: { color: '#fff', fontSize: fontSize.subtitle, textAlign: 'center', lineHeight: 27 },
+  note: { color: '#fff', fontSize: fontSize.small, textAlign: 'center' },
+  art: { flexGrow: 1, overflow: 'hidden' },
+  // Out of the flow, so the drawing never decides how tall its own box is.
+  artIn: { position: 'absolute', left: 0, right: 0, bottom: 0 },
+  buttons: { paddingHorizontal: spacing.xl, paddingTop: spacing.sm, gap: spacing.sm },
+  primary: {
+    minHeight: 50,
+    paddingVertical: spacing.sm,
+    borderRadius: radius.button,
+    backgroundColor: light.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  primaryText: { color: '#fff', fontSize: fontSize.subtitle, fontWeight: '700', textAlign: 'center' },
+  secondary: {
+    minHeight: 50,
+    paddingVertical: spacing.sm,
+    borderRadius: radius.button,
+    backgroundColor: light.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  secondaryText: { color: light.primaryInk, fontSize: fontSize.subtitle, fontWeight: '700', textAlign: 'center' },
+});

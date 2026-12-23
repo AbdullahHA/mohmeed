@@ -39,7 +39,7 @@ export function useRequireAccount() {
       return;
     }
     Alert.alert('سجّل حساب أول', MESSAGES[action] ?? MESSAGES.default, [
-      { text: 'إلغاء', style: 'cancel' },
+      { text: 'مو الحين', style: 'cancel' },
       {
         text: 'سجّل الآن',
         onPress: async () => {

@@ -38,7 +38,7 @@ import { useTabBarScroll } from '../context/TabBarScrollContext';
 import { useRequireAccount } from '../hooks/useRequireAccount';
 import { daysUntilTrip, formatTripDateRange, tripPhase } from '../lib/tripDates';
 import { getUrgentPersonalDocuments } from '../lib/personalDocuments';
-import { isBirthdayToday } from '../lib/yearWrapped';
+import { getYearWrappedStats, isBirthdayToday, isWrappedSeason } from '../lib/yearWrapped';
 import { getActiveOccasion } from '../lib/occasions';
 import useCurrentHour from '../hooks/useCurrentHour';
 import { getRecommendedDestinations, ageApproxFromBirthDate } from '../lib/recommendations';
@@ -171,8 +171,15 @@ export default function HomeScreen() {
   // src/lib/occasions.ts.
   const occasion = useMemo(() => getActiveOccasion(new Date(currentHour)), [currentHour]);
 
-  // Birthday banner → "يلا نسافر — ملخص سنتك" (see src/lib/yearWrapped.ts).
+  // Birthday and New Year banners → "سنتك في السفر" (see src/lib/yearWrapped.ts).
   const showBirthdayBanner = useMemo(() => isBirthdayToday(profile?.birthDate ?? null), [profile?.birthDate]);
+
+  const travelYear = useMemo(() => {
+    const now = new Date(currentHour);
+    if (showBirthdayBanner || !isWrappedSeason(now)) return null;
+    const stats = getYearWrappedStats(trips, now);
+    return stats.tripsCount > 0 ? stats.year : null;
+  }, [showBirthdayBanner, currentHour, trips]);
 
   const navigateToYearWrapped = () => {
     navigation.navigate('YearWrapped');
@@ -241,6 +248,7 @@ export default function HomeScreen() {
 
         {occasion ? <OccasionBanner occasion={occasion} onPress={() => navigation.navigate('Occasion')} /> : null}
         {showBirthdayBanner ? <BirthdayBanner onPress={navigateToYearWrapped} /> : null}
+        {travelYear ? <BirthdayBanner year={travelYear} onPress={navigateToYearWrapped} /> : null}
 
         {recentlyEndedTrip ? (
           <TouchableOpacity

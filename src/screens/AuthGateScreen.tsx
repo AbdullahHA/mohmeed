@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   SafeAreaView,
   View,
@@ -10,20 +10,26 @@ import {
   KeyboardAvoidingView,
   Platform,
   Image,
+  useWindowDimensions,
 } from 'react-native';
+import { StatusBar } from 'expo-status-bar';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Text from '../components/Text';
-import BackButton from '../components/BackButton';
+import BackButton, { HEADER_BUTTON_SIZE } from '../components/BackButton';
 import { Ionicons } from '@expo/vector-icons';
 import * as AppleAuthentication from 'expo-apple-authentication';
-import DesertHero from '../components/DesertHero';
-import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
+import BoardingCards from '../components/BoardingCards';
+import GoogleMark from '../components/GoogleMark';
+import WelcomePhotos from '../components/WelcomePhotos';
+import { colors as light, fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/AuthContext';
 import type { AuthResult } from '../context/AuthContext';
 import { sanitizeUsernameInput, isValidUsername, USERNAME_RULE_MESSAGE } from '../lib/username';
 import LegalConsent from '../components/LegalConsent';
 
-type Mode = 'landing' | 'signIn' | 'signUp' | 'forgotPassword';
+// 'welcome' is the photo, 'entry' the ways to sign in, the rest are forms.
+type Mode = 'welcome' | 'entry' | 'signIn' | 'signUp' | 'forgotPassword';
 type ResetStep = 'request' | 'confirm';
 
 function isRateLimitError(message: string) {
@@ -41,7 +47,12 @@ function friendlyAuthError(result: AuthResult, fallback: string) {
   return fallback;
 }
 
-export default function AuthGateScreen() {
+const NAVY = '#0c1233';
+
+/** `startAtEntry` skips the photo for a guest who just asked to sign up. */
+export default function AuthGateScreen({ startAtEntry = false }: { startAtEntry?: boolean }) {
+  const insets = useSafeAreaInsets();
+  const { height } = useWindowDimensions();
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const {
@@ -61,7 +72,9 @@ export default function AuthGateScreen() {
     if (Platform.OS !== 'ios') return;
     AppleAuthentication.isAvailableAsync().then(setAppleAvailable);
   }, []);
-  const [mode, setMode] = useState<Mode>('landing');
+  const [mode, setMode] = useState<Mode>(startAtEntry ? 'entry' : 'welcome');
+  const [photo, setPhoto] = useState({ index: 0, count: 0 });
+  const onPhotoChange = useCallback((index: number, count: number) => setPhoto({ index, count }), []);
   const [resetStep, setResetStep] = useState<ResetStep>('request');
   const [name, setName] = useState('');
   const [username, setUsername] = useState('');
@@ -162,86 +175,148 @@ export default function AuthGateScreen() {
   const goToMode = (next: Mode) => {
     resetFeedback();
     // Only sign-in takes a username; the other forms need a real email.
-    if (next !== 'signIn' && !email.includes('@')) setEmail('');
+    if ((next === 'signUp' || next === 'forgotPassword') && !email.includes('@')) setEmail('');
     setResetStep('request');
     setResetCode('');
     setNewPassword('');
     setMode(next);
   };
 
-  if (mode === 'landing') {
+  const bottom = Math.max(insets.bottom, spacing.md) + spacing.md;
+
+  if (mode === 'welcome') {
     return (
-      <DesertHero dark style={styles.heroContainer}>
-        <SafeAreaView style={styles.heroSafe}>
-          <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
-            <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.heroBody} showsVerticalScrollIndicator={false}>
-              <View style={styles.heroTop}>
-                <View style={styles.heroLogoBadge}>
-                  <Image source={require('../../assets/logo.png')} style={styles.heroLogo} resizeMode="contain" />
-                </View>
-                <Text style={styles.heroTitle}>رفيقك في كل رحلة</Text>
-                <Text style={styles.heroSubtitle}>
-                  اكتشف أماكن جديدة، خطط مع شلتك، وشارك تجربتك مع مسافرين يشبهونك.
-                </Text>
+      <View style={styles.navy}>
+        <StatusBar style="light" />
+        <WelcomePhotos onChange={onPhotoChange} />
+        <ScrollView
+          bounces={false}
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={[styles.welcome, { paddingTop: insets.top + spacing.xl, paddingBottom: bottom }]}
+        >
+          <View style={styles.heroLogoBadge}>
+            <Image source={require('../../assets/logo.png')} style={styles.heroLogo} resizeMode="contain" />
+          </View>
+          <View style={styles.welcomeBottom}>
+            <Text style={styles.heroTitle} maxFontSizeMultiplier={1.3}>وين رحلتك الجاية؟</Text>
+            <Text style={styles.heroSubtitle}>خطط مع شلتك، وخل سند يضبط لك السفرة.</Text>
+            {photo.count > 1 ? (
+              <View style={styles.dots} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+                {Array.from({ length: photo.count }, (_, i) => (
+                  <View key={i} style={[styles.dot, i === photo.index && styles.dotOn]} />
+                ))}
               </View>
+            ) : null}
+            <TouchableOpacity
+              style={[styles.wide, styles.wideFilled, styles.firstButton]}
+              activeOpacity={0.85}
+              accessibilityRole="button"
+              onPress={() => goToMode('entry')}
+            >
+              <Text style={styles.wideTextLight}>دخول / تسجيل</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={[styles.wide, styles.wideOutline]} activeOpacity={0.85} accessibilityRole="button" onPress={continueAsGuest}>
+              <Text style={styles.wideTextLight}>تصفح أول</Text>
+            </TouchableOpacity>
+          </View>
+        </ScrollView>
+      </View>
+    );
+  }
 
-              <View style={styles.heroBottom}>
-                {error ? <Text style={styles.heroError}>{error}</Text> : null}
+  if (mode === 'entry') {
+    const cards = Math.min(height * 0.42, 370);
+    return (
+      <View style={styles.navy}>
+        <StatusBar style="light" />
+        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
+          <ScrollView
+            bounces={false}
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
+            contentContainerStyle={[styles.entry, { paddingTop: Math.max(cards - 90, insets.top + HEADER_BUTTON_SIZE + spacing.xl), paddingBottom: bottom }]}
+          >
+            <BoardingCards height={cards} fadeTo={NAVY} />
+            <Text style={[styles.heroTitle, styles.entryTitle]} maxFontSizeMultiplier={1.15}>جواز سفرك يبدأ من هنا</Text>
+            {error ? <Text style={styles.heroError}>{error}</Text> : null}
 
-                {Platform.OS === 'ios' && appleAvailable ? (
-                  <TouchableOpacity
-                    style={[styles.sso, styles.ssoApple]}
-                    activeOpacity={0.8}
-                    onPress={handleAppleSignIn}
-                    disabled={appleLoading}
-                  >
-                    {appleLoading ? (
-                      <ActivityIndicator color="#000" />
-                    ) : (
-                      <>
-                        <Ionicons name="logo-apple" size={iconSize.md} color="#000" />
-                        <Text style={styles.ssoAppleText}>المتابعة بحساب Apple</Text>
-                      </>
-                    )}
-                  </TouchableOpacity>
-                ) : null}
+            {Platform.OS === 'ios' && appleAvailable ? (
+              <TouchableOpacity
+                style={[styles.wide, styles.wideWhite]}
+                activeOpacity={0.8}
+                accessibilityRole="button"
+                onPress={handleAppleSignIn}
+                disabled={appleLoading}
+              >
+                {appleLoading ? (
+                  <ActivityIndicator color="#000" />
+                ) : (
+                  <>
+                    <Ionicons name="logo-apple" size={iconSize.md} color="#000" />
+                    <Text style={styles.wideTextDark}>المتابعة بحساب Apple</Text>
+                  </>
+                )}
+              </TouchableOpacity>
+            ) : null}
+            <TouchableOpacity
+              style={[styles.wide, styles.wideWhite]}
+              activeOpacity={0.8}
+              accessibilityRole="button"
+              onPress={handleGoogleSignIn}
+              disabled={googleLoading}
+            >
+              {googleLoading ? (
+                <ActivityIndicator color="#000" />
+              ) : (
+                <>
+                  <GoogleMark size={iconSize.md} />
+                  <Text style={styles.wideTextDark}>المتابعة بحساب Google</Text>
+                </>
+              )}
+            </TouchableOpacity>
 
-                <TouchableOpacity
-                  style={[styles.sso, styles.ssoGoogleActive]}
-                  activeOpacity={0.8}
-                  onPress={handleGoogleSignIn}
-                  disabled={googleLoading}
-                >
-                  {googleLoading ? (
-                    <ActivityIndicator color="#fff" />
-                  ) : (
-                    <>
-                      <Ionicons name="logo-google" size={iconSize.md} color="#fff" />
-                      <Text style={styles.ssoGoogleActiveText}>المتابعة بحساب Google</Text>
-                    </>
-                  )}
-                </TouchableOpacity>
+            <View style={styles.entryDivider}>
+              <View style={styles.entryLine} />
+              <Text style={styles.entryOr}>أو</Text>
+              <View style={styles.entryLine} />
+            </View>
 
-                <TouchableOpacity
-                  style={[styles.sso, styles.ssoMail]}
-                  activeOpacity={0.8}
-                  onPress={() => goToMode('signIn')}
-                >
-                  <Ionicons name="person-outline" size={iconSize.md} color="#fff" />
-                  <Text style={styles.ssoMailText}>المتابعة باسم المستخدم أو البريد</Text>
-                </TouchableOpacity>
-
-                <TouchableOpacity activeOpacity={0.7} onPress={continueAsGuest}>
-                  <Text style={styles.heroGuest}>
-                    أو <Text style={styles.heroGuestUnderline}>تصفح كزائر</Text> بدون تسجيل
-                  </Text>
-                </TouchableOpacity>
-                <LegalConsent style={styles.heroLegal} linkStyle={styles.heroLegalLink} />
-              </View>
-            </ScrollView>
-          </KeyboardAvoidingView>
-        </SafeAreaView>
-      </DesertHero>
+            <TextInput
+              style={styles.entryInput}
+              placeholder="اسم المستخدم أو البريد"
+              placeholderTextColor="rgba(255,255,255,0.7)"
+              accessibilityLabel="اسم المستخدم أو البريد"
+              value={email}
+              onChangeText={setEmail}
+              autoCapitalize="none"
+              autoCorrect={false}
+              keyboardType="email-address"
+              autoComplete="username"
+              returnKeyType="next"
+              onSubmitEditing={() => goToMode('signIn')}
+              textAlign="right"
+            />
+            <TouchableOpacity
+              style={[styles.wide, styles.wideFilled]}
+              activeOpacity={0.85}
+              accessibilityRole="button"
+              onPress={() => goToMode('signIn')}
+            >
+              <Text style={styles.wideTextLight}>متابعة</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.entryLink} activeOpacity={0.7} accessibilityRole="button" onPress={() => goToMode('signUp')}>
+              <Text style={styles.entryLinkText}>ما عندك حساب؟ أنشئ واحد</Text>
+            </TouchableOpacity>
+            <LegalConsent style={styles.heroLegal} linkStyle={styles.heroLegalLink} />
+          </ScrollView>
+        </KeyboardAvoidingView>
+        <BackButton
+          variant="overlay"
+          icon="close"
+          onPress={() => goToMode('welcome')}
+          style={[styles.entryClose, { top: insets.top + spacing.sm }]}
+        />
+      </View>
     );
   }
 
@@ -365,7 +440,7 @@ export default function AuthGateScreen() {
         style={{ flex: 1 }}
       >
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
-          <BackButton style={styles.backButton} onPress={() => goToMode('landing')} />
+          <BackButton style={styles.backButton} onPress={() => goToMode('entry')} />
           <View style={styles.logoBadge}>
             <Image source={require('../../assets/logo.png')} style={styles.logo} resizeMode="contain" />
           </View>
@@ -423,6 +498,8 @@ export default function AuthGateScreen() {
               ref={passwordRef}
               style={[styles.input, styles.passwordInput]}
               placeholder="كلمة المرور"
+              // The name was typed on the page before.
+              autoFocus={mode === 'signIn' && email.trim().length > 0}
               placeholderTextColor={colors.textFaint}
               value={password}
               onChangeText={setPassword}
@@ -509,10 +586,10 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
   body: { padding: spacing.xl, paddingTop: spacing.xxl * 1.5 },
   backButton: { position: 'absolute', top: spacing.lg, right: spacing.lg, zIndex: 1 },
-  heroContainer: { flex: 1 },
-  heroSafe: { flex: 1 },
-  heroBody: { flexGrow: 1, justifyContent: 'space-between', paddingBottom: spacing.xl },
-  heroTop: { paddingHorizontal: spacing.xl, paddingTop: spacing.xxl, gap: spacing.sm },
+  // The first two pages look the same in both modes.
+  navy: { flex: 1, backgroundColor: NAVY },
+  welcome: { flexGrow: 1, justifyContent: 'space-between', paddingHorizontal: spacing.xl, gap: spacing.xxl },
+  welcomeBottom: { gap: spacing.sm },
   heroLogoBadge: {
     alignSelf: 'flex-end',
     width: 56,
@@ -522,32 +599,50 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
-    marginBottom: spacing.xs,
   },
   heroLogo: { width: '72%', height: '72%' },
-  heroTitle: { color: '#fff', fontSize: fontSize.hero, fontWeight: '700', lineHeight: 38, textAlign: 'right' },
-  heroSubtitle: { color: 'rgba(255,255,255,0.85)', fontSize: fontSize.bodyLg, lineHeight: 22, textAlign: 'right' },
-  heroBottom: { paddingHorizontal: spacing.lg, gap: spacing.sm },
-  heroError: { color: '#fff', backgroundColor: 'rgba(0,0,0,0.3)', borderRadius: radius.sm, padding: spacing.sm, fontSize: fontSize.base, textAlign: 'center', marginBottom: spacing.xs },
-  sso: {
-    height: 52,
+  heroTitle: { color: '#fff', fontSize: 34, fontWeight: '700', lineHeight: 50, textAlign: 'right' },
+  heroSubtitle: { color: '#fff', fontSize: fontSize.title, lineHeight: 27, textAlign: 'right' },
+  dots: { flexDirection: 'row-reverse', gap: spacing.xs, marginTop: spacing.sm },
+  dot: { width: 7, height: 7, borderRadius: radius.pill, backgroundColor: 'rgba(255,255,255,0.5)' },
+  dotOn: { width: 22, backgroundColor: '#fff' },
+  heroError: { color: '#fff', backgroundColor: 'rgba(255,255,255,0.14)', borderRadius: radius.md, overflow: 'hidden', padding: spacing.md, fontSize: fontSize.body, textAlign: 'right' },
+  wide: {
+    minHeight: 52,
+    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.md,
     borderRadius: radius.button,
     flexDirection: 'row-reverse',
     alignItems: 'center',
     justifyContent: 'center',
     gap: spacing.sm,
   },
-  ssoApple: { backgroundColor: '#fff' },
-  ssoAppleText: { color: '#000', fontWeight: '600', fontSize: fontSize.subtitle },
-  ssoGoogle: { backgroundColor: 'rgba(255,255,255,0.14)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.25)' },
-  ssoGoogleText: { color: 'rgba(255,255,255,0.65)', fontWeight: '600', fontSize: fontSize.subtitle },
-  ssoGoogleActive: { backgroundColor: 'rgba(255,255,255,0.14)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.5)' },
-  ssoGoogleActiveText: { color: '#fff', fontWeight: '600', fontSize: fontSize.subtitle },
-  ssoMail: { backgroundColor: 'transparent', borderWidth: 1, borderColor: 'rgba(255,255,255,0.5)' },
-  ssoMailText: { color: '#fff', fontWeight: '600', fontSize: fontSize.subtitle },
-  heroGuest: { textAlign: 'center', fontSize: fontSize.body, color: 'rgba(255,255,255,0.8)', paddingTop: spacing.xs },
-  heroGuestUnderline: { color: '#fff', textDecorationLine: 'underline' },
-  heroLegal: { color: 'rgba(255,255,255,0.75)', marginTop: spacing.xs },
+  wideFilled: { backgroundColor: light.primary },
+  wideOutline: { borderWidth: 1, borderColor: 'rgba(255,255,255,0.8)' },
+  wideWhite: { backgroundColor: '#fff' },
+  wideTextLight: { color: '#fff', fontSize: fontSize.subtitle, fontWeight: '700', textAlign: 'center' },
+  wideTextDark: { color: '#000', fontSize: fontSize.subtitle, fontWeight: '600', textAlign: 'center' },
+  firstButton: { marginTop: spacing.lg },
+  entry: { flexGrow: 1, paddingHorizontal: spacing.xl, gap: spacing.md },
+  entryTitle: { width: 250, alignSelf: 'flex-end', marginBottom: spacing.sm },
+  entryClose: { position: 'absolute', right: spacing.lg },
+  entryDivider: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  entryLine: { flex: 1, height: 1, backgroundColor: 'rgba(255,255,255,0.3)' },
+  entryOr: { color: '#fff', fontSize: fontSize.body },
+  entryInput: {
+    minHeight: 52,
+    borderRadius: radius.button,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.4)',
+    backgroundColor: 'rgba(255,255,255,0.1)',
+    paddingHorizontal: spacing.lg,
+    color: '#fff',
+    fontSize: fontSize.subtitle,
+    textAlign: 'right',
+  },
+  entryLink: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+  entryLinkText: { color: '#fff', fontSize: fontSize.subtitle, fontWeight: '700', textAlign: 'center' },
+  heroLegal: { color: 'rgba(255,255,255,0.85)' },
   heroLegalLink: { color: '#fff' },
   legal: { color: colors.textMuted, marginTop: spacing.md },
   legalLink: { color: colors.primaryInk },

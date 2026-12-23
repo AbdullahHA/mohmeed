@@ -6,22 +6,25 @@ import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/
 import { useTheme } from '../context/ThemeContext';
 
 type Props = {
+  /** Set around New Year, when the banner is about the year and not a birthday. */
+  year?: number;
   onPress: () => void;
 };
 
-// Shown on HomeScreen only on the user's actual birthday (month+day match
-// on profile.birthDate — see src/lib/yearWrapped.ts's isBirthdayToday).
+// Shown on HomeScreen on the user's birthday (month+day match on
+// profile.birthDate) and around New Year for people who travelled that year —
+// see src/lib/yearWrapped.ts. Both open the year's summary.
 // Same accentSoft/accentDark visual language as HomeScreen's other inline
 // banners (returnBanner/documentBanner) so it doesn't clash with them.
-export default function BirthdayBanner({ onPress }: Props) {
+export default function BirthdayBanner({ year, onPress }: Props) {
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   return (
-    <TouchableOpacity style={styles.banner} activeOpacity={0.85} onPress={onPress}>
-      <Ionicons name="gift-outline" size={iconSize.md} color={colors.accentDark} />
+    <TouchableOpacity style={styles.banner} activeOpacity={0.85} onPress={onPress} accessibilityRole="button">
+      <Ionicons name={year ? 'sparkles-outline' : 'gift-outline'} size={iconSize.md} color={colors.accentDark} />
       <View style={styles.textWrap}>
-        <Text style={styles.title}>عيد ميلاد سعيد! 🎂</Text>
-        <Text style={styles.subtitle}>شوف ملخص سنتك في يلا نسافر</Text>
+        <Text style={styles.title}>{year ? `سنتك في السفر ${year}` : 'عيد ميلاد سعيد! 🎂'}</Text>
+        <Text style={styles.subtitle}>{year ? 'شوف وين رحت وشاركها ربعك' : 'شوف سنتك في السفر'}</Text>
       </View>
       <Ionicons name="chevron-back" size={iconSize.sm} color={colors.accentDark} />
     </TouchableOpacity>

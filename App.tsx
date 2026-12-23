@@ -177,6 +177,10 @@ function Gate() {
   const loggedOutRef = useRef(!session && !guestMode);
   loggedOutRef.current = !session && !guestMode;
 
+  // A guest who taps "sign up" already chose to: no welcome photo in between.
+  const [wasGuest, setWasGuest] = useState(guestMode);
+  if (guestMode && !wasGuest) setWasGuest(true);
+
   // The navigator is gone while the auth screen shows; the next one reports
   // ready again on its own.
   useEffect(() => {
@@ -235,7 +239,7 @@ function Gate() {
   }
 
   if (!session && !guestMode) {
-    return <AuthGateScreen />;
+    return <AuthGateScreen startAtEntry={wasGuest} />;
   }
 
   return (

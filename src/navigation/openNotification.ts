@@ -18,6 +18,16 @@ export function openNotification(navigate: Navigate, type: string, data: Record<
     if (userId) navigate('UserProfile', { userId });
     return Boolean(userId);
   }
+  if (type === 'person_post' || type === 'person_visit') {
+    const userId = text('personId');
+    if (userId) navigate('UserProfile', { userId, postId: text('postId') });
+    return Boolean(userId);
+  }
+  if (type === 'person_trip') {
+    const publishedTripId = text('tripId');
+    if (publishedTripId) navigate('PublishedTrip', { tripId: publishedTripId });
+    return Boolean(publishedTripId);
+  }
   if (type === 'direct_message') {
     const friendId = text('senderId');
     if (friendId) navigate('FriendChat', { friendId });

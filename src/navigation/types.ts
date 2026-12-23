@@ -63,7 +63,8 @@ export type RootStackParamList = {
   CheckInSearch: undefined;
   CheckInVenue: { venue: PlaceSearchResult };
   MyCheckIns: undefined;
-  UserProfile: { userId: string };
+  /** `postId` opens that post on top of the profile. */
+  UserProfile: { userId: string; postId?: string };
   UserPassport: { userId: string; name: string };
   FollowList: { userId: string; mode: 'followers' | 'following' };
   AddTravelPost: { destinationId?: string; caption?: string } | undefined;
