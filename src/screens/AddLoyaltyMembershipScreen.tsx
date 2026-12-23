@@ -64,7 +64,7 @@ export default function AddLoyaltyMembershipScreen() {
       </View>
 
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
         <Text style={styles.label}>اسم البرنامج</Text>
         <View style={styles.chipsRow}>
           {KNOWN_PROGRAMS.map((program, index) => {

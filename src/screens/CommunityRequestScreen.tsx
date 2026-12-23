@@ -64,7 +64,7 @@ export default function CommunityRequestScreen() {
       </View>
 
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <ScrollView contentContainerStyle={styles.body}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body}>
         <Text style={styles.intro}>
           يراجع فريق «يلا نسافر» طلبك. إذا تمت الموافقة، راح تصير مشرف المجتمع الجديد.
         </Text>

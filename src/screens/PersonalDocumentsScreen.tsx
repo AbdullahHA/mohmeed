@@ -149,7 +149,7 @@ export default function PersonalDocumentsScreen() {
           onAction={() => requireAccount('personalDocument', openAddForm)}
         />
       ) : (
-        <ScrollView contentContainerStyle={styles.list}>
+        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.list}>
           <Text style={styles.privacyNote}>وثائقك الشخصية خاصة بك — محد يشوفها غيرك</Text>
           {personalDocuments.map((doc) => {
             const status = getDocumentExpiryStatus(doc.expiryDate);
@@ -190,7 +190,7 @@ export default function PersonalDocumentsScreen() {
         <Pressable style={styles.backdrop} onPress={() => setFormVisible(false)}>
           <Pressable style={styles.sheet} onPress={(e) => e.stopPropagation()}>
             <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-              <ScrollView showsVerticalScrollIndicator={false}>
+              <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
                 <View style={styles.sheetHeader}>
                   <TouchableOpacity onPress={() => setFormVisible(false)} accessibilityLabel="إغلاق" hitSlop={12}>
                     <Ionicons name="close" size={22} color={colors.text} />

@@ -33,6 +33,7 @@ import { supabase } from '../lib/supabase';
 import { tripDateRange, formatIsoDate } from '../components/DayPicker';
 import type { RootStackParamList } from '../navigation/types';
 import type { ChatMessage, ItineraryItem, Trip } from '../types';
+import SendIcon from '../components/SendIcon';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 
@@ -108,7 +109,7 @@ export default function GuideChatScreen() {
           </View>
           <View style={styles.headerTitleWrap}>
             <Text style={styles.headerTitle}>سند</Text>
-            <Text style={styles.headerSubtitle}>دليل سفرك الذكي · يعرف اهتماماتك وميزانيتك</Text>
+            <Text style={styles.headerSubtitle}>سندك اللي ما يقول لك لا</Text>
           </View>
           <TouchableOpacity onPress={handleResetConversation} activeOpacity={0.8} hitSlop={8} style={styles.headerIconButton} accessibilityLabel="تعديل">
             <Ionicons name="create-outline" size={18} color={colors.text} />
@@ -125,6 +126,7 @@ export default function GuideChatScreen() {
           </View>
         ) : hasConversation ? (
           <FlatList
+            keyboardShouldPersistTaps="handled"
             data={[...guideMessages].reverse()}
             keyExtractor={(item) => item.id}
             inverted
@@ -256,9 +258,6 @@ export default function GuideChatScreen() {
         ) : null}
 
         <View style={styles.inputRow}>
-          <TouchableOpacity style={styles.sendButton} onPress={() => send()} activeOpacity={0.8} accessibilityLabel="إرسال" hitSlop={8}>
-            <Ionicons name="send" size={16} color="#FFFFFF" />
-          </TouchableOpacity>
           <TextInput
             style={styles.input}
             placeholder="اسأل سند..."
@@ -268,6 +267,9 @@ export default function GuideChatScreen() {
             onSubmitEditing={() => send()}
             textAlign="right"
           />
+          <TouchableOpacity style={styles.sendButton} onPress={() => send()} activeOpacity={0.8} accessibilityLabel="إرسال" hitSlop={8}>
+            <SendIcon color="#FFFFFF" />
+          </TouchableOpacity>
         </View>
         </KeyboardAvoidingView>
       </SafeAreaView>
@@ -340,7 +342,7 @@ function ShareReplySheet({
       <Pressable style={styles.sheetBackdrop} onPress={onClose}>
         <Pressable style={styles.sheet} onPress={(e) => e.stopPropagation()}>
           <Text style={styles.sheetTitle}>شارك الرد مع أي رحلة؟</Text>
-          <ScrollView style={{ maxHeight: 320 }}>
+          <ScrollView keyboardShouldPersistTaps="handled" style={{ maxHeight: 320 }}>
             {trips.length === 0 ? (
               <Text style={styles.sheetEmpty}>ما عندك رحلات بعد</Text>
             ) : (
@@ -425,7 +427,7 @@ function ConvertToTripSheet({
       <Pressable style={styles.sheetBackdrop} onPress={onClose}>
         <Pressable style={styles.sheet} onPress={(e) => e.stopPropagation()}>
           <Text style={styles.sheetTitle}>حوّل الخطة لأي رحلة؟</Text>
-          <ScrollView style={{ maxHeight: 320 }}>
+          <ScrollView keyboardShouldPersistTaps="handled" style={{ maxHeight: 320 }}>
             {trips.length === 0 ? (
               <Text style={styles.sheetEmpty}>ما عندك رحلات بعد</Text>
             ) : (
@@ -620,6 +622,7 @@ const createStyles = (colors: ThemeColors) =>
     },
     input: {
       flex: 1,
+      minWidth: 0,
       backgroundColor: colors.surfaceAlt,
       borderRadius: radius.pill,
       paddingHorizontal: spacing.lg,

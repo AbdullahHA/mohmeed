@@ -1,5 +1,6 @@
 import { PLACE_TYPE_LABELS, type Place, type PlaceType } from '../data/places';
 import type { Destination } from '../data/destinations';
+import { ASKED_CITIES } from '../data/askedCities';
 import type { ChatMessage } from '../types';
 import { foldArabic } from './arabic';
 
@@ -61,13 +62,28 @@ function findPhrase(words: string[], phrase: string[]): number {
   return -1;
 }
 
+function withoutPhrase(words: string[], name: string): string[] | null {
+  const phrase = tokenize(name);
+  const at = findPhrase(words, phrase);
+  return at < 0 ? null : [...words.slice(0, at), ...words.slice(at + phrase.length)];
+}
+
 function findDestination(words: string[], destinations: Destination[]) {
   for (const destination of destinations) {
-    const phrase = tokenize(destination.name);
-    const at = findPhrase(words, phrase);
-    if (at >= 0) return { destination, rest: [...words.slice(0, at), ...words.slice(at + phrase.length)] };
+    const rest = withoutPhrase(words, destination.name);
+    if (rest) return { destination, rest };
   }
   return null;
+}
+
+function findTypes(words: string[]): PlaceType[] {
+  return (Object.keys(TYPE_WORDS) as PlaceType[]).filter((type) =>
+    words.some((w) => TYPE_WORDS[type]!.some((t) => sameWord(w, t)))
+  );
+}
+
+function asksForAnyPlace(words: string[]): boolean {
+  return words.some((w) => ANY_PLACE_WORDS.some((t) => sameWord(w, t)));
 }
 
 function byRating(a: Place, b: Place): number {
@@ -109,10 +125,8 @@ export function searchAppPlaces(
   const found = findDestination(words, destinations);
   const rest = (found ? found.rest : words).filter((w) => !FILLER_WORDS.has(w));
 
-  const types = (Object.keys(TYPE_WORDS) as PlaceType[]).filter((type) =>
-    rest.some((w) => TYPE_WORDS[type]!.some((t) => sameWord(w, t)))
-  );
-  const asksAny = rest.some((w) => ANY_PLACE_WORDS.some((t) => sameWord(w, t)));
+  const types = findTypes(rest);
+  const asksAny = asksForAnyPlace(rest);
   if (types.length === 0 && !asksAny) return null;
 
   // "مطاعم رومانسية" or a city the app doesn't have: a list of every
@@ -155,4 +169,77 @@ export function placesForMessage(message: ChatMessage, places: Place[]): Place[]
 export function guideMessageText(message: ChatMessage, places: Place[]): string {
   const names = placesForMessage(message, places).map((p) => `- ${p.name}`);
   return names.length > 0 ? `${message.text}\n${names.join('\n')}` : message.text;
+}
+
+export type GuideQuestion = {
+  /** The same for "افضل مطاعم العلا" and "مطاعم في العلا". */
+  key: string;
+  question: string;
+  destinationId: string | null;
+  city: string | null;
+  placeType: PlaceType | null;
+};
+
+const MAX_LOGGED_LENGTH = 200;
+
+/**
+ * What the dashboard keeps of a question, or null for one that is no use there
+ * (a greeting, "أرخص؟") or that may carry someone's details.
+ */
+export function describeGuideQuestion(
+  question: string,
+  earlierQuestions: string[],
+  destinations: Destination[]
+): GuideQuestion | null {
+  const text = question.trim().replace(/\s+/g, ' ');
+  // log_guide_question refuses the same things. Here they don't leave the phone.
+  if (text.length > MAX_LOGGED_LENGTH || /@|https?:|www\./i.test(text)) return null;
+  if (/[0-9٠-٩۰-۹]{6,}/.test(text.replace(/[\s().+-]/g, ''))) return null;
+
+  const findCity = (words: string[]) => {
+    const own = findDestination(words, destinations);
+    if (own) return { id: own.destination.id, name: own.destination.name, rest: own.rest };
+    for (const name of ASKED_CITIES) {
+      const rest = withoutPhrase(words, name);
+      if (rest) return { id: null, name, rest };
+    }
+    return null;
+  };
+
+  const words = tokenize(text);
+  let city: { id: string | null; name: string } | null = null;
+  const found = findCity(words);
+  if (found) city = found;
+  const core = (found ? found.rest : words).filter((w) => !FILLER_WORDS.has(w));
+  const types = findTypes(core);
+  const asksPlaces = types.length > 0 || asksForAnyPlace(core);
+  // "اقترح مطاعم بس" is about the city asked about before it.
+  for (let i = earlierQuestions.length - 1; asksPlaces && !city && i >= 0; i -= 1) {
+    city = findCity(tokenize(earlierQuestions[i]));
+  }
+  if (!city && !asksPlaces && core.length <= 2) return null;
+
+  return {
+    key: `${core.map(dropArticle).join(' ')}|${city ? city.id ?? foldArabic(city.name) : ''}`,
+    question: text,
+    destinationId: city?.id ?? null,
+    city: city?.name ?? null,
+    placeType: types[0] ?? null,
+  };
+}
+
+/** The destinations as guide-chat takes them, with the app's places added. */
+export function destinationsForGuide(destinations: Destination[], places: Place[]) {
+  return destinations.map((d) => {
+    const own = places.filter((p) => p.destinationId === d.id).sort(byRating);
+    const named = (...types: PlaceType[]) => own.filter((p) => types.includes(p.type)).map((p) => p.name);
+    const sights = named('landmarks', 'nature', 'experiences').slice(0, 8).join('، ');
+    return {
+      name: d.name,
+      whyVisit: sights ? `${d.whyVisit} من أماكنها: ${sights}.` : d.whyVisit,
+      topHotels: [...new Set([...named('hotels'), ...d.topHotels])],
+      topRestaurants: [...new Set([...named('food'), ...d.topRestaurants])],
+      bestMonths: d.bestMonths,
+    };
+  });
 }

@@ -26,6 +26,7 @@ import ReportSheet from '../components/ReportSheet';
 import type { CommunityMessage } from '../types';
 import type { RootStackParamList } from '../navigation/types';
 import { countOf, MEMBERS } from '../lib/arabicCount';
+import SendIcon from '../components/SendIcon';
 
 type Route = RouteProp<RootStackParamList, 'CommunityChat'>;
 type Nav = NativeStackNavigationProp<RootStackParamList>;
@@ -184,6 +185,7 @@ export default function CommunityChatScreen() {
 
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <FlatList
+          keyboardShouldPersistTaps="handled"
           data={[...messages].reverse()}
           keyExtractor={(item) => item.id}
           inverted
@@ -209,9 +211,6 @@ export default function CommunityChatScreen() {
 
         {community.joined ? (
           <View style={styles.inputRow}>
-            <TouchableOpacity style={styles.sendButton} onPress={send} activeOpacity={0.8} disabled={sending} accessibilityLabel="إرسال" hitSlop={8}>
-              <Ionicons name="send" size={16} color={colors.textOnPrimary} />
-            </TouchableOpacity>
             <TextInput
               style={styles.input}
               placeholder="شارك سؤالك أو تجربتك..."
@@ -221,6 +220,9 @@ export default function CommunityChatScreen() {
               onSubmitEditing={send}
               textAlign="right"
             />
+            <TouchableOpacity style={styles.sendButton} onPress={send} activeOpacity={0.8} disabled={sending} accessibilityLabel="إرسال" hitSlop={8}>
+              <SendIcon color={colors.textOnPrimary} />
+            </TouchableOpacity>
           </View>
         ) : (
           <TouchableOpacity
@@ -336,6 +338,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   },
   input: {
     flex: 1,
+    minWidth: 0,
     backgroundColor: colors.surface,
     borderRadius: radius.pill,
     paddingHorizontal: spacing.lg,

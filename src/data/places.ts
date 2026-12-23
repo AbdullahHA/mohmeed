@@ -35,7 +35,7 @@ export type Place = {
   image: ImageSourcePropType;
   rating: number;
   priceLevel: 1 | 2 | 3;
-  category: 'هادئ الآن' | 'مزدحم الآن' | '';
+  category: string;
   type: PlaceType;
   coordinate: { latitude: number; longitude: number };
   website?: string;
@@ -51,7 +51,7 @@ export const places: Place[] = [
     image: require('../assets/images/kimpton-hotel.png'),
     rating: 4.9,
     priceLevel: 3,
-    category: 'مزدحم الآن',
+    category: '',
     type: 'hotels',
     coordinate: { latitude: 24.7743, longitude: 46.6389 },
     website: 'https://www.ihg.com',
@@ -78,7 +78,7 @@ export const places: Place[] = [
     image: require('../assets/images/edge-of-the-world.png'),
     rating: 4.8,
     priceLevel: 1,
-    category: 'هادئ الآن',
+    category: '',
     type: 'nature',
     coordinate: { latitude: 24.9601, longitude: 45.9739 },
     destinationId: 'riyadh',
@@ -91,7 +91,7 @@ export const places: Place[] = [
     image: require('../assets/images/diriyah.png'),
     rating: 4.9,
     priceLevel: 2,
-    category: 'مزدحم الآن',
+    category: '',
     type: 'landmarks',
     coordinate: { latitude: 24.7332, longitude: 46.5750 },
     destinationId: 'riyadh',
@@ -104,7 +104,7 @@ export const places: Place[] = [
     image: require('../assets/images/redsea.png'),
     rating: 4.9,
     priceLevel: 3,
-    category: 'هادئ الآن',
+    category: '',
     type: 'hotels',
     coordinate: { latitude: 25.5000, longitude: 36.5000 },
     destinationId: 'redsea',
@@ -130,7 +130,7 @@ export const places: Place[] = [
     image: require('../assets/images/alula.png'),
     rating: 4.8,
     priceLevel: 1,
-    category: 'هادئ الآن',
+    category: '',
     type: 'nature',
     coordinate: { latitude: 26.6403, longitude: 37.8702 },
     destinationId: 'alula',
@@ -143,7 +143,7 @@ export const places: Place[] = [
     image: require('../assets/images/alula.png'),
     rating: 4.8,
     priceLevel: 2,
-    category: 'مزدحم الآن',
+    category: '',
     type: 'landmarks',
     coordinate: { latitude: 26.7191, longitude: 37.8661 },
     website: 'https://www.maraya.sa',
@@ -170,7 +170,7 @@ export const places: Place[] = [
     image: require('../assets/images/alula.png'),
     rating: 4.8,
     priceLevel: 3,
-    category: 'مزدحم الآن',
+    category: '',
     type: 'hotels',
     coordinate: { latitude: 26.7322, longitude: 37.8494 },
     website: 'https://ourhabitas.com/alula',
@@ -184,7 +184,7 @@ export const places: Place[] = [
     image: require('../assets/images/alula.png'),
     rating: 4.9,
     priceLevel: 3,
-    category: 'هادئ الآن',
+    category: '',
     type: 'hotels',
     coordinate: { latitude: 26.7279, longitude: 37.8509 },
     website: 'https://www.banyantree.com/saudi-arabia/al-ula',
@@ -211,7 +211,7 @@ export const places: Place[] = [
     image: require('../assets/images/alula.png'),
     rating: 4.9,
     priceLevel: 3,
-    category: 'مزدحم الآن',
+    category: '',
     type: 'experiences',
     coordinate: { latitude: 26.6300, longitude: 37.9000 },
     destinationId: 'alula',

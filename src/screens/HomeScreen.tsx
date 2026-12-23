@@ -42,6 +42,7 @@ import { getActiveOccasion } from '../lib/occasions';
 import { getRecommendedDestinations, ageApproxFromBirthDate } from '../lib/recommendations';
 import type { FeedPost } from '../types';
 import type { RootStackParamList } from '../navigation/types';
+import SendIcon from '../components/SendIcon';
 
 const ONBOARDING_QUIZ_SEEN_PREFIX = 'yalla-nsafer:onboarding-quiz-seen:';
 
@@ -184,6 +185,7 @@ export default function HomeScreen() {
         </View>
       ) : null}
       <ScrollView
+        keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}
         onScroll={onTabBarScroll}
@@ -309,7 +311,7 @@ export default function HomeScreen() {
             </View>
             <View style={{ flex: 1 }}>
               <Text style={styles.askTitle}>سند</Text>
-              <Text style={styles.askSubtitle}>دليل سفرك الذكي، اسأله عن أي وجهة ويخطط لك في ثواني</Text>
+              <Text style={styles.askSubtitle}>سندك اللي ما يقول لك لا، ويضبط لك السفرة</Text>
             </View>
           </View>
           <View style={styles.askIn}>
@@ -323,7 +325,7 @@ export default function HomeScreen() {
               textAlign="right"
             />
             <TouchableOpacity style={styles.askGo} activeOpacity={0.8} onPress={() => askGuide()} accessibilityLabel="إرسال" hitSlop={8}>
-              <Ionicons name="send" size={14} color="#fff" />
+              <SendIcon size={14} color="#fff" />
             </TouchableOpacity>
           </View>
           <RtlScrollRow contentContainerStyle={styles.suggRow}>

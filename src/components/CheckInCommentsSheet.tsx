@@ -7,6 +7,7 @@ import { useTheme } from '../context/ThemeContext';
 import { supabase } from '../lib/supabase';
 import PersonAvatar from './PersonAvatar';
 import { timeAgo } from '../lib/arabicCount';
+import SendIcon from './SendIcon';
 
 type Comment = {
   id: string;
@@ -110,6 +111,7 @@ export default function CheckInCommentsSheet({ visible, checkInId, meId, onClose
             <Text style={styles.empty}>ولا تعليق بعد — كن أول وحد يعلّق</Text>
           ) : (
             <FlatList
+              keyboardShouldPersistTaps="handled"
               data={comments}
               keyExtractor={(c) => c.id}
               style={styles.list}
@@ -127,9 +129,6 @@ export default function CheckInCommentsSheet({ visible, checkInId, meId, onClose
           )}
 
           <View style={styles.inputRow}>
-            <TouchableOpacity style={styles.sendButton} onPress={send} disabled={sending} activeOpacity={0.8} accessibilityLabel="إرسال" hitSlop={8}>
-              <Ionicons name="send" size={16} color={colors.textOnPrimary} />
-            </TouchableOpacity>
             <TextInput
               style={styles.input}
               placeholder="اكتب تعليق..."
@@ -139,6 +138,9 @@ export default function CheckInCommentsSheet({ visible, checkInId, meId, onClose
               onSubmitEditing={send}
               textAlign="right"
             />
+            <TouchableOpacity style={styles.sendButton} onPress={send} disabled={sending} activeOpacity={0.8} accessibilityLabel="إرسال" hitSlop={8}>
+              <SendIcon color={colors.textOnPrimary} />
+            </TouchableOpacity>
           </View>
           </Pressable>
         </Pressable>

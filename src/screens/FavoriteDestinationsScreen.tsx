@@ -56,6 +56,7 @@ export default function FavoriteDestinationsScreen() {
       </View>
 
       <FlatList
+        keyboardShouldPersistTaps="handled"
         data={filtered}
         keyExtractor={(item) => item.id}
         contentContainerStyle={styles.list}

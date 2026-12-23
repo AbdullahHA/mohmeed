@@ -132,7 +132,7 @@ export default function CheckInVenueScreen() {
       </View>
 
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <ScrollView contentContainerStyle={styles.body}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body}>
         <View style={styles.venueCard}>
           <View style={styles.venueIcon}>
             <Ionicons name={VENUE_CATEGORY_ICON[venue.category]} size={26} color={colors.primary} />

@@ -192,7 +192,7 @@ export default function DocumentsScreen() {
       </View>
 
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
         {KINDS.map((kind) => {
           const kindDocs = docs.filter((d) => d.kind === kind && (d.visibility === 'shared' || d.ownerId === profile.id));
           return (

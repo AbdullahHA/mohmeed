@@ -20,6 +20,7 @@ import { useAuth } from '../context/AuthContext';
 import { supabase } from '../lib/supabase';
 import { Alert } from '../lib/alert';
 import type { RootStackParamList } from '../navigation/types';
+import SendIcon from '../components/SendIcon';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 type Route = RouteProp<RootStackParamList, 'SupportTicket'>;
@@ -160,7 +161,7 @@ export default function SupportTicketScreen() {
       <Text style={styles.statusLine}>{STATUS_LABEL[ticket.status]}</Text>
 
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
+        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
           {messages.map((m) => (
             <View key={m.id} style={[styles.bubble, m.from_admin ? styles.bubbleAdmin : styles.bubbleUser]}>
               <Text style={[styles.bubbleText, m.from_admin && { color: colors.text }]}>{m.text}</Text>
@@ -204,7 +205,7 @@ export default function SupportTicketScreen() {
               onPress={sendReply}
              accessibilityLabel="إرسال"
               hitSlop={8}>
-              <Ionicons name="send" size={16} color={colors.textOnPrimary} />
+              <SendIcon color={colors.textOnPrimary} />
             </TouchableOpacity>
           </View>
         ) : null}

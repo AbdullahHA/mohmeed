@@ -40,6 +40,7 @@ const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
       { to: '/destinations', label: 'الوجهات', icon: MapIcon },
       { to: '/country-info', label: 'معلومات الدول', icon: InfoIcon },
       { to: '/places', label: 'الأماكن', icon: PinIcon },
+      { to: '/guide-questions', label: 'أسئلة سند', icon: ChatIcon },
       { to: '/curated-lists', label: 'المختارات والمواسم', icon: ListIcon },
     ],
   },

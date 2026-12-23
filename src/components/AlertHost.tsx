@@ -121,7 +121,7 @@ const createStyles = (colors: ThemeColors) =>
     buttonsRow: { flexDirection: 'row-reverse' },
     button: {
       backgroundColor: colors.primary,
-      borderRadius: radius.md,
+      borderRadius: radius.pill,
       minHeight: 48,
       paddingHorizontal: spacing.md,
       alignItems: 'center',

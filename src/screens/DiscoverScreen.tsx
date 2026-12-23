@@ -155,6 +155,7 @@ export default function DiscoverScreen() {
     <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView
+        keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scroll}
         stickyHeaderIndices={[0]}
@@ -385,6 +386,7 @@ export default function DiscoverScreen() {
                 <Text style={styles.emptyText}>ما لقينا شي بهالفلاتر</Text>
               ) : (
                 <FlatList
+                  keyboardShouldPersistTaps="handled"
                   data={filteredPlaces}
                   keyExtractor={(item) => item.id}
                   scrollEnabled={false}
@@ -420,7 +422,7 @@ export default function DiscoverScreen() {
               <Ionicons name="locate-outline" size={16} color={colors.primary} />
               <Text style={styles.cityOptionTextPrimary}>استخدم موقعي الحالي</Text>
             </TouchableOpacity>
-            <ScrollView style={styles.cityList}>
+            <ScrollView keyboardShouldPersistTaps="handled" style={styles.cityList}>
               {destinations.map((d) => (
                 <TouchableOpacity
                   key={d.id}

@@ -91,7 +91,7 @@ export default function AddTravelPostScreen() {
       </View>
 
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <ScrollView contentContainerStyle={styles.body}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body}>
         <TouchableOpacity
           style={styles.imagePicker}
           activeOpacity={0.85}

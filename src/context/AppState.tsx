@@ -11,7 +11,8 @@ import { supabase } from '../lib/supabase';
 import { maybeRequestPushPermission, refreshPushToken } from '../lib/pushNotifications';
 import { logEvent } from '../lib/analytics';
 import { foldArabic } from '../lib/arabic';
-import { guideMessageText, searchAppPlaces } from '../lib/guideSearch';
+import { describeGuideQuestion, destinationsForGuide, guideMessageText, searchAppPlaces } from '../lib/guideSearch';
+import { logGuideQuestion } from '../lib/guideQuestions';
 import { cancelTripReminders } from '../lib/smartReminders';
 import { parseIsoDate, toIsoDate } from '../lib/tripDates';
 import { colors } from '../theme/colors';
@@ -54,7 +55,7 @@ const STORAGE_KEY = 'yalla-nsafer:state:v1';
 const WELCOME_MESSAGE: ChatMessage = {
   id: 'guide-welcome',
   fromId: 'guide',
-  text: 'مرحباً بك في يلا نسافر 👋 أنا سند، دليلك للسفر. اسألني عن أفضل الوجهات، الفنادق، أو المطاعم في أي شهر.',
+  text: 'مرحباً بك في يلا نسافر 👋 أنا سند، سندك اللي يضبطك. اسألني عن أفضل الوجهات، الفنادق، أو المطاعم في أي شهر.',
   at: Date.now(),
 };
 
@@ -1868,11 +1869,11 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     const trimmed = text.trim();
     if (!trimmed) return;
     const userMessage: ChatMessage = { id: uid('gmsg'), fromId: 'me', text: trimmed, at: Date.now() };
-    const fromApp = searchAppPlaces(
-      trimmed,
-      guideMessages.filter((m) => m.fromId === 'me').map((m) => m.text),
-      destinations,
-      contentPlaces
+    const earlierQuestions = guideMessages.filter((m) => m.fromId === 'me').map((m) => m.text);
+    const fromApp = searchAppPlaces(trimmed, earlierQuestions, destinations, contentPlaces);
+    const teamAnswer = logGuideQuestion(
+      describeGuideQuestion(trimmed, earlierQuestions, destinations),
+      !!fromApp?.complete
     );
     if (fromApp?.complete) {
       const { text, placeIds } = fromApp;
@@ -1893,6 +1894,16 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     setGuideMessages((prev) => [...prev, userMessage]);
     setGuideThinking(true);
     (async () => {
+      // An answer the team wrote is checked, free, and works for guests too.
+      const written = await teamAnswer;
+      if (written) {
+        setGuideMessages((prev) => [
+          ...prev,
+          { id: uid('gmsg'), fromId: 'guide', text: written, at: Date.now(), placeIds: fromApp?.placeIds },
+        ]);
+        setGuideThinking(false);
+        return;
+      }
       let replyText: string | null = null;
       let failure: string | null = null;
       let planDays: GuidePlanDay[] | undefined;
@@ -1920,13 +1931,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         const { data, error } = await supabase.functions.invoke('guide-chat', {
           body: {
             messages: history,
-            destinations: destinations.map((d) => ({
-              name: d.name,
-              whyVisit: d.whyVisit,
-              topHotels: d.topHotels,
-              topRestaurants: d.topRestaurants,
-              bestMonths: d.bestMonths,
-            })),
+            destinations: destinationsForGuide(destinations, contentPlaces),
             userContext: {
               gender: profile?.gender || null,
               nationality: profile?.nationality || null,

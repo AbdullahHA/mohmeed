@@ -23,6 +23,7 @@ export type PageKey =
   | '/destinations'
   | '/country-info'
   | '/places'
+  | '/guide-questions'
   | '/communities'
   | '/community-requests'
   | '/community-reports'
@@ -47,6 +48,8 @@ export const PAGE_ROLES: Record<PageKey, AdminRole[] | '*'> = {
   '/destinations': ['owner', 'editor', 'mod'],
   '/country-info': ['owner', 'editor'],
   '/places': ['owner', 'editor', 'mod'],
+  // Same roles as the policy in 0082_guide_questions.sql.
+  '/guide-questions': ['owner', 'editor', 'mod'],
   '/communities': ['owner', 'mod'],
   '/community-requests': ['owner', 'mod'],
   '/community-reports': ['owner', 'mod', 'support'],

@@ -192,6 +192,7 @@ export default function CheckInSearchScreen() {
 
       {status === 'done' && (
         <FlatList
+          keyboardShouldPersistTaps="handled"
           data={results}
           keyExtractor={(item) => item.id}
           contentContainerStyle={styles.list}
@@ -256,7 +257,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   searchButton: {
     width: 46,
     height: 46,
-    borderRadius: radius.md,
+    borderRadius: radius.pill,
     backgroundColor: colors.primary,
     alignItems: 'center',
     justifyContent: 'center',

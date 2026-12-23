@@ -91,7 +91,7 @@ export default function TranslateScreen() {
           <View style={{ width: 20 }} />
         </View>
 
-        <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
+        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
           <Text style={styles.sectionHint}>
             اكتب أو الصق النص وترجمه فورًا بدون ما تطلع من التطبيق.
           </Text>

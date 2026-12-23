@@ -38,6 +38,13 @@ function mapDestinationRow(row: any): Destination {
   };
 }
 
+// The first places were seeded with "مزدحم الآن" and "هادئ الآن", which nothing
+// ever updates, so they'd claim a crowd at 3am. "الافتراضي" is an empty field.
+function placeTag(category: string | null): string {
+  if (!category || category === 'الافتراضي' || category.endsWith(' الآن')) return '';
+  return category;
+}
+
 function mapPlaceRow(row: any): Place {
   return {
     id: row.id,
@@ -46,7 +53,7 @@ function mapPlaceRow(row: any): Place {
     image: { uri: row.image_url } as ImageSourcePropType,
     rating: Number(row.rating),
     priceLevel: row.price_level,
-    category: row.category === 'الافتراضي' ? '' : row.category ?? '',
+    category: placeTag(row.category),
     type: row.type ?? 'experiences',
     coordinate: { latitude: row.latitude, longitude: row.longitude },
     website: row.website ?? undefined,

@@ -10,6 +10,8 @@ import { fontSize, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 
 const LOGO_HEIGHT = 64;
+// The animation runs for about 3 seconds.
+const GIVE_UP_MS = 5000;
 const LOGO_WIDTH = Math.round((LOGO_HEIGHT * 409) / 600);
 
 // Opening animation: the logo pops in, the app name writes out beside it,
@@ -48,6 +50,14 @@ export default function AppIntro({ onDone }: { onDone: () => void }) {
       Animated.timing(fade, { toValue: 0, duration: 350, useNativeDriver: false }),
     ]).start(() => onDone());
   }, [textWidth]);
+
+  // This covers the whole app and takes every tap, so it must go away even if
+  // the name is never measured or the animation never reports its end.
+  useEffect(() => {
+    const timer = setTimeout(onDone, GIVE_UP_MS);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const clipWidth = reveal.interpolate({ inputRange: [0, 1], outputRange: [0, textWidth + 14] });
 

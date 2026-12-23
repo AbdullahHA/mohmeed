@@ -38,6 +38,7 @@ import {
   signChatImagePaths,
 } from '../lib/tripChatMedia';
 import { countOf, MEMBERS } from '../lib/arabicCount';
+import SendIcon from '../components/SendIcon';
 
 type Route = RouteProp<RootStackParamList, 'GroupChat'>;
 type Nav = NativeStackNavigationProp<RootStackParamList>;
@@ -306,6 +307,7 @@ export default function GroupChatScreen() {
           </View>
         ) : (
           <FlatList
+            keyboardShouldPersistTaps="handled"
             ref={listRef}
             data={messages}
             keyExtractor={(item) => item.id}
@@ -352,9 +354,6 @@ export default function GroupChatScreen() {
         )}
 
         <View style={styles.inputRow}>
-          <TouchableOpacity style={styles.sendButton} onPress={send} activeOpacity={0.8} disabled={sending} accessibilityLabel="إرسال" hitSlop={8}>
-            <Ionicons name="send" size={16} color={colors.textOnPrimary} />
-          </TouchableOpacity>
           <TextInput
             style={styles.input}
             placeholder="اكتب اقتراحك للمجموعة..."
@@ -386,6 +385,9 @@ export default function GroupChatScreen() {
             ) : (
               <Ionicons name="image-outline" size={20} color={colors.textMuted} />
             )}
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.sendButton} onPress={send} activeOpacity={0.8} disabled={sending} accessibilityLabel="إرسال" hitSlop={8}>
+            <SendIcon color={colors.textOnPrimary} />
           </TouchableOpacity>
         </View>
       </KeyboardAvoidingView>
@@ -468,6 +470,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   },
   input: {
     flex: 1,
+    minWidth: 0,
     backgroundColor: colors.surface,
     borderRadius: radius.pill,
     paddingHorizontal: spacing.lg,

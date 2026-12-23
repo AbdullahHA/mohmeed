@@ -142,7 +142,7 @@ export default function PlaceEdit() {
   return (
     <div className="max-w-xl">
       <h1 className="mb-2 text-xl font-bold text-foreground">{isNew ? 'مكان جديد' : form.name}</h1>
-      {importedState ? (
+      {importedState?.name ? (
         <p className="mb-4 text-xs text-muted-foreground">
           الاسم والموقع والنوع مُعبّاة تلقائيًا من Google Places — راجعها، وأضف الصورة والوصف والسعر يدويًا.
         </p>

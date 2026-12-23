@@ -168,7 +168,7 @@ export default function CreateTripScreen() {
         ))}
       </View>
 
-      <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
         {/* Step 1: وين؟ */}
         <View style={styles.questionCard}>
           <TouchableOpacity

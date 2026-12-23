@@ -23,6 +23,7 @@ import { useAppState } from '../context/AppState';
 import { Alert } from '../lib/alert';
 import ReportSheet from '../components/ReportSheet';
 import type { RootStackParamList } from '../navigation/types';
+import SendIcon from '../components/SendIcon';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 type Route = RouteProp<RootStackParamList, 'TourGuideChat'>;
@@ -220,6 +221,7 @@ export default function TourGuideChatScreen() {
           </View>
         ) : (
           <FlatList
+            keyboardShouldPersistTaps="handled"
             ref={listRef}
             data={messages}
             keyExtractor={(item) => item.id}
@@ -246,16 +248,6 @@ export default function TourGuideChatScreen() {
         )}
 
         <View style={styles.inputRow}>
-          <TouchableOpacity
-            style={[styles.sendBtn, (!input.trim() || sending) && { opacity: 0.5 }]}
-            activeOpacity={0.85}
-            disabled={!input.trim() || sending}
-            onPress={send}
-            accessibilityLabel="إرسال"
-            hitSlop={8}
-          >
-            <Ionicons name="send" size={16} color={colors.textOnPrimary} />
-          </TouchableOpacity>
           <TextInput
             value={input}
             onChangeText={setInput}
@@ -266,6 +258,16 @@ export default function TourGuideChatScreen() {
             textAlign="right"
             multiline
           />
+          <TouchableOpacity
+            style={[styles.sendBtn, (!input.trim() || sending) && { opacity: 0.5 }]}
+            activeOpacity={0.85}
+            disabled={!input.trim() || sending}
+            onPress={send}
+            accessibilityLabel="إرسال"
+            hitSlop={8}
+          >
+            <SendIcon color={colors.textOnPrimary} />
+          </TouchableOpacity>
         </View>
       </KeyboardAvoidingView>
       <ReportSheet
@@ -320,6 +322,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   },
   input: {
     flex: 1,
+    minWidth: 0,
     maxHeight: 100,
     backgroundColor: colors.surfaceAlt,
     borderRadius: radius.lg,

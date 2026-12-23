@@ -75,7 +75,7 @@ export default function NewSupportTicketScreen() {
       </View>
 
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.body}>
+      <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={styles.body}>
         <Text style={styles.label}>النوع</Text>
         <View style={styles.typeRow}>
           {TYPES.map((t) => (
@@ -161,7 +161,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   error: { color: colors.red, fontSize: fontSize.body, marginTop: spacing.sm, textAlign: 'right' },
   submitBtn: {
     backgroundColor: colors.primary,
-    borderRadius: radius.md,
+    borderRadius: radius.pill,
     paddingVertical: spacing.md,
     alignItems: 'center',
     marginTop: spacing.xl,

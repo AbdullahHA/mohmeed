@@ -11,6 +11,7 @@ export default function RtlScrollRow({ onContentSizeChange, style, contentContai
   const ref = useRef<React.ElementRef<typeof ScrollView>>(null);
   return (
     <ScrollView
+      keyboardShouldPersistTaps="handled"
       ref={ref}
       horizontal
       showsHorizontalScrollIndicator={false}

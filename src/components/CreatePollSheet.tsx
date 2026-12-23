@@ -57,7 +57,7 @@ export default function CreatePollSheet({ visible, onClose, onSubmit }: Props) {
             textAlign="right"
           />
 
-          <ScrollView style={styles.optionsScroll}>
+          <ScrollView keyboardShouldPersistTaps="handled" style={styles.optionsScroll}>
             {options.map((opt, i) => (
               <View key={i} style={styles.optionRow}>
                 {options.length > 2 ? (

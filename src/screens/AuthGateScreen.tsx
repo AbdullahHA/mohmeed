@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   SafeAreaView,
   View,
@@ -68,6 +68,7 @@ export default function AuthGateScreen() {
   const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const passwordRef = useRef<React.ElementRef<typeof TextInput>>(null);
   const [showPassword, setShowPassword] = useState(false);
   const [showNewPassword, setShowNewPassword] = useState(false);
   const [resetCode, setResetCode] = useState('');
@@ -174,7 +175,7 @@ export default function AuthGateScreen() {
       <DesertHero dark style={styles.heroContainer}>
         <SafeAreaView style={styles.heroSafe}>
           <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
-            <ScrollView contentContainerStyle={styles.heroBody} showsVerticalScrollIndicator={false}>
+            <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.heroBody} showsVerticalScrollIndicator={false}>
               <View style={styles.heroTop}>
                 <View style={styles.heroLogoBadge}>
                   <Image source={require('../../assets/logo.png')} style={styles.heroLogo} resizeMode="contain" />
@@ -249,7 +250,7 @@ export default function AuthGateScreen() {
     return (
       <SafeAreaView style={styles.container}>
         <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
-          <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
+          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
             <View style={styles.badge}>
               <Ionicons name="key-outline" size={32} color={colors.primary} />
             </View>
@@ -283,6 +284,7 @@ export default function AuthGateScreen() {
                   value={resetCode}
                   onChangeText={setResetCode}
                   keyboardType="number-pad"
+                  autoComplete="one-time-code"
                   textAlign="right"
                 />
 
@@ -295,6 +297,9 @@ export default function AuthGateScreen() {
                     value={newPassword}
                     onChangeText={setNewPassword}
                     secureTextEntry={!showNewPassword}
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    autoComplete="new-password"
                     textAlign="right"
                   />
                   <TouchableOpacity
@@ -360,12 +365,12 @@ export default function AuthGateScreen() {
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={{ flex: 1 }}
       >
-        <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
+        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
           <TouchableOpacity style={styles.backButton} activeOpacity={0.7} onPress={() => goToMode('landing')} hitSlop={8}>
             <Ionicons name="chevron-forward" size={22} color={colors.text} />
           </TouchableOpacity>
           <View style={styles.logoBadge}>
-            <Image source={require('../../assets/icon.png')} style={styles.logo} resizeMode="contain" />
+            <Image source={require('../../assets/logo.png')} style={styles.logo} resizeMode="contain" />
           </View>
           <Text style={styles.title}>يلا نسافر</Text>
           <Text style={styles.subtitle}>
@@ -392,7 +397,7 @@ export default function AuthGateScreen() {
                 value={username}
                 onChangeText={(v) => setUsername(sanitizeUsernameInput(v))}
                 autoCapitalize="none"
-                textAlign="left"
+                textAlign="right"
               />
               <Text style={styles.usernameHint}>{USERNAME_RULE_MESSAGE}</Text>
             </>
@@ -408,18 +413,30 @@ export default function AuthGateScreen() {
             autoCapitalize="none"
             autoCorrect={false}
             keyboardType="email-address"
+            autoComplete={mode === 'signIn' ? 'username' : 'email'}
+            returnKeyType="next"
+            submitBehavior="submit"
+            onSubmitEditing={() => passwordRef.current?.focus()}
             textAlign="right"
           />
 
           <Text style={styles.label}>كلمة المرور</Text>
           <View style={styles.passwordRow}>
             <TextInput
+              ref={passwordRef}
               style={[styles.input, styles.passwordInput]}
               placeholder="كلمة المرور"
               placeholderTextColor={colors.textFaint}
               value={password}
               onChangeText={setPassword}
               secureTextEntry={!showPassword}
+              autoCapitalize="none"
+              autoCorrect={false}
+              autoComplete={mode === 'signIn' ? 'current-password' : 'new-password'}
+              returnKeyType="go"
+              onSubmitEditing={() => {
+                if (canSubmit && !loading) handleSubmit();
+              }}
               textAlign="right"
             />
             <TouchableOpacity
@@ -527,7 +544,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   heroError: { color: '#fff', backgroundColor: 'rgba(0,0,0,0.3)', borderRadius: radius.sm, padding: spacing.sm, fontSize: fontSize.base, textAlign: 'center', marginBottom: spacing.xs },
   sso: {
     height: 52,
-    borderRadius: radius.lg,
+    borderRadius: radius.pill,
     flexDirection: 'row-reverse',
     alignItems: 'center',
     justifyContent: 'center',
@@ -558,13 +575,15 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     alignSelf: 'center',
     width: 72,
     height: 72,
-    borderRadius: radius.lg,
-    overflow: 'hidden',
+    borderRadius: radius.card,
+    backgroundColor: '#fff',
+    alignItems: 'center',
+    justifyContent: 'center',
     marginBottom: spacing.md,
   },
   logo: {
-    width: '100%',
-    height: '100%',
+    width: '72%',
+    height: '72%',
   },
   title: { color: colors.text, fontSize: fontSize.heading, fontWeight: '700', textAlign: 'center' },
   subtitle: {

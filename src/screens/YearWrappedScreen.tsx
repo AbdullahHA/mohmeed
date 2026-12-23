@@ -71,7 +71,7 @@ export default function YearWrappedScreen() {
           <View style={{ width: 22 }} />
         </View>
 
-        <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
+        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
           <DesertHero dark style={styles.hero}>
             <View style={styles.heroIn}>
               <Text style={styles.heroEyebrow}>يلا نسافر</Text>

@@ -64,7 +64,7 @@ export default function ChangePasswordScreen() {
           <View style={{ width: 20 }} />
         </View>
 
-        <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
+        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
           <Text style={styles.label}>كلمة المرور الحالية</Text>
           <TextInput
             style={styles.input}

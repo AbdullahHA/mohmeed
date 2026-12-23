@@ -86,7 +86,7 @@ export default function PersonalInfoScreen() {
         <View style={{ width: 20 }} />
       </View>
 
-      <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
         <Text style={styles.sectionHint}>
           تساعدنا هذي المعلومات نخصّص تجربتك وتسهّل عليك الحجوزات والخدمات المستقبلية.
         </Text>

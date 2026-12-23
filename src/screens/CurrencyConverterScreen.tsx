@@ -156,6 +156,7 @@ export default function CurrencyConverterScreen() {
           <Pressable style={styles.sheet} onPress={(e) => e.stopPropagation()}>
             <Text style={styles.sheetTitle}>اختر العملة</Text>
             <FlatList
+              keyboardShouldPersistTaps="handled"
               data={CURRENCIES}
               keyExtractor={(item) => item.code}
               style={styles.sheetList}
