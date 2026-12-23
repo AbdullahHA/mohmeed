@@ -18,6 +18,7 @@ import RtlScrollRow from '../components/RtlScrollRow';
 import { Alert } from '../lib/alert';
 import { Ionicons } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
+import { tripInviteLink } from '../lib/shareLinks';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
@@ -463,7 +464,7 @@ export default function TripDetailScreen() {
     logEvent('trip_shared', { tripId: trip.id, code: trip.shareCode });
     const dateLine = hasRealDates ? `\n${formatTripDateRange(trip.startDate, trip.endDate)}` : '';
     Share.share({
-      message: `رحلة ${trip.title} إلى ${trip.destination}${dateLine}\n\nرمز دعوة الرحلة: ${trip.shareCode}\nانضم مباشرة: yallansafer://join/${trip.shareCode}`,
+      message: `رحلة ${trip.title} إلى ${trip.destination}${dateLine}\n\nرمز دعوة الرحلة: ${trip.shareCode}\nانضم مباشرة: ${tripInviteLink(trip.shareCode)}`,
     });
   };
 
@@ -603,7 +604,7 @@ export default function TripDetailScreen() {
                   setTimeout(() => setShareCodeCopied(false), 1500);
                 }}
               >
-                <Ionicons name="key-outline" size={iconSize.sm} color={colors.primaryInk} />
+                <Ionicons name="ticket-outline" size={iconSize.sm} color={colors.primaryInk} />
                 <Text style={styles.shareCodeText}>
                   {shareCodeCopied ? 'تم نسخ رمز الدعوة' : `رمز دعوة الرحلة: ${trip.shareCode}`}
                 </Text>

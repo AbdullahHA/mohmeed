@@ -26,6 +26,7 @@ const NOTIFICATION_ICONS: Record<NotificationType, keyof typeof Ionicons.glyphMa
   new_follower: 'person-outline',
   guide_application: 'ribbon-outline',
   guide_message: 'chatbubble-outline',
+  direct_message: 'chatbubble-outline',
 };
 
 const NOTIFICATION_COLORS: Record<NotificationType, string> = {
@@ -36,9 +37,10 @@ const NOTIFICATION_COLORS: Record<NotificationType, string> = {
   new_follower: '#2a55d8',
   guide_application: '#1f9d63',
   guide_message: '#2a9bb0',
+  direct_message: '#2a55d8',
 };
 
-const FRIEND_TYPES: NotificationType[] = ['friend_request', 'friend_request_accepted'];
+const FRIEND_TYPES: NotificationType[] = ['friend_request', 'friend_request_accepted', 'direct_message'];
 const TRIP_TYPES: NotificationType[] = ['trip_joined', 'trip_added'];
 
 function dayGroup(ts: number): string {

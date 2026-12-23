@@ -14,6 +14,7 @@ import {
   InfoIcon,
   PinIcon,
   ListIcon,
+  ImageIcon,
   ChatIcon,
   InboxIcon,
   FlagIcon,
@@ -43,6 +44,7 @@ const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
       { to: '/places', label: 'الأماكن', icon: PinIcon },
       { to: '/guide-questions', label: 'أسئلة سند', icon: ChatIcon },
       { to: '/curated-lists', label: 'المختارات والمواسم', icon: ListIcon },
+      { to: '/season-highlights', label: 'لفتات الموسم', icon: ImageIcon },
     ],
   },
   {

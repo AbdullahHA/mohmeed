@@ -28,7 +28,8 @@ import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/
 import { useTheme } from '../context/ThemeContext';
 import { useColumnWidth } from '../lib/columns';
 import { INTEREST_TAGS } from '../data/destinations';
-import { seasonalHighlights } from '../data/seasonalHighlights';
+import useSeasonalHighlights from '../hooks/useSeasonalHighlights';
+import PlaceImage from '../components/PlaceImage';
 import { useAppState } from '../context/AppState';
 import { useContent } from '../context/ContentContext';
 import { useAuth } from '../context/AuthContext';
@@ -100,6 +101,7 @@ export default function HomeScreen() {
   const unreadNotifications = notifications.filter((n) => !n.read).length;
 
   const currentMonth = new Date().getMonth() + 1;
+  const highlights = useSeasonalHighlights(currentMonth);
   const monthlyDestinations = useMemo(() => {
     const matches = destinations.filter((d) => d.bestMonths.includes(currentMonth));
     return matches.length > 0 ? matches : destinations;
@@ -344,7 +346,7 @@ export default function HomeScreen() {
             activeOpacity={0.85}
             onPress={() => requireAccount('trip', () => navigation.navigate('CreateTrip'))}
           >
-            <View style={styles.qactIcon}><Ionicons name="add" size={iconSize.lg} color={colors.primaryInk} /></View>
+            <View style={[styles.qactIcon, styles.qactIconMain]}><Ionicons name="airplane" size={iconSize.lg} color={colors.textOnPrimary} /></View>
             <Text style={styles.qactText}>خطط رحلة</Text>
           </TouchableOpacity>
           <TouchableOpacity
@@ -352,7 +354,7 @@ export default function HomeScreen() {
             activeOpacity={0.85}
             onPress={() => navigation.navigate('Trending')}
           >
-            <View style={styles.qactIcon}><Ionicons name="flame-outline" size={iconSize.md} color={colors.primaryInk} /></View>
+            <View style={styles.qactIcon}><Ionicons name="flame" size={iconSize.lg} color={colors.primaryInk} /></View>
             <Text style={styles.qactText}>الأكثر طلبًا</Text>
           </TouchableOpacity>
           <TouchableOpacity
@@ -360,7 +362,7 @@ export default function HomeScreen() {
             activeOpacity={0.85}
             onPress={() => requireAccount('trip', () => navigation.navigate('JoinTrip'))}
           >
-            <View style={styles.qactIcon}><Ionicons name="key-outline" size={iconSize.md} color={colors.primaryInk} /></View>
+            <View style={styles.qactIcon}><Ionicons name="ticket" size={iconSize.lg} color={colors.primaryInk} /></View>
             <Text style={styles.qactText}>رمز دعوة</Text>
           </TouchableOpacity>
           <TouchableOpacity
@@ -368,34 +370,44 @@ export default function HomeScreen() {
             activeOpacity={0.85}
             onPress={() => requireAccount('checkIn', () => navigation.navigate('CheckInSearch'))}
           >
-            <View style={styles.qactIcon}><Ionicons name="location-outline" size={iconSize.md} color={colors.primaryInk} /></View>
+            <View style={styles.qactIcon}><Ionicons name="location" size={iconSize.lg} color={colors.primaryInk} /></View>
             <Text style={styles.qactText}>سجّل وصول</Text>
           </TouchableOpacity>
         </View>
 
-        <SectionHeader title="لفتات الموسم" />
-        <RtlScrollRow contentContainerStyle={styles.storiesRow}>
-          {seasonalHighlights.map((highlight) => (
-            <TouchableOpacity
-              key={highlight.id}
-              style={styles.storyItem}
-              activeOpacity={0.85}
-              onPress={() => navigation.navigate('DestinationDetail', { destinationId: highlight.destinationId })}
-            >
-              <LinearGradient
-                colors={[highlight.color, colors.accent, highlight.color]}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
-                style={styles.storyRing}
-              >
-                <View style={styles.storyAvatar}>
-                  <Text style={styles.storyEmoji}>{highlight.emoji}</Text>
-                </View>
-              </LinearGradient>
-              <Text style={styles.storyLabel} numberOfLines={2}>{highlight.label}</Text>
-            </TouchableOpacity>
-          ))}
-        </RtlScrollRow>
+        {highlights.length > 0 ? (
+          <>
+            <SectionHeader title="لفتات الموسم" />
+            <RtlScrollRow contentContainerStyle={styles.storiesRow}>
+              {highlights.map((highlight) => (
+                <TouchableOpacity
+                  key={highlight.id}
+                  style={styles.storyItem}
+                  activeOpacity={0.85}
+                  onPress={() => navigation.navigate('DestinationDetail', { destinationId: highlight.destinationId })}
+                >
+                  <LinearGradient
+                    colors={[colors.accent, colors.primary]}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 1 }}
+                    style={styles.storyRing}
+                  >
+                    <PlaceImage
+                      source={
+                        highlight.imageUrl
+                          ? { uri: highlight.imageUrl }
+                          : destinations.find((d) => d.id === highlight.destinationId)?.image ?? { uri: '' }
+                      }
+                      destinationId={highlight.destinationId}
+                      style={styles.storyImage}
+                    />
+                  </LinearGradient>
+                  <Text style={styles.storyLabel} numberOfLines={2}>{highlight.label}</Text>
+                </TouchableOpacity>
+              ))}
+            </RtlScrollRow>
+          </>
+        ) : null}
 
         <SectionHeader
           title={`أفضل الوجهات في ${MONTH_NAMES[currentMonth - 1]}`}
@@ -685,28 +697,26 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   },
   qactItem: { flex: 1, alignItems: 'center', gap: spacing.xs },
   qactIcon: {
-    width: 52,
-    height: 52,
+    width: 60,
+    height: 60,
     borderRadius: radius.lg,
     backgroundColor: colors.primarySoft,
     alignItems: 'center',
     justifyContent: 'center',
   },
+  qactIconMain: { backgroundColor: colors.primary },
   qactText: { color: colors.text, fontSize: fontSize.small, fontWeight: '600' },
   storiesRow: { flexDirection: 'row-reverse', paddingHorizontal: spacing.lg, gap: spacing.md, marginBottom: spacing.xl },
-  storyItem: { alignItems: 'center', width: 68, gap: 4 },
-  storyRing: { width: 66, height: 66, borderRadius: 33, alignItems: 'center', justifyContent: 'center', padding: 2.5 },
-  storyAvatar: {
+  storyItem: { alignItems: 'center', width: 84, gap: spacing.xs },
+  storyRing: { width: 80, height: 80, borderRadius: radius.pill, padding: 2.5 },
+  storyImage: {
     width: '100%',
     height: '100%',
-    borderRadius: 33,
-    backgroundColor: colors.surface,
+    borderRadius: radius.pill,
     borderWidth: 2,
     borderColor: colors.background,
-    alignItems: 'center',
-    justifyContent: 'center',
+    backgroundColor: colors.surfaceAlt,
   },
-  storyEmoji: { fontSize: fontSize.heading },
   storyLabel: { color: colors.text, fontSize: fontSize.small, fontWeight: '600', textAlign: 'center' },
   destinationsRow: { flexDirection: 'row-reverse', gap: spacing.md, paddingHorizontal: spacing.lg, marginBottom: spacing.xl },
   interestChipsRow: { flexDirection: 'row-reverse', paddingHorizontal: spacing.lg, marginBottom: spacing.md },

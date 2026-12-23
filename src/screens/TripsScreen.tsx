@@ -204,7 +204,7 @@ export default function TripsScreen() {
             accessibilityLabel="الانضمام لرحلة برمز"
             hitSlop={8}
           >
-            <Ionicons name="key-outline" size={iconSize.md} color={colors.text} />
+            <Ionicons name="ticket-outline" size={iconSize.md} color={colors.text} />
           </TouchableOpacity>
         </View>
       </View>

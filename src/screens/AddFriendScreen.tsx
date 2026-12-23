@@ -16,6 +16,7 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { fontSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import { useAppState } from '../context/AppState';
+import { Alert } from '../lib/alert';
 import type { RootStackParamList } from '../navigation/types';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
@@ -24,7 +25,7 @@ export default function AddFriendScreen() {
   const navigation = useNavigation<Nav>();
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  const { addFriend } = useAppState();
+  const { addFriend, incomingRequests } = useAppState();
   const [username, setUsername] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -33,13 +34,18 @@ export default function AddFriendScreen() {
     if (!username.trim() || loading) return;
     setError(null);
     setLoading(true);
-    const { error: addError } = await addFriend(username.trim());
+    // A pasted profile link works as well as the name itself.
+    const handle = (username.match(/#u=([a-z0-9_]+)/i)?.[1] ?? username).trim().replace(/^@/, '').toLowerCase();
+    const theyAskedFirst = incomingRequests.some((r) => r.username === handle);
+    const { error: addError } = await addFriend(handle);
     setLoading(false);
     if (addError) {
       setError(addError);
       return;
     }
     navigation.goBack();
+    if (theyAskedFirst) Alert.alert('صرتوا أصدقاء', 'كان مرسل لك طلب صداقة وقبلناه، تقدر تراسله الحين.');
+    else Alert.alert('انرسل طلب الصداقة', 'بيوصلك إشعار لما يوافق، وبعدها تقدر تراسله.');
   };
 
   return (
@@ -52,7 +58,7 @@ export default function AddFriendScreen() {
       </View>
 
       <View style={styles.body}>
-        <Text style={styles.label}>اسم المستخدم (username) لصديقك</Text>
+        <Text style={styles.label}>اسم المستخدم أو رابط ملف صديقك</Text>
         <TextInput
           style={styles.input}
           placeholder="مثال: abdullah_s"

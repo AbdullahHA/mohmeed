@@ -7,7 +7,7 @@ import { supabase } from './supabase';
 // never see it. Stash the code here when that happens, and replay it once a
 // NavigationContainer does mount (see App.tsx's linking.getInitialURL).
 const KEY = 'pending_join_code';
-const JOIN_URL_RE = /yallansafer:\/\/join\/([A-Za-z0-9]+)/;
+const JOIN_URL_RE = /(?:yallansafer:\/\/join\/|\/go\/#j=)([A-Za-z0-9]+)/;
 
 export function extractJoinCode(url: string): string | null {
   const match = url.match(JOIN_URL_RE);
@@ -32,6 +32,7 @@ export async function consumePendingJoinCode(): Promise<string | null> {
 // username-based link existed.
 const USER_KEY = 'pending_profile_username';
 const USER_URL_RE = /yallansafer:\/\/user\/([a-z0-9_]+)/;
+const USER_ID_KEY = 'pending_profile_id';
 
 export function extractProfileUsername(url: string): string | null {
   const match = url.match(USER_URL_RE);
@@ -46,6 +47,18 @@ export async function consumePendingProfileUsername(): Promise<string | null> {
   const username = await AsyncStorage.getItem(USER_KEY);
   if (username) await AsyncStorage.removeItem(USER_KEY);
   return username;
+}
+
+// A guest can't read profiles, so the one they opened waits here until they
+// sign in.
+export async function storePendingProfileId(userId: string) {
+  await AsyncStorage.setItem(USER_ID_KEY, userId);
+}
+
+export async function consumePendingProfileId(): Promise<string | null> {
+  const userId = await AsyncStorage.getItem(USER_ID_KEY);
+  if (userId) await AsyncStorage.removeItem(USER_ID_KEY);
+  return userId;
 }
 
 export async function resolveUsernameToUserId(username: string): Promise<string | null> {

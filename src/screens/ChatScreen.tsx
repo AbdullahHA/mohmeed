@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import {
   View,
   StyleSheet,
@@ -8,7 +8,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Text from '../components/Text';
 import { Ionicons } from '@expo/vector-icons';
-import { useNavigation } from '@react-navigation/native';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import TopBar from '../components/TopBar';
 import SectionHeader from '../components/SectionHeader';
@@ -19,6 +19,9 @@ import { useAppState } from '../context/AppState';
 import { useAuth } from '../context/AuthContext';
 import { useTabBarScroll } from '../context/TabBarScrollContext';
 import { useRequireAccount } from '../hooks/useRequireAccount';
+import PersonAvatar from '../components/PersonAvatar';
+import { chatListTime } from '../lib/chatTime';
+import { messagePreview } from '../lib/messagePreview';
 import { supabase } from '../lib/supabase';
 import type { RootStackParamList } from '../navigation/types';
 import { countOf, MEMBERS } from '../lib/arabicCount';
@@ -31,23 +34,13 @@ type ConvoRow = {
   title: string;
   subtitle: string;
   at: number | null;
+  /** Private chats show the person's photo. */
+  avatarUrl?: string | null;
+  unread?: boolean;
   onPress: () => void;
 };
 
 const GUIDE_SUGGESTIONS = ['أرخص شهر لجورجيا', 'وجهة تناسب العائلة'];
-const WEEKDAY_AR = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
-
-function formatRelativeChatTime(at: number): string {
-  const date = new Date(at);
-  const now = new Date();
-  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const startOfDate = new Date(date.getFullYear(), date.getMonth(), date.getDate());
-  const dayDiff = Math.round((startOfToday.getTime() - startOfDate.getTime()) / 86400000);
-  if (dayDiff === 0) return date.toLocaleTimeString('ar-SA-u-ca-gregory-nu-latn', { hour: 'numeric', minute: '2-digit', hour12: true });
-  if (dayDiff === 1) return 'أمس';
-  if (dayDiff > 1 && dayDiff < 7) return WEEKDAY_AR[date.getDay()];
-  return date.toLocaleDateString('ar-SA-u-ca-gregory-nu-latn', { day: 'numeric', month: 'numeric' });
-}
 
 export default function ChatScreen() {
   const navigation = useNavigation<Nav>();
@@ -55,7 +48,7 @@ export default function ChatScreen() {
   const styles = React.useMemo(() => createStyles(colors), [colors]);
   const onTabBarScroll = useTabBarScroll();
   const { profile } = useAuth();
-  const { guideMessages, sendGuideMessage, trips, friends, communities, communityRequests } = useAppState();
+  const { guideMessages, sendGuideMessage, trips, friends, communities, communityRequests, notifications } = useAppState();
   const [lastTripMessages, setLastTripMessages] = useState<Record<string, { text: string; at: number }>>({});
   const [lastCommunityMessages, setLastCommunityMessages] = useState<Record<string, { text: string; at: number }>>({});
   const [lastDirectMessages, setLastDirectMessages] = useState<Record<string, { text: string; at: number; fromMe: boolean }>>({});
@@ -77,7 +70,7 @@ export default function ChatScreen() {
     navigation.navigate('GuideChat');
   };
 
-  useEffect(() => {
+  useFocusEffect(useCallback(() => {
     if (trips.length === 0) {
       setLastTripMessages({});
       return;
@@ -102,9 +95,10 @@ export default function ChatScreen() {
     return () => {
       cancelled = true;
     };
-  }, [trips.map((t) => t.id).join(',')]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [trips.map((t) => t.id).join(',')]));
 
-  useEffect(() => {
+  useFocusEffect(useCallback(() => {
     if (joinedCommunities.length === 0) {
       setLastCommunityMessages({});
       return;
@@ -129,34 +123,48 @@ export default function ChatScreen() {
     return () => {
       cancelled = true;
     };
-  }, [joinedCommunities.map((c) => c.id).join(',')]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [joinedCommunities.map((c) => c.id).join(',')]));
 
-  useEffect(() => {
+  useFocusEffect(useCallback(() => {
     if (!profile || friends.length === 0) {
       setLastDirectMessages({});
       return;
     }
     let cancelled = false;
-    supabase
-      .from('direct_messages')
-      .select('sender_id,recipient_id,text,created_at')
-      .or(`sender_id.eq.${profile.id},recipient_id.eq.${profile.id}`)
-      .order('created_at', { ascending: false })
-      .then(({ data }) => {
-        if (cancelled || !data) return;
-        const latest: Record<string, { text: string; at: number; fromMe: boolean }> = {};
-        for (const row of data as any[]) {
-          const otherId = row.sender_id === profile.id ? row.recipient_id : row.sender_id;
-          if (!latest[otherId]) {
-            latest[otherId] = { text: row.text, at: new Date(row.created_at).getTime(), fromMe: row.sender_id === profile.id };
-          }
+    const load = async () => {
+      const { data } = await supabase
+        .from('direct_messages')
+        .select('sender_id,recipient_id,text,created_at')
+        .or(`sender_id.eq.${profile.id},recipient_id.eq.${profile.id}`)
+        .order('created_at', { ascending: false });
+      if (cancelled || !data) return;
+      const latest: Record<string, { text: string; at: number; fromMe: boolean }> = {};
+      for (const row of data as any[]) {
+        const otherId = row.sender_id === profile.id ? row.recipient_id : row.sender_id;
+        if (!latest[otherId]) {
+          latest[otherId] = { text: row.text, at: new Date(row.created_at).getTime(), fromMe: row.sender_id === profile.id };
         }
-        setLastDirectMessages(latest);
-      });
+      }
+      setLastDirectMessages(latest);
+    };
+    load();
+    // A new name each time: reopening one that is still closing would reuse the
+    // old channel, which then stops listening.
+    const channel = supabase
+      .channel(`dm-list-${profile.id}-${Date.now()}`)
+      .on(
+        'postgres_changes',
+        { event: 'INSERT', schema: 'public', table: 'direct_messages', filter: `recipient_id=eq.${profile.id}` },
+        load
+      )
+      .subscribe();
     return () => {
       cancelled = true;
+      supabase.removeChannel(channel);
     };
-  }, [profile?.id, friends.map((f) => f.id).join(',')]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [profile?.id, friends.map((f) => f.id).join(',')]));
 
   const tripRows: ConvoRow[] = trips.map((trip) => {
     const otherMembers = trip.memberIds.length - 1;
@@ -183,27 +191,31 @@ export default function ChatScreen() {
     };
   });
 
-  const directRows: ConvoRow[] = Object.entries(lastDirectMessages)
-    .map((entry): ConvoRow | null => {
-      const [friendId, last] = entry;
-      const friend = friends.find((f) => f.id === friendId);
-      if (!friend) return null;
-      return {
-        key: `direct-${friendId}`,
-        kind: 'direct',
-        title: friend.name,
-        subtitle: last.fromMe ? `أنت: ${last.text}` : last.text,
-        at: last.at,
-        onPress: () => navigation.navigate('FriendChat', { friendId }),
-      };
-    })
-    .filter((r): r is ConvoRow => r !== null);
+  // 0083 keeps one unread notification per sender until their chat is opened.
+  const unreadFrom = new Set(
+    notifications.filter((n) => n.type === 'direct_message' && !n.read).map((n) => n.data?.senderId as string)
+  );
+  const friendRows: ConvoRow[] = friends.map((friend) => {
+    const last = lastDirectMessages[friend.id];
+    const preview = last ? messagePreview(last.text) : 'ابدأ المحادثة';
+    return {
+      key: `direct-${friend.id}`,
+      kind: 'direct',
+      title: friend.name,
+      subtitle: last?.fromMe ? `أنت: ${preview}` : preview,
+      at: last?.at ?? null,
+      avatarUrl: friend.avatarUrl ?? null,
+      unread: unreadFrom.has(friend.id),
+      onPress: () => navigation.navigate('FriendChat', { friendId: friend.id }),
+    };
+  });
+  const directRows = friendRows.filter((r) => r.at !== null);
 
   const filteredRows = useMemo(() => {
     const rows =
-      filter === 'trips' ? tripRows : filter === 'communities' ? communityRows : filter === 'direct' ? directRows : [...tripRows, ...communityRows, ...directRows];
+      filter === 'trips' ? tripRows : filter === 'communities' ? communityRows : filter === 'direct' ? friendRows : [...tripRows, ...communityRows, ...directRows];
     return [...rows].sort((a, b) => (b.at ?? 0) - (a.at ?? 0));
-  }, [filter, tripRows, communityRows, directRows]);
+  }, [filter, tripRows, communityRows, friendRows, directRows]);
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
@@ -265,33 +277,49 @@ export default function ChatScreen() {
         </View>
 
         {filteredRows.length === 0 ? (
-          <Text style={styles.emptyText}>
-            {filter === 'direct' ? 'ابدأ محادثة مع صديق وتظهر هنا' : 'ابدأ رحلة أو انضم لمجتمع عشان تظهر محادثته هنا'}
-          </Text>
+          <View style={styles.emptyWrap}>
+            <Text style={styles.emptyText}>
+              {filter === 'direct' ? 'أضف أصدقاءك وتقدر تراسلهم من هنا' : 'ابدأ رحلة أو انضم لمجتمع عشان تظهر محادثته هنا'}
+            </Text>
+            {filter === 'direct' ? (
+              <TouchableOpacity
+                style={styles.emptyButton}
+                activeOpacity={0.85}
+                onPress={() => requireAccount('friend', () => navigation.navigate('AddFriend'))}
+              >
+                <Text style={styles.emptyButtonText}>إضافة صديق</Text>
+              </TouchableOpacity>
+            ) : null}
+          </View>
         ) : (
           filteredRows.map((row) => (
             <TouchableOpacity key={row.key} style={styles.rowCard} activeOpacity={0.85} onPress={row.onPress}>
               <View style={styles.rowAvatarWrap}>
-                <View style={[styles.rowAvatar, styles[`rowAvatar_${row.kind}` as const]]}>
-                  <Ionicons
-                    name={row.kind === 'trip' ? 'briefcase' : row.kind === 'community' ? 'people' : 'person'}
-                    size={iconSize.md}
-                    color={colors.textOnPrimary}
-                  />
-                </View>
-                <View style={styles.rowKindBadge}>
-                  <Ionicons
-                    name={row.kind === 'trip' ? 'briefcase-outline' : row.kind === 'community' ? 'people-outline' : 'chatbubble-outline'}
-                    size={iconSize.xs}
-                    color={colors.primaryInk}
-                  />
-                </View>
+                {row.kind === 'direct' ? (
+                  <PersonAvatar avatarUrl={row.avatarUrl} size={48} />
+                ) : (
+                  <>
+                    <View style={[styles.rowAvatar, styles[`rowAvatar_${row.kind}` as const]]}>
+                      <Ionicons name={row.kind === 'trip' ? 'briefcase' : 'people'} size={iconSize.md} color={colors.textOnPrimary} />
+                    </View>
+                    <View style={styles.rowKindBadge}>
+                      <Ionicons
+                        name={row.kind === 'trip' ? 'briefcase-outline' : 'people-outline'}
+                        size={iconSize.xs}
+                        color={colors.primaryInk}
+                      />
+                    </View>
+                  </>
+                )}
               </View>
               <View style={styles.rowTextWrap}>
                 <Text style={styles.rowTitle} numberOfLines={1}>{row.title}</Text>
-                <Text style={styles.rowSubtitle} numberOfLines={1}>{row.subtitle}</Text>
+                <Text style={[styles.rowSubtitle, row.unread && styles.rowSubtitleUnread]} numberOfLines={1}>{row.subtitle}</Text>
               </View>
-              {row.at ? <Text style={styles.rowTime} numberOfLines={1}>{formatRelativeChatTime(row.at)}</Text> : <View style={styles.rowTimeSpacer} />}
+              <View style={styles.rowEnd}>
+                {row.at ? <Text style={styles.rowTime} numberOfLines={1}>{chatListTime(row.at)}</Text> : null}
+                {row.unread ? <View style={styles.unreadDot} accessibilityLabel="رسالة جديدة" /> : null}
+              </View>
             </TouchableOpacity>
           ))
         )}
@@ -377,6 +405,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   guideSuggChipText: { color: colors.textOnPrimary, fontSize: fontSize.base, fontWeight: '600' },
   filterRow: {
     flexDirection: 'row-reverse',
+    flexWrap: 'wrap',
     gap: spacing.sm,
     paddingHorizontal: spacing.lg,
     marginBottom: spacing.lg,
@@ -403,6 +432,9 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     justifyContent: 'center',
   },
   filterChipNText: { color: colors.textOnPrimary, fontSize: fontSize.tiny, fontWeight: '700' },
+  emptyWrap: { alignItems: 'center' },
+  emptyButton: { backgroundColor: colors.primary, borderRadius: radius.pill, paddingHorizontal: spacing.xl, paddingVertical: spacing.md, marginBottom: spacing.lg },
+  emptyButtonText: { color: colors.textOnPrimary, fontSize: fontSize.body, fontWeight: '700' },
   emptyText: {
     color: colors.textMuted,
     textAlign: 'center',
@@ -431,7 +463,6 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   },
   rowAvatar_trip: { backgroundColor: colors.accentDark },
   rowAvatar_community: { backgroundColor: colors.success },
-  rowAvatar_direct: { backgroundColor: colors.primary },
   rowKindBadge: {
     position: 'absolute',
     bottom: -3,
@@ -448,8 +479,10 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   rowTextWrap: { flex: 1 },
   rowTitle: { color: colors.text, fontSize: fontSize.subtitle, fontWeight: '700', textAlign: 'right' },
   rowSubtitle: { color: colors.textMuted, fontSize: fontSize.base, textAlign: 'right', marginTop: 2 },
-  rowTime: { color: colors.primaryInk, fontSize: fontSize.small, fontWeight: '600', width: 62, textAlign: 'left' },
-  rowTimeSpacer: { width: 62 },
+  rowSubtitleUnread: { color: colors.text, fontWeight: '700' },
+  rowTime: { color: colors.primaryInk, fontSize: fontSize.small, fontWeight: '600', textAlign: 'left' },
+  rowEnd: { minWidth: 62, alignItems: 'flex-start', gap: spacing.xs },
+  unreadDot: { width: 10, height: 10, borderRadius: radius.pill, backgroundColor: colors.primary },
   discoverRow: {
     flexDirection: 'row-reverse',
     paddingHorizontal: spacing.lg,

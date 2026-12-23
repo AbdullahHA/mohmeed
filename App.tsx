@@ -38,6 +38,7 @@ import {
   consumePendingJoinCode,
   extractProfileUsername,
   storePendingProfileUsername,
+  consumePendingProfileId,
   consumePendingProfileUsername,
   resolveUsernameToUserId,
 } from './src/lib/pendingDeepLink';
@@ -74,6 +75,8 @@ const linking: LinkingOptions<RootStackParamList> = {
       if (userId) return `yallansafer://user-id/${userId}`;
       showInvalidProfileLinkAlert();
     }
+    const pendingUserId = await consumePendingProfileId();
+    if (pendingUserId) return `yallansafer://user-id/${pendingUserId}`;
     const url = await Linking.getInitialURL();
     if (!url) return undefined;
     const liveUsername = extractProfileUsername(url);

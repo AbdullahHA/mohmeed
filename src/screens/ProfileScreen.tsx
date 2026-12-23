@@ -24,6 +24,10 @@ import DesertHero from '../components/DesertHero';
 import { useTopImage } from '../components/useTopImage';
 import CircularProgress from '../components/CircularProgress';
 import FeedbackCard from '../components/FeedbackCard';
+import PostViewer from '../components/PostViewer';
+import type { TravelPost } from '../types';
+import CopyProfileLink from '../components/CopyProfileLink';
+import { profileLink } from '../lib/shareLinks';
 import PersonAvatar from '../components/PersonAvatar';
 import { fontSize, iconSize, radius, spacing, fixedColors, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
@@ -72,6 +76,7 @@ export default function ProfileScreen() {
   const [tabsSectionY, setTabsSectionY] = useState(0);
   const [usernameCopied, setUsernameCopied] = useState(false);
   const [activeTab, setActiveTab] = useState<ProfileTab>('trips');
+  const [openPost, setOpenPost] = useState<TravelPost | null>(null);
 
   // null while loading.
   const [myRatings, setMyRatings] = useState<{ placeId: string; stars: number }[] | 'failed' | null>(null);
@@ -210,7 +215,7 @@ export default function ProfileScreen() {
   const handleShare = () => {
     logEvent('profile_shared');
     Share.share({
-      message: `تابعني على يلا نسافر: @${currentUser.username}\nافتح ملفي مباشرة: yallansafer://user/${currentUser.username}`,
+      message: `تابعني على يلا نسافر: @${currentUser.username}\n${profileLink(currentUser.username)}`,
     }).catch(() => {});
   };
 
@@ -308,6 +313,7 @@ export default function ProfileScreen() {
               <Text style={styles.copyToastText}>تم نسخ اسم المستخدم</Text>
             </View>
           ) : null}
+          {profile ? <CopyProfileLink username={profile.username} style={styles.copyLink} /> : null}
 
           {(localExpertCity || (profile?.interests.length ?? 0) > 0) && (
             <View style={styles.chipsRow}>
@@ -401,6 +407,7 @@ export default function ProfileScreen() {
                 activeOpacity={0.85}
                 onPress={() => requireAccount('friend', () => navigation.navigate('AddFriend'))}
                 hitSlop={8}
+                accessibilityLabel="إضافة صديق"
               >
                 <Ionicons name="person-add-outline" size={iconSize.sm} color={colors.text} />
               </TouchableOpacity>
@@ -659,6 +666,8 @@ hitSlop={12}
                     key={post.id}
                     style={[styles.postTile, { width: postWidth }]}
                     activeOpacity={0.85}
+                    accessibilityLabel={post.caption || 'مدونة'}
+                    onPress={() => setOpenPost(post)}
                     onLongPress={() =>
                       Alert.alert('حذف المدونة؟', 'بتُحذف هذي الصورة من مدوناتك نهائيًا.', [
                         { text: 'إلغاء', style: 'cancel' },
@@ -860,6 +869,7 @@ hitSlop={12}
       </ScrollView>
       {topImage.statusBar}
       </KeyboardAvoidingView>
+      <PostViewer post={openPost} onClose={() => setOpenPost(null)} />
     </SafeAreaView>
   );
 }
@@ -908,6 +918,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   name: { color: colors.text, fontSize: fontSize.title, fontWeight: '700', textAlign: 'right', marginTop: spacing.sm },
   usernameRow: { flexDirection: 'row-reverse', alignItems: 'center', gap: spacing.xs, marginTop: 2 },
   username: { color: colors.textMuted, fontSize: fontSize.body, textAlign: 'right' },
+  copyLink: { alignSelf: 'flex-end', marginTop: spacing.sm },
   copyToast: {
     alignSelf: 'flex-end',
     backgroundColor: colors.text,

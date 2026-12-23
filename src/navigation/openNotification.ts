@@ -18,6 +18,11 @@ export function openNotification(navigate: Navigate, type: string, data: Record<
     if (userId) navigate('UserProfile', { userId });
     return Boolean(userId);
   }
+  if (type === 'direct_message') {
+    const friendId = text('senderId');
+    if (friendId) navigate('FriendChat', { friendId });
+    return Boolean(friendId);
+  }
   if (type === 'guide_application') {
     navigate('TourGuideApply');
     return true;

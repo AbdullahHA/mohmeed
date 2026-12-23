@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   View,
   StyleSheet,
@@ -22,9 +22,14 @@ import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/
 import { useTheme } from '../context/ThemeContext';
 import { useAppState } from '../context/AppState';
 import { useContent } from '../context/ContentContext';
+import { useAuth } from '../context/AuthContext';
 import { useRequireAccount } from '../hooks/useRequireAccount';
 import { supabase } from '../lib/supabase';
 import { loadApprovedGuideId } from '../lib/tourGuides';
+import { profileLink } from '../lib/shareLinks';
+import { storePendingProfileId } from '../lib/pendingDeepLink';
+import CopyProfileLink from '../components/CopyProfileLink';
+import PostViewer from '../components/PostViewer';
 import PersonAvatar from '../components/PersonAvatar';
 import EmptyState from '../components/EmptyState';
 import DesertHero from '../components/DesertHero';
@@ -36,6 +41,39 @@ import { useColumnWidth } from '../lib/columns';
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 type Route = RouteProp<RootStackParamList, 'UserProfile'>;
 
+const FRIEND_BUTTON = {
+  none: { icon: 'person-add-outline', label: 'إضافة صديق' },
+  outgoing: { icon: 'time-outline', label: 'بانتظار الموافقة' },
+  incoming: { icon: 'checkmark', label: 'قبول الصداقة' },
+  friend: { icon: 'chatbubble-outline', label: 'مراسلة' },
+} as const;
+
+type ActionButtonProps = {
+  icon: keyof typeof Ionicons.glyphMap;
+  label: string;
+  filled?: boolean;
+  busy?: boolean;
+  onPress: () => void;
+};
+
+function ActionButton({ icon, label, filled, busy, onPress }: ActionButtonProps) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
+  const color = filled ? colors.textOnPrimary : colors.text;
+  return (
+    <TouchableOpacity
+      style={[styles.action, filled && styles.actionFilled]}
+      activeOpacity={0.85}
+      accessibilityRole="button"
+      disabled={busy}
+      onPress={onPress}
+    >
+      {busy ? <ActivityIndicator size="small" color={color} /> : <Ionicons name={icon} size={iconSize.sm} color={color} />}
+      <Text style={[styles.actionText, { color }]} numberOfLines={1}>{label}</Text>
+    </TouchableOpacity>
+  );
+}
+
 export default function UserProfileScreen() {
   const navigation = useNavigation<Nav>();
   const { params } = useRoute<Route>();
@@ -44,6 +82,14 @@ export default function UserProfileScreen() {
   const topImage = useTopImage(130, 'desert');
   const {
     friends,
+    incomingRequests,
+    outgoingRequests,
+    blockedUserIds,
+    addFriend,
+    acceptFriendRequest,
+    cancelFriendRequest,
+    removeFriend,
+    unblockUser,
     followingIds,
     followUser,
     unfollowUser,
@@ -56,7 +102,8 @@ export default function UserProfileScreen() {
     loadUserPosts,
   } = useAppState();
   const { destinations } = useContent();
-  const { requireAccount } = useRequireAccount();
+  const { profile: me, exitGuestMode } = useAuth();
+  const { isGuest, requireAccount } = useRequireAccount();
 
   const [profile, setProfile] = useState<PublicProfile | null>(null);
   const [posts, setPosts] = useState<TravelPost[]>([]);
@@ -67,16 +114,29 @@ export default function UserProfileScreen() {
   const [countriesVisited, setCountriesVisited] = useState(0);
   const [citiesVisited, setCitiesVisited] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [friendBusy, setFriendBusy] = useState(false);
+  const [openPost, setOpenPost] = useState<TravelPost | null>(null);
   const [reportOpen, setReportOpen] = useState(false);
 
   const tile = useColumnWidth(3, spacing.sm, spacing.lg);
   const isFollowing = followingIds.includes(params.userId);
-  const isFriend = friends.some((f) => f.id === params.userId);
+  const isMe = me?.id === params.userId;
+  const isBlocked = blockedUserIds.includes(params.userId);
+  const friendState = friends.some((f) => f.id === params.userId)
+    ? 'friend'
+    : incomingRequests.some((f) => f.id === params.userId)
+      ? 'incoming'
+      : outgoingRequests.some((f) => f.id === params.userId)
+        ? 'outgoing'
+        : 'none';
 
-  useEffect(() => {
-    let active = true;
+  const requestRef = useRef(0);
+  const load = useCallback(() => {
+    const request = ++requestRef.current;
     setLoading(true);
+    setFailed(false);
     Promise.all([
       loadPublicProfile(params.userId),
       loadUserPosts(params.userId),
@@ -86,7 +146,7 @@ export default function UserProfileScreen() {
       supabase.rpc('list_published_trips', { _owner_id: params.userId }),
       loadApprovedGuideId(params.userId),
     ]).then(([p, userPosts, followers, following, visited, publishedTripsResult, approvedGuideId]) => {
-      if (!active) return;
+      if (request !== requestRef.current) return;
       setGuideId(approvedGuideId);
       setProfile(p);
       setPosts(userPosts);
@@ -105,12 +165,49 @@ export default function UserProfileScreen() {
       setCountriesVisited(countrySet.size);
       setPublishedTrips((publishedTripsResult.data ?? []) as { id: string; title: string; destination: string }[]);
       setLoading(false);
+    }).catch(() => {
+      if (request !== requestRef.current) return;
+      setFailed(true);
+      setLoading(false);
     });
-    return () => {
-      active = false;
-    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [params.userId]);
+
+  useEffect(() => {
+    // A guest can't read profiles; the screen asks them to sign up instead.
+    if (isGuest) setLoading(false);
+    else load();
+    return () => {
+      requestRef.current++;
+    };
+  }, [isGuest, load]);
+
+  const runFriendAction = async (action: () => Promise<{ error: string | null }>) => {
+    setFriendBusy(true);
+    const { error } = await action();
+    setFriendBusy(false);
+    if (error) Alert.alert('صار خطأ', error);
+  };
+
+  const handleFriendPress = () => {
+    if (!profile) return;
+    if (friendState === 'friend') {
+      navigation.navigate('FriendChat', { friendId: profile.id });
+      return;
+    }
+    requireAccount('friend', () => {
+      if (friendState === 'incoming') {
+        runFriendAction(() => acceptFriendRequest(profile.id));
+      } else if (friendState === 'none') {
+        runFriendAction(() => addFriend(profile.username));
+      } else {
+        Alert.alert('إلغاء طلب الصداقة؟', `طلبك لـ${profile.name} ينتظر الموافقة.`, [
+          { text: 'رجوع', style: 'cancel' },
+          { text: 'إلغاء الطلب', style: 'destructive', onPress: () => runFriendAction(() => cancelFriendRequest(profile.id)) },
+        ]);
+      }
+    });
+  };
 
   const handleToggleFollow = () => {
     requireAccount('follow', () => {
@@ -149,7 +246,7 @@ export default function UserProfileScreen() {
   const handleShare = () => {
     if (!profile) return;
     Share.share({
-      message: `شوف ملف ${profile.name} على يلا نسافر: @${profile.username}\nافتح ملفه مباشرة: yallansafer://user/${profile.username}`,
+      message: `شوف ملف ${profile.name} على يلا نسافر: @${profile.username}\n${profileLink(profile.username)}`,
     }).catch(() => {});
   };
 
@@ -182,6 +279,18 @@ export default function UserProfileScreen() {
   const handleOptions = () => {
     if (!profile) return;
     Alert.alert(profile.name, undefined, [
+      ...(friendState === 'friend'
+        ? [
+            {
+              text: 'حذف من الأصدقاء',
+              onPress: () =>
+                Alert.alert('حذف الصديق؟', `بتحذف ${profile.name} من قائمة أصدقائك.`, [
+                  { text: 'إلغاء', style: 'cancel' as const },
+                  { text: 'حذف', style: 'destructive' as const, onPress: () => runFriendAction(() => removeFriend(profile.id)) },
+                ]),
+            },
+          ]
+        : []),
       { text: 'إبلاغ عن المستخدم', onPress: () => requireAccount('report', () => setReportOpen(true)) },
       { text: 'حظر المستخدم', style: 'destructive', onPress: handleBlock },
       { text: 'إلغاء', style: 'cancel' },
@@ -205,12 +314,35 @@ export default function UserProfileScreen() {
   }
 
   if (!profile) {
+    const signUp = async () => {
+      // Opens again by itself once they're signed in.
+      await storePendingProfileId(params.userId).catch(() => {});
+      exitGuestMode();
+    };
     return (
       <SafeAreaView style={styles.container} edges={TOP_IMAGE_EDGES}>
         <DesertHero style={topImage.imageStyle}>
           <BackButton variant="overlay" style={[styles.backButton, topImage.buttonsStyle]} onPress={() => navigation.goBack()} />
         </DesertHero>
-        <EmptyState icon="person-outline" title="ما لقينا هذا الملف" subtitle="ممكن الحساب محذوف أو غير متاح" />
+        {isGuest ? (
+          <EmptyState
+            icon="person-outline"
+            title="سجّل عشان تشوف الملف"
+            subtitle="ملفات المسافرين تظهر للمسجّلين بس، وبنفتح لك الملف أول ما تدخل"
+            actionLabel="سجّل الآن"
+            onAction={signUp}
+          />
+        ) : failed ? (
+          <EmptyState
+            icon="cloud-offline-outline"
+            title="ما قدرنا نحمّل الملف"
+            subtitle="تأكد من اتصالك بالإنترنت وحاول مرة ثانية"
+            actionLabel="إعادة المحاولة"
+            onAction={load}
+          />
+        ) : (
+          <EmptyState icon="person-outline" title="ما لقينا هذا الملف" subtitle="ممكن الحساب محذوف أو غير متاح" />
+        )}
         {topImage.statusBar}
       </SafeAreaView>
     );
@@ -222,12 +354,14 @@ export default function UserProfileScreen() {
         <DesertHero style={topImage.imageStyle}>
           <BackButton variant="overlay" style={[styles.backButton, topImage.buttonsStyle]} onPress={() => navigation.goBack()} />
           <View style={[styles.heroActions, topImage.buttonsStyle]}>
-            <HeaderButton
-              icon="ellipsis-horizontal"
-              label="خيارات إضافية"
-              variant="overlay"
-              onPress={handleOptions}
-            />
+            {isMe ? null : (
+              <HeaderButton
+                icon="ellipsis-horizontal"
+                label="خيارات إضافية"
+                variant="overlay"
+                onPress={handleOptions}
+              />
+            )}
             <HeaderButton
               icon="share-outline"
               label="مشاركة"
@@ -241,6 +375,7 @@ export default function UserProfileScreen() {
           <PersonAvatar avatarUrl={profile.avatarUrl} size={80} style={styles.avatarMargin} />
           <Text style={styles.name}>{profile.name}</Text>
           <Text style={styles.username}>@{profile.username}</Text>
+          <CopyProfileLink username={profile.username} style={styles.copyLink} />
           {guideId ? (
             <TouchableOpacity
               style={styles.guideBadge}
@@ -251,15 +386,17 @@ export default function UserProfileScreen() {
               <Text style={styles.guideBadgeText}>مرشد سياحي معتمد</Text>
             </TouchableOpacity>
           ) : null}
-          <TouchableOpacity
-            style={styles.travelStatsRow}
-            activeOpacity={0.7}
-            onPress={() => navigation.navigate('UserPassport', { userId: params.userId, name: profile.name })}
-          >
-            <Ionicons name="earth-outline" size={iconSize.xs} color={colors.textMuted} />
-            <Text style={styles.travelStatsText}>{countOf(countriesVisited, COUNTRIES)} · {countOf(citiesVisited, CITIES)}</Text>
-            <Ionicons name="chevron-back" size={iconSize.md} color={colors.primaryInk} />
-          </TouchableOpacity>
+          {countriesVisited > 0 ? (
+            <TouchableOpacity
+              style={styles.travelStatsRow}
+              activeOpacity={0.7}
+              onPress={() => navigation.navigate('UserPassport', { userId: params.userId, name: profile.name })}
+            >
+              <Ionicons name="earth-outline" size={iconSize.xs} color={colors.textMuted} />
+              <Text style={styles.travelStatsText}>{countOf(countriesVisited, COUNTRIES)} · {countOf(citiesVisited, CITIES)}</Text>
+              <Ionicons name="chevron-back" size={iconSize.md} color={colors.primaryInk} />
+            </TouchableOpacity>
+          ) : null}
           {profile.bio ? <Text style={styles.bio}>{profile.bio}</Text> : null}
 
           {profile.interests.length > 0 ? (
@@ -297,37 +434,49 @@ export default function UserProfileScreen() {
             </TouchableOpacity>
           </View>
 
-          <View style={styles.actionsRow}>
-            <TouchableOpacity
-              style={[styles.followButton, isFollowing && styles.followButtonActive]}
-              activeOpacity={0.85}
-              disabled={busy}
-              onPress={handleToggleFollow}
-            >
-              <Text style={[styles.followButtonText, isFollowing && styles.followButtonTextActive]}>
-                {isFollowing ? 'تتابعه' : 'متابعة'}
-              </Text>
-            </TouchableOpacity>
-            {isFriend ? (
-              <TouchableOpacity
-                style={styles.messageButton}
-                activeOpacity={0.85}
-                onPress={() => navigation.navigate('FriendChat', { friendId: profile.id })}
-              >
-                <Ionicons name="chatbubble-outline" size={iconSize.sm} color={colors.text} />
-                <Text style={styles.messageButtonText}>مراسلة</Text>
-              </TouchableOpacity>
-            ) : guideId ? (
-              <TouchableOpacity
-                style={styles.messageButton}
-                activeOpacity={0.85}
-                onPress={() => navigation.navigate('TourGuideProfile', { guideId })}
-              >
-                <Ionicons name="chatbubble-outline" size={iconSize.sm} color={colors.text} />
-                <Text style={styles.messageButtonText}>راسل المرشد</Text>
-              </TouchableOpacity>
-            ) : null}
-          </View>
+          {isMe ? (
+            <View style={styles.actionsRow}>
+              <ActionButton icon="pencil-outline" label="تعديل الملف" filled onPress={() => navigation.navigate('EditProfile')} />
+            </View>
+          ) : isBlocked ? (
+            <View style={styles.actionsRow}>
+              <ActionButton
+                icon="lock-open-outline"
+                label="إلغاء الحظر"
+                busy={friendBusy}
+                onPress={() => runFriendAction(() => unblockUser(profile.id))}
+              />
+            </View>
+          ) : (
+            <>
+              <View style={styles.actionsRow}>
+                <ActionButton
+                  label={isFollowing ? 'تتابعه' : 'متابعة'}
+                  icon={isFollowing ? 'checkmark' : 'add'}
+                  // One filled button at a time: the next step with this person.
+                  filled={friendState === 'none' && !isFollowing}
+                  busy={busy}
+                  onPress={handleToggleFollow}
+                />
+                <ActionButton
+                  {...FRIEND_BUTTON[friendState]}
+                  filled={friendState === 'friend' || friendState === 'incoming' || (friendState === 'none' && isFollowing)}
+                  busy={friendBusy}
+                  onPress={handleFriendPress}
+                />
+              </View>
+              {friendState === 'none' ? <Text style={styles.actionsHint}>تقدرون تتراسلون بعد ما يقبل طلب الصداقة</Text> : null}
+              {guideId && friendState !== 'friend' ? (
+                <View style={styles.actionsRow}>
+                  <ActionButton
+                    icon="ribbon-outline"
+                    label="راسله كمرشد"
+                    onPress={() => navigation.navigate('TourGuideProfile', { guideId })}
+                  />
+                </View>
+              ) : null}
+            </>
+          )}
         </View>
 
         {publishedTrips.length > 0 ? (
@@ -355,13 +504,21 @@ export default function UserProfileScreen() {
         ) : (
           <View style={styles.grid}>
             {posts.map((item) => (
-              <Image key={item.id} source={{ uri: item.imageUrl }} style={[styles.gridImage, { width: tile, height: tile }]} />
+              <TouchableOpacity
+                key={item.id}
+                activeOpacity={0.85}
+                accessibilityLabel={item.caption || 'مدونة'}
+                onPress={() => setOpenPost(item)}
+              >
+                <Image source={{ uri: item.imageUrl }} style={[styles.gridImage, { width: tile, height: tile }]} />
+              </TouchableOpacity>
             ))}
           </View>
         )}
       </ScrollView>
       {topImage.statusBar}
 
+      <PostViewer post={openPost} onClose={() => setOpenPost(null)} />
       <ReportSheet
         visible={reportOpen}
         title={`إبلاغ عن ${profile.name}`}
@@ -387,6 +544,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   avatarMargin: { marginBottom: spacing.sm, borderWidth: 3, borderColor: colors.background, borderRadius: 999 },
   name: { color: colors.text, fontSize: fontSize.title, fontWeight: '700' },
   username: { color: colors.textFaint, fontSize: fontSize.body, marginTop: 2 },
+  copyLink: { marginTop: spacing.sm },
   travelStatsRow: { flexDirection: 'row-reverse', alignItems: 'center', gap: 4, marginTop: spacing.sm },
   travelStatsText: { color: colors.textMuted, fontSize: fontSize.base, fontWeight: '600' },
   bio: { color: colors.textMuted, fontSize: fontSize.body, textAlign: 'center', marginTop: spacing.sm, lineHeight: 20 },
@@ -415,21 +573,22 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   statValue: { color: colors.text, fontSize: fontSize.subtitle, fontWeight: '700' },
   statLabel: { color: colors.textMuted, fontSize: fontSize.small, marginTop: 2 },
   statDivider: { width: 1, height: 28, backgroundColor: colors.border },
-  actionsRow: { flexDirection: 'row-reverse', gap: spacing.sm, marginTop: spacing.lg, width: '100%' },
-  followButton: {
+  actionsRow: { flexDirection: 'row-reverse', gap: spacing.sm, marginTop: spacing.md, width: '100%' },
+  actionsHint: { color: colors.textMuted, fontSize: fontSize.small, textAlign: 'center', marginTop: spacing.sm },
+  action: {
     flex: 1,
-    backgroundColor: colors.primary,
-    borderRadius: radius.pill,
-    paddingVertical: spacing.md,
+    minHeight: 48,
+    flexDirection: 'row-reverse',
     alignItems: 'center',
-  },
-  followButtonActive: {
-    backgroundColor: colors.surfaceAlt,
+    justifyContent: 'center',
+    gap: spacing.xs,
+    paddingHorizontal: spacing.sm,
     borderWidth: 1,
     borderColor: colors.border,
+    borderRadius: radius.pill,
   },
-  followButtonText: { color: colors.textOnPrimary, fontWeight: '700', fontSize: fontSize.body },
-  followButtonTextActive: { color: colors.text },
+  actionFilled: { backgroundColor: colors.primary, borderColor: colors.primary },
+  actionText: { flexShrink: 1, fontWeight: '700', fontSize: fontSize.body },
   guideBadge: {
     flexDirection: 'row-reverse',
     alignItems: 'center',
@@ -441,18 +600,6 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     marginTop: spacing.sm,
   },
   guideBadgeText: { color: colors.text, fontSize: fontSize.small, fontWeight: '700' },
-  messageButton: {
-    flex: 1,
-    flexDirection: 'row-reverse',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.xs,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.pill,
-    paddingVertical: spacing.md,
-  },
-  messageButtonText: { color: colors.text, fontWeight: '700', fontSize: fontSize.body },
   sectionTitle: {
     color: colors.text,
     fontSize: fontSize.bodyLg,

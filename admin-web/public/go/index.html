@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <meta name="theme-color" content="#16245c" />
+    <meta property="og:title" content="يلا نسافر" />
+    <meta property="og:description" content="رفيقك في كل رحلة" />
+    <title>يلا نسافر</title>
+    <link rel="icon" href="icon.png" />
+    <!-- Opened from links shared out of the app (src/lib/shareLinks.ts):
+         #u=<username> opens a profile, #j=<code> opens a trip invite. -->
+    <style>
+      * { box-sizing: border-box; }
+      body {
+        margin: 0; min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column;
+        align-items: center; justify-content: center; gap: 12px; padding: 24px; text-align: center;
+        background: #16245c; color: #fff; font: 17px/1.7 -apple-system, "SF Arabic", "Segoe UI", Tahoma, sans-serif;
+      }
+      img { width: 84px; height: 84px; border-radius: 20px; }
+      h1 { margin: 8px 0 0; font-size: 28px; line-height: 1.4; }
+      #who { direction: ltr; unicode-bidi: isolate; font-weight: 700; }
+      p { margin: 0; max-width: 22em; color: #cfd8f5; }
+      .actions { width: 100%; max-width: 340px; margin-top: 16px; display: grid; gap: 12px; }
+      a { display: block; padding: 14px 20px; border-radius: 999px; font-weight: 700; text-decoration: none; }
+      a:focus-visible { outline: 3px solid #eab05a; outline-offset: 3px; }
+      .main { background: #fff; color: #16245c; }
+      .second { border: 1px solid rgba(255, 255, 255, 0.5); color: #fff; }
+      small { color: #cfd8f5; font-size: 14px; }
+      [hidden] { display: none; }
+    </style>
+  </head>
+  <body>
+    <img src="icon.png" alt="" />
+    <h1 id="title">يلا نسافر</h1>
+    <p id="text">رفيقك في كل رحلة</p>
+    <div class="actions">
+      <a class="main" id="open" hidden>افتح في التطبيق</a>
+      <a class="second" href="https://apps.apple.com/sa/app/id6828879673">حمّل التطبيق</a>
+    </div>
+    <small id="hint" hidden>ما عندك التطبيق؟ حمّله أول، وبعدها ارجع لهذي الصفحة واضغط «افتح في التطبيق».</small>
+    <script>
+      const link = new URLSearchParams(location.hash.slice(1));
+      const username = (link.get('u') || '').toLowerCase();
+      const code = link.get('j') || '';
+      const $ = (id) => document.getElementById(id);
+      const show = (title, text, url) => {
+        $('title').replaceChildren(...title);
+        $('text').textContent = text;
+        $('open').href = url;
+        $('open').hidden = $('hint').hidden = false;
+      };
+      if (/^[a-z0-9_]{1,40}$/.test(username)) {
+        const who = document.createElement('span');
+        who.id = 'who';
+        who.textContent = '@' + username;
+        show([who], 'شوف ملفه وتابعه على يلا نسافر', 'yallansafer://user/' + username);
+      } else if (/^[A-Za-z0-9]{4,20}$/.test(code)) {
+        show(['وصلتك دعوة رحلة'], 'رمز الدعوة: ' + code, 'yallansafer://join/' + code);
+      }
+      // A second link tapped while this page is open only changes the hash.
+      addEventListener('hashchange', () => location.reload());
+    </script>
+  </body>
+</html>

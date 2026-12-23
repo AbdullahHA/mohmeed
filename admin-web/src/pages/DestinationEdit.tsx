@@ -149,7 +149,7 @@ export default function DestinationEdit() {
               onClick={() => setPickerOpen(true)}
               className="shrink-0 rounded-full whitespace-nowrap border border-border px-3 py-2 text-xs font-bold text-foreground transition-colors hover:bg-muted"
             >
-              بحث عن صورة
+              بحث عن صورة مرخّصة
             </button>
           </div>
           {form.image_url ? (
@@ -163,7 +163,7 @@ export default function DestinationEdit() {
             onClose={() => setPickerOpen(false)}
             onSelect={(url, attribution) => {
               setForm({ ...form, image_url: url });
-              setImageNote(`الصورة من ${attribution} — الرابط غير محفوظ إلا بعد الضغط على "حفظ".`);
+              setImageNote(`الصورة من ${attribution}، وتنحفظ لما تضغط «حفظ».`);
             }}
           />
         ) : null}

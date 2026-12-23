@@ -218,6 +218,7 @@ type AppStateValue = {
   followingIds: string[];
   followUser: (userId: string) => Promise<{ error: string | null }>;
   unfollowUser: (userId: string) => Promise<{ error: string | null }>;
+  /** Null when there is no such user; throws when it couldn't be loaded. */
   loadPublicProfile: (userId: string) => Promise<PublicProfile | null>;
   loadUserVisitedPlaces: (userId: string) => Promise<{ stamps: VisitedStamp[]; manual: ManualVisitedPlace[] }>;
   loadFollowers: (userId: string) => Promise<Friend[]>;
@@ -812,11 +813,12 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   };
 
   const loadPublicProfile = async (userId: string) => {
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from('profiles')
       .select('id,name,username,emoji,color,avatar_url,bio,interests')
       .eq('id', userId)
-      .single();
+      .maybeSingle();
+    if (error) throw error;
     if (!data) return null;
     return {
       id: data.id,

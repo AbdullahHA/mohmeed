@@ -28,6 +28,7 @@ import GuidePortal from './pages/GuidePortal';
 import { GuidePortalAuthProvider } from './context/GuidePortalAuthContext';
 import CuratedLists from './pages/CuratedLists';
 import CuratedListEdit from './pages/CuratedListEdit';
+import SeasonHighlights from './pages/SeasonHighlights';
 import PostsReviews from './pages/PostsReviews';
 import Analytics from './pages/Analytics';
 import Contact from './pages/Contact';
@@ -116,6 +117,7 @@ function Router() {
         <Route path="tour-guides" element={<RequireRole page="/tour-guides"><TourGuides /></RequireRole>} />
         <Route path="curated-lists" element={<RequireRole page="/curated-lists"><CuratedLists /></RequireRole>} />
         <Route path="curated-lists/:id" element={<RequireRole page="/curated-lists"><CuratedListEdit /></RequireRole>} />
+        <Route path="season-highlights" element={<RequireRole page="/season-highlights"><SeasonHighlights /></RequireRole>} />
         <Route path="posts-reviews" element={<RequireRole page="/posts-reviews"><PostsReviews /></RequireRole>} />
         <Route path="analytics" element={<RequireRole page="/analytics"><Analytics /></RequireRole>} />
         <Route path="contact" element={<RequireRole page="/contact"><Contact /></RequireRole>} />

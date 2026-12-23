@@ -4,15 +4,20 @@ import { Platform } from 'react-native';
 import { getPrayerTimesForDay, PRAYER_LABELS } from './prayerTimes';
 import { toIsoDate } from './tripDates';
 import type { Coordinate } from './geo';
+import { isChatOpenWith } from './openChat';
 import type { Trip, TripDocument } from '../types';
 
 Notifications.setNotificationHandler({
-  handleNotification: async () => ({
-    shouldShowBanner: true,
-    shouldShowList: true,
-    shouldPlaySound: true,
-    shouldSetBadge: false,
-  }),
+  handleNotification: async (notification) => {
+    const data = notification.request.content.data;
+    const reading = data?.type === 'direct_message' && isChatOpenWith(data.senderId);
+    return {
+      shouldShowBanner: !reading,
+      shouldShowList: !reading,
+      shouldPlaySound: !reading,
+      shouldSetBadge: false,
+    };
+  },
 });
 
 export type ReminderType = 'offline' | 'checklist' | 'flightCheckin' | 'prayer' | 'quickRate';
