@@ -23,21 +23,12 @@ import { useRegion } from '../context/RegionContext';
 import { CURRENCIES, type Currency } from '../data/currencies';
 import { fetchExchangeRates } from '../lib/exchangeRates';
 import type { RootStackParamList } from '../navigation/types';
+import { timeAgo } from '../lib/arabicCount';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 
 function findCurrency(code: string): Currency {
   return CURRENCIES.find((c) => c.code === code) ?? CURRENCIES[0];
-}
-
-function timeAgo(ts: number): string {
-  const diffMin = Math.max(0, Math.round((Date.now() - ts) / 60000));
-  if (diffMin < 1) return 'الآن';
-  if (diffMin < 60) return `قبل ${diffMin} ${diffMin === 1 ? 'دقيقة' : 'دقائق'}`;
-  const diffHr = Math.round(diffMin / 60);
-  if (diffHr < 24) return `قبل ${diffHr} ${diffHr === 1 ? 'ساعة' : 'ساعات'}`;
-  const diffDay = Math.round(diffHr / 24);
-  return `قبل ${diffDay} ${diffDay === 1 ? 'يوم' : 'أيام'}`;
 }
 
 export default function CurrencyConverterScreen() {

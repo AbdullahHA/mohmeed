@@ -3,8 +3,7 @@ import {
   View,
   StyleSheet,
   TouchableOpacity,
-  Linking,
-} from 'react-native';
+  } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Text from './Text';
 import { Alert } from '../lib/alert';
@@ -24,6 +23,7 @@ import type { RootStackParamList } from '../navigation/types';
 import type { Trip, ItinerarySlot } from '../types';
 import { PLACE_TYPE_LABELS, type Place } from '../data/places';
 import PlaceImage from './PlaceImage';
+import { openLink } from '../lib/openLink';
 
 type Props = {
   place: Place;
@@ -142,7 +142,7 @@ export default function PlaceCard({ place, onPress }: Props) {
           <TouchableOpacity
             style={styles.actionButton}
             activeOpacity={0.8}
-            onPress={() => Linking.openURL(mapsUrl)}
+            onPress={() => openLink(mapsUrl)}
           >
             <Ionicons name="navigate-outline" size={14} color={colors.text} />
             <Text style={styles.actionText}>الاتجاهات</Text>
@@ -151,7 +151,7 @@ export default function PlaceCard({ place, onPress }: Props) {
             <TouchableOpacity
               style={styles.actionButton}
               activeOpacity={0.8}
-              onPress={() => Linking.openURL(place.website!)}
+              onPress={() => openLink(place.website!)}
             >
               <Ionicons name="globe-outline" size={14} color={colors.text} />
               <Text style={styles.actionText}>الموقع</Text>

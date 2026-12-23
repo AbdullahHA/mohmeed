@@ -37,6 +37,7 @@ import {
   pickAndUploadChatImage,
   signChatImagePaths,
 } from '../lib/tripChatMedia';
+import { countOf, MEMBERS } from '../lib/arabicCount';
 
 type Route = RouteProp<RootStackParamList, 'GroupChat'>;
 type Nav = NativeStackNavigationProp<RootStackParamList>;
@@ -276,7 +277,7 @@ export default function GroupChatScreen() {
           onPress={() => navigation.navigate('TripDetail', { tripId: trip.id })}
         >
           <Text style={styles.headerTitle} numberOfLines={1}>{trip.title}</Text>
-          <Text style={styles.headerSubtitle} numberOfLines={1}>{headerSubtitle || `${trip.memberIds.length} أعضاء`}</Text>
+          <Text style={styles.headerSubtitle} numberOfLines={1}>{headerSubtitle || countOf(trip.memberIds.length, MEMBERS)}</Text>
         </TouchableOpacity>
         <TouchableOpacity onPress={() => setExpenseSheetVisible(true)} activeOpacity={0.8} hitSlop={8} accessibilityLabel="المحفظة">
           <Ionicons name="wallet-outline" size={22} color={colors.primary} />

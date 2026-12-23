@@ -2,8 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   View,
   StyleSheet,
-  Linking,
-  TouchableOpacity,
+    TouchableOpacity,
 } from 'react-native';
 import Text from './Text';
 import { Ionicons } from '@expo/vector-icons';
@@ -11,6 +10,7 @@ import { fontSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import { supabase } from '../lib/supabase';
 import { VISA_STATUS_LABELS, type CountryInfo } from '../types';
+import { callNumber, openLink } from '../lib/openLink';
 
 type Props = { country: string; onInfoLoaded?: (info: CountryInfo) => void };
 
@@ -60,8 +60,8 @@ export default function CountryInfoCard({ country, onInfoLoaded }: Props) {
     info.currency ? { icon: 'cash-outline' as const, label: 'العملة', value: info.currency } : null,
     info.plugTypes.length > 0 ? { icon: 'flash-outline' as const, label: 'القابس الكهربائي', value: info.plugTypes.join('، ') } : null,
     { icon: 'cellular-outline' as const, label: 'شريحة eSIM', value: info.esimAvailable ? 'متوفرة' : 'غير مؤكدة' },
-    info.emergencyNumber ? { icon: 'call-outline' as const, label: 'رقم الطوارئ', value: info.emergencyNumber } : null,
-  ].filter(Boolean) as { icon: keyof typeof Ionicons.glyphMap; label: string; value: string }[];
+    info.emergencyNumber ? { icon: 'call-outline' as const, label: 'رقم الطوارئ', value: info.emergencyNumber, phone: /\d/.test(info.emergencyNumber) } : null,
+  ].filter(Boolean) as { icon: keyof typeof Ionicons.glyphMap; label: string; value: string; phone?: boolean }[];
 
   return (
     <View style={styles.card}>
@@ -74,7 +74,13 @@ export default function CountryInfoCard({ country, onInfoLoaded }: Props) {
         <View key={r.label} style={styles.row}>
           <Ionicons name={r.icon} size={16} color={colors.textMuted} />
           <Text style={styles.rowLabel}>{r.label}</Text>
-          <Text style={styles.rowValue}>{r.value}</Text>
+          {r.phone ? (
+            <TouchableOpacity onPress={() => callNumber(r.value)} hitSlop={12} accessibilityRole="button" accessibilityLabel={`اتصل على ${r.value}`}>
+              <Text style={[styles.rowValue, styles.embassyPhone]}>{r.value}</Text>
+            </TouchableOpacity>
+          ) : (
+            <Text style={styles.rowValue}>{r.value}</Text>
+          )}
         </View>
       ))}
 
@@ -83,7 +89,7 @@ export default function CountryInfoCard({ country, onInfoLoaded }: Props) {
           <Text style={styles.embassyTitle}>السفارة السعودية</Text>
           {info.embassyAddress ? <Text style={styles.embassyText}>{info.embassyAddress}</Text> : null}
           {info.embassyPhone ? (
-            <TouchableOpacity onPress={() => Linking.openURL(`tel:${info.embassyPhone}`)}>
+            <TouchableOpacity onPress={() => callNumber(info.embassyPhone!)}>
               <Text style={styles.embassyPhone}>{info.embassyPhone}</Text>
             </TouchableOpacity>
           ) : null}
@@ -91,7 +97,7 @@ export default function CountryInfoCard({ country, onInfoLoaded }: Props) {
       ) : null}
 
       {info.sourceUrl ? (
-        <TouchableOpacity onPress={() => Linking.openURL(info.sourceUrl!)}>
+        <TouchableOpacity onPress={() => openLink(info.sourceUrl!)}>
           <Text style={styles.sourceLink}>المصدر الرسمي</Text>
         </TouchableOpacity>
       ) : null}

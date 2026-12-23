@@ -20,6 +20,7 @@ import { useContent } from '../context/ContentContext';
 import { useRequireAccount } from '../hooks/useRequireAccount';
 import { BUDGET_CATEGORY_LABELS } from '../types';
 import type { RootStackParamList } from '../navigation/types';
+import { countDays } from '../lib/tripDates';
 
 type Route = RouteProp<RootStackParamList, 'TripTemplateDetail'>;
 type Nav = NativeStackNavigationProp<RootStackParamList>;
@@ -86,7 +87,7 @@ export default function TripTemplateDetailScreen() {
         <View style={styles.body}>
           <Text style={styles.title}>{template.title}</Text>
           <Text style={styles.subtitle}>
-            {destination?.name} · {template.days} أيام · بواسطة {template.authorName}
+            {destination?.name} · {countDays(template.days)} · بواسطة {template.authorName}
           </Text>
 
           <Text style={styles.sectionTitle}>محتوى الخطة</Text>

@@ -1503,9 +1503,16 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       .single();
     if (error || !data) return null;
 
-    const memberIds = input.memberIds.filter((id) => id !== profile.id);
+    let memberIds = input.memberIds.filter((id) => id !== profile.id);
     if (memberIds.length > 0) {
-      await supabase.from('trip_members').insert(memberIds.map((id) => ({ trip_id: data.id, profile_id: id })));
+      const { error: membersError } = await supabase
+        .from('trip_members')
+        .insert(memberIds.map((id) => ({ trip_id: data.id, profile_id: id })));
+      // One insert, so either all of them joined or none did.
+      if (membersError) {
+        memberIds = [];
+        Alert.alert('انحفظت الرحلة بدون أصدقائك', 'ما قدرنا نضيفهم. ادعهم من صفحة الرحلة.');
+      }
     }
 
     const trip = mapTripRow({
@@ -2310,8 +2317,12 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
 
   const removeManualVisitedPlace = async (id: string) => {
     if (!profile) return;
+    const { error } = await supabase.from('manual_visited_places').delete().eq('id', id).eq('profile_id', profile.id);
+    if (error) {
+      Alert.alert('ما انحذف المكان', 'تأكد من الاتصال وحاول مرة ثانية.');
+      return;
+    }
     setManualVisitedPlaces((prev) => prev.filter((item) => item.id !== id));
-    await supabase.from('manual_visited_places').delete().eq('id', id).eq('profile_id', profile.id);
   };
 
   const addTripTemplate = (input: NewTripTemplateInput): TripTemplate => {

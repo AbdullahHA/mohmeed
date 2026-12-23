@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { View, StyleSheet, TouchableOpacity, Linking, ScrollView } from 'react-native';
+import { View, StyleSheet, TouchableOpacity, ScrollView } from 'react-native';
 import Text from './Text';
 import { Ionicons } from '@expo/vector-icons';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -18,6 +18,7 @@ import { haversineDistanceKm, type Coordinate } from '../lib/geo';
 import { searchNearbyPlaces, type GooglePlaceResult } from '../lib/googlePlaces';
 import type { Trip, ItineraryItem, ItinerarySlot } from '../types';
 import type { RootStackParamList } from '../navigation/types';
+import { callNumber, openLink } from '../lib/openLink';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 
@@ -166,8 +167,7 @@ export default function TodayMode({ trip, navigation }: Props) {
 
   const nextPrayer = coordinate ? getNextPrayer(coordinate, now) : null;
 
-  const openDirections = (coord: Coordinate) => Linking.openURL(getMapsUrl(coord));
-  const callNumber = (number: string) => Linking.openURL(`tel:${number}`);
+  const openDirections = (coord: Coordinate) => openLink(getMapsUrl(coord));
 
   return (
     <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>

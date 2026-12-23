@@ -23,6 +23,7 @@ import { tripDateRange } from '../components/DayPicker';
 import { haversineDistanceKm } from '../lib/geo';
 import type { RootStackParamList } from '../navigation/types';
 import { countDays } from '../lib/tripDates';
+import { countOf, PLACES } from '../lib/arabicCount';
 
 type Route = RouteProp<RootStackParamList, 'TripSummary'>;
 type Nav = NativeStackNavigationProp<RootStackParamList>;
@@ -91,7 +92,7 @@ export default function TripSummaryScreen() {
 
   const destination = destinations.find((d) => d.name === trip.destination);
 
-  const summaryLine = `رحلتي إلى ${trip.destination}: ${days.length > 0 ? `${countDays(days.length)} · ` : ''}${placeCount} مكان${newStamps ? ` · ${newStamps} ختم جديد` : ''}`;
+  const summaryLine = `رحلتي إلى ${trip.destination}: ${days.length > 0 ? `${countDays(days.length)} · ` : ''}${countOf(placeCount, PLACES)}${newStamps ? ` · ${newStamps} ختم جديد` : ''}`;
 
   const handleShare = () => {
     Share.share({ message: summaryLine });

@@ -12,6 +12,7 @@ import EmptyState from '../components/EmptyState';
 import { openNotification } from '../navigation/openNotification';
 import type { AppNotification, NotificationType } from '../types';
 import type { RootStackParamList } from '../navigation/types';
+import { timeAgo } from '../lib/arabicCount';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 type Filter = 'all' | 'trips' | 'friends';
@@ -38,16 +39,6 @@ const NOTIFICATION_COLORS: Record<NotificationType, string> = {
 
 const FRIEND_TYPES: NotificationType[] = ['friend_request', 'friend_request_accepted'];
 const TRIP_TYPES: NotificationType[] = ['trip_joined', 'trip_added'];
-
-function timeAgo(ts: number): string {
-  const diffMin = Math.max(0, Math.round((Date.now() - ts) / 60000));
-  if (diffMin < 1) return 'الآن';
-  if (diffMin < 60) return `قبل ${diffMin} ${diffMin === 1 ? 'دقيقة' : 'دقائق'}`;
-  const diffHr = Math.round(diffMin / 60);
-  if (diffHr < 24) return `قبل ${diffHr} ${diffHr === 1 ? 'ساعة' : 'ساعات'}`;
-  const diffDay = Math.round(diffHr / 24);
-  return `قبل ${diffDay} ${diffDay === 1 ? 'يوم' : 'أيام'}`;
-}
 
 function dayGroup(ts: number): string {
   const d = new Date(ts);

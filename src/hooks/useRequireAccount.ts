@@ -2,7 +2,7 @@ import { Alert } from '../lib/alert';
 import { useAuth } from '../context/AuthContext';
 
 const MESSAGES: Record<string, string> = {
-  checkIn: 'التشك إن يحتاج حساب حقيقي عشان يظهر لأصدقائك.',
+  checkIn: 'تسجيل الوصول يحتاج حساب حقيقي عشان يظهر لأصدقائك.',
   visited: 'تسجيل الأماكن اللي زرتها يحتاج حساب عشان يُحفظ في ملفك الشخصي.',
   recommend: 'التوصية بمكان تحتاج حساب عشان تُنسب لك.',
   friend: 'إضافة الأصدقاء تحتاج حساب حقيقي.',

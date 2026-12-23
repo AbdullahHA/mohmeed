@@ -26,6 +26,7 @@ import { formatTripDateRange } from '../lib/tripDates';
 import { logEvent } from '../lib/analytics';
 import type { RootStackParamList } from '../navigation/types';
 import type { TripPreview } from '../types';
+import { countOf, MEMBERS, PLACES } from '../lib/arabicCount';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 type Route = RouteProp<RootStackParamList, 'JoinTrip'>;
@@ -178,12 +179,12 @@ export default function JoinTripScreen() {
                   ) : null}
                   <View style={styles.previewMetaChip}>
                     <Ionicons name="people-outline" size={13} color={colors.textMuted} />
-                    <Text style={styles.previewMetaText}>{preview.memberCount} أعضاء</Text>
+                    <Text style={styles.previewMetaText}>{countOf(preview.memberCount, MEMBERS)}</Text>
                   </View>
                   {preview.itineraryCount > 0 ? (
                     <View style={styles.previewMetaChip}>
                       <Ionicons name="location-outline" size={13} color={colors.textMuted} />
-                      <Text style={styles.previewMetaText}>{preview.itineraryCount} مكان بالجدول</Text>
+                      <Text style={styles.previewMetaText}>{countOf(preview.itineraryCount, PLACES)} بالجدول</Text>
                     </View>
                   ) : null}
                 </View>

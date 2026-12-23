@@ -21,6 +21,7 @@ import { useTabBarScroll } from '../context/TabBarScrollContext';
 import { useRequireAccount } from '../hooks/useRequireAccount';
 import { supabase } from '../lib/supabase';
 import type { RootStackParamList } from '../navigation/types';
+import { countOf, MEMBERS } from '../lib/arabicCount';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 type Filter = 'all' | 'trips' | 'communities' | 'direct';
@@ -164,7 +165,7 @@ export default function ChatScreen() {
       key: `trip-${trip.id}`,
       kind: 'trip',
       title: trip.title,
-      subtitle: last ? last.text : otherMembers > 0 ? `مع ${otherMembers} أعضاء` : 'لسا محد انضم',
+      subtitle: last ? last.text : otherMembers > 0 ? `مع ${countOf(otherMembers, MEMBERS)}` : 'لسا محد انضم',
       at: last?.at ?? null,
       onPress: () => navigation.navigate('GroupChat', { tripId: trip.id }),
     };

@@ -498,7 +498,7 @@ export default function DestinationDetailScreen() {
               <Text style={styles.sectionTitle}>أصدقاؤك هنا الحين</Text>
             </View>
             {friendCheckIns.length === 0 && !isCheckedInHere ? (
-              <Text style={styles.checkInEmpty}>ولا أحد من أصدقائك متشيك هنا بآخر يوم</Text>
+              <Text style={styles.checkInEmpty}>ولا أحد من أصدقائك سجّل وصوله هنا بآخر يوم</Text>
             ) : (
               <View style={styles.checkInPeersRow}>
                 {isCheckedInHere ? (
@@ -528,7 +528,7 @@ export default function DestinationDetailScreen() {
                 color={isCheckedInHere ? colors.primaryDark : colors.textOnPrimary}
               />
               <Text style={[styles.checkInButtonText, isCheckedInHere && styles.checkInButtonTextActive]}>
-                {isCheckedInHere ? 'إلغاء التشك إن' : 'تشك إن هنا'}
+                {isCheckedInHere ? 'إلغاء تسجيل الوصول' : 'سجّل وصولك هنا'}
               </Text>
             </TouchableOpacity>
           </View>

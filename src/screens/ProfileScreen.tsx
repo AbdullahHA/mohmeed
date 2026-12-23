@@ -36,6 +36,7 @@ import { computeXp, computeTravelerLevel, nextLevelThreshold } from '../utils/tr
 import { pickAndUploadCoverPhoto } from '../lib/coverPhoto';
 import { formatTripDate, formatTripDateRange, tripCountdownLabel, tripPhase } from '../lib/tripDates';
 import type { RootStackParamList } from '../navigation/types';
+import { countDays } from '../lib/tripDates';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 
@@ -621,7 +622,7 @@ export default function ProfileScreen() {
                     <View style={styles.tripTextWrap}>
                       <Text style={styles.tripTitle}>{template.title}</Text>
                       <Text style={styles.tripSubtitle}>
-                        {destination?.name} · {template.days} أيام
+                        {destination?.name} · {countDays(template.days)}
                       </Text>
                     </View>
                     <Ionicons name="chevron-back" size={16} color={colors.textMuted} />

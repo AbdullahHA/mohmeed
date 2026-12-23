@@ -25,6 +25,7 @@ import { Alert } from '../lib/alert';
 import ReportSheet from '../components/ReportSheet';
 import type { CommunityMessage } from '../types';
 import type { RootStackParamList } from '../navigation/types';
+import { countOf, MEMBERS } from '../lib/arabicCount';
 
 type Route = RouteProp<RootStackParamList, 'CommunityChat'>;
 type Nav = NativeStackNavigationProp<RootStackParamList>;
@@ -161,7 +162,7 @@ export default function CommunityChatScreen() {
         </View>
         <View style={styles.headerTextWrap}>
           <Text style={styles.headerTitle}>{community.name}</Text>
-          <Text style={styles.headerSubtitle}>{community.memberCount.toLocaleString('en-US')} عضو</Text>
+          <Text style={styles.headerSubtitle}>{countOf(community.memberCount, MEMBERS)}</Text>
         </View>
         <TouchableOpacity onPress={() => setMenuOpen(true)} activeOpacity={0.8} hitSlop={8} accessibilityLabel="خيارات إضافية">
           <Ionicons name="ellipsis-vertical" size={18} color={colors.textMuted} />

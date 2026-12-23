@@ -4,8 +4,7 @@ import {
   View,
   StyleSheet,
   TouchableOpacity,
-  Linking,
-} from 'react-native';
+  } from 'react-native';
 import Text from '../components/Text';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
@@ -16,6 +15,7 @@ import { useAppState } from '../context/AppState';
 import { supabase } from '../lib/supabase';
 import { getMapsUrl } from '../utils/place';
 import type { RootStackParamList } from '../navigation/types';
+import { openLink } from '../lib/openLink';
 
 type Route = RouteProp<RootStackParamList, 'LocationView'>;
 type Nav = NativeStackNavigationProp<RootStackParamList>;
@@ -99,7 +99,7 @@ export default function LocationViewScreen() {
             <TouchableOpacity
               style={styles.openMapsButton}
               activeOpacity={0.85}
-              onPress={() => Linking.openURL(getMapsUrl(position))}
+              onPress={() => openLink(getMapsUrl(position))}
             >
               <Ionicons name="navigate-outline" size={16} color={colors.textOnPrimary} />
               <Text style={styles.openMapsText}>افتح في الخرائط</Text>

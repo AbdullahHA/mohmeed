@@ -22,6 +22,7 @@ import { loadApprovedGuideId } from '../lib/tourGuides';
 import PersonAvatar from '../components/PersonAvatar';
 import type { TourGuideRow } from './TourGuidesScreen';
 import type { RootStackParamList } from '../navigation/types';
+import { countOf, REVIEWS } from '../lib/arabicCount';
 
 type Route = RouteProp<RootStackParamList, 'TourGuideProfile'>;
 type Nav = NativeStackNavigationProp<RootStackParamList>;
@@ -207,7 +208,7 @@ export default function TourGuideProfileScreen() {
               />
             ))}
             <Text style={styles.ratingSummary}>
-              {guide.rating_count > 0 ? `${guide.rating_avg.toFixed(1)} (${guide.rating_count} تقييم)` : 'لا توجد تقييمات بعد'}
+              {guide.rating_count > 0 ? `${guide.rating_avg.toFixed(1)} (${countOf(guide.rating_count, REVIEWS)})` : 'لا توجد تقييمات بعد'}
             </Text>
           </View>
         </View>

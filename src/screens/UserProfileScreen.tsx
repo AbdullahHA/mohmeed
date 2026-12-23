@@ -7,7 +7,6 @@ import {
   ScrollView,
   Image,
   ActivityIndicator,
-  FlatList,
   Share,
 } from 'react-native';
 import Text from '../components/Text';
@@ -29,6 +28,8 @@ import EmptyState from '../components/EmptyState';
 import DesertHero from '../components/DesertHero';
 import type { PublicProfile, TravelPost } from '../types';
 import type { RootStackParamList } from '../navigation/types';
+import { CITIES, COUNTRIES, countOf } from '../lib/arabicCount';
+import { useColumnWidth } from '../lib/columns';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 type Route = RouteProp<RootStackParamList, 'UserProfile'>;
@@ -66,6 +67,7 @@ export default function UserProfileScreen() {
   const [busy, setBusy] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
 
+  const tile = useColumnWidth(3, spacing.sm, spacing.lg);
   const isFollowing = followingIds.includes(params.userId);
   const isFriend = friends.some((f) => f.id === params.userId);
 
@@ -249,7 +251,7 @@ export default function UserProfileScreen() {
             onPress={() => navigation.navigate('UserPassport', { userId: params.userId, name: profile.name })}
           >
             <Ionicons name="earth-outline" size={13} color={colors.textMuted} />
-            <Text style={styles.travelStatsText}>{countriesVisited} دولة · {citiesVisited} مدينة</Text>
+            <Text style={styles.travelStatsText}>{countOf(countriesVisited, COUNTRIES)} · {countOf(citiesVisited, CITIES)}</Text>
             <Ionicons name="chevron-back" size={14} color={colors.textFaint} />
           </TouchableOpacity>
           {profile.bio ? <Text style={styles.bio}>{profile.bio}</Text> : null}
@@ -297,7 +299,7 @@ export default function UserProfileScreen() {
               onPress={handleToggleFollow}
             >
               <Text style={[styles.followButtonText, isFollowing && styles.followButtonTextActive]}>
-                {isFollowing ? 'يتابعه' : 'متابعة'}
+                {isFollowing ? 'تتابعه' : 'متابعة'}
               </Text>
             </TouchableOpacity>
             {isFriend ? (
@@ -345,18 +347,11 @@ export default function UserProfileScreen() {
         {posts.length === 0 ? (
           <Text style={styles.emptyMuted}>ما نشر أي مدونة سفر بعد</Text>
         ) : (
-          <FlatList
-            data={posts}
-            keyExtractor={(item) => item.id}
-            numColumns={3}
-            scrollEnabled={false}
-            contentContainerStyle={styles.grid}
-            renderItem={({ item }) => (
-              <View style={styles.gridItem}>
-                <Image source={{ uri: item.imageUrl }} style={styles.gridImage} />
-              </View>
-            )}
-          />
+          <View style={styles.grid}>
+            {posts.map((item) => (
+              <Image key={item.id} source={{ uri: item.imageUrl }} style={[styles.gridImage, { width: tile, height: tile }]} />
+            ))}
+          </View>
         )}
       </ScrollView>
 
@@ -495,7 +490,6 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   },
   publishedTitle: { color: colors.text, fontSize: fontSize.body, fontWeight: '700', textAlign: 'right' },
   publishedDestination: { color: colors.textMuted, fontSize: fontSize.small, textAlign: 'right', marginTop: 2 },
-  grid: { paddingHorizontal: spacing.lg, paddingBottom: spacing.xl, gap: 2 },
-  gridItem: { width: '33.33%', aspectRatio: 1, padding: 1 },
-  gridImage: { width: '100%', height: '100%', borderRadius: radius.sm },
+  grid: { flexDirection: 'row-reverse', flexWrap: 'wrap', gap: spacing.sm, paddingHorizontal: spacing.lg, paddingBottom: spacing.xl },
+  gridImage: { borderRadius: radius.sm },
 });

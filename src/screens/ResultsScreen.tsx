@@ -24,6 +24,7 @@ import PlacesMapView from '../components/PlacesMapView';
 import EmptyState from '../components/EmptyState';
 import type { RootStackParamList } from '../navigation/types';
 import PlaceImage from '../components/PlaceImage';
+import { countOf, PLACES } from '../lib/arabicCount';
 
 type Route = RouteProp<RootStackParamList, 'Results'>;
 type Nav = NativeStackNavigationProp<RootStackParamList>;
@@ -140,7 +141,7 @@ export default function ResultsScreen() {
         </TouchableOpacity>
         <View style={styles.headerTextWrap}>
           <Text style={styles.headerTitle}>{title}</Text>
-          <Text style={styles.headerCount}>{results.length} مكان</Text>
+          <Text style={styles.headerCount}>{countOf(results.length, PLACES)}</Text>
         </View>
         <TouchableOpacity
           style={styles.iconBtn}

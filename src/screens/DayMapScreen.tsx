@@ -6,8 +6,7 @@ import {
   StyleSheet,
   ScrollView,
   TouchableOpacity,
-  Linking,
-} from 'react-native';
+  } from 'react-native';
 import Text from '../components/Text';
 import RtlScrollRow from '../components/RtlScrollRow';
 import { Ionicons } from '@expo/vector-icons';
@@ -25,6 +24,8 @@ import { lightMapStyle } from '../theme/mapStyle';
 import { MapView, Marker, Polyline } from '../components/mapModule';
 import EmptyState from '../components/EmptyState';
 import type { RootStackParamList } from '../navigation/types';
+import { openLink } from '../lib/openLink';
+import { countOf, PLACES } from '../lib/arabicCount';
 
 type Route = RouteProp<RootStackParamList, 'DayMap'>;
 type Nav = NativeStackNavigationProp<RootStackParamList>;
@@ -94,7 +95,7 @@ export default function DayMapScreen() {
   const handleOpenFullRoute = () => {
     if (stops.length < 2) return;
     logEvent('day_map_route_opened', { tripId: trip.id, stopsCount: stops.length });
-    Linking.openURL(getMultiStopMapsUrl(stops.map((s) => s.place.coordinate)));
+    openLink(getMultiStopMapsUrl(stops.map((s) => s.place.coordinate)));
   };
 
   return (
@@ -177,7 +178,7 @@ export default function DayMapScreen() {
       <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
           <>
             <View style={styles.summaryRow}>
-              <Text style={styles.summaryText}>{stops.length} أماكن</Text>
+              <Text style={styles.summaryText}>{countOf(stops.length, PLACES)}</Text>
               {totalKm > 0 ? <Text style={styles.summaryText}>· {totalKm.toFixed(1)} كم بالخط المستقيم</Text> : null}
             </View>
 

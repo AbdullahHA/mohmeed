@@ -31,22 +31,13 @@ import { lightMapStyle } from '../theme/mapStyle';
 import { MapView, Marker } from '../components/mapModule';
 import type { CheckInRecord } from '../types';
 import type { RootStackParamList } from '../navigation/types';
+import { timeAgo } from '../lib/arabicCount';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 type ViewMode = 'list' | 'map' | 'friends' | 'leaderboard';
 
 function formatTime(ts: number) {
   return new Date(ts).toLocaleTimeString('ar-SA-u-ca-gregory-nu-latn', { hour: 'numeric', minute: '2-digit' });
-}
-
-function timeAgo(ts: number): string {
-  const diffMin = Math.max(0, Math.round((Date.now() - ts) / 60000));
-  if (diffMin < 1) return 'الآن';
-  if (diffMin < 60) return `قبل ${diffMin} ${diffMin === 1 ? 'دقيقة' : 'دقائق'}`;
-  const diffHr = Math.round(diffMin / 60);
-  if (diffHr < 24) return `قبل ${diffHr} ${diffHr === 1 ? 'ساعة' : 'ساعات'}`;
-  const diffDay = Math.round(diffHr / 24);
-  return `قبل ${diffDay} ${diffDay === 1 ? 'يوم' : 'أيام'}`;
 }
 
 function dateHeading(ts: number) {

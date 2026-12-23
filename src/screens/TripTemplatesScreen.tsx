@@ -18,6 +18,7 @@ import { useAppState } from '../context/AppState';
 import { useContent } from '../context/ContentContext';
 import { useRequireAccount } from '../hooks/useRequireAccount';
 import type { RootStackParamList } from '../navigation/types';
+import { countDays } from '../lib/tripDates';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 
@@ -73,7 +74,7 @@ export default function TripTemplatesScreen() {
                 <View style={styles.cardTextWrap}>
                   <Text style={styles.cardTitle}>{item.title}</Text>
                   <Text style={styles.cardSubtitle}>
-                    {destination?.name} · {item.days} أيام · بواسطة {item.authorName}
+                    {destination?.name} · {countDays(item.days)} · بواسطة {item.authorName}
                   </Text>
                 </View>
               </ImageBackground>

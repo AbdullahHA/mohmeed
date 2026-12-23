@@ -5,8 +5,7 @@ import {
   StyleSheet,
   ScrollView,
   TouchableOpacity,
-  Linking,
-  Share,
+    Share,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Text from '../components/Text';
@@ -36,6 +35,7 @@ import { PLACE_TYPE_LABELS, PLACE_TYPE_ICONS } from '../data/places';
 import type { Trip, ItinerarySlot, PlaceQuickRating, QuickRateTag } from '../types';
 import type { RootStackParamList } from '../navigation/types';
 import PlaceImage from '../components/PlaceImage';
+import { openLink } from '../lib/openLink';
 
 type Route = RouteProp<RootStackParamList, 'PlaceDetail'>;
 type Nav = NativeStackNavigationProp<RootStackParamList>;
@@ -268,12 +268,12 @@ export default function PlaceDetailScreen() {
           <PlaceStatusBanner flag={statusFlag} />
 
           <View style={styles.qaRow}>
-            <TouchableOpacity style={styles.qaItem} activeOpacity={0.8} onPress={() => Linking.openURL(mapsUrl)}>
+            <TouchableOpacity style={styles.qaItem} activeOpacity={0.8} onPress={() => openLink(mapsUrl)}>
               <Ionicons name="navigate-outline" size={18} color={colors.primary} />
               <Text style={styles.qaText}>الاتجاهات</Text>
             </TouchableOpacity>
             {place.website ? (
-              <TouchableOpacity style={styles.qaItem} activeOpacity={0.8} onPress={() => Linking.openURL(place.website!)}>
+              <TouchableOpacity style={styles.qaItem} activeOpacity={0.8} onPress={() => openLink(place.website!)}>
                 <Ionicons name="globe-outline" size={18} color={colors.primary} />
                 <Text style={styles.qaText}>الموقع</Text>
               </TouchableOpacity>
@@ -360,7 +360,7 @@ export default function PlaceDetailScreen() {
       </ScrollView>
 
       <View style={styles.footer}>
-        <TouchableOpacity style={[styles.footerBtn, styles.footerGhost]} activeOpacity={0.85} onPress={() => Linking.openURL(mapsUrl)}>
+        <TouchableOpacity style={[styles.footerBtn, styles.footerGhost]} activeOpacity={0.85} onPress={() => openLink(mapsUrl)}>
           <Ionicons name="navigate" size={16} color={colors.text} />
           <Text style={styles.footerGhostText}>الاتجاهات</Text>
         </TouchableOpacity>

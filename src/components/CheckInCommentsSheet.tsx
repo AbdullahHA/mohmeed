@@ -6,6 +6,7 @@ import { fontSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import { supabase } from '../lib/supabase';
 import PersonAvatar from './PersonAvatar';
+import { timeAgo } from '../lib/arabicCount';
 
 type Comment = {
   id: string;
@@ -21,16 +22,6 @@ function mapRow(row: any): Comment {
     createdAt: new Date(row.created_at).getTime(),
     user: row.user ? { id: row.user.id, name: row.user.name, avatarUrl: row.user.avatar_url ?? null } : undefined,
   };
-}
-
-function timeAgo(ts: number): string {
-  const diffMin = Math.max(0, Math.round((Date.now() - ts) / 60000));
-  if (diffMin < 1) return 'الآن';
-  if (diffMin < 60) return `قبل ${diffMin} ${diffMin === 1 ? 'دقيقة' : 'دقائق'}`;
-  const diffHr = Math.round(diffMin / 60);
-  if (diffHr < 24) return `قبل ${diffHr} ${diffHr === 1 ? 'ساعة' : 'ساعات'}`;
-  const diffDay = Math.round(diffHr / 24);
-  return `قبل ${diffDay} ${diffDay === 1 ? 'يوم' : 'أيام'}`;
 }
 
 type Props = {

@@ -213,11 +213,11 @@ export default function CheckInVenueScreen() {
           </>
         ) : null}
 
-        <Text style={styles.sectionTitle}>من تشك هنا من أصدقائك</Text>
+        <Text style={styles.sectionTitle}>مين سجّل وصوله هنا من أصدقائك</Text>
         {peersLoading ? (
           <ActivityIndicator color={colors.primary} style={{ marginTop: spacing.lg }} />
         ) : peers.length === 0 ? (
-          <Text style={styles.emptyPeers}>محد من أصدقائك تشك هنا لين الحين</Text>
+          <Text style={styles.emptyPeers}>محد من أصدقائك سجّل وصوله هنا لين الحين</Text>
         ) : (
           <View style={styles.peersList}>
             {peers.map((peer) => (
