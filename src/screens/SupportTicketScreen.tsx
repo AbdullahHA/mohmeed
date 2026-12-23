@@ -20,6 +20,7 @@ import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/
 import { useTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/AuthContext';
 import { supabase } from '../lib/supabase';
+import { uniqueTopic } from '../lib/realtimeTopic';
 import { Alert } from '../lib/alert';
 import type { RootStackParamList } from '../navigation/types';
 import SendIcon from '../components/SendIcon';
@@ -79,7 +80,7 @@ export default function SupportTicketScreen() {
     // Live-update the thread so a reply from support shows up while the
     // user still has the screen open, instead of only on next visit.
     const channel = supabase
-      .channel(`support-ticket-${route.params.ticketId}`)
+      .channel(uniqueTopic(`support-ticket-${route.params.ticketId}`))
       .on(
         'postgres_changes',
         { event: 'INSERT', schema: 'public', table: 'support_messages', filter: `ticket_id=eq.${route.params.ticketId}` },

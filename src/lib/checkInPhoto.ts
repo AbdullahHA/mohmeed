@@ -21,13 +21,13 @@ export async function pickAndUploadCheckInPhoto(userId: string): Promise<string 
 
   const asset = result.assets[0];
   const response = await fetch(asset.uri);
-  const blob = await response.blob();
+  const bytes = await response.arrayBuffer();
   const ext = asset.uri.split('.').pop()?.split('?')[0] || 'jpg';
   const path = `${userId}/${Date.now()}.${ext}`;
 
   const { error } = await supabase.storage
     .from('check-in-photos')
-    .upload(path, blob, { contentType: asset.mimeType ?? 'image/jpeg' });
+    .upload(path, bytes, { contentType: asset.mimeType ?? 'image/jpeg' });
   if (error) throw error;
 
   const { data } = supabase.storage.from('check-in-photos').getPublicUrl(path);

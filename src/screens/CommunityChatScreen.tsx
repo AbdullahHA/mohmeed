@@ -22,6 +22,7 @@ import { useAppState } from '../context/AppState';
 import { useAuth } from '../context/AuthContext';
 import { useRequireAccount } from '../hooks/useRequireAccount';
 import { supabase } from '../lib/supabase';
+import { uniqueTopic } from '../lib/realtimeTopic';
 import { Alert } from '../lib/alert';
 import ReportSheet from '../components/ReportSheet';
 import type { CommunityMessage } from '../types';
@@ -94,7 +95,7 @@ export default function CommunityChatScreen() {
     })();
 
     const channel = supabase
-      .channel(`community-chat-${community.id}`)
+      .channel(uniqueTopic(`community-chat-${community.id}`))
       .on(
         'postgres_changes',
         { event: 'INSERT', schema: 'public', table: 'community_messages', filter: `community_id=eq.${community.id}` },

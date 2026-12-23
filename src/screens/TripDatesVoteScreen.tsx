@@ -16,6 +16,7 @@ import { useTheme } from '../context/ThemeContext';
 import { useAppState } from '../context/AppState';
 import { useAuth } from '../context/AuthContext';
 import { supabase } from '../lib/supabase';
+import { uniqueTopic } from '../lib/realtimeTopic';
 import { Alert } from '../lib/alert';
 import { logEvent } from '../lib/analytics';
 import { formatIsoDate } from '../components/DayPicker';
@@ -96,7 +97,7 @@ export default function TripDatesVoteScreen() {
     loadVotes();
     if (!trip) return;
     const channel = supabase
-      .channel(`trip-dates-${trip.id}`)
+      .channel(uniqueTopic(`trip-dates-${trip.id}`))
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'trip_date_votes', filter: `trip_id=eq.${trip.id}` },

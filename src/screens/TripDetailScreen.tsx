@@ -27,6 +27,7 @@ import { useRegion } from '../context/RegionContext';
 import { useAppState } from '../context/AppState';
 import { useAuth } from '../context/AuthContext';
 import { supabase } from '../lib/supabase';
+import { uniqueTopic } from '../lib/realtimeTopic';
 import { logEvent } from '../lib/analytics';
 import PersonAvatar from '../components/PersonAvatar';
 import DayPicker, { tripDateRange } from '../components/DayPicker';
@@ -192,12 +193,11 @@ export default function TripDetailScreen() {
 
   // Live collaborative planning: push every itinerary/budget/checklist
   // change to other members immediately (same postgres_changes pattern as
-  // the group chat), and track presence so everyone sees who else is
-  // looking at this trip's schedule right now.
+  // the group chat).
   useEffect(() => {
     if (!trip || !profile) return;
     const channel = supabase
-      .channel(`trip-schedule-${trip.id}`)
+      .channel(uniqueTopic(`trip-schedule-${trip.id}`))
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'itinerary_items', filter: `trip_id=eq.${trip.id}` },
@@ -219,6 +219,23 @@ export default function TripDetailScreen() {
           applyTripRealtimeChange(trip.id, 'trip_checklist', payload.eventType as any, payload.eventType === 'DELETE' ? payload.old : payload.new);
         }
       )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [trip?.id, profile?.id]);
+
+  useEffect(() => {
+    if (!trip || !profile) return;
+    // Presence only works when every phone joins the same name, so it can't be
+    // made unique. If this trip is already open further down the stack, leave
+    // the channel to that copy.
+    const topic = `trip-presence-${trip.id}`;
+    if (supabase.getChannels().some((c) => c.topic === `realtime:${topic}`)) return;
+    const channel = supabase.channel(topic);
+    channel
       .on('presence', { event: 'sync' }, () => {
         const state = channel.presenceState<{ userId: string; name: string }>();
         const others = Object.values(state)
@@ -232,7 +249,6 @@ export default function TripDetailScreen() {
           channel.track({ userId: profile.id, name: profile.name });
         }
       });
-
     return () => {
       setLivePresence([]);
       supabase.removeChannel(channel);

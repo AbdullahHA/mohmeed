@@ -19,6 +19,7 @@ import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/
 import { useTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/AuthContext';
 import { supabase } from '../lib/supabase';
+import { uniqueTopic } from '../lib/realtimeTopic';
 import { maybeRequestPushPermission } from '../lib/pushNotifications';
 import { useAppState } from '../context/AppState';
 import { Alert } from '../lib/alert';
@@ -78,7 +79,7 @@ export default function TourGuideChatScreen() {
     // still has the screen open, same postgres_changes pattern as
     // SupportTicketScreen.tsx for support_messages/support_tickets.
     const channel = supabase
-      .channel(`tour-guide-chat-${route.params.conversationId}`)
+      .channel(uniqueTopic(`tour-guide-chat-${route.params.conversationId}`))
       .on(
         'postgres_changes',
         {

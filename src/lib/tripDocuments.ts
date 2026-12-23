@@ -25,7 +25,7 @@ export async function uploadTripDocumentImage(
   asset: ImagePicker.ImagePickerAsset
 ): Promise<string> {
   const response = await fetch(asset.uri);
-  const blob = await response.blob();
+  const bytes = await response.arrayBuffer();
   const ext = asset.uri.match(/\.([a-z0-9]{1,5})(?:\?|$)/i)?.[1] ?? 'jpg';
   const path =
     visibility === 'private'
@@ -34,7 +34,7 @@ export async function uploadTripDocumentImage(
 
   const { error } = await supabase.storage
     .from('trip-documents')
-    .upload(path, blob, { contentType: asset.mimeType ?? 'image/jpeg' });
+    .upload(path, bytes, { contentType: asset.mimeType ?? 'image/jpeg' });
   if (error) throw error;
 
   return path;

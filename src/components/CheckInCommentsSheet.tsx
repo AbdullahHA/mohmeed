@@ -5,6 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { fontSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import { supabase } from '../lib/supabase';
+import { uniqueTopic } from '../lib/realtimeTopic';
 import PersonAvatar from './PersonAvatar';
 import { timeAgo } from '../lib/arabicCount';
 import SendIcon from './SendIcon';
@@ -57,7 +58,7 @@ export default function CheckInCommentsSheet({ visible, checkInId, meId, onClose
       });
 
     const channel = supabase
-      .channel(`check-in-comments-${checkInId}`)
+      .channel(uniqueTopic(`check-in-comments-${checkInId}`))
       .on(
         'postgres_changes',
         { event: 'INSERT', schema: 'public', table: 'check_in_comments', filter: `check_in_id=eq.${checkInId}` },

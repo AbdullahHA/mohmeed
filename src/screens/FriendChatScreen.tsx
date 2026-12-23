@@ -25,6 +25,7 @@ import { useAuth } from '../context/AuthContext';
 import { useContent } from '../context/ContentContext';
 import { useRequireAccount } from '../hooks/useRequireAccount';
 import { supabase } from '../lib/supabase';
+import { uniqueTopic } from '../lib/realtimeTopic';
 import { Alert } from '../lib/alert';
 import PersonAvatar from '../components/PersonAvatar';
 import EmptyState from '../components/EmptyState';
@@ -210,7 +211,7 @@ export default function FriendChatScreen() {
     // A new name each time: reopening one that is still closing would reuse the
     // old channel, which then stops listening.
     const channel = supabase
-      .channel(`dm-${meId}-${friendId}-${Date.now()}`)
+      .channel(uniqueTopic(`dm-${meId}-${friendId}`))
       .on(
         'postgres_changes',
         { event: 'INSERT', schema: 'public', table: 'direct_messages', filter: `recipient_id=eq.${meId}` },

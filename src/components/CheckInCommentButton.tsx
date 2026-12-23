@@ -5,6 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { fontSize, iconSize, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import { supabase } from '../lib/supabase';
+import { uniqueTopic } from '../lib/realtimeTopic';
 
 type Props = {
   checkInId: string;
@@ -27,7 +28,7 @@ export default function CheckInCommentButton({ checkInId, onPress }: Props) {
       });
 
     const channel = supabase
-      .channel(`check-in-comment-count-${checkInId}`)
+      .channel(uniqueTopic(`check-in-comment-count-${checkInId}`))
       .on(
         'postgres_changes',
         { event: 'INSERT', schema: 'public', table: 'check_in_comments', filter: `check_in_id=eq.${checkInId}` },

@@ -22,6 +22,7 @@ import { useAppState } from '../context/AppState';
 import { useAuth } from '../context/AuthContext';
 import { useRegion } from '../context/RegionContext';
 import { supabase } from '../lib/supabase';
+import { uniqueTopic } from '../lib/realtimeTopic';
 import { Alert } from '../lib/alert';
 import { logEvent } from '../lib/analytics';
 import LogExpenseSheet from '../components/LogExpenseSheet';
@@ -107,7 +108,7 @@ export default function GroupChatScreen() {
     })();
 
     const channel = supabase
-      .channel(`trip-chat-${tripId}`)
+      .channel(uniqueTopic(`trip-chat-${tripId}`))
       .on(
         'postgres_changes',
         { event: 'INSERT', schema: 'public', table: 'trip_messages', filter: `trip_id=eq.${tripId}` },

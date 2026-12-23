@@ -8,6 +8,7 @@ import { heroDestination, type Destination } from '../data/destinations';
 import { useContent } from './ContentContext';
 import { useAuth } from './AuthContext';
 import { supabase } from '../lib/supabase';
+import { uniqueTopic } from '../lib/realtimeTopic';
 import { maybeRequestPushPermission, refreshPushToken } from '../lib/pushNotifications';
 import { logEvent } from '../lib/analytics';
 import { foldArabic } from '../lib/arabic';
@@ -1323,7 +1324,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!profile) return;
     const channel = supabase
-      .channel(`notifications-${profile.id}`)
+      .channel(uniqueTopic(`notifications-${profile.id}`))
       .on(
         'postgres_changes',
         { event: 'INSERT', schema: 'public', table: 'notifications', filter: `user_id=eq.${profile.id}` },

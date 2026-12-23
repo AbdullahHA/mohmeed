@@ -23,6 +23,7 @@ import PersonAvatar from '../components/PersonAvatar';
 import { chatListTime } from '../lib/chatTime';
 import { messagePreview } from '../lib/messagePreview';
 import { supabase } from '../lib/supabase';
+import { uniqueTopic } from '../lib/realtimeTopic';
 import type { RootStackParamList } from '../navigation/types';
 import { countOf, MEMBERS } from '../lib/arabicCount';
 
@@ -152,7 +153,7 @@ export default function ChatScreen() {
     // A new name each time: reopening one that is still closing would reuse the
     // old channel, which then stops listening.
     const channel = supabase
-      .channel(`dm-list-${profile.id}-${Date.now()}`)
+      .channel(uniqueTopic(`dm-list-${profile.id}`))
       .on(
         'postgres_changes',
         { event: 'INSERT', schema: 'public', table: 'direct_messages', filter: `recipient_id=eq.${profile.id}` },

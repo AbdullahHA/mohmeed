@@ -5,6 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import { supabase } from '../lib/supabase';
+import { uniqueTopic } from '../lib/realtimeTopic';
 import type { TripMessagePoll, TripPollVote } from '../types';
 
 type Props = {
@@ -48,7 +49,7 @@ export default function PollMessageCard({ pollId, meId }: Props) {
     })();
 
     const channel = supabase
-      .channel(`poll-votes-${pollId}`)
+      .channel(uniqueTopic(`poll-votes-${pollId}`))
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'trip_poll_votes', filter: `poll_id=eq.${pollId}` },
