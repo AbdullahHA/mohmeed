@@ -18,6 +18,7 @@ import Text from '../components/Text';
 import BackButton, { HEADER_BUTTON_SIZE, HeaderButton } from '../components/BackButton';
 import RtlScrollRow from '../components/RtlScrollRow';
 import PlaceImage from '../components/PlaceImage';
+import PersonAvatar from '../components/PersonAvatar';
 import { Alert } from '../lib/alert';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
@@ -32,7 +33,7 @@ import { guideMessageText, placesForMessage } from '../lib/guideSearch';
 import { supabase } from '../lib/supabase';
 import { tripDateRange, formatIsoDate } from '../components/DayPicker';
 import type { RootStackParamList } from '../navigation/types';
-import type { ChatMessage, ItineraryItem, Trip } from '../types';
+import type { ChatMessage, GuideCard, ItineraryItem, Trip } from '../types';
 import SendIcon from '../components/SendIcon';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
@@ -41,7 +42,7 @@ const SUGGESTIONS: Array<{ text: string; icon: keyof typeof Ionicons.glyphMap }>
   { text: 'رتب لي خطة ليوم كامل في الرياض', icon: 'location-outline' },
   { text: 'قارن لي بين أفضل مطاعم جدة', icon: 'restaurant-outline' },
   { text: 'خطط لي رحلة عائلية', icon: 'airplane-outline' },
-  { text: 'وش أفضل وجهة أزورها بنوفمبر؟', icon: 'calendar-outline' },
+  { text: 'وش فيه بالرياض هالأسبوع؟', icon: 'calendar-outline' },
 ];
 
 const FOLLOWUP_SUGGESTIONS = ['أرخص؟', 'أماكن للعوائل', 'قارن لي بينها', 'اقترح مطاعم بس'];
@@ -94,6 +95,12 @@ export default function GuideChatScreen() {
     if (!value) return;
     sendGuideMessage(value);
     setInput('');
+  };
+
+  const openCard = (card: GuideCard) => {
+    if (card.kind === 'event') navigation.navigate('EventDetail', { eventId: card.id });
+    else if (card.kind === 'package') navigation.navigate('TripPackageDetail', { packageId: card.id });
+    else navigation.navigate('TourGuideProfile', { guideId: card.id });
   };
 
   return (
@@ -183,6 +190,36 @@ export default function GuideChatScreen() {
                             </TouchableOpacity>
                           );
                         })}
+                      </View>
+                    ) : null}
+                    {item.cards?.length ? (
+                      <View style={styles.placeCardsWrap}>
+                        {item.cards.map((card) => (
+                          <TouchableOpacity
+                            key={card.id}
+                            style={styles.placeCard}
+                            activeOpacity={0.8}
+                            accessibilityRole="button"
+                            accessibilityLabel={`${card.title}، ${card.subtitle}`}
+                            onPress={() => openCard(card)}
+                          >
+                            {card.kind === 'tour_guide' ? (
+                              <PersonAvatar avatarUrl={card.imageUrl} size={56} />
+                            ) : (
+                              <PlaceImage
+                                source={{ uri: card.imageUrl ?? '' }}
+                                placeType={card.kind === 'event' ? 'events' : undefined}
+                                destinationId={card.destinationId}
+                                style={styles.placeCardImage}
+                              />
+                            )}
+                            <View style={styles.placeCardText}>
+                              <Text style={styles.placeCardName} numberOfLines={2}>{card.title}</Text>
+                              <Text style={styles.placeCardMeta} numberOfLines={2}>{card.subtitle}</Text>
+                            </View>
+                            <Ionicons name="chevron-back" size={iconSize.md} color={colors.primaryInk} />
+                          </TouchableOpacity>
+                        ))}
                       </View>
                     ) : null}
                   </View>

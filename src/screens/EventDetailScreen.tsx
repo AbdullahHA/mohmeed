@@ -10,23 +10,12 @@ import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/
 import { useTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/AuthContext';
 import { supabase } from '../lib/supabase';
+import PlaceImage from '../components/PlaceImage';
+import { eventPrice, type EventRow } from '../lib/events';
 import type { RootStackParamList } from '../navigation/types';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 type Route = RouteProp<RootStackParamList, 'EventDetail'>;
-
-type EventRow = {
-  id: string;
-  name: string;
-  city: string;
-  category: string;
-  starts_at: string;
-  ends_at: string;
-  official_url: string | null;
-  audience: 'public' | 'internal' | 'kids' | 'women_only';
-  notify_interested: boolean;
-  place_id: string | null;
-};
 
 const AUDIENCE_LABEL: Record<EventRow['audience'], string> = {
   public: 'عام',
@@ -62,7 +51,7 @@ export default function EventDetailScreen() {
       try {
         const { data, error } = await supabase
           .from('events')
-          .select('id,name,city,category,starts_at,ends_at,official_url,audience,notify_interested,place_id')
+          .select('*')
           .eq('id', route.params.eventId)
           .single();
         if (cancelled) return;
@@ -129,6 +118,7 @@ export default function EventDetailScreen() {
     );
   }
 
+  const price = eventPrice(event.price_from);
   const now = Date.now();
   const startMs = new Date(event.starts_at).getTime();
   const endMs = new Date(event.ends_at).getTime();
@@ -151,6 +141,9 @@ export default function EventDetailScreen() {
           </View>
         ) : null}
 
+        {event.image_url ? (
+          <PlaceImage source={{ uri: event.image_url }} placeType="events" style={styles.photo} />
+        ) : null}
         <Text style={styles.title}>{event.name}</Text>
         <View style={styles.metaRow}>
           <Ionicons name="location-outline" size={iconSize.xs} color={colors.textMuted} />
@@ -163,6 +156,12 @@ export default function EventDetailScreen() {
             {event.starts_at !== event.ends_at ? ` — ${fmtDate(event.ends_at)}` : ''}
           </Text>
         </View>
+        {price ? (
+          <View style={styles.metaRow}>
+            <Ionicons name="pricetag-outline" size={iconSize.xs} color={colors.textMuted} />
+            <Text style={styles.metaText}>{price}</Text>
+          </View>
+        ) : null}
         {event.audience !== 'public' ? (
           <View style={styles.audienceBadge}>
             <Text style={styles.audienceBadgeText}>{AUDIENCE_LABEL[event.audience]}</Text>
@@ -177,7 +176,9 @@ export default function EventDetailScreen() {
 
         <View style={styles.disclosure}>
           <Text style={styles.disclosureText}>
-            نعرض الرابط الرسمي بس — بدون حجز أو أسعار أو دفع داخل التطبيق. أي تفاصيل حجز أو تذاكر تلاقيها على الموقع الرسمي.
+            {price
+              ? 'السعر للاطلاع وممكن يتغير. الحجز والدفع على الموقع الرسمي، مو داخل التطبيق.'
+              : 'الحجز والأسعار على الموقع الرسمي، مو داخل التطبيق.'}
           </Text>
         </View>
 
@@ -225,6 +226,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   },
   headerTitle: { color: colors.text, fontSize: fontSize.subtitle, fontWeight: '700', flex: 1, textAlign: 'center' },
   body: { padding: spacing.lg, gap: spacing.sm, paddingBottom: spacing.xxl },
+  photo: { width: '100%', height: 180, borderRadius: radius.card, backgroundColor: colors.surfaceAlt },
   centerState: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.md, paddingHorizontal: spacing.xl },
   emptyText: { color: colors.textMuted, textAlign: 'center' },
   retryBtn: {

@@ -9,26 +9,11 @@ import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/
 import { useTheme } from '../context/ThemeContext';
 import EmptyState from '../components/EmptyState';
 import RtlScrollRow from '../components/RtlScrollRow';
-import { supabase } from '../lib/supabase';
+import PlaceImage from '../components/PlaceImage';
+import { eventDates, eventPrice, loadUpcomingEvents, type EventRow } from '../lib/events';
 import type { RootStackParamList } from '../navigation/types';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
-
-type EventRow = {
-  id: string;
-  name: string;
-  city: string;
-  category: string;
-  starts_at: string;
-  ends_at: string;
-};
-
-function fmtRange(startsAt: string, endsAt: string) {
-  const opts: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short' };
-  const start = new Date(startsAt).toLocaleDateString('ar-SA-u-ca-gregory-nu-latn', opts);
-  const end = new Date(endsAt).toLocaleDateString('ar-SA-u-ca-gregory-nu-latn', opts);
-  return start === end ? start : `${start} — ${end}`;
-}
 
 export default function EventsScreen() {
   const navigation = useNavigation<Nav>();
@@ -39,11 +24,7 @@ export default function EventsScreen() {
   const [cityFilter, setCityFilter] = useState<string | null>(null);
 
   const load = async () => {
-    const { data } = await supabase
-      .from('events')
-      .select('id,name,city,category,starts_at,ends_at')
-      .order('starts_at', { ascending: true });
-    setEvents(data ?? []);
+    setEvents(await loadUpcomingEvents().catch(() => []));
   };
 
   useEffect(() => {
@@ -111,13 +92,12 @@ export default function EventsScreen() {
               activeOpacity={0.85}
               onPress={() => navigation.navigate('EventDetail', { eventId: e.id })}
             >
-              <View style={styles.rowIcon}>
-                <Ionicons name="calendar-outline" size={iconSize.md} color={colors.primaryInk} />
-              </View>
+              <PlaceImage source={{ uri: e.image_url ?? '' }} placeType="events" style={styles.rowImage} />
               <View style={styles.rowBody}>
                 <Text style={styles.rowTitle} numberOfLines={1}>{e.name}</Text>
+                <Text style={styles.rowSubtitle} numberOfLines={1}>{e.city} · {e.category}</Text>
                 <Text style={styles.rowSubtitle} numberOfLines={1}>
-                  {e.city} · {e.category} · {fmtRange(e.starts_at, e.ends_at)}
+                  {[eventDates(e.starts_at, e.ends_at), eventPrice(e.price_from)].filter(Boolean).join(' · ')}
                 </Text>
               </View>
               <Ionicons name="chevron-back" size={iconSize.md} color={colors.primaryInk} />
@@ -159,14 +139,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     borderRadius: radius.card,
     padding: spacing.md,
   },
-  rowIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: radius.md,
-    backgroundColor: colors.surfaceAlt,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  rowImage: { width: 56, height: 56, borderRadius: radius.md, backgroundColor: colors.surfaceAlt },
   rowBody: { flex: 1, gap: spacing.xs },
   rowTitle: { color: colors.text, fontSize: fontSize.bodyLg, fontWeight: '700', textAlign: 'right' },
   rowSubtitle: { color: colors.textMuted, fontSize: fontSize.base, textAlign: 'right' },

@@ -1,5 +1,8 @@
 function escapeCsvCell(value: unknown): string {
-  const str = value == null ? '' : String(value);
+  let str = value == null ? '' : String(value);
+  // A spreadsheet would run a cell like "=HYPERLINK(…)" as a formula, and some
+  // of these cells are typed by app users.
+  if (/^[=@\t\r]/.test(str) || /^[+-](?![\d\s()+-]*$)/.test(str)) str = `'${str}`;
   if (/[",\n]/.test(str)) return `"${str.replace(/"/g, '""')}"`;
   return str;
 }

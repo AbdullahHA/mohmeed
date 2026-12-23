@@ -61,6 +61,17 @@ export type ChatMessage = {
   planDays?: GuidePlanDay[];
   /** Places from the app shown as cards under سند's reply. */
   placeIds?: string[];
+  /** Events, packages and guides, kept as they were when سند showed them. */
+  cards?: GuideCard[];
+};
+
+export type GuideCard = {
+  kind: 'event' | 'package' | 'tour_guide';
+  id: string;
+  title: string;
+  subtitle: string;
+  imageUrl: string | null;
+  destinationId?: string | null;
 };
 
 export type TravelerType = 'solo' | 'couple' | 'family' | 'group';
@@ -348,6 +359,7 @@ export type PublicProfile = {
   emoji: string;
   color: string;
   avatarUrl?: string | null;
+  coverUrl?: string | null;
   bio?: string | null;
   interests: string[];
 };

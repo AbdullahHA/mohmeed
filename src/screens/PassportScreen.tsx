@@ -23,6 +23,8 @@ import { useAppState } from '../context/AppState';
 import { useContent } from '../context/ContentContext';
 import { useRequireAccount } from '../hooks/useRequireAccount';
 import { flagForRegion } from '../data/countryFlags';
+import { useAuth } from '../context/AuthContext';
+import { useTravelerPoints } from '../hooks/useTravelerPoints';
 import { computeXp, computeTravelerLevel, nextLevelThreshold } from '../utils/travelerStats';
 import { PASSPORT_BADGES } from '../data/passportBadges';
 import type { RootStackParamList } from '../navigation/types';
@@ -45,8 +47,10 @@ export default function PassportScreen() {
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const insets = useSafeAreaInsets();
-  const { visitedStamps, manualVisitedPlaces, removeManualVisitedPlace, trips, myPosts, recommendedPlaceIds } = useAppState();
-  const { destinations, places } = useContent();
+  const { visitedStamps, manualVisitedPlaces, removeManualVisitedPlace, trips, myPosts } = useAppState();
+  const { destinations } = useContent();
+  const { profile } = useAuth();
+  const points = useTravelerPoints(profile?.id);
   const { requireAccount } = useRequireAccount();
 
   const visitedDestinations = visitedStamps
@@ -76,15 +80,10 @@ export default function PassportScreen() {
   const citiesVisited = visitedDestinations.length + manualVisitedPlaces.filter((p) => p.kind === 'city').length;
   const stampsCount = visitedDestinations.length + manualVisitedPlaces.length;
 
-  const reviewsCount = useMemo(
-    () => places.filter((p) => recommendedPlaceIds.includes(p.id)).length,
-    [places, recommendedPlaceIds]
-  );
-  const xp = computeXp({
+  const xp = points ?? computeXp({
     tripsCount: trips.length,
     countriesCount: countriesVisited,
     postsCount: myPosts.length,
-    reviewsCount,
   });
   const travelerLevel = computeTravelerLevel(xp);
   const nextLevel = nextLevelThreshold(xp);

@@ -39,7 +39,7 @@ export default function ResultsScreen() {
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { places, destinations, refresh } = useContent();
-  const { recommendedPlaceIds, toggleRecommended, followingIds } = useAppState();
+  const { recommendedPlaceIds, toggleRecommended, followingIds, sendGuideMessage } = useAppState();
   const { requireAccount } = useRequireAccount();
   const { status: locationStatus, coords, requestLocation } = useUserLocation();
 
@@ -157,6 +157,15 @@ export default function ResultsScreen() {
           icon="search-outline"
           title={query?.trim() ? `ما لقينا «${query.trim()}»` : 'ما فيه أماكن هنا حاليًا'}
           subtitle={query?.trim() ? 'جرّب اسم أقصر أو كلمة ثانية.' : 'نضيف أماكن جديدة باستمرار، جرّب تصنيف ثاني.'}
+          actionLabel={query?.trim() ? 'اسأل سند' : undefined}
+          onAction={
+            query?.trim()
+              ? () => {
+                  sendGuideMessage(query.trim());
+                  navigation.navigate('GuideChat');
+                }
+              : undefined
+          }
         />
       ) : (
         <FlatList

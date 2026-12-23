@@ -15,7 +15,6 @@ import RtlScrollRow from '../components/RtlScrollRow';
 import { Alert } from '../lib/alert';
 import { logEvent } from '../lib/analytics';
 import { supabase } from '../lib/supabase';
-import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -25,7 +24,9 @@ import CircularProgress from '../components/CircularProgress';
 import FeedbackCard from '../components/FeedbackCard';
 import PostViewer from '../components/PostViewer';
 import type { TravelPost } from '../types';
-import CopyProfileLink from '../components/CopyProfileLink';
+import ProfileIdentity from '../components/ProfileIdentity';
+import { useTravelerPoints } from '../hooks/useTravelerPoints';
+import { loadApprovedGuideId } from '../lib/tourGuides';
 import { profileLink } from '../lib/shareLinks';
 import PersonAvatar from '../components/PersonAvatar';
 import { fontSize, iconSize, radius, spacing, fixedColors, type ThemeColors } from '../theme/colors';
@@ -105,6 +106,8 @@ export default function ProfileScreen() {
   const { profile, session, signOut, exitGuestMode, updateProfile } = useAuth();
   const topImage = useTopImage(130, profile?.coverUrl ? 'photo' : 'desert', onTabBarScroll);
   const { requireAccount } = useRequireAccount();
+  const points = useTravelerPoints(profile?.id);
+  const [isGuide, setIsGuide] = useState(false);
   const [coverUploading, setCoverUploading] = useState(false);
 
   const loadMyRatings = async () => {
@@ -121,6 +124,15 @@ export default function ProfileScreen() {
 
   useEffect(() => {
     setMyRatings(null);
+    setIsGuide(false);
+    if (!profile?.id) return;
+    let active = true;
+    loadApprovedGuideId(profile.id).then((id) => {
+      if (active) setIsGuide(!!id);
+    });
+    return () => {
+      active = false;
+    };
   }, [profile?.id]);
 
   useFocusEffect(
@@ -176,11 +188,10 @@ export default function ProfileScreen() {
 
   // XP = رحلة +100، دولة جديدة +150، مدونة +80، تقييم +20 (SPEC §18) — summed
   // from real counts only.
-  const xp = computeXp({
+  const xp = points ?? computeXp({
     tripsCount: trips.length,
     countriesCount: countriesVisited,
     postsCount: myPosts.length,
-    reviewsCount: recommendedPlaces.length,
   });
   const travelerLevel = computeTravelerLevel(xp);
   const nextLevel = nextLevelThreshold(xp);
@@ -278,104 +289,30 @@ export default function ProfileScreen() {
           </TouchableOpacity>
         </DesertHero>
 
-        <View style={styles.idBlock}>
-          <View style={styles.idHead}>
-            <LinearGradient
-              colors={['#f0a35c', '#e0527d', '#6a5cf0', '#2a9bb0']}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={styles.avatarRing}
-            >
-              <PersonAvatar avatarUrl={currentUser.avatarUrl} size={80} style={styles.avatarInner} />
-            </LinearGradient>
-            {profile ? (
-              <View style={styles.levelPill}>
-                <Ionicons name="trophy-outline" size={iconSize.xs} color={colors.accentDark} />
-                <Text style={styles.levelPillText}>{travelerLevel.label}</Text>
-              </View>
-            ) : null}
-          </View>
-
-          <Text style={styles.name}>{currentUser.name}</Text>
-          {profile ? (
-            <CopyProfileLink username={profile.username} style={styles.usernameRow} />
-          ) : (
-            <Text style={styles.username}>@{currentUser.username}</Text>
-          )}
-
-          {(localExpertCity || (profile?.interests.length ?? 0) > 0) && (
-            <View style={styles.chipsRow}>
-              {localExpertCity ? (
-                <View style={[styles.chip, styles.chipGold]}>
-                  <Ionicons name="ribbon-outline" size={iconSize.xs} color={colors.accentDark} />
-                  <Text style={styles.chipGoldText}>خبير محلي · {localExpertCity}</Text>
-                </View>
-              ) : null}
-              {profile?.interests.slice(0, 2).map((tag) => (
-                <View key={tag} style={styles.chip}>
-                  <Text style={styles.chipText}>{tag}</Text>
-                </View>
-              ))}
-            </View>
-          )}
-
-          {profile?.bio ? <Text style={styles.bio} numberOfLines={2}>{profile.bio}</Text> : null}
-
-          <View style={styles.metaRow}>
-            {profile?.countryOfResidence ? (
-              <View style={styles.metaItem}>
-                <Ionicons name="location-outline" size={iconSize.xs} color={colors.textMuted} />
-                <Text style={styles.metaText}>{profile.countryOfResidence}</Text>
-              </View>
-            ) : null}
-            {memberSinceYear ? (
-              <View style={styles.metaItem}>
-                <Ionicons name="calendar-outline" size={iconSize.xs} color={colors.textMuted} />
-                <Text style={styles.metaText}>عضو منذ {memberSinceYear}</Text>
-              </View>
-            ) : null}
-          </View>
-
-          {profile ? (
-            <View style={styles.statsCard}>
-              <TouchableOpacity
-                style={styles.statCell}
-                activeOpacity={0.7}
-                onPress={() => scrollRef.current?.scrollTo({ y: 0, animated: true })}
-              >
-                <Text style={styles.statValue}>{countriesVisited}</Text>
-                <Text style={styles.statLabel}>دولة</Text>
-              </TouchableOpacity>
-              <View style={styles.statDivider} />
-              <TouchableOpacity
-                style={styles.statCell}
-                activeOpacity={0.7}
-                onPress={() => navigation.navigate('MainTabs', { screen: 'Trips' })}
-              >
-                <Text style={styles.statValue}>{trips.length}</Text>
-                <Text style={styles.statLabel}>رحلة</Text>
-              </TouchableOpacity>
-              <View style={styles.statDivider} />
-              <TouchableOpacity
-                style={styles.statCell}
-                activeOpacity={0.7}
-                onPress={() => navigation.navigate('FollowList', { userId: profile.id, mode: 'followers' })}
-              >
-                <Text style={styles.statValue}>{followersCount}</Text>
-                <Text style={styles.statLabel}>متابع</Text>
-              </TouchableOpacity>
-              <View style={styles.statDivider} />
-              <TouchableOpacity
-                style={styles.statCell}
-                activeOpacity={0.7}
-                onPress={() => navigation.navigate('FollowList', { userId: profile.id, mode: 'following' })}
-              >
-                <Text style={styles.statValue}>{followingCount}</Text>
-                <Text style={styles.statLabel}>يتابع</Text>
-              </TouchableOpacity>
-            </View>
-          ) : null}
-
+        <ProfileIdentity
+          avatarUrl={currentUser.avatarUrl}
+          name={currentUser.name}
+          username={profile?.username}
+          isGuide={isGuide}
+          level={profile ? travelerLevel.label : null}
+          expertCity={localExpertCity}
+          interests={profile?.interests.slice(0, 2)}
+          bio={profile?.bio}
+          meta={[
+            ...(profile?.countryOfResidence ? [{ icon: 'location-outline' as const, text: profile.countryOfResidence }] : []),
+            ...(memberSinceYear ? [{ icon: 'calendar-outline' as const, text: `عضو منذ ${memberSinceYear}` }] : []),
+          ]}
+          stats={
+            profile
+              ? [
+                  { value: countriesVisited, label: 'دولة', onPress: () => navigation.navigate('Passport') },
+                  { value: trips.length, label: 'رحلة', onPress: () => navigation.navigate('MainTabs', { screen: 'Trips' }) },
+                  { value: followersCount, label: 'متابع', onPress: () => navigation.navigate('FollowList', { userId: profile.id, mode: 'followers' }) },
+                  { value: followingCount, label: 'يتابع', onPress: () => navigation.navigate('FollowList', { userId: profile.id, mode: 'following' }) },
+                ]
+              : []
+          }
+        >
           {profile ? (
             <View style={styles.actionsRow}>
               <TouchableOpacity
@@ -408,7 +345,7 @@ export default function ProfileScreen() {
               </Text>
             </TouchableOpacity>
           )}
-        </View>
+        </ProfileIdentity>
 
         {combinedStamps.length > 0 ? (
           <RtlScrollRow contentContainerStyle={styles.highlights}>
@@ -890,54 +827,6 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  idBlock: { paddingHorizontal: spacing.lg, marginTop: -46 },
-  idHead: { flexDirection: 'row-reverse', justifyContent: 'space-between', alignItems: 'flex-end' },
-  avatarRing: { width: 86, height: 86, borderRadius: 43, alignItems: 'center', justifyContent: 'center', padding: 3 },
-  avatarInner: { borderWidth: 3, borderColor: colors.background },
-  levelPill: {
-    flexDirection: 'row-reverse',
-    alignItems: 'center',
-    gap: spacing.xs,
-    backgroundColor: colors.accentSoft,
-    borderRadius: radius.pill,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xxs,
-    marginBottom: spacing.sm,
-  },
-  levelPillText: { color: colors.accentDark, fontSize: fontSize.base, fontWeight: '700' },
-  name: { color: colors.text, fontSize: fontSize.title, fontWeight: '700', textAlign: 'right', marginTop: spacing.sm },
-  usernameRow: { alignSelf: 'flex-end', marginTop: 2 },
-  username: { color: colors.textMuted, fontSize: fontSize.body, textAlign: 'right' },
-  chipsRow: { flexDirection: 'row-reverse', flexWrap: 'wrap', gap: spacing.xs, marginTop: spacing.sm },
-  chip: {
-    flexDirection: 'row-reverse',
-    alignItems: 'center',
-    gap: spacing.xs,
-    backgroundColor: colors.primarySoft,
-    borderRadius: radius.pill,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 4,
-  },
-  chipText: { color: colors.primaryInk, fontSize: fontSize.small, fontWeight: '600' },
-  chipGold: { backgroundColor: colors.accentSoft },
-  chipGoldText: { color: colors.accentDark, fontSize: fontSize.small, fontWeight: '700' },
-  bio: { color: colors.text, fontSize: fontSize.body, textAlign: 'right', lineHeight: 20, marginTop: spacing.sm },
-  metaRow: { flexDirection: 'row-reverse', flexWrap: 'wrap', gap: spacing.md, marginTop: spacing.sm },
-  metaItem: { flexDirection: 'row-reverse', alignItems: 'center', gap: 4 },
-  metaText: { color: colors.textMuted, fontSize: fontSize.base },
-  statsCard: {
-    flexDirection: 'row-reverse',
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.lg,
-    marginTop: spacing.lg,
-    paddingVertical: spacing.md,
-  },
-  statCell: { flex: 1, alignItems: 'center', gap: 2 },
-  statDivider: { width: 1, backgroundColor: colors.border, marginVertical: spacing.xs },
-  statValue: { color: colors.text, fontSize: fontSize.subtitle, fontWeight: '700' },
-  statLabel: { color: colors.textMuted, fontSize: fontSize.small },
   actionsRow: { flexDirection: 'row-reverse', gap: spacing.sm, marginTop: spacing.md },
   btn: {
     flexDirection: 'row-reverse',

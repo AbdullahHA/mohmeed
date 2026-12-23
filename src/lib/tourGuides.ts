@@ -4,6 +4,8 @@ import { supabase } from './supabase';
 // ever listed, so `status` isn't part of it.
 export type TourGuideRow = {
   id: string;
+  /** The app account behind the guide. Null only on listings from the old web form. */
+  applicant_id: string | null;
   full_name: string;
   bio: string;
   destination_id: string;
@@ -15,11 +17,14 @@ export type TourGuideRow = {
   rating_count: number;
 };
 
+const GUIDE_COLUMNS =
+  'id,applicant_id,full_name,bio,destination_id,languages,specialties,price_label,photo_url,rating_avg,rating_count';
+
 /** Approved guides, best rated first. Signed-in users only (RLS returns none to a guest). */
 export async function loadApprovedGuides(destinationId?: string): Promise<TourGuideRow[]> {
   let query = supabase
     .from('tour_guides')
-    .select('id,full_name,bio,destination_id,languages,specialties,price_label,photo_url,rating_avg,rating_count')
+    .select(GUIDE_COLUMNS)
     .eq('status', 'approved');
   if (destinationId) query = query.eq('destination_id', destinationId);
   const { data, error } = await query.order('rating_avg', { ascending: false });
@@ -59,6 +64,23 @@ export async function loadMyGuideApplication(userId: string): Promise<MyGuideApp
     .maybeSingle();
   if (error) throw error;
   return data as unknown as MyGuideApplication | null;
+}
+
+export async function loadGuide(guideId: string): Promise<TourGuideRow | null> {
+  const { data, error } = await supabase.from('tour_guides').select(GUIDE_COLUMNS).eq('id', guideId).maybeSingle();
+  if (error) throw error;
+  return data as TourGuideRow | null;
+}
+
+/** The approved listing of this user, if they are a guide. */
+export async function loadApprovedGuideOf(userId: string): Promise<TourGuideRow | null> {
+  const { data } = await supabase
+    .from('tour_guides')
+    .select(GUIDE_COLUMNS)
+    .eq('applicant_id', userId)
+    .eq('status', 'approved')
+    .maybeSingle();
+  return data as TourGuideRow | null;
 }
 
 /** The approved guide listing behind a user's profile, if they are a guide. */

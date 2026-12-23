@@ -25,17 +25,18 @@ import { useContent } from '../context/ContentContext';
 import { useAuth } from '../context/AuthContext';
 import { useRequireAccount } from '../hooks/useRequireAccount';
 import { supabase } from '../lib/supabase';
-import { loadApprovedGuideId } from '../lib/tourGuides';
+import { loadApprovedGuideOf, type TourGuideRow } from '../lib/tourGuides';
+import { computeTravelerLevel } from '../utils/travelerStats';
+import { useGuideChat } from '../hooks/useGuideChat';
 import { profileLink } from '../lib/shareLinks';
 import { storePendingProfileId } from '../lib/pendingDeepLink';
-import CopyProfileLink from '../components/CopyProfileLink';
+import ProfileIdentity from '../components/ProfileIdentity';
+import TourGuideDetails from '../components/TourGuideDetails';
 import PostViewer from '../components/PostViewer';
-import PersonAvatar from '../components/PersonAvatar';
 import EmptyState from '../components/EmptyState';
 import DesertHero from '../components/DesertHero';
 import type { PublicProfile, TravelPost } from '../types';
 import type { RootStackParamList } from '../navigation/types';
-import { CITIES, COUNTRIES, countOf } from '../lib/arabicCount';
 import { useColumnWidth } from '../lib/columns';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
@@ -75,11 +76,15 @@ function ActionButton({ icon, label, filled, busy, onPress }: ActionButtonProps)
 }
 
 export default function UserProfileScreen() {
-  const navigation = useNavigation<Nav>();
   const { params } = useRoute<Route>();
+  return <UserProfile userId={params.userId} />;
+}
+
+/** Anyone's profile, a tour guide's too: TourGuideProfileScreen renders it. */
+export function UserProfile({ userId }: { userId: string }) {
+  const navigation = useNavigation<Nav>();
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  const topImage = useTopImage(130, 'desert');
   const {
     friends,
     incomingRequests,
@@ -106,13 +111,15 @@ export default function UserProfileScreen() {
   const { isGuest, requireAccount } = useRequireAccount();
 
   const [profile, setProfile] = useState<PublicProfile | null>(null);
+  const topImage = useTopImage(130, profile?.coverUrl ? 'photo' : 'desert');
   const [posts, setPosts] = useState<TravelPost[]>([]);
   const [publishedTrips, setPublishedTrips] = useState<{ id: string; title: string; destination: string }[]>([]);
-  const [guideId, setGuideId] = useState<string | null>(null);
+  const [guide, setGuide] = useState<TourGuideRow | null>(null);
+  const [level, setLevel] = useState<string | null>(null);
+  const { starting: startingChat, openGuideChat } = useGuideChat();
   const [followersCount, setFollowersCount] = useState(0);
   const [followingCount, setFollowingCount] = useState(0);
   const [countriesVisited, setCountriesVisited] = useState(0);
-  const [citiesVisited, setCitiesVisited] = useState(0);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -121,14 +128,14 @@ export default function UserProfileScreen() {
   const [reportOpen, setReportOpen] = useState(false);
 
   const tile = useColumnWidth(3, spacing.sm, spacing.lg);
-  const isFollowing = followingIds.includes(params.userId);
-  const isMe = me?.id === params.userId;
-  const isBlocked = blockedUserIds.includes(params.userId);
-  const friendState = friends.some((f) => f.id === params.userId)
+  const isFollowing = followingIds.includes(userId);
+  const isMe = me?.id === userId;
+  const isBlocked = blockedUserIds.includes(userId);
+  const friendState = friends.some((f) => f.id === userId)
     ? 'friend'
-    : incomingRequests.some((f) => f.id === params.userId)
+    : incomingRequests.some((f) => f.id === userId)
       ? 'incoming'
-      : outgoingRequests.some((f) => f.id === params.userId)
+      : outgoingRequests.some((f) => f.id === userId)
         ? 'outgoing'
         : 'none';
 
@@ -138,16 +145,18 @@ export default function UserProfileScreen() {
     setLoading(true);
     setFailed(false);
     Promise.all([
-      loadPublicProfile(params.userId),
-      loadUserPosts(params.userId),
-      loadFollowers(params.userId),
-      loadFollowing(params.userId),
-      loadUserVisitedPlaces(params.userId),
-      supabase.rpc('list_published_trips', { _owner_id: params.userId }),
-      loadApprovedGuideId(params.userId),
-    ]).then(([p, userPosts, followers, following, visited, publishedTripsResult, approvedGuideId]) => {
+      loadPublicProfile(userId),
+      loadUserPosts(userId),
+      loadFollowers(userId),
+      loadFollowing(userId),
+      loadUserVisitedPlaces(userId),
+      supabase.rpc('list_published_trips', { _owner_id: userId }),
+      loadApprovedGuideOf(userId),
+      supabase.rpc('traveler_points', { _user_id: userId }),
+    ]).then(([p, userPosts, followers, following, visited, publishedTripsResult, approvedGuide, points]) => {
       if (request !== requestRef.current) return;
-      setGuideId(approvedGuideId);
+      setGuide(approvedGuide);
+      setLevel(typeof points.data === 'number' ? computeTravelerLevel(points.data).label : null);
       setProfile(p);
       setPosts(userPosts);
       setFollowersCount(followers.length);
@@ -155,8 +164,6 @@ export default function UserProfileScreen() {
       const visitedDestinations = visited.stamps
         .map((stamp) => destinations.find((d) => d.id === stamp.destinationId))
         .filter((d): d is (typeof destinations)[number] => Boolean(d));
-      const manualCities = visited.manual.filter((p) => p.kind === 'city').length;
-      setCitiesVisited(visitedDestinations.length + manualCities);
       const countrySet = new Set<string>(visitedDestinations.map((d) => d.country));
       for (const place of visited.manual) {
         const country = place.kind === 'country' ? place.name : place.country;
@@ -171,7 +178,7 @@ export default function UserProfileScreen() {
       setLoading(false);
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [params.userId]);
+  }, [userId]);
 
   useEffect(() => {
     // A guest can't read profiles; the screen asks them to sign up instead.
@@ -213,7 +220,7 @@ export default function UserProfileScreen() {
     requireAccount('follow', () => {
       if (!isFollowing) {
         setBusy(true);
-        followUser(params.userId).then(({ error }) => {
+        followUser(userId).then(({ error }) => {
           if (error) {
             Alert.alert('صار خطأ', error);
           } else {
@@ -230,7 +237,7 @@ export default function UserProfileScreen() {
           style: 'destructive',
           onPress: async () => {
             setBusy(true);
-            const { error } = await unfollowUser(params.userId);
+            const { error } = await unfollowUser(userId);
             if (error) {
               Alert.alert('صار خطأ', error);
             } else {
@@ -262,8 +269,8 @@ export default function UserProfileScreen() {
             text: 'حظر',
             style: 'destructive',
             onPress: async () => {
-              if (isFollowing) await unfollowUser(params.userId);
-              const { error } = await blockUser(params.userId);
+              if (isFollowing) await unfollowUser(userId);
+              const { error } = await blockUser(userId);
               if (error) {
                 Alert.alert('صار خطأ', error);
                 return;
@@ -291,6 +298,9 @@ export default function UserProfileScreen() {
             },
           ]
         : []),
+      ...(guide && friendState !== 'incoming'
+        ? [{ text: friendState === 'friend' ? 'محادثة الأصدقاء' : FRIEND_BUTTON[friendState].label, onPress: handleFriendPress }]
+        : []),
       { text: 'إبلاغ عن المستخدم', onPress: () => requireAccount('report', () => setReportOpen(true)) },
       { text: 'حظر المستخدم', style: 'destructive', onPress: handleBlock },
       { text: 'إلغاء', style: 'cancel' },
@@ -299,7 +309,7 @@ export default function UserProfileScreen() {
 
   const handleSubmitReport = async (reason: string) => {
     setReportOpen(false);
-    const { error } = await reportUser(params.userId, reason);
+    const { error } = await reportUser(userId, reason);
     Alert.alert(error ? 'صار خطأ' : 'تم الإرسال', error ?? 'وصل بلاغك، وبنراجعه خلال 24 ساعة.');
   };
 
@@ -316,7 +326,7 @@ export default function UserProfileScreen() {
   if (!profile) {
     const signUp = async () => {
       // Opens again by itself once they're signed in.
-      await storePendingProfileId(params.userId).catch(() => {});
+      await storePendingProfileId(userId).catch(() => {});
       exitGuestMode();
     };
     return (
@@ -351,7 +361,7 @@ export default function UserProfileScreen() {
   return (
     <SafeAreaView style={styles.container} edges={TOP_IMAGE_EDGES}>
       <ScrollView {...topImage.scrollProps} showsVerticalScrollIndicator={false}>
-        <DesertHero style={topImage.imageStyle}>
+        <DesertHero style={topImage.imageStyle} imageUri={profile.coverUrl} dark={!!profile.coverUrl}>
           <BackButton variant="overlay" style={[styles.backButton, topImage.buttonsStyle]} onPress={() => navigation.goBack()} />
           <View style={[styles.heroActions, topImage.buttonsStyle]}>
             {isMe ? null : (
@@ -371,71 +381,32 @@ export default function UserProfileScreen() {
           </View>
         </DesertHero>
 
-        <View style={styles.profileCard}>
-          <PersonAvatar avatarUrl={profile.avatarUrl} size={80} style={styles.avatarMargin} />
-          <Text style={styles.name}>{profile.name}</Text>
-          <CopyProfileLink username={profile.username} style={styles.usernameRow} />
-          {guideId ? (
-            <TouchableOpacity
-              style={styles.guideBadge}
-              activeOpacity={0.8}
-              onPress={() => navigation.navigate('TourGuideProfile', { guideId })}
-            >
-              <Ionicons name="checkmark-circle" size={iconSize.xs} color={colors.success} />
-              <Text style={styles.guideBadgeText}>مرشد سياحي معتمد</Text>
-            </TouchableOpacity>
-          ) : null}
-          {countriesVisited > 0 ? (
-            <TouchableOpacity
-              style={styles.travelStatsRow}
-              activeOpacity={0.7}
-              onPress={() => navigation.navigate('UserPassport', { userId: params.userId, name: profile.name })}
-            >
-              <Ionicons name="earth-outline" size={iconSize.xs} color={colors.textMuted} />
-              <Text style={styles.travelStatsText}>{countOf(countriesVisited, COUNTRIES)} · {countOf(citiesVisited, CITIES)}</Text>
-              <Ionicons name="chevron-back" size={iconSize.md} color={colors.primaryInk} />
-            </TouchableOpacity>
-          ) : null}
-          {profile.bio ? <Text style={styles.bio}>{profile.bio}</Text> : null}
-
-          {profile.interests.length > 0 ? (
-            <View style={styles.interestsRow}>
-              {profile.interests.map((tag) => (
-                <View key={tag} style={styles.interestChip}>
-                  <Text style={styles.interestChipText}>{tag}</Text>
-                </View>
-              ))}
-            </View>
-          ) : null}
-
-          <View style={styles.statsRow}>
-            <View style={styles.statItem}>
-              <Text style={styles.statValue}>{posts.length}</Text>
-              <Text style={styles.statLabel}>مدونة</Text>
-            </View>
-            <View style={styles.statDivider} />
-            <TouchableOpacity
-              style={styles.statItem}
-              activeOpacity={0.7}
-              onPress={() => navigation.navigate('FollowList', { userId: params.userId, mode: 'followers' })}
-            >
-              <Text style={styles.statValue}>{followersCount}</Text>
-              <Text style={styles.statLabel}>متابعين</Text>
-            </TouchableOpacity>
-            <View style={styles.statDivider} />
-            <TouchableOpacity
-              style={styles.statItem}
-              activeOpacity={0.7}
-              onPress={() => navigation.navigate('FollowList', { userId: params.userId, mode: 'following' })}
-            >
-              <Text style={styles.statValue}>{followingCount}</Text>
-              <Text style={styles.statLabel}>يتابع</Text>
-            </TouchableOpacity>
-          </View>
-
+        <ProfileIdentity
+          avatarUrl={profile.avatarUrl ?? guide?.photo_url}
+          name={profile.name}
+          username={profile.username}
+          isGuide={!!guide}
+          level={level}
+          interests={profile.interests}
+          bio={profile.bio}
+          stats={[
+            {
+              value: countriesVisited,
+              label: 'دولة',
+              onPress:
+                countriesVisited > 0 ? () => navigation.navigate('UserPassport', { userId, name: profile.name }) : undefined,
+            },
+            { value: posts.length, label: 'مدونة' },
+            { value: followersCount, label: 'متابع', onPress: () => navigation.navigate('FollowList', { userId, mode: 'followers' }) },
+            { value: followingCount, label: 'يتابع', onPress: () => navigation.navigate('FollowList', { userId, mode: 'following' }) },
+          ]}
+        >
           {isMe ? (
             <View style={styles.actionsRow}>
               <ActionButton icon="pencil-outline" label="تعديل الملف" filled onPress={() => navigation.navigate('EditProfile')} />
+              {guide ? (
+                <ActionButton icon="chatbubble-ellipses-outline" label="رسائل المسافرين" onPress={() => navigation.navigate('TourGuideInbox')} />
+              ) : null}
             </View>
           ) : isBlocked ? (
             <View style={styles.actionsRow}>
@@ -453,30 +424,40 @@ export default function UserProfileScreen() {
                   label={isFollowing ? 'تتابعه' : 'متابعة'}
                   icon={isFollowing ? 'checkmark' : 'add'}
                   // One filled button at a time: the next step with this person.
-                  filled={friendState === 'none' && !isFollowing}
+                  filled={!guide && friendState === 'none' && !isFollowing}
                   busy={busy}
                   onPress={handleToggleFollow}
                 />
-                <ActionButton
-                  {...FRIEND_BUTTON[friendState]}
-                  filled={friendState === 'friend' || friendState === 'incoming' || (friendState === 'none' && isFollowing)}
-                  busy={friendBusy}
-                  onPress={handleFriendPress}
-                />
-              </View>
-              {friendState === 'none' ? <Text style={styles.actionsHint}>تقدرون تتراسلون بعد ما يقبل طلب الصداقة</Text> : null}
-              {guideId && friendState !== 'friend' ? (
-                <View style={styles.actionsRow}>
+                {guide ? (
+                  // Adding a guide as a friend is in the menu: two message buttons
+                  // side by side left people guessing which one reaches the guide.
                   <ActionButton
-                    icon="ribbon-outline"
-                    label="راسله كمرشد"
-                    onPress={() => navigation.navigate('TourGuideProfile', { guideId })}
+                    icon="chatbubble-ellipses-outline"
+                    label="راسل المرشد"
+                    filled
+                    busy={startingChat}
+                    onPress={() => openGuideChat(guide)}
                   />
+                ) : (
+                  <ActionButton
+                    {...FRIEND_BUTTON[friendState]}
+                    filled={friendState === 'friend' || friendState === 'incoming' || (friendState === 'none' && isFollowing)}
+                    busy={friendBusy}
+                    onPress={handleFriendPress}
+                  />
+                )}
+              </View>
+              {guide && friendState === 'incoming' ? (
+                <View style={styles.actionsRow}>
+                  <ActionButton {...FRIEND_BUTTON.incoming} busy={friendBusy} onPress={handleFriendPress} />
                 </View>
               ) : null}
+              {friendState === 'none' && !guide ? <Text style={styles.actionsHint}>تقدرون تتراسلون بعد ما يقبل طلب الصداقة</Text> : null}
             </>
           )}
-        </View>
+        </ProfileIdentity>
+
+        {guide ? <TourGuideDetails guide={guide} /> : null}
 
         {publishedTrips.length > 0 ? (
           <>
@@ -543,38 +524,6 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     flexDirection: 'row-reverse',
     gap: spacing.sm,
   },
-  profileCard: { alignItems: 'center', padding: spacing.xl, marginTop: -46 },
-  avatarMargin: { marginBottom: spacing.sm, borderWidth: 3, borderColor: colors.background, borderRadius: 999 },
-  name: { color: colors.text, fontSize: fontSize.title, fontWeight: '700' },
-  usernameRow: { marginTop: 2 },
-  travelStatsRow: { flexDirection: 'row-reverse', alignItems: 'center', gap: 4, marginTop: spacing.sm },
-  travelStatsText: { color: colors.textMuted, fontSize: fontSize.base, fontWeight: '600' },
-  bio: { color: colors.textMuted, fontSize: fontSize.body, textAlign: 'center', marginTop: spacing.sm, lineHeight: 20 },
-  interestsRow: {
-    flexDirection: 'row-reverse',
-    flexWrap: 'wrap',
-    justifyContent: 'center',
-    gap: spacing.xs,
-    marginTop: spacing.md,
-  },
-  interestChip: {
-    backgroundColor: colors.primarySoft,
-    borderRadius: radius.pill,
-    paddingHorizontal: spacing.md,
-    paddingVertical: 4,
-  },
-  interestChipText: { color: colors.primaryInk, fontSize: fontSize.small, fontWeight: '700' },
-  statsRow: {
-    flexDirection: 'row-reverse',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: spacing.lg,
-    gap: spacing.lg,
-  },
-  statItem: { alignItems: 'center', minWidth: 56 },
-  statValue: { color: colors.text, fontSize: fontSize.subtitle, fontWeight: '700' },
-  statLabel: { color: colors.textMuted, fontSize: fontSize.small, marginTop: 2 },
-  statDivider: { width: 1, height: 28, backgroundColor: colors.border },
   actionsRow: { flexDirection: 'row-reverse', gap: spacing.sm, marginTop: spacing.md, width: '100%' },
   actionsHint: { color: colors.textMuted, fontSize: fontSize.small, textAlign: 'center', marginTop: spacing.sm },
   action: {
@@ -591,23 +540,13 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   },
   actionFilled: { backgroundColor: colors.primary, borderColor: colors.primary },
   actionText: { flexShrink: 1, fontWeight: '700', fontSize: fontSize.body },
-  guideBadge: {
-    flexDirection: 'row-reverse',
-    alignItems: 'center',
-    gap: spacing.xs,
-    backgroundColor: colors.surfaceAlt,
-    borderRadius: radius.pill,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs,
-    marginTop: spacing.sm,
-  },
-  guideBadgeText: { color: colors.text, fontSize: fontSize.small, fontWeight: '700' },
   sectionTitle: {
     color: colors.text,
     fontSize: fontSize.bodyLg,
     fontWeight: '700',
     textAlign: 'right',
     paddingHorizontal: spacing.lg,
+    marginTop: spacing.xl,
     marginBottom: spacing.sm,
   },
   emptyMuted: {
@@ -616,7 +555,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     textAlign: 'center',
     paddingVertical: spacing.xl,
   },
-  publishedRow: { flexDirection: 'row-reverse', paddingHorizontal: spacing.lg, gap: spacing.sm, marginBottom: spacing.xl },
+  publishedRow: { flexDirection: 'row-reverse', paddingHorizontal: spacing.lg, gap: spacing.sm },
   publishedCard: {
     width: 160,
     backgroundColor: colors.surface,

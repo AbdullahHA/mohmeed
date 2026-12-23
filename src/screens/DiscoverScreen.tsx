@@ -52,7 +52,7 @@ export default function DiscoverScreen() {
   const placeWidth = useColumnWidth(2, spacing.md, spacing.lg);
   const destinationWidth = useColumnWidth(3, spacing.sm, spacing.lg);
   const { places, destinations, refresh } = useContent();
-  const { recommendedPlaceIds, toggleRecommended, currentUser } = useAppState();
+  const { recommendedPlaceIds, toggleRecommended, currentUser, sendGuideMessage } = useAppState();
   const firstName = currentUser.name.trim().split(/\s+/)[0];
   const { requireAccount } = useRequireAccount();
   const onTabBarScroll = useTabBarScroll();
@@ -156,6 +156,15 @@ export default function DiscoverScreen() {
 
   const destinationName = (id: string) => destinations.find((d) => d.id === id)?.name;
 
+  const askGuide = () => {
+    const question = query.trim();
+    if (question) {
+      sendGuideMessage(question);
+      setQuery('');
+    }
+    navigation.navigate('GuideChat');
+  };
+
   return (
     <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
@@ -228,6 +237,16 @@ export default function DiscoverScreen() {
               textAlign="right"
               clearButtonMode="while-editing"
             />
+            <TouchableOpacity
+              style={styles.askGuide}
+              activeOpacity={0.7}
+              accessibilityRole="button"
+              accessibilityLabel={query.trim() ? `اسأل سند: ${query.trim()}` : 'اسأل سند'}
+              onPress={askGuide}
+            >
+              <Ionicons name="sparkles" size={iconSize.sm} color={colors.primaryInk} />
+              <Text style={styles.askGuideText}>اسأل سند</Text>
+            </TouchableOpacity>
           </View>
         </View>
 
@@ -525,17 +544,29 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     borderColor: colors.border,
     borderRadius: radius.lg,
     height: 48,
-    paddingHorizontal: spacing.lg,
+    paddingRight: spacing.lg,
   },
-  searchInput: { flex: 1, color: colors.text, fontSize: fontSize.bodyLg },
+  askGuide: {
+    flexDirection: 'row-reverse',
+    alignItems: 'center',
+    gap: spacing.xs,
+    alignSelf: 'stretch',
+    paddingHorizontal: spacing.md,
+    borderRightWidth: 1,
+    borderRightColor: colors.border,
+  },
+  askGuideText: { color: colors.primaryInk, fontSize: fontSize.base, fontWeight: '700' },
+  searchInput: { flex: 1, minWidth: 0, color: colors.text, fontSize: fontSize.bodyLg },
   cats: {
     flexDirection: 'row-reverse',
     flexWrap: 'wrap',
     paddingHorizontal: spacing.md,
     paddingTop: spacing.md,
-    gap: spacing.sm,
+    // Four in a row on the smallest phone too: a gap between columns pushed the fourth down.
+    rowGap: spacing.sm,
+    justifyContent: 'flex-start',
   },
-  cat: { width: '23%', alignItems: 'center', gap: spacing.xs },
+  cat: { width: '25%', alignItems: 'center', gap: spacing.xs },
   catIcon: {
     width: 52,
     height: 52,

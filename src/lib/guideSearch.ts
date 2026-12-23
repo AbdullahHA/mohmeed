@@ -25,13 +25,13 @@ const TYPE_WORDS: Partial<Record<PlaceType, string[]>> = {
 const ANY_PLACE_WORDS = ['مكان', 'اماكن'];
 
 // Words that don't change what is being asked for.
-const FILLER_WORDS = new Set([
+export const FILLER_WORDS = new Set([
   'ابي', 'ابغي', 'ابغا', 'ابا', 'اريد', 'عطني', 'اعطني', 'وريني', 'ورني', 'دور', 'لي', 'لنا', 'اقترح', 'علي',
   'وش', 'ايش', 'شنو', 'ما', 'هي', 'هو', 'في', 'فيه', 'ب', 'من', 'عن', 'وين', 'اين', 'يا', 'سند', 'لو', 'سمحت',
   'افضل', 'احسن', 'اشهر', 'اهم', 'ابرز', 'حلو', 'حلوه', 'زين', 'زينه', 'بس',
 ]);
 
-function tokenize(text: string): string[] {
+export function tokenize(text: string): string[] {
   return foldArabic(text)
     .replace(/[^\p{L}\p{N}\s]/gu, ' ')
     .split(/\s+/)
@@ -50,7 +50,7 @@ function wordForms(word: string): string[] {
   return forms.map(dropArticle);
 }
 
-function sameWord(typed: string, target: string): boolean {
+export function sameWord(typed: string, target: string): boolean {
   return wordForms(typed).includes(dropArticle(target));
 }
 
@@ -72,6 +72,17 @@ function findDestination(words: string[], destinations: Destination[]) {
   for (const destination of destinations) {
     const rest = withoutPhrase(words, destination.name);
     if (rest) return { destination, rest };
+  }
+  return null;
+}
+
+/** The city a question names, whether or not the app has it. */
+export function findAskedCity(words: string[], destinations: Destination[]) {
+  const own = findDestination(words, destinations);
+  if (own) return { id: own.destination.id as string | null, name: own.destination.name, rest: own.rest };
+  for (const name of ASKED_CITIES) {
+    const rest = withoutPhrase(words, name);
+    if (rest) return { id: null, name, rest };
   }
   return null;
 }
@@ -171,7 +182,10 @@ export function placesForMessage(message: ChatMessage, places: Place[]): Place[]
 
 /** The message with its cards written out, for guide-chat and shared copies. */
 export function guideMessageText(message: ChatMessage, places: Place[]): string {
-  const names = placesForMessage(message, places).map((p) => `- ${p.name}`);
+  const names = [
+    ...placesForMessage(message, places).map((p) => `- ${p.name}`),
+    ...(message.cards ?? []).map((c) => `- ${c.title} (${c.subtitle})`),
+  ];
   return names.length > 0 ? `${message.text}\n${names.join('\n')}` : message.text;
 }
 
@@ -181,7 +195,8 @@ export type GuideQuestion = {
   question: string;
   destinationId: string | null;
   city: string | null;
-  placeType: PlaceType | null;
+  /** A place type, or 'events', 'packages' or 'tour_guides'. */
+  placeType: string | null;
 };
 
 const MAX_LOGGED_LENGTH = 200;
@@ -193,27 +208,17 @@ const MAX_LOGGED_LENGTH = 200;
 export function describeGuideQuestion(
   question: string,
   earlierQuestions: string[],
-  destinations: Destination[]
+  destinations: Destination[],
+  catalog: { topic: string; city: { id: string | null; name: string } | null } | null = null
 ): GuideQuestion | null {
   const text = question.trim().replace(/\s+/g, ' ');
   // log_guide_question refuses the same things. Here they don't leave the phone.
   if (text.length > MAX_LOGGED_LENGTH || /@|https?:|www\./i.test(text)) return null;
   if (/[0-9٠-٩۰-۹]{6,}/.test(text.replace(/[\s().+-]/g, ''))) return null;
 
-  const findCity = (words: string[]) => {
-    const own = findDestination(words, destinations);
-    if (own) return { id: own.destination.id, name: own.destination.name, rest: own.rest };
-    for (const name of ASKED_CITIES) {
-      const rest = withoutPhrase(words, name);
-      if (rest) return { id: null, name, rest };
-    }
-    return null;
-  };
-
   const words = tokenize(text);
-  let city: { id: string | null; name: string } | null = null;
-  const found = findCity(words);
-  if (found) city = found;
+  const found = findAskedCity(words, destinations);
+  let city: { id: string | null; name: string } | null = found ?? catalog?.city ?? null;
   const core = (found ? found.rest : words).filter((w) => !FILLER_WORDS.has(w));
   const types = findTypes(core);
   const asksPlaces = types.length > 0 || asksForAnyPlace(core);
@@ -221,16 +226,16 @@ export function describeGuideQuestion(
   // over ("مطاعم العلا") it may name a city we don't know, so nothing is guessed.
   const carriesOn = asksPlaces && onlyPlaceWords(core, types);
   for (let i = earlierQuestions.length - 1; carriesOn && !city && i >= 0; i -= 1) {
-    city = findCity(tokenize(earlierQuestions[i]));
+    city = findAskedCity(tokenize(earlierQuestions[i]), destinations);
   }
-  if (!city && !asksPlaces && core.length <= 2) return null;
+  if (!city && !asksPlaces && !catalog && core.length <= 2) return null;
 
   return {
     key: `${core.map(dropArticle).join(' ')}|${city ? city.id ?? foldArabic(city.name) : ''}`,
     question: text,
     destinationId: city?.id ?? null,
     city: city?.name ?? null,
-    placeType: types[0] ?? null,
+    placeType: catalog?.topic ?? types[0] ?? null,
   };
 }
 

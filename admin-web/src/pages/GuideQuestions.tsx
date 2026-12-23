@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { fetchAll } from '../lib/fetchAll';
+import { downloadCsv } from '../lib/csv';
 import { logAction } from '../lib/auditLog';
 import { canAccess } from '../lib/roles';
 import { friendlyDbError } from '../lib/friendlyError';
@@ -25,10 +26,16 @@ type Row = {
 };
 type City = { key: string; name: string; destinationId: string | null; asked: number; types: Map<string, number> };
 
-const TABS: { key: Status; label: string; empty: string }[] = [
+type Tab = Status | 'all';
+type Reply = { id: number; question_id: number; reply: string; source: 'ai' | 'app'; created_at: string };
+
+const SOURCE_LABELS: Record<Reply['source'], string> = { ai: 'ذكاء اصطناعي', app: 'من بيانات التطبيق' };
+
+const TABS: { key: Tab; label: string; empty: string }[] = [
   { key: 'open', label: 'ما لها جواب', empty: 'ما فيه أسئلة ناقصة. الأسئلة تبدأ توصل من نسخة التطبيق 86.' },
   { key: 'done', label: 'لها جواب', empty: 'ما فيه أسئلة مجاوبة بعد' },
   { key: 'ignored', label: 'متجاهلة', empty: 'ما تجاهلت أي سؤال' },
+  { key: 'all', label: 'الكل', empty: 'ما فيه أسئلة بعد' },
 ];
 
 const TYPE_LABELS: Record<string, string> = {
@@ -40,9 +47,13 @@ const TYPE_LABELS: Record<string, string> = {
   nature: 'طبيعة',
   landmarks: 'معالم',
   hotels: 'فنادق',
+  packages: 'باقات',
+  tour_guides: 'مرشدين',
 };
 
-const MAX_ANSWER = 1000;
+const MAX_ANSWER = 6000;
+// Asked about from the app, but not a type of place.
+const NOT_PLACES = ['packages', 'tour_guides'];
 const NO_CITY = '';
 
 const cityKey = (r: Row) => r.destination_id ?? r.city ?? NO_CITY;
@@ -67,12 +78,14 @@ export default function GuideQuestions() {
   const { displayRole } = usePreviewRole();
   const [rows, setRows] = useState<Row[] | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [tab, setTab] = useState<Status>('open');
+  const [tab, setTab] = useState<Tab>('open');
   const [city, setCity] = useState<string | null>(null);
   const [selected, setSelected] = useState<Row | null>(null);
   const [answer, setAnswer] = useState('');
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [replies, setReplies] = useState<Reply[]>([]);
+  const [exporting, setExporting] = useState(false);
 
   const load = useCallback(async () => {
     setError(null);
@@ -96,7 +109,7 @@ export default function GuideQuestions() {
     load();
   }, [load]);
 
-  const inTab = useMemo(() => rows?.filter((r) => r.status === tab) ?? null, [rows, tab]);
+  const inTab = useMemo(() => rows?.filter((r) => tab === 'all' || r.status === tab) ?? null, [rows, tab]);
   const cities = useMemo(() => groupByCity(inTab ?? []), [inTab]);
   const visible = useMemo(
     () => (city === null ? inTab : inTab?.filter((r) => cityKey(r) === city) ?? null),
@@ -108,6 +121,74 @@ export default function GuideQuestions() {
     setSelected(r);
     setAnswer(r.answer ?? '');
     setSaveError(null);
+    setReplies([]);
+  };
+
+  const selectedId = selected?.id;
+  useEffect(() => {
+    if (selectedId === undefined) return;
+    let active = true;
+    supabase
+      .from('guide_replies')
+      .select('id,question_id,reply,source,created_at')
+      .eq('question_id', selectedId)
+      .order('id', { ascending: false })
+      .then(({ data }) => {
+        if (active) setReplies((data ?? []) as Reply[]);
+      });
+    return () => {
+      active = false;
+    };
+  }, [selectedId]);
+
+  const exportAll = async () => {
+    if (!rows || exporting) return;
+    setExporting(true);
+    try {
+      const all = await fetchAll<Reply>((from, to) =>
+        supabase.from('guide_replies').select('id,question_id,reply,source,created_at').order('id').range(from, to)
+      ).catch((e: Error) => {
+        // Before the replies table exists, the file still holds the questions.
+        if (/guide_replies/.test(e.message)) return [];
+        throw e;
+      });
+      const byQuestion = new Map<number, Reply[]>();
+      for (const r of all) byQuestion.set(r.question_id, [...(byQuestion.get(r.question_id) ?? []), r]);
+      const day = (iso: string) => iso.slice(0, 10);
+      downloadCsv(
+        `sanad-${day(new Date().toISOString())}.csv`,
+        rows.flatMap((q) => {
+          const base = {
+            question: q.question,
+            city: q.city ?? '',
+            type: q.place_type ? TYPE_LABELS[q.place_type] ?? q.place_type : '',
+            asked: q.asked_count,
+            last: day(q.last_asked_at),
+            answer: q.answer ?? '',
+          };
+          const kept = byQuestion.get(q.id);
+          return kept
+            ? kept.map((r) => ({ ...base, reply: r.reply, source: SOURCE_LABELS[r.source], at: day(r.created_at) }))
+            : [{ ...base, reply: '', source: '', at: '' }];
+        }),
+        [
+          { key: 'question', label: 'السؤال' },
+          { key: 'city', label: 'المدينة أو الدولة' },
+          { key: 'type', label: 'النوع' },
+          { key: 'asked', label: 'كم مرة انسأل' },
+          { key: 'last', label: 'آخر مرة' },
+          { key: 'answer', label: 'الجواب المعتمد' },
+          { key: 'reply', label: 'رد سند' },
+          { key: 'source', label: 'مصدر الرد' },
+          { key: 'at', label: 'تاريخ الرد' },
+        ]
+      );
+      logAction({ type: 'content', action: 'تنزيل أسئلة سند وأجوبتها', target: `${rows.length} سؤال` });
+    } catch (e) {
+      showToast(friendlyDbError(e as Error));
+    } finally {
+      setExporting(false);
+    }
   };
 
   const save = async (row: Row, change: { status: Status; answer?: string | null }, action: string) => {
@@ -133,7 +214,7 @@ export default function GuideQuestions() {
   };
 
   const addPlace = (destinationId: string | null, type: string | null) =>
-    navigate('/places/new', { state: { ...(destinationId ? { destination_id: destinationId } : {}), ...(type ? { type } : {}) } });
+    type === 'events' ? navigate('/events/new') : navigate('/places/new', { state: { ...(destinationId ? { destination_id: destinationId } : {}), ...(type ? { type } : {}) } });
 
   const columns: DataTableColumn<Row>[] = [
     { key: 'question', label: 'السؤال', render: (r) => <span className="font-bold">{r.question}</span> },
@@ -151,9 +232,14 @@ export default function GuideQuestions() {
 
   return (
     <div>
-      <h1 className="text-xl font-bold text-foreground">أسئلة سند</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-xl font-bold text-foreground">أسئلة سند</h1>
+        <SmallButton disabled={!rows?.length || exporting} onClick={exportAll}>
+          {exporting ? 'جاري التنزيل...' : 'تنزيل الأسئلة والأجوبة (Excel)'}
+        </SmallButton>
+      </div>
       <p className="mb-6 mt-1 max-w-2xl text-sm text-muted-foreground">
-        هنا اللي يسأل عنه الناس. أضف أماكن للمدينة أو اكتب جواب، وسند يستخدمه على طول. الأسئلة محفوظة بدون اسم اللي سألها.
+        هنا اللي يسأل عنه الناس، ومعه رد سند عليهم. اضغط السؤال وتقدر تعتمد رد سند أو تعدله، ويصير جواب محفوظ يطلع للكل. الأسئلة محفوظة بدون اسم اللي سألها.
       </p>
 
       {error ? (
@@ -173,7 +259,7 @@ export default function GuideQuestions() {
                   tab === t.key ? 'border-primary bg-secondary text-primary-ink' : 'border-border text-foreground hover:bg-muted'
                 }`}
               >
-                {t.label} <span className="num">({rows?.filter((r) => r.status === t.key).length ?? 0})</span>
+                {t.label} <span className="num">({rows?.filter((r) => t.key === 'all' || r.status === t.key).length ?? 0})</span>
               </button>
             ))}
           </div>
@@ -254,7 +340,9 @@ export default function GuideQuestions() {
             </button>
             {saveError ? <p role="alert" className="text-sm text-destructive">{saveError}</p> : null}
             <div className="flex flex-wrap gap-2 border-t border-border pt-4">
-              {selected.destination_id ? (
+              {selected.place_type === 'events' ? (
+                <SmallButton onClick={() => addPlace(null, 'events')}>+ أضف فعالية</SmallButton>
+              ) : selected.destination_id && !NOT_PLACES.includes(selected.place_type ?? '') ? (
                 <SmallButton onClick={() => addPlace(selected.destination_id, selected.place_type)}>+ أضف مكان</SmallButton>
               ) : null}
               {selected.status === 'open' ? (
@@ -273,6 +361,34 @@ export default function GuideQuestions() {
               ) : null}
               {selected.answer ? <SmallButton disabled={saving} onClick={() => removeAnswer(selected)}>حذف الجواب</SmallButton> : null}
             </div>
+            {replies.length > 0 ? (
+              <div className="flex flex-col gap-3 border-t border-border pt-4">
+                <h2 className="text-sm font-bold text-foreground">ردود سند على هالسؤال</h2>
+                {replies.map((r) => (
+                  <div key={r.id} className="rounded-md border border-border p-3">
+                    <div className="mb-2 flex items-center justify-between gap-2 text-xs text-muted-foreground">
+                      <span className={`badge ${r.source === 'ai' ? 'bg-secondary text-primary-ink' : 'bg-success-soft text-success-ink'}`}>
+                        {SOURCE_LABELS[r.source]}
+                      </span>
+                      <span className="num">{new Date(r.created_at).toLocaleDateString('ar-SA-u-ca-gregory-nu-latn')}</span>
+                    </div>
+                    <p className="whitespace-pre-line text-sm text-foreground">{r.reply}</p>
+                    {r.source === 'ai' ? (
+                      <div className="mt-3">
+                        <SmallButton
+                          onClick={() => {
+                            setAnswer(r.reply);
+                            document.getElementById('guide-answer')?.focus();
+                          }}
+                        >
+                          حطه في خانة الجواب
+                        </SmallButton>
+                      </div>
+                    ) : null}
+                  </div>
+                ))}
+              </div>
+            ) : null}
           </div>
         ) : null}
       </Drawer>

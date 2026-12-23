@@ -27,3 +27,29 @@ export async function logGuideQuestion(question: GuideQuestion | null, answeredF
   const tooLong = new Promise<null>((resolve) => setTimeout(() => resolve(null), ANSWER_WAIT_MS));
   return Promise.race([logged, tooLong]);
 }
+
+function withoutName(text: string, personName: string): string {
+  const names = personName.split(/\s+/).filter((n) => n.length > 1);
+  if (names.length === 0) return text;
+  const any = names.map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
+  const letter = 'A-Za-z\\u0600-\\u06FF';
+  return text.replace(new RegExp(`(^|[^${letter}])(?:يا\\s+)?(?:${any})(?![${letter}])`, 'g'), '$1');
+}
+
+/**
+ * Keeps سند's reply next to the question, for the team to review. No user id
+ * goes with it, and the person's own name is taken out first.
+ */
+export function logGuideReply(
+  question: GuideQuestion | null,
+  reply: string,
+  source: 'ai' | 'app',
+  personName?: string | null
+): void {
+  if (!question || !reply.trim()) return;
+  const text = withoutName(reply, personName ?? '').trim();
+  supabase.rpc('log_guide_reply', { _key: question.key, _reply: text.slice(0, 6000), _source: source }).then(
+    () => {},
+    () => {}
+  );
+}

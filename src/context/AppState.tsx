@@ -13,7 +13,8 @@ import { maybeRequestPushPermission, refreshPushToken } from '../lib/pushNotific
 import { logEvent } from '../lib/analytics';
 import { foldArabic } from '../lib/arabic';
 import { describeGuideQuestion, destinationsForGuide, guideMessageText, searchAppPlaces } from '../lib/guideSearch';
-import { logGuideQuestion } from '../lib/guideQuestions';
+import { logGuideQuestion, logGuideReply } from '../lib/guideQuestions';
+import { answerFromCatalog, readCatalogQuestion } from '../lib/guideCatalog';
 import { cancelTripReminders } from '../lib/smartReminders';
 import { parseIsoDate, toIsoDate } from '../lib/tripDates';
 import { colors } from '../theme/colors';
@@ -817,7 +818,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   const loadPublicProfile = async (userId: string) => {
     const { data, error } = await supabase
       .from('profiles')
-      .select('id,name,username,emoji,color,avatar_url,bio,interests')
+      .select('id,name,username,emoji,color,avatar_url,cover_url,bio,interests')
       .eq('id', userId)
       .maybeSingle();
     if (error) throw error;
@@ -829,6 +830,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       emoji: data.emoji,
       color: data.color,
       avatarUrl: data.avatar_url ?? null,
+      coverUrl: data.cover_url ?? null,
       bio: data.bio ?? null,
       interests: data.interests ?? [],
     };
@@ -1875,17 +1877,19 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     const userMessage: ChatMessage = { id: uid('gmsg'), fromId: 'me', text: trimmed, at: Date.now() };
     const earlierQuestions = guideMessages.filter((m) => m.fromId === 'me').map((m) => m.text);
     const fromApp = searchAppPlaces(trimmed, earlierQuestions, destinations, contentPlaces);
-    const teamAnswer = logGuideQuestion(
-      describeGuideQuestion(trimmed, earlierQuestions, destinations),
-      !!fromApp?.complete
-    );
-    if (fromApp?.complete) {
+    const catalogQuestion = readCatalogQuestion(trimmed, earlierQuestions, destinations);
+    const described = describeGuideQuestion(trimmed, earlierQuestions, destinations, catalogQuestion);
+    // One about events is counted below, once it's known whether we have any.
+    const teamAnswer = catalogQuestion ? null : logGuideQuestion(described, !!fromApp?.complete);
+    if (fromApp?.complete && !catalogQuestion) {
       const { text, placeIds } = fromApp;
       setGuideMessages((prev) => [
         ...prev,
         userMessage,
         { id: uid('gmsg'), fromId: 'guide', text, at: Date.now() + 1, placeIds },
       ]);
+      const shown = guideMessageText({ id: '', fromId: 'guide', text, at: 0, placeIds }, contentPlaces);
+      void teamAnswer?.then(() => logGuideReply(described, shown, 'app'));
       return;
     }
     // The Claude API rejects a conversation that opens with an assistant turn,
@@ -1898,8 +1902,26 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     setGuideMessages((prev) => [...prev, userMessage]);
     setGuideThinking(true);
     (async () => {
+      const own = catalogQuestion
+        ? await answerFromCatalog(catalogQuestion, destinations, session?.user.id ?? null)
+        : null;
+      const hasCards = !!own && own.cards.length > 0;
+      const fromPlaces = !hasCards && fromApp?.complete ? fromApp : null;
       // An answer the team wrote is checked, free, and works for guests too.
-      const written = await teamAnswer;
+      const written = await (teamAnswer ?? logGuideQuestion(described, hasCards || !!fromPlaces));
+      if (hasCards || fromPlaces || (own && !written)) {
+        const reply: ChatMessage = {
+          id: uid('gmsg'),
+          fromId: 'guide',
+          text: fromPlaces?.text ?? own?.text ?? '',
+          at: Date.now(),
+          ...(fromPlaces ? { placeIds: fromPlaces.placeIds } : { cards: own?.cards }),
+        };
+        setGuideMessages((prev) => [...prev, reply]);
+        logGuideReply(described, guideMessageText(reply, contentPlaces), 'app');
+        setGuideThinking(false);
+        return;
+      }
       if (written) {
         setGuideMessages((prev) => [
           ...prev,
@@ -1979,6 +2001,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       };
       setGuideMessages((prev) => [...prev, replyMessage]);
       setGuideThinking(false);
+      if (replyText) logGuideReply(described, replyText, 'ai', profile?.name);
     })();
   };
 

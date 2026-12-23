@@ -4,6 +4,7 @@ import { supabase } from '../lib/supabase';
 import { fetchAll } from '../lib/fetchAll';
 import { logAction } from '../lib/auditLog';
 import { friendlyDbError } from '../lib/friendlyError';
+import ImageSearchPicker from '../components/ImageSearchPicker';
 import { missingFields } from '../lib/missingFields';
 
 type Place = { id: string; name: string };
@@ -19,6 +20,8 @@ type FormState = {
   audience: 'public' | 'internal' | 'kids' | 'women_only';
   is_draft: boolean;
   notify_interested: boolean;
+  image_url: string;
+  price_from: string;
 };
 
 const EMPTY: FormState = {
@@ -32,6 +35,8 @@ const EMPTY: FormState = {
   audience: 'public',
   is_draft: true,
   notify_interested: true,
+  image_url: '',
+  price_from: '',
 };
 
 function toLocalInput(iso: string) {
@@ -49,6 +54,8 @@ export default function EventEdit() {
   const [loading, setLoading] = useState(!isNew);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [imageNote, setImageNote] = useState<string | null>(null);
 
   useEffect(() => {
     fetchAll<Place>((from, to) => supabase.from('places').select('id,name').order('name').order('id').range(from, to)).then(
@@ -62,7 +69,7 @@ export default function EventEdit() {
     (async () => {
       const { data } = await supabase
         .from('events')
-        .select('name,city,category,starts_at,ends_at,place_id,official_url,audience,is_draft,notify_interested')
+        .select('*')
         .eq('id', id)
         .single();
       if (data) {
@@ -77,6 +84,8 @@ export default function EventEdit() {
           audience: data.audience,
           is_draft: data.is_draft,
           notify_interested: data.notify_interested,
+          image_url: data.image_url ?? '',
+          price_from: data.price_from == null ? '' : String(data.price_from),
         });
       }
       setLoading(false);
@@ -96,6 +105,11 @@ export default function EventEdit() {
       setError('تاريخ الانتهاء لازم يكون بعد تاريخ البداية');
       return;
     }
+    const price = form.price_from.trim() === '' ? null : Number(form.price_from);
+    if (price !== null && (!Number.isFinite(price) || price < 0)) {
+      setError('السعر لازم يكون رقم، أو اتركه فاضي');
+      return;
+    }
     setSaving(true);
     setError(null);
     const payload = {
@@ -109,6 +123,8 @@ export default function EventEdit() {
       audience: form.audience,
       is_draft: form.is_draft,
       notify_interested: form.notify_interested,
+      image_url: form.image_url.trim() || null,
+      price_from: price,
     };
     if (isNew) {
       const { data: auth } = await supabase.auth.getUser();
@@ -168,6 +184,51 @@ export default function EventEdit() {
             />
           </Field>
         </div>
+        <Field label="صورة الفعالية (اختياري)">
+          <div className="flex items-center gap-2">
+            <input
+              value={form.image_url}
+              onChange={(e) => {
+                setForm({ ...form, image_url: e.target.value });
+                setImageNote(null);
+              }}
+              dir="ltr"
+              placeholder="https://..."
+              className="input flex-1"
+            />
+            <button
+              type="button"
+              onClick={() => setPickerOpen(true)}
+              className="shrink-0 rounded-full whitespace-nowrap border border-border px-3 py-2 text-xs font-bold text-foreground transition-colors hover:bg-muted"
+            >
+              بحث عن صورة مرخّصة
+            </button>
+          </div>
+          {form.image_url ? <img src={form.image_url} alt="" className="mt-2 h-28 w-full rounded-md object-cover" /> : null}
+          {imageNote ? <p className="mt-1 text-xs text-muted-foreground">{imageNote}</p> : null}
+        </Field>
+        {pickerOpen ? (
+          <ImageSearchPicker
+            initialQuery={form.name || form.city}
+            onClose={() => setPickerOpen(false)}
+            onSelect={(url, attribution) => {
+              setForm({ ...form, image_url: url });
+              setImageNote(`الصورة من ${attribution}، وتنحفظ لما تضغط «حفظ».`);
+            }}
+          />
+        ) : null}
+        <Field label="السعر يبدأ من (ريال)">
+          <input
+            type="number"
+            min="0"
+            step="any"
+            value={form.price_from}
+            onChange={(e) => setForm({ ...form, price_from: e.target.value })}
+            dir="ltr"
+            className="input"
+          />
+          <p className="mt-1 text-xs text-muted-foreground">اكتب 0 إذا مجانية. اتركه فاضي إذا ما تعرف السعر، وما يظهر شي في التطبيق.</p>
+        </Field>
         <Field label="ربط بمكان (اختياري)">
           <select value={form.place_id} onChange={(e) => setForm({ ...form, place_id: e.target.value })} className="input">
             <option value="">بدون ربط</option>
