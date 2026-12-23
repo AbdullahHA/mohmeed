@@ -46,7 +46,7 @@ function mapPlaceRow(row: any): Place {
     image: { uri: row.image_url } as ImageSourcePropType,
     rating: Number(row.rating),
     priceLevel: row.price_level,
-    category: row.category,
+    category: row.category === 'الافتراضي' ? '' : row.category ?? '',
     type: row.type ?? 'experiences',
     coordinate: { latitude: row.latitude, longitude: row.longitude },
     website: row.website ?? undefined,

@@ -54,9 +54,11 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   },
   image: {
     flex: 1,
-    justifyContent: 'space-between',
+    justifyContent: 'flex-end',
   },
   imageRadius: {
+    width: '100%',
+    height: '100%',
     borderRadius: radius.md,
   },
   overlay: {
@@ -68,7 +70,9 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     backgroundColor: colors.overlay,
   },
   badge: {
-    alignSelf: 'flex-end',
+    position: 'absolute',
+    top: 0,
+    right: 0,
     backgroundColor: colors.accent,
     borderRadius: radius.sm,
     paddingHorizontal: spacing.sm,

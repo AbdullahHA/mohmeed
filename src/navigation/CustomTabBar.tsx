@@ -263,7 +263,11 @@ export default function CustomTabBar({ state, navigation }: BottomTabBarProps) {
       </Animated.View>
       <Animated.View
         pointerEvents={isCollapsed ? 'auto' : 'none'}
-        style={[styles.floatingShadow, floatingAnimatedStyle]}
+        style={[
+          styles.floatingShadow,
+          { bottom: Math.max(insets.bottom, spacing.md), right: Math.max(insets.right, spacing.lg) },
+          floatingAnimatedStyle,
+        ]}
       >
         <TouchableOpacity activeOpacity={0.8} onPress={handleCollapsedPress} style={styles.floatingTouchable}>
           {GlassView ? (
@@ -353,13 +357,11 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     color: colors.primary,
     fontWeight: '700',
   },
-  // The collapsed single-icon button — floats bottom-right-ish over the
-  // content, anchored to the same right/bottom padding edge the full pill
-  // sits inside of.
+  // The collapsed single-icon button. Absolute children ignore the wrapper's
+  // padding, so its right/bottom offsets are set inline from the safe area:
+  // at 0/0 it sat in the screen's rounded corner and got cut off.
   floatingShadow: {
     position: 'absolute',
-    right: 0,
-    bottom: 0,
     width: FLOATING_SIZE,
     height: FLOATING_SIZE,
     borderRadius: FLOATING_SIZE / 2,

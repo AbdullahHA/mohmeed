@@ -721,6 +721,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     alignItems: 'center',
     gap: spacing.md,
     marginHorizontal: spacing.lg,
+    marginBottom: spacing.md,
     padding: spacing.lg,
     backgroundColor: colors.surface,
     borderWidth: 1,

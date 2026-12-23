@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { SafeAreaView, View, Image, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
+import { SafeAreaView, View, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
 import Text from '../components/Text';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
@@ -11,6 +11,7 @@ import { useContent } from '../context/ContentContext';
 import EmptyState from '../components/EmptyState';
 import { PLACE_TYPE_LABELS } from '../data/places';
 import type { RootStackParamList } from '../navigation/types';
+import PlaceImage from '../components/PlaceImage';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 
@@ -54,7 +55,7 @@ export default function SavedPlacesScreen() {
               activeOpacity={0.85}
               onPress={() => navigation.navigate('PlaceDetail', { placeId: place.id })}
             >
-              <Image source={place.image} style={styles.rowImage} />
+              <PlaceImage source={place.image} destinationId={place.destinationId} style={styles.rowImage} />
               <View style={styles.rowBody}>
                 <Text style={styles.rowTitle} numberOfLines={1}>{place.name}</Text>
                 <Text style={styles.rowSubtitle} numberOfLines={1}>

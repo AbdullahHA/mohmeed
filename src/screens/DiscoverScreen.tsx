@@ -7,7 +7,6 @@ import {
   FlatList,
   TextInput,
   TouchableOpacity,
-  Image,
   Modal,
   Pressable,
   KeyboardAvoidingView,
@@ -33,13 +32,14 @@ import { useContent } from '../context/ContentContext';
 import { supabase } from '../lib/supabase';
 import { toIsoDate } from '../lib/tripDates';
 import type { RootStackParamList } from '../navigation/types';
+import PlaceImage from '../components/PlaceImage';
 
 const CITY_STORAGE_KEY = 'yalla-nsafer:discover-city';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 type ViewMode = 'list' | 'map';
 
-const TYPE_FILTER_ORDER: PlaceType[] = ['experiences', 'events', 'cafe', 'food', 'shopping', 'nature', 'landmarks', 'hotels'];
+const TYPE_FILTER_ORDER: PlaceType[] = ['food', 'cafe', 'events', 'experiences', 'hotels', 'landmarks', 'nature', 'shopping'];
 const TYPE_FILTERS: Array<{ value: PlaceType; icon: keyof typeof Ionicons.glyphMap; color: string }> = TYPE_FILTER_ORDER.map(
   (value) => ({ value, icon: PLACE_TYPE_ICONS[value], color: fixedColors.category[value] })
 );
@@ -292,7 +292,7 @@ export default function DiscoverScreen() {
                       onPress={() => navigation.navigate('PlaceDetail', { placeId: place.id })}
                     >
                       <View style={styles.pcardImageWrap}>
-                        <Image source={place.image} style={styles.pcardImage} />
+                        <PlaceImage source={place.image} destinationId={place.destinationId} style={styles.pcardImage} />
                         <TouchableOpacity
                           style={styles.pcardHeart}
                           activeOpacity={0.7}
@@ -334,7 +334,7 @@ export default function DiscoverScreen() {
                       activeOpacity={0.8}
                       onPress={() => navigation.navigate('PlaceDetail', { placeId: place.id })}
                     >
-                      <Image source={place.image} style={styles.rowImage} />
+                      <PlaceImage source={place.image} destinationId={place.destinationId} style={styles.rowImage} />
                       <View style={styles.rowBody}>
                         <Text style={styles.rowTitle} numberOfLines={1}>{place.name}</Text>
                         <Text style={styles.rowSubtitle} numberOfLines={1}>
@@ -363,7 +363,7 @@ export default function DiscoverScreen() {
                     activeOpacity={0.85}
                     onPress={() => navigation.navigate('DestinationDetail', { destinationId: destination.id })}
                   >
-                    <Image source={destination.image} style={styles.dtileImage} />
+                    <PlaceImage source={destination.image} destinationId={destination.id} style={styles.dtileImage} />
                     <View style={styles.dtileOverlay} />
                     <Text style={styles.dtileName}>{destination.name}</Text>
                   </TouchableOpacity>
@@ -389,7 +389,7 @@ export default function DiscoverScreen() {
                       activeOpacity={0.8}
                       onPress={() => navigation.navigate('PlaceDetail', { placeId: place.id })}
                     >
-                      <Image source={place.image} style={styles.rowImage} />
+                      <PlaceImage source={place.image} destinationId={place.destinationId} style={styles.rowImage} />
                       <View style={styles.rowBody}>
                         <Text style={styles.rowTitle} numberOfLines={1}>{place.name}</Text>
                         <Text style={styles.rowSubtitle} numberOfLines={1}>

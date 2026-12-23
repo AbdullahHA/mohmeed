@@ -2,7 +2,6 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   SafeAreaView,
   View,
-  Image,
   StyleSheet,
   ScrollView,
   TouchableOpacity,
@@ -36,6 +35,7 @@ import { supabase } from '../lib/supabase';
 import { PLACE_TYPE_LABELS, PLACE_TYPE_ICONS } from '../data/places';
 import type { Trip, ItinerarySlot, PlaceQuickRating, QuickRateTag } from '../types';
 import type { RootStackParamList } from '../navigation/types';
+import PlaceImage from '../components/PlaceImage';
 
 type Route = RouteProp<RootStackParamList, 'PlaceDetail'>;
 type Nav = NativeStackNavigationProp<RootStackParamList>;
@@ -200,7 +200,7 @@ export default function PlaceDetailScreen() {
     <SafeAreaView style={styles.container}>
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
         <View style={styles.imageWrap}>
-          <Image source={place.image} style={styles.image} />
+          <PlaceImage source={place.image} destinationId={place.destinationId} style={styles.image} />
           <LinearGradient
             colors={['transparent', `${fixedColors.category[place.type]}59`]}
             style={StyleSheet.absoluteFill}
@@ -244,9 +244,11 @@ export default function PlaceDetailScreen() {
             <View style={[styles.chip, styles.chipGold]}>
               <Text style={styles.chipGoldText}>{PLACE_TYPE_LABELS[place.type]}</Text>
             </View>
-            <View style={styles.chip}>
-              <Text style={styles.chipText}>{place.category}</Text>
-            </View>
+            {place.category ? (
+              <View style={styles.chip}>
+                <Text style={styles.chipText}>{place.category}</Text>
+              </View>
+            ) : null}
           </View>
 
           <Text style={styles.name}>{place.name}</Text>
@@ -284,11 +286,6 @@ export default function PlaceDetailScreen() {
           </View>
 
           <View style={styles.factsRow}>
-            <View style={styles.factCard}>
-              <Ionicons name="pricetag-outline" size={18} color={colors.textMuted} />
-              <Text style={styles.factLabel}>الصنف</Text>
-              <Text style={styles.factValue}>{place.category}</Text>
-            </View>
             <View style={styles.factCard}>
               <Ionicons name={PLACE_TYPE_ICONS[place.type]} size={18} color={colors.textMuted} />
               <Text style={styles.factLabel}>النوع</Text>

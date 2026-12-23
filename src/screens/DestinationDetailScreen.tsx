@@ -35,6 +35,7 @@ import { fetchWeatherNow, type WeatherNow } from '../lib/weather';
 import { estimateFlightMinutes, formatFlightDuration } from '../lib/geo';
 import type { RootStackParamList } from '../navigation/types';
 import type { CheckInRecord } from '../types';
+import PlaceImage from '../components/PlaceImage';
 
 type Route = RouteProp<RootStackParamList, 'DestinationDetail'>;
 type Nav = NativeStackNavigationProp<RootStackParamList>;
@@ -243,7 +244,7 @@ export default function DestinationDetailScreen() {
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
         <View style={styles.imageWrap}>
-          <Image source={destination.image} style={styles.image} />
+          <PlaceImage source={destination.image} destinationId={destination.id} style={styles.image} />
           <View style={styles.headerRow}>
             <TouchableOpacity
               style={styles.glassButton}

@@ -2,7 +2,6 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   SafeAreaView,
   View,
-  Image,
   StyleSheet,
   FlatList,
   TouchableOpacity,
@@ -24,6 +23,7 @@ import { supabase } from '../lib/supabase';
 import PlacesMapView from '../components/PlacesMapView';
 import EmptyState from '../components/EmptyState';
 import type { RootStackParamList } from '../navigation/types';
+import PlaceImage from '../components/PlaceImage';
 
 type Route = RouteProp<RootStackParamList, 'Results'>;
 type Nav = NativeStackNavigationProp<RootStackParamList>;
@@ -212,7 +212,7 @@ export default function ResultsScreen() {
                 onPress={() => navigation.navigate('PlaceDetail', { placeId: place.id })}
               >
                 <View style={styles.cardImageWrap}>
-                  <Image source={place.image} style={styles.cardImage} />
+                  <PlaceImage source={place.image} destinationId={place.destinationId} style={styles.cardImage} />
                   <TouchableOpacity
                     style={styles.heartButton}
                     activeOpacity={0.7}

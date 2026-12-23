@@ -260,6 +260,9 @@ function foldArabic(text: string): string {
     .replace(/ة/g, 'ه');
 }
 
+// guide-chat only answers signed-in users, so guests get told how to unlock it.
+const GUEST_GUIDE_HINT = 'سجّل دخولك عشان أجاوبك على سؤالك وأرتب لك خطة رحلة كاملة.';
+
 // Used only when guide-chat couldn't answer: replies from the app's own data
 // when the question matches it, and otherwise says plainly that سند is
 // unreachable rather than sounding like a real (and repetitive) answer.
@@ -277,6 +280,7 @@ function buildGuideReply(question: string, destinations: Destination[], failure:
     if (asksFood === asksHotels) lines.push(`${matchedDestination.name}: ${matchedDestination.whyVisit}`);
     if (hotels && (asksHotels || !asksFood)) lines.push(`من الفنادق في ${matchedDestination.name}: ${hotels}.`);
     if (restaurants && (asksFood || !asksHotels)) lines.push(`من المطاعم في ${matchedDestination.name}: ${restaurants}.`);
+    if (lines.length > 0 && failure === 'guest') lines.push(GUEST_GUIDE_HINT);
     if (lines.length > 0) return lines.join('\n');
   }
 
@@ -294,6 +298,7 @@ function buildGuideReply(question: string, destinations: Destination[], failure:
     }
   }
 
+  if (failure === 'guest') return GUEST_GUIDE_HINT;
   if (failure === 'L1') return 'وصلت الحد اليومي للأسئلة. ارجع لي بكرة وأكمل معك.';
   // The code tells support what broke when a user sends a screenshot.
   return `ما قدرت أوصل للرد الحين. جرّب ترسل سؤالك مرة ثانية بعد شوي.${failure ? ` (رمز ${failure})` : ''}`;
@@ -1878,6 +1883,10 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       let failure: string | null = null;
       let planDays: GuidePlanDay[] | undefined;
       try {
+        if (!session) {
+          failure = 'guest';
+          throw new Error('guest');
+        }
         // Only the signed-in user's own profile fields (never another
         // user's) so سند can tailor tone/suggestions to them — e.g. visa
         // notes for a non-Saudi, or pacing for the traveler's age. Never

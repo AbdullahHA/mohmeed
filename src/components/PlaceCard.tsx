@@ -2,7 +2,6 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   View,
   StyleSheet,
-  Image,
   TouchableOpacity,
   Linking,
 } from 'react-native';
@@ -24,6 +23,7 @@ import AddedToast from './AddedToast';
 import type { RootStackParamList } from '../navigation/types';
 import type { Trip, ItinerarySlot } from '../types';
 import { PLACE_TYPE_LABELS, type Place } from '../data/places';
+import PlaceImage from './PlaceImage';
 
 type Props = {
   place: Place;
@@ -90,7 +90,7 @@ export default function PlaceCard({ place, onPress }: Props) {
   return (
     <TouchableOpacity style={styles.card} activeOpacity={0.85} onPress={onPress}>
       <View style={styles.imageWrap}>
-        <Image source={place.image} style={styles.image} />
+        <PlaceImage source={place.image} destinationId={place.destinationId} style={styles.image} />
         <LinearGradient
           colors={['transparent', `${fixedColors.category[place.type]}66`]}
           style={StyleSheet.absoluteFill}

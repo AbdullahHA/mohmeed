@@ -2,7 +2,6 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   SafeAreaView,
   View,
-  Image,
   StyleSheet,
   FlatList,
   TextInput,
@@ -30,6 +29,7 @@ import { parseLocationShareMessage } from '../lib/locationShare';
 import { parsePlaceShareMessage } from '../lib/placeShare';
 import type { DirectMessage, Trip, ItinerarySlot } from '../types';
 import type { RootStackParamList } from '../navigation/types';
+import PlaceImage from '../components/PlaceImage';
 
 type Route = RouteProp<RootStackParamList, 'FriendChat'>;
 type Nav = NativeStackNavigationProp<RootStackParamList>;
@@ -218,7 +218,7 @@ export default function FriendChatScreen() {
                       style={styles.placeCardTouchable}
                       onPress={() => navigation.navigate('PlaceDetail', { placeId: sharedPlace.id })}
                     >
-                      <Image source={sharedPlace.image} style={styles.placeCardImage} />
+                      <PlaceImage source={sharedPlace.image} destinationId={sharedPlace.destinationId} style={styles.placeCardImage} />
                       <View style={styles.placeCardTextWrap}>
                         <Text
                           style={[styles.placeCardTitle, item.senderId === meId && styles.bubbleTextMe]}

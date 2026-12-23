@@ -35,7 +35,7 @@ export type Place = {
   image: ImageSourcePropType;
   rating: number;
   priceLevel: 1 | 2 | 3;
-  category: 'هادئ الآن' | 'مزدحم الآن' | 'الافتراضي';
+  category: 'هادئ الآن' | 'مزدحم الآن' | '';
   type: PlaceType;
   coordinate: { latitude: number; longitude: number };
   website?: string;
@@ -65,7 +65,7 @@ export const places: Place[] = [
     image: require('../assets/images/riyadh.png'),
     rating: 4.6,
     priceLevel: 2,
-    category: 'الافتراضي',
+    category: '',
     type: 'experiences',
     coordinate: { latitude: 24.7690, longitude: 46.6560 },
     destinationId: 'riyadh',
@@ -117,7 +117,7 @@ export const places: Place[] = [
     image: require('../assets/images/alula.png'),
     rating: 4.9,
     priceLevel: 2,
-    category: 'الافتراضي',
+    category: '',
     type: 'landmarks',
     coordinate: { latitude: 26.7917, longitude: 37.9544 },
     destinationId: 'alula',
@@ -157,7 +157,7 @@ export const places: Place[] = [
     image: require('../assets/images/alula.png'),
     rating: 4.7,
     priceLevel: 1,
-    category: 'الافتراضي',
+    category: '',
     type: 'landmarks',
     coordinate: { latitude: 26.6177, longitude: 37.9212 },
     destinationId: 'alula',
@@ -198,7 +198,7 @@ export const places: Place[] = [
     image: require('../assets/images/alula.png'),
     rating: 4.5,
     priceLevel: 2,
-    category: 'الافتراضي',
+    category: '',
     type: 'cafe',
     coordinate: { latitude: 26.6177, longitude: 37.9212 },
     destinationId: 'alula',
