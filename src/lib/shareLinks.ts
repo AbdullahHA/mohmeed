@@ -8,6 +8,10 @@ export function profileLink(username: string): string {
   return `${OPEN_PAGE}#u=${username}`;
 }
 
+export function communityLink(communityId: string): string {
+  return `${OPEN_PAGE}#c=${encodeURIComponent(communityId)}`;
+}
+
 export function tripInviteLink(code: string): string {
   return `${OPEN_PAGE}#j=${code}`;
 }

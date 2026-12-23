@@ -2011,24 +2011,31 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
 
   const loadCommunities = async () => {
     setCommunitiesLoading(true);
-    const [{ data: communityRows }, { data: memberRows }] = await Promise.all([
-      supabase.from('communities').select('id,name,tagline,emoji,color'),
-      supabase.from('community_members').select('community_id,profile_id,role'),
+    const [{ data: communityRows }, { data: counts, error: countsError }, { data: mine }] = await Promise.all([
+      // Every column: destination_id is missing until 0086_communities.sql is run.
+      supabase.from('communities').select('*'),
+      supabase.rpc('community_member_counts'),
+      profile
+        ? supabase.from('community_members').select('community_id,role').eq('profile_id', profile.id)
+        : Promise.resolve({ data: [] }),
     ]);
     const memberCounts: Record<string, number> = {};
+    (counts ?? []).forEach((c: any) => (memberCounts[c.community_id] = Number(c.members)));
+    if (countsError) {
+      // Before 0086: count the memberships here. A guest can't read them.
+      const { data: memberRows } = await supabase.from('community_members').select('community_id');
+      (memberRows ?? []).forEach((m: any) => (memberCounts[m.community_id] = (memberCounts[m.community_id] ?? 0) + 1));
+    }
     const myMemberships: Record<string, Community['myRole']> = {};
-    (memberRows ?? []).forEach((m: any) => {
-      memberCounts[m.community_id] = (memberCounts[m.community_id] ?? 0) + 1;
-      if (profile && m.profile_id === profile.id) {
-        myMemberships[m.community_id] = m.role;
-      }
-    });
+    (mine ?? []).forEach((m: any) => (myMemberships[m.community_id] = m.role));
     const mapped: Community[] = (communityRows ?? []).map((c: any) => ({
       id: c.id,
       name: c.name,
       tagline: c.tagline,
       emoji: c.emoji,
       color: c.color,
+      destinationId: c.destination_id ?? null,
+      mediaKey: c.media_key ?? null,
       memberCount: memberCounts[c.id] ?? 0,
       joined: Boolean(myMemberships[c.id]),
       myRole: myMemberships[c.id] ?? null,

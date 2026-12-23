@@ -28,11 +28,12 @@ import { useTabBarScroll } from '../context/TabBarScrollContext';
 import { useRequireAccount } from '../hooks/useRequireAccount';
 import { useUserLocation } from '../hooks/useUserLocation';
 import { haversineDistanceKm } from '../lib/geo';
-import { PLACE_TYPE_LABELS, PLACE_TYPE_ICONS, type Place, type PlaceType } from '../data/places';
+import { PLACE_TYPE_LABELS, type Place, type PlaceType } from '../data/places';
 import { useContent } from '../context/ContentContext';
 import { supabase } from '../lib/supabase';
 import { toIsoDate } from '../lib/tripDates';
 import type { RootStackParamList } from '../navigation/types';
+import IconTile from '../components/IconTile';
 import PlaceImage, { isPhotoMissing } from '../components/PlaceImage';
 
 const CITY_STORAGE_KEY = 'yalla-nsafer:discover-city';
@@ -40,10 +41,7 @@ const CITY_STORAGE_KEY = 'yalla-nsafer:discover-city';
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 type ViewMode = 'list' | 'map';
 
-const TYPE_FILTER_ORDER: PlaceType[] = ['food', 'cafe', 'events', 'experiences', 'hotels', 'landmarks', 'nature', 'shopping'];
-const TYPE_FILTERS: Array<{ value: PlaceType; icon: keyof typeof Ionicons.glyphMap; color: string }> = TYPE_FILTER_ORDER.map(
-  (value) => ({ value, icon: PLACE_TYPE_ICONS[value], color: fixedColors.category[value] })
-);
+const TYPE_ORDER: PlaceType[] = ['food', 'cafe', 'events', 'experiences', 'hotels', 'landmarks', 'nature', 'shopping'];
 
 export default function DiscoverScreen() {
   const navigation = useNavigation<Nav>();
@@ -67,7 +65,6 @@ export default function DiscoverScreen() {
     await refresh();
     setRefreshing(false);
   };
-  const [activeType, setActiveType] = useState<PlaceType | null>(null);
   const [viewMode, setViewMode] = useState<ViewMode>('list');
   const [manualCityId, setManualCityId] = useState<string | null>(null);
   const [cityPickerVisible, setCityPickerVisible] = useState(false);
@@ -135,12 +132,9 @@ export default function DiscoverScreen() {
   );
 
   const filteredPlaces = useMemo(() => {
-    return cityPlaces.filter((place) => {
-      const matchesType = !activeType || place.type === activeType;
-      const matchesQuery = place.name.toLowerCase().includes(query.trim().toLowerCase());
-      return matchesType && matchesQuery;
-    });
-  }, [query, activeType, cityPlaces]);
+    const wanted = query.trim().toLowerCase();
+    return cityPlaces.filter((place) => place.name.toLowerCase().includes(wanted));
+  }, [query, cityPlaces]);
 
   const pickedForYou = useMemo(() => {
     const hasPhoto = (place: Place) => !brokenPhotoIds.includes(place.id) && !isPhotoMissing(place.image);
@@ -258,33 +252,21 @@ export default function DiscoverScreen() {
         ) : (
           <>
             <View style={styles.cats}>
-              {TYPE_FILTERS.map((item) => {
-                const active = activeType === item.value;
-                return (
-                  <TouchableOpacity
-                    key={item.value}
-                    style={styles.cat}
-                    activeOpacity={0.8}
-                    onPress={() =>
-                      navigation.navigate('Results', {
-                        title: PLACE_TYPE_LABELS[item.value],
-                        category: item.value,
-                      })
-                    }
-                  >
-                    <View
-                      style={[
-                        styles.catIcon,
-                        { borderColor: active ? item.color : colors.border },
-                        active && { backgroundColor: item.color + '1a' },
-                      ]}
-                    >
-                      <Ionicons name={item.icon} size={iconSize.lg} color={item.color} />
-                    </View>
-                    <Text style={styles.catLabel}>{PLACE_TYPE_LABELS[item.value]}</Text>
-                  </TouchableOpacity>
-                );
-              })}
+              {TYPE_ORDER.map((type) => (
+                <Pressable
+                  key={type}
+                  style={styles.cat}
+                  accessibilityRole="button"
+                  onPress={() => navigation.navigate('Results', { title: PLACE_TYPE_LABELS[type], category: type })}
+                >
+                  {({ pressed }) => (
+                    <>
+                      <IconTile glyph={type} color={fixedColors.category[type]} active={pressed} />
+                      <Text style={styles.catLabel}>{PLACE_TYPE_LABELS[type]}</Text>
+                    </>
+                  )}
+                </Pressable>
+              ))}
             </View>
 
             {curatedLists.length > 0 ? (
@@ -300,7 +282,7 @@ export default function DiscoverScreen() {
                       activeOpacity={0.85}
                       onPress={() => navigation.navigate('CuratedList', { listId: l.id, title: l.title })}
                     >
-                      <Text style={styles.curatedEmoji}>{l.icon}</Text>
+                      <IconTile emoji={l.icon} />
                       <Text style={styles.curatedTitle} numberOfLines={2} maxFontSizeMultiplier={1.5}>{l.title}</Text>
                     </TouchableOpacity>
                   ))}
@@ -567,32 +549,12 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     justifyContent: 'flex-start',
   },
   cat: { width: '25%', alignItems: 'center', gap: spacing.xs },
-  catIcon: {
-    width: 52,
-    height: 52,
-    borderRadius: radius.lg,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   catLabel: { color: colors.text, fontSize: fontSize.small, fontWeight: '500' },
   sec: { marginTop: spacing.xl, paddingHorizontal: spacing.lg },
   secTitle: { flexDirection: 'row-reverse', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: spacing.sm },
   secTitleText: { color: colors.text, fontSize: fontSize.subtitle, fontWeight: '700' },
   curatedRow: { flexDirection: 'row-reverse', gap: spacing.sm },
-  curatedCard: {
-    width: 92,
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.lg,
-    paddingVertical: spacing.md,
-    paddingHorizontal: spacing.xs,
-  },
-  curatedEmoji: { fontSize: fontSize.hero },
+  curatedCard: { width: 88, alignItems: 'center', gap: spacing.xs },
   curatedTitle: { color: colors.text, fontSize: fontSize.base, fontWeight: '700', textAlign: 'center' },
   pgrid: { flexDirection: 'row-reverse', flexWrap: 'wrap', gap: spacing.md },
   pcard: { gap: spacing.xs },

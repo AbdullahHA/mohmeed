@@ -27,6 +27,8 @@ type Group = {
   reported_user_name?: string;
   message_text?: string;
   message_from_name?: string;
+  photo_path?: string;
+  photo_url?: string;
   /** The reported member, or whoever wrote the reported message. */
   member_id: string | null;
   member_name?: string;
@@ -103,7 +105,7 @@ export default function CommunityReports() {
     const [{ data: profiles }, { data: communitiesData }, { data: messages }] = await Promise.all([
       profileIds.length ? supabase.from('profiles').select('id,name').in('id', profileIds) : Promise.resolve({ data: [] }),
       communityIds.length ? supabase.from('communities').select('id,name').in('id', communityIds) : Promise.resolve({ data: [] }),
-      messageIds.length ? supabase.from('community_messages').select('id,text,from_id').in('id', messageIds) : Promise.resolve({ data: [] }),
+      messageIds.length ? supabase.from('community_messages').select('*').in('id', messageIds) : Promise.resolve({ data: [] }),
     ]);
 
     const names: Record<string, string> = {};
@@ -115,8 +117,18 @@ export default function CommunityReports() {
     }
     const communityNames: Record<string, string> = {};
     (communitiesData ?? []).forEach((c: any) => (communityNames[c.id] = c.name));
-    const messageById: Record<string, { text: string; from_id: string }> = {};
+    const messageById: Record<string, { text: string; from_id: string; image_path?: string | null }> = {};
     (messages ?? []).forEach((m: any) => (messageById[m.id] = m));
+
+    // Group photos are private, so each reported one needs a link of its own.
+    const photoUrls: Record<string, string> = {};
+    const paths = Object.values(messageById).flatMap((m) => (m.image_path ? [m.image_path] : []));
+    if (paths.length) {
+      const { data: signed } = await supabase.storage.from('community-chat').createSignedUrls(paths, 3600);
+      (signed ?? []).forEach((s) => {
+        if (s.path && s.signedUrl) photoUrls[s.path] = s.signedUrl;
+      });
+    }
 
     const open = rowsData.filter((r) => r.status === 'open');
     const byTarget = new Map<string, Group>();
@@ -139,6 +151,8 @@ export default function CommunityReports() {
           reported_user_id: r.reported_user_id,
           reported_user_name: r.reported_user_id ? names[r.reported_user_id] : undefined,
           message_text: msg?.text,
+          photo_path: msg?.image_path ?? undefined,
+          photo_url: msg?.image_path ? photoUrls[msg.image_path] : undefined,
           message_from_name: msg ? names[msg.from_id] ?? msg.from_id : undefined,
           member_id: memberId,
           member_name: memberId ? names[memberId] : undefined,
@@ -192,6 +206,7 @@ export default function CommunityReports() {
       showToast(`تعذّر حذف الرسالة: ${deleteError.message}`);
       return;
     }
+    if (group.photo_path) await supabase.storage.from('community-chat').remove([group.photo_path]);
     const { error: statusError } = await supabase
       .from('community_reports')
       .update({ status: 'reviewed' })
@@ -299,6 +314,11 @@ export default function CommunityReports() {
                   <div className="mt-1.5 rounded-md bg-secondary p-2 text-xs text-foreground">
                     «{g.message_text}» — {g.message_from_name}
                   </div>
+                ) : null}
+                {g.photo_url ? (
+                  <a href={g.photo_url} target="_blank" rel="noreferrer" className="mt-1.5 inline-block">
+                    <img src={g.photo_url} alt="الصورة المبلّغ عنها" className="h-32 w-32 rounded-md object-cover" />
+                  </a>
                 ) : null}
                 <div className="mt-1.5 flex flex-col gap-0.5">
                   {g.reasons.map((r, i) => (

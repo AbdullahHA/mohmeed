@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
+import { IconPicker } from '../components/IconTile';
 import { logAction } from '../lib/auditLog';
 import { useConfirm } from '../context/ConfirmContext';
 import { friendlyDbError } from '../lib/friendlyError';
@@ -179,10 +180,10 @@ export default function CuratedListEdit() {
         <Field label="وصف فرعي (اختياري)">
           <input value={form.subtitle} onChange={(e) => setForm({ ...form, subtitle: e.target.value })} className="input" />
         </Field>
+        <Field label="الأيقونة">
+          <IconPicker value={form.icon} onChange={(icon) => setForm({ ...form, icon })} />
+        </Field>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <Field label="إيموجي">
-            <input value={form.icon} onChange={(e) => setForm({ ...form, icon: e.target.value })} className="input" />
-          </Field>
           <Field label="طريقة التعبئة">
             <select value={form.method} onChange={(e) => setForm({ ...form, method: e.target.value as FormState['method'] })} className="input">
               <option value="manual">يدوي (دائم)</option>

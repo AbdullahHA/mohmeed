@@ -10,7 +10,9 @@ import type { Trip, TripDocument } from '../types';
 Notifications.setNotificationHandler({
   handleNotification: async (notification) => {
     const data = notification.request.content.data;
-    const reading = data?.type === 'direct_message' && isChatOpenWith(data.senderId);
+    const reading =
+      (data?.type === 'direct_message' && isChatOpenWith(data.senderId)) ||
+      (data?.type === 'community_reply' && isChatOpenWith(data.communityId));
     return {
       shouldShowBanner: !reading,
       shouldShowList: !reading,

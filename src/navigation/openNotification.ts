@@ -23,6 +23,11 @@ export function openNotification(navigate: Navigate, type: string, data: Record<
     if (friendId) navigate('FriendChat', { friendId });
     return Boolean(friendId);
   }
+  if (type === 'community_reply') {
+    const communityId = text('communityId');
+    if (communityId) navigate('CommunityChat', { communityId });
+    return Boolean(communityId);
+  }
   if (type === 'guide_application') {
     navigate('TourGuideApply');
     return true;

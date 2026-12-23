@@ -409,10 +409,10 @@ export default function HomeScreen() {
           <TouchableOpacity
             style={styles.qactItem}
             activeOpacity={0.85}
-            onPress={() => requireAccount('checkIn', () => navigation.navigate('CheckInSearch'))}
+            onPress={() => navigation.navigate('MainTabs', { screen: 'Chat', params: { filter: 'communities' } })}
           >
-            <View style={styles.qactIcon}><Ionicons name="location" size={iconSize.lg} color={colors.primaryInk} /></View>
-            <Text style={styles.qactText}>سجّل وصول</Text>
+            <View style={styles.qactIcon}><Ionicons name="people" size={iconSize.lg} color={colors.primaryInk} /></View>
+            <Text style={styles.qactText}>المجتمعات</Text>
           </TouchableOpacity>
           <TouchableOpacity style={styles.qactItem} activeOpacity={0.85} onPress={() => navigation.navigate('Translate')}>
             <View style={styles.qactIcon}><Ionicons name="language" size={iconSize.lg} color={colors.primaryInk} /></View>

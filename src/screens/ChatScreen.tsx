@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   View,
   StyleSheet,
@@ -8,10 +8,11 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Text from '../components/Text';
 import { Ionicons } from '@expo/vector-icons';
-import { useFocusEffect, useNavigation } from '@react-navigation/native';
+import { useFocusEffect, useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import TopBar from '../components/TopBar';
 import SectionHeader from '../components/SectionHeader';
+import IconTile from '../components/IconTile';
 import RtlScrollRow from '../components/RtlScrollRow';
 import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
@@ -24,7 +25,7 @@ import { chatListTime } from '../lib/chatTime';
 import { messagePreview } from '../lib/messagePreview';
 import { supabase } from '../lib/supabase';
 import { uniqueTopic } from '../lib/realtimeTopic';
-import type { RootStackParamList } from '../navigation/types';
+import type { MainTabParamList, RootStackParamList } from '../navigation/types';
 import { countOf, MEMBERS } from '../lib/arabicCount';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
@@ -37,6 +38,8 @@ type ConvoRow = {
   at: number | null;
   /** Private chats show the person's photo. */
   avatarUrl?: string | null;
+  /** Communities show their icon. */
+  tile?: { emoji: string; color: string };
   unread?: boolean;
   onPress: () => void;
 };
@@ -54,6 +57,14 @@ export default function ChatScreen() {
   const [lastCommunityMessages, setLastCommunityMessages] = useState<Record<string, { text: string; at: number }>>({});
   const [lastDirectMessages, setLastDirectMessages] = useState<Record<string, { text: string; at: number; fromMe: boolean }>>({});
   const [filter, setFilter] = useState<Filter>('all');
+  // Home's المجتمعات button opens this tab on its own filter.
+  const route = useRoute<RouteProp<MainTabParamList, 'Chat'>>();
+  const wantedFilter = route.params?.filter;
+  useEffect(() => {
+    if (!wantedFilter) return;
+    setFilter(wantedFilter);
+    navigation.setParams({ filter: undefined } as never);
+  }, [wantedFilter, navigation]);
 
   const lastGuideMessage = guideMessages[guideMessages.length - 1];
   const joinedCommunities = communities.filter((c) => c.joined);
@@ -186,6 +197,7 @@ export default function ChatScreen() {
     return {
       key: `community-${community.id}`,
       kind: 'community',
+      tile: { emoji: community.emoji, color: community.color },
       title: community.name,
       subtitle: last ? last.text : community.tagline,
       at: last?.at ?? null,
@@ -299,14 +311,16 @@ export default function ChatScreen() {
               <View style={styles.rowAvatarWrap}>
                 {row.kind === 'direct' ? (
                   <PersonAvatar avatarUrl={row.avatarUrl} size={48} />
+                ) : row.tile ? (
+                  <IconTile emoji={row.tile.emoji} color={row.tile.color} size={48} />
                 ) : (
                   <>
-                    <View style={[styles.rowAvatar, styles[`rowAvatar_${row.kind}` as const]]}>
-                      <Ionicons name={row.kind === 'trip' ? 'briefcase' : 'people'} size={iconSize.md} color={colors.textOnPrimary} />
+                    <View style={[styles.rowAvatar, styles.rowAvatar_trip]}>
+                      <Ionicons name="briefcase" size={iconSize.md} color={colors.textOnPrimary} />
                     </View>
                     <View style={styles.rowKindBadge}>
                       <Ionicons
-                        name={row.kind === 'trip' ? 'briefcase-outline' : 'people-outline'}
+                        name="briefcase-outline"
                         size={iconSize.xs}
                         color={colors.primaryInk}
                       />
@@ -348,9 +362,7 @@ export default function ChatScreen() {
               activeOpacity={0.85}
               onPress={() => navigation.navigate('CommunityChat', { communityId: community.id })}
             >
-              <View style={[styles.discoverAvatar, { borderColor: community.color }]}>
-                <Text style={styles.discoverEmoji}>{community.emoji}</Text>
-              </View>
+              <IconTile emoji={community.emoji} color={community.color} />
               <Text style={styles.discoverLabel} numberOfLines={2}>
                 {community.name}
               </Text>
@@ -464,7 +476,6 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     justifyContent: 'center',
   },
   rowAvatar_trip: { backgroundColor: colors.accentDark },
-  rowAvatar_community: { backgroundColor: colors.success },
   rowKindBadge: {
     position: 'absolute',
     bottom: -3,
@@ -491,19 +502,17 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     gap: spacing.md,
     marginBottom: spacing.xl,
   },
-  discoverItem: { alignItems: 'center', width: 76 },
+  discoverItem: { alignItems: 'center', width: 84, gap: spacing.xs },
   discoverAvatar: {
-    width: 64,
-    height: 64,
-    borderRadius: radius.pill,
-    borderWidth: 2,
+    width: 62,
+    height: 62,
+    borderRadius: radius.card,
+    borderWidth: 1,
     backgroundColor: colors.surface,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: spacing.xs,
   },
   addAvatar: { borderColor: colors.primary, borderStyle: 'dashed' },
-  discoverEmoji: { fontSize: fontSize.hero },
   discoverLabel: { color: colors.text, fontSize: fontSize.small, fontWeight: '600', textAlign: 'center' },
   pendingBanner: {
     flexDirection: 'row-reverse',

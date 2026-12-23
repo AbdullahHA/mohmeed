@@ -27,6 +27,7 @@ const NOTIFICATION_ICONS: Record<NotificationType, keyof typeof Ionicons.glyphMa
   guide_application: 'ribbon-outline',
   guide_message: 'chatbubble-outline',
   direct_message: 'chatbubble-outline',
+  community_reply: 'chatbubbles-outline',
 };
 
 const NOTIFICATION_COLORS: Record<NotificationType, string> = {
@@ -38,6 +39,7 @@ const NOTIFICATION_COLORS: Record<NotificationType, string> = {
   guide_application: '#1f9d63',
   guide_message: '#2a9bb0',
   direct_message: '#2a55d8',
+  community_reply: '#6b55df',
 };
 
 const FRIEND_TYPES: NotificationType[] = ['friend_request', 'friend_request_accepted', 'direct_message'];

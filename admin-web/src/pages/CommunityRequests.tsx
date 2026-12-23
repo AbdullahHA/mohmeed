@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
+import IconTile from '../components/IconTile';
+import { emojiIcon } from '../lib/glyphs';
 import { logAction } from '../lib/auditLog';
 import { friendlyDbError, type DbErrorLike } from '../lib/friendlyError';
 import { useConfirm } from '../context/ConfirmContext';
@@ -71,7 +73,7 @@ export default function CommunityRequests() {
           name: row.name,
           tagline: row.tagline,
           emoji: row.emoji,
-          color: '#0151e3',
+          color: emojiIcon(row.emoji)?.color ?? '#0151e3',
           base_member_count: 0,
         });
       let { error: communityError } = await createCommunity(communityId);
@@ -135,7 +137,7 @@ export default function CommunityRequests() {
       label: 'المجتمع',
       render: (r) => (
         <div className="flex items-center gap-3">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-secondary text-base">{r.emoji}</div>
+          <IconTile emoji={r.emoji} />
           <div>
             <div className="font-bold text-foreground">{r.name}</div>
             <div className="text-xs text-muted-foreground">{r.tagline}</div>
@@ -186,7 +188,7 @@ export default function CommunityRequests() {
       label: 'المجتمع',
       render: (r) => (
         <div className="flex items-center gap-2">
-          <span>{r.emoji}</span>
+          <IconTile emoji={r.emoji} size={28} />
           <span className="font-semibold text-foreground">{r.name}</span>
         </div>
       ),

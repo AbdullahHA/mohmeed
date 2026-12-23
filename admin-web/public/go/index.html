@@ -10,7 +10,8 @@
     <title>يلا نسافر</title>
     <link rel="icon" href="icon.png" />
     <!-- Opened from links shared out of the app (src/lib/shareLinks.ts):
-         #u=<username> opens a profile, #j=<code> opens a trip invite. -->
+         #u=<username> opens a profile, #j=<code> opens a trip invite,
+         #c=<id> opens a community. -->
     <style>
       * { box-sizing: border-box; }
       body {
@@ -44,6 +45,7 @@
       const link = new URLSearchParams(location.hash.slice(1));
       const username = (link.get('u') || '').toLowerCase();
       const code = link.get('j') || '';
+      const community = link.get('c') || '';
       const $ = (id) => document.getElementById(id);
       const show = (title, text, url) => {
         $('title').replaceChildren(...title);
@@ -58,6 +60,8 @@
         show([who], 'شوف ملفه وتابعه على يلا نسافر', 'yallansafer://user/' + username);
       } else if (/^[A-Za-z0-9]{4,20}$/.test(code)) {
         show(['وصلتك دعوة رحلة'], 'رمز الدعوة: ' + code, 'yallansafer://join/' + code);
+      } else if (community && community.length <= 80) {
+        show(['انضم لمجتمع السفر'], 'سوالف المسافرين وتجاربهم على يلا نسافر', 'yallansafer://community/' + encodeURIComponent(community));
       }
       // A second link tapped while this page is open only changes the hash.
       addEventListener('hashchange', () => location.reload());

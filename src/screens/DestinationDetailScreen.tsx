@@ -25,6 +25,8 @@ import { Alert } from '../lib/alert';
 import { PLACE_TYPE_LABELS, type PlaceType } from '../data/places';
 import TourGuideCard from '../components/TourGuideCard';
 import PlaceCard from '../components/PlaceCard';
+import { countOf, MEMBERS } from '../lib/arabicCount';
+import IconTile from '../components/IconTile';
 import PersonAvatar from '../components/PersonAvatar';
 import PrayerTimesCard from '../components/PrayerTimesCard';
 import RtlScrollRow from '../components/RtlScrollRow';
@@ -39,7 +41,7 @@ import { loadApprovedGuides, type TourGuideRow } from '../lib/tourGuides';
 import { fetchWeatherNow, type WeatherNow } from '../lib/weather';
 import { estimateFlightMinutes, formatFlightDuration } from '../lib/geo';
 import type { RootStackParamList } from '../navigation/types';
-import type { CheckInRecord, TravelPost } from '../types';
+import type { TravelPost } from '../types';
 import PlaceImage from '../components/PlaceImage';
 import NotFound from '../components/NotFound';
 import PostViewer from '../components/PostViewer';
@@ -84,11 +86,12 @@ export default function DestinationDetailScreen() {
     addWishlistItem,
     removeWishlistItem,
     blockedUserIds,
-    loadDestinationCheckIns,
+    communities,
   } = useAppState();
   const { destinations, places, refresh } = useContent();
   const { requireAccount } = useRequireAccount();
   const destination = destinations.find((d) => d.id === route.params.destinationId);
+  const community = communities.find((c) => c.destinationId === route.params.destinationId);
   const [activeType, setActiveType] = useState<TypeFilter>('all');
   const [activeTab, setActiveTab] = useState<CityTab>('places');
   const [posts, setPosts] = useState<CityPost[]>([]);
@@ -100,7 +103,6 @@ export default function DestinationDetailScreen() {
   const [googleSearching, setGoogleSearching] = useState(false);
   const [openingResultId, setOpeningResultId] = useState<string | null>(null);
   const [weather, setWeather] = useState<WeatherNow | null>(null);
-  const [friendCheckIns, setFriendCheckIns] = useState<CheckInRecord[]>([]);
   const [guides, setGuides] = useState<TourGuideRow[]>([]);
   const [statusFlag, setStatusFlag] = useState<PlaceStatusFlag | null>(null);
 
@@ -137,17 +139,6 @@ export default function DestinationDetailScreen() {
     let cancelled = false;
     fetchWeatherNow({ latitude: destination.latitude, longitude: destination.longitude }).then((w) => {
       if (!cancelled) setWeather(w);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [destination?.id]);
-
-  useEffect(() => {
-    if (!destination) return;
-    let cancelled = false;
-    loadDestinationCheckIns(destination.id).then((rows) => {
-      if (!cancelled) setFriendCheckIns(rows);
     });
     return () => {
       cancelled = true;
@@ -531,31 +522,24 @@ export default function DestinationDetailScreen() {
             </View>
           )}
 
-          <View style={styles.checkInCard}>
-            <View style={styles.checkInHeader}>
-              <Text style={styles.sectionTitle}>أصدقاؤك هنا الحين</Text>
-            </View>
-            {friendCheckIns.length === 0 ? (
-              <Text style={styles.checkInEmpty}>ولا أحد من أصدقائك سجّل وصوله هنا بآخر يوم</Text>
-            ) : (
-              <View style={styles.checkInPeersRow}>
-                {Array.from(new Map(friendCheckIns.map((c) => [c.user?.id ?? c.id, c])).values()).map((peer) => (
-                  <View key={peer.id} style={styles.checkInPeer}>
-                    <PersonAvatar avatarUrl={peer.user?.avatarUrl ?? undefined} size={40} style={styles.checkInAvatarMargin} />
-                    <Text style={styles.checkInName}>{peer.user?.id === currentUser.id ? 'أنت' : peer.user?.name ?? 'صديق'}</Text>
-                  </View>
-                ))}
-              </View>
-            )}
+          {community ? (
             <TouchableOpacity
-              style={styles.checkInButton}
+              style={styles.communityCard}
               activeOpacity={0.85}
-              onPress={() => requireAccount('checkIn', () => navigation.navigate('CheckInSearch'))}
+              accessibilityRole="button"
+              onPress={() => navigation.navigate('CommunityChat', { communityId: community.id })}
             >
-              <Ionicons name="location-outline" size={iconSize.sm} color={colors.textOnPrimary} />
-              <Text style={styles.checkInButtonText}>سجّل وصولك</Text>
+              <IconTile emoji={community.emoji} color={community.color} size={48} />
+              <View style={styles.communityBody}>
+                <Text style={styles.communityName} numberOfLines={1}>{community.name}</Text>
+                <Text style={styles.communityText} numberOfLines={1}>
+                  {community.memberCount > 0 ? `${countOf(community.memberCount, MEMBERS)} · ` : ''}
+                  {community.joined ? 'ادخل السوالف' : 'اسأل ناس زارتها'}
+                </Text>
+              </View>
+              <Ionicons name="chevron-back" size={iconSize.md} color={colors.primaryInk} />
             </TouchableOpacity>
-          </View>
+          ) : null}
 
           <TouchableOpacity style={styles.guideLink} hitSlop={12} activeOpacity={0.8} onPress={askGuide}>
             <Ionicons name="chatbubble-outline" size={iconSize.sm} color={colors.textOnSoft} />
@@ -818,38 +802,18 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     justifyContent: 'center',
   },
   planTripButtonText: { color: colors.textOnPrimary, fontWeight: '700', fontSize: fontSize.bodyLg },
-  checkInCard: {
-    backgroundColor: colors.surface,
+  communityCard: {
+    flexDirection: 'row-reverse',
+    alignItems: 'center',
+    gap: spacing.md,
+    marginTop: spacing.xl,
+    padding: spacing.md,
+    borderRadius: radius.card,
     borderWidth: 1,
     borderColor: colors.border,
-    borderRadius: radius.md,
-    padding: spacing.md,
-    marginBottom: spacing.lg,
+    backgroundColor: colors.surface,
   },
-  checkInHeader: {
-    flexDirection: 'row-reverse',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: spacing.sm,
-  },
-  checkInEmpty: { color: colors.textFaint, fontSize: fontSize.base, textAlign: 'center', paddingVertical: spacing.sm },
-  checkInPeersRow: {
-    flexDirection: 'row-reverse',
-    flexWrap: 'wrap',
-    gap: spacing.md,
-    marginBottom: spacing.md,
-  },
-  checkInPeer: { alignItems: 'center', width: 52 },
-  checkInAvatarMargin: { marginBottom: 2 },
-  checkInName: { color: colors.textMuted, fontSize: fontSize.tiny, fontWeight: '600', textAlign: 'center' },
-  checkInButton: {
-    flexDirection: 'row-reverse',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.xs,
-    backgroundColor: colors.primary,
-    borderRadius: radius.pill,
-    paddingVertical: spacing.sm,
-  },
-  checkInButtonText: { color: colors.textOnPrimary, fontSize: fontSize.base, fontWeight: '700' },
+  communityBody: { flex: 1, gap: 2 },
+  communityName: { color: colors.text, fontSize: fontSize.subtitle, fontWeight: '700', textAlign: 'right' },
+  communityText: { color: colors.textMuted, fontSize: fontSize.body, textAlign: 'right' },
 });

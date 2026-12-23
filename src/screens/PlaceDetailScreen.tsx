@@ -33,7 +33,8 @@ import { useAuth } from '../context/AuthContext';
 import { useContent } from '../context/ContentContext';
 import { useRequireAccount } from '../hooks/useRequireAccount';
 import { supabase } from '../lib/supabase';
-import { PLACE_TYPE_LABELS, PLACE_TYPE_ICONS } from '../data/places';
+import { PLACE_TYPE_LABELS } from '../data/places';
+import { Glyph } from '../components/IconTile';
 import type { Trip, ItinerarySlot, PlaceQuickRating, QuickRateTag } from '../types';
 import type { RootStackParamList } from '../navigation/types';
 import PlaceImage from '../components/PlaceImage';
@@ -279,7 +280,7 @@ export default function PlaceDetailScreen() {
 
           <View style={styles.factsRow}>
             <View style={styles.factCard}>
-              <Ionicons name={PLACE_TYPE_ICONS[place.type]} size={iconSize.md} color={colors.textMuted} />
+              <Glyph name={place.type} size={iconSize.md} color={colors.textMuted} />
               <Text style={styles.factLabel}>النوع</Text>
               <Text style={styles.factValue}>{PLACE_TYPE_LABELS[place.type]}</Text>
             </View>

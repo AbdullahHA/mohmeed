@@ -41,6 +41,9 @@ import {
   extractProfileUsername,
   storePendingProfileUsername,
   consumePendingProfileId,
+  consumePendingCommunityId,
+  extractCommunityId,
+  storePendingCommunityId,
   consumePendingProfileUsername,
   resolveUsernameToUserId,
 } from './src/lib/pendingDeepLink';
@@ -49,7 +52,8 @@ function showInvalidProfileLinkAlert() {
   Alert.alert('الرابط غير صالح', 'هذا الحساب غير موجود، أو الرابط منتهي.');
 }
 
-// Two link shapes are wired up: a trip-invite link
+// Three link shapes are wired up: a community link
+// (yallansafer://community/<id>) opens that group, a trip-invite link
 // (yallansafer://join/<code>) jumps straight to JoinTrip with the code
 // pre-filled, and a shared profile link (yallansafer://user/<username>)
 // opens that person's profile. UserProfile's route only knows a userId, so
@@ -67,6 +71,7 @@ const linking: LinkingOptions<RootStackParamList> = {
       JoinTrip: 'join/:code',
       UserProfile: 'user-id/:userId',
       CreateTrip: 'new-trip/:draft',
+      CommunityChat: 'community/:communityId',
     },
   },
   // A link tapped while logged out never reaches here live (see Gate()'s
@@ -83,6 +88,8 @@ const linking: LinkingOptions<RootStackParamList> = {
     }
     const pendingUserId = await consumePendingProfileId();
     if (pendingUserId) return `yallansafer://user-id/${pendingUserId}`;
+    const pendingCommunityId = await consumePendingCommunityId();
+    if (pendingCommunityId) return `yallansafer://community/${encodeURIComponent(pendingCommunityId)}`;
     if (await hasTripDraft()) return 'yallansafer://new-trip/1';
     const url = await Linking.getInitialURL();
     if (!url) return undefined;
@@ -186,6 +193,11 @@ function Gate() {
       const code = extractJoinCode(url);
       if (code) {
         void storePendingJoinCode(code);
+        return;
+      }
+      const communityId = extractCommunityId(url);
+      if (communityId) {
+        void storePendingCommunityId(communityId);
         return;
       }
       const username = extractProfileUsername(url);

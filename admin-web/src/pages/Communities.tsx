@@ -1,13 +1,18 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { fetchAll } from '../lib/fetchAll';
+import IconTile, { IconPicker } from '../components/IconTile';
+import { emojiIcon } from '../lib/glyphs';
+import { useToast } from '../context/ToastContext';
 import DataTable, { type DataTableColumn } from '../components/DataTable';
 import { logAction } from '../lib/auditLog';
 import { useConfirm } from '../context/ConfirmContext';
 import { friendlyDbError } from '../lib/friendlyError';
 import { missingFields } from '../lib/missingFields';
 
-type Row = { id: string; name: string; tagline: string; emoji: string; color: string };
+type Row = { id: string; name: string; tagline: string; emoji: string; color: string; destination_id?: string | null };
+
+const linkOf = (id: string) => `https://abdullahha.github.io/mohmeed/go/#c=${encodeURIComponent(id)}`;
 
 const EMPTY: Row = { id: '', name: '', tagline: '', emoji: '🧭', color: '#0151e3' };
 
@@ -18,11 +23,21 @@ export default function Communities() {
   const [isNew, setIsNew] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [cities, setCities] = useState<{ id: string; name: string }[]>([]);
+  // The city column is added by 0086_communities.sql.
+  const [canSetCity, setCanSetCity] = useState(false);
   const confirm = useConfirm();
+  const { showToast } = useToast();
 
   const load = async () => {
-    const { data } = await supabase.from('communities').select('id,name,tagline,emoji,color');
+    const [{ data }, { error: noCityColumn }, { data: cityRows }] = await Promise.all([
+      supabase.from('communities').select('*').order('name'),
+      supabase.from('communities').select('destination_id').limit(1),
+      supabase.from('destinations').select('id,name').order('name'),
+    ]);
     setRows(data ?? []);
+    setCanSetCity(!noCityColumn);
+    setCities(cityRows ?? []);
     const members = await fetchAll<{ community_id: string }>((from, to) =>
       supabase.from('community_members').select('community_id').order('community_id').order('profile_id').range(from, to)
     );
@@ -58,6 +73,7 @@ export default function Communities() {
       tagline: editing.tagline.trim(),
       emoji: editing.emoji.trim() || '🧭',
       color: editing.color.trim() || '#0151e3',
+      ...(canSetCity ? { destination_id: editing.destination_id || null } : {}),
     };
     const { error: saveError } = isNew
       ? await supabase.from('communities').insert({ id: editing.id.trim(), ...payload })
@@ -70,6 +86,15 @@ export default function Communities() {
     logAction({ type: 'content', action: isNew ? 'إضافة مجتمع' : 'تحديث مجتمع', target: payload.name });
     setEditing(null);
     load();
+  };
+
+  const copyLink = async (row: Row) => {
+    try {
+      await navigator.clipboard.writeText(linkOf(row.id));
+      showToast(`انتسخ رابط ${row.name}`);
+    } catch {
+      showToast('ما قدرنا ننسخ الرابط، حاول مرة ثانية');
+    }
   };
 
   const handleDelete = async (row: Row) => {
@@ -89,9 +114,7 @@ export default function Communities() {
       label: 'المجتمع',
       render: (c) => (
         <div className="flex items-center gap-3">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-base" style={{ backgroundColor: `${c.color}22` }}>
-            {c.emoji}
-          </div>
+          <IconTile emoji={c.emoji} color={c.color} />
           <div>
             <div className="font-bold text-foreground">{c.name}</div>
             <div className="text-xs text-muted-foreground">{c.tagline}</div>
@@ -106,18 +129,34 @@ export default function Communities() {
       render: (c) => `${counts[c.id] ?? 0} عضو`,
     },
     {
+      key: 'city',
+      label: 'المدينة',
+      render: (c) => cities.find((d) => d.id === c.destination_id)?.name ?? 'بدون',
+    },
+    {
       key: 'actions',
       label: '',
       render: (c) => (
-        <button
-          onClick={(e) => {
-            e.stopPropagation();
-            handleDelete(c);
-          }}
-          className="tap text-xs font-semibold text-destructive"
-        >
-          حذف
-        </button>
+        <div className="flex items-center gap-4">
+          <button
+            onClick={(e) => {
+              e.stopPropagation();
+              copyLink(c);
+            }}
+            className="tap whitespace-nowrap text-xs font-semibold text-primary-ink"
+          >
+            نسخ الرابط
+          </button>
+          <button
+            onClick={(e) => {
+              e.stopPropagation();
+              handleDelete(c);
+            }}
+            className="tap text-xs font-semibold text-destructive"
+          >
+            حذف
+          </button>
+        </div>
       ),
     },
   ];
@@ -156,12 +195,29 @@ export default function Communities() {
           <Field label="الوصف القصير">
             <input value={editing.tagline} onChange={(e) => setEditing({ ...editing, tagline: e.target.value })} className="input" />
           </Field>
+          <Field label="الأيقونة">
+            <IconPicker
+              value={editing.emoji}
+              onChange={(emoji) => setEditing({ ...editing, emoji, color: emojiIcon(emoji)?.color ?? editing.color })}
+            />
+          </Field>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <Field label="إيموجي">
-              <input value={editing.emoji} onChange={(e) => setEditing({ ...editing, emoji: e.target.value })} className="input" />
-            </Field>
-            <Field label="اللون (hex)">
-              <input value={editing.color} onChange={(e) => setEditing({ ...editing, color: e.target.value })} dir="ltr" className="input" />
+            {canSetCity ? (
+              <Field label="المدينة (تظهر أماكنها وفعالياتها ومرشديها داخل المجتمع)">
+                <select
+                  value={editing.destination_id ?? ''}
+                  onChange={(e) => setEditing({ ...editing, destination_id: e.target.value || null })}
+                  className="input"
+                >
+                  <option value="">بدون مدينة</option>
+                  {cities.map((d) => (
+                    <option key={d.id} value={d.id}>{d.name}</option>
+                  ))}
+                </select>
+              </Field>
+            ) : null}
+            <Field label="اللون">
+              <input type="color" value={editing.color} onChange={(e) => setEditing({ ...editing, color: e.target.value })} className="h-11 w-20 rounded-md" />
             </Field>
           </div>
           {error ? <p className="text-sm text-destructive">{error}</p> : null}

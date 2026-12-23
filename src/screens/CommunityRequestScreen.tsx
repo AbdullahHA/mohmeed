@@ -13,6 +13,9 @@ import {
 import Text from '../components/Text';
 import BackButton, { HeaderSpacer } from '../components/BackButton';
 import StatusPill from '../components/StatusPill';
+import IconTile from '../components/IconTile';
+import RtlScrollRow from '../components/RtlScrollRow';
+import { EMOJI_ICONS } from '../theme/glyphs';
 import { Alert } from '../lib/alert';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -73,7 +76,7 @@ export default function CommunityRequestScreen() {
           <View style={styles.requestsList}>
             {communityRequests.map((r) => (
               <View key={r.id} style={styles.requestRow}>
-                <Text style={styles.requestEmoji}>{r.emoji}</Text>
+                <IconTile emoji={r.emoji} size={40} />
                 <Text style={styles.requestName} numberOfLines={1}>{r.name}</Text>
                 <StatusPill tone={STATUS_TONE[r.status]} label={STATUS_LABEL[r.status]} />
               </View>
@@ -93,8 +96,21 @@ export default function CommunityRequestScreen() {
             <Field label="وصف قصير">
               <TextInput style={styles.input} value={tagline} onChangeText={setTagline} textAlign="right" />
             </Field>
-            <Field label="إيموجي">
-              <TextInput style={styles.input} value={emoji} onChangeText={setEmoji} textAlign="right" />
+            <Field label="الأيقونة">
+              <RtlScrollRow contentContainerStyle={styles.iconRow} keyboardShouldPersistTaps="handled">
+                {EMOJI_ICONS.map((icon) => (
+                  <TouchableOpacity
+                    key={icon.emoji}
+                    activeOpacity={0.8}
+                    accessibilityRole="radio"
+                    accessibilityState={{ checked: emoji === icon.emoji }}
+                    accessibilityLabel={icon.label}
+                    onPress={() => setEmoji(icon.emoji)}
+                  >
+                    <IconTile emoji={icon.emoji} size={48} active={emoji === icon.emoji} />
+                  </TouchableOpacity>
+                ))}
+              </RtlScrollRow>
             </Field>
             <Field label="ليش تبي تنشئ هذا المجتمع؟">
               <TextInput
@@ -165,6 +181,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   },
   submitDisabled: { opacity: 0.5 },
   submitText: { color: colors.textOnPrimary, fontSize: fontSize.bodyLg, fontWeight: '700' },
+  iconRow: { flexDirection: 'row-reverse', gap: spacing.sm },
   requestsList: { marginBottom: spacing.lg, gap: spacing.sm },
   requestRow: {
     flexDirection: 'row-reverse',
@@ -176,7 +193,6 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     borderRadius: radius.md,
     padding: spacing.md,
   },
-  requestEmoji: { fontSize: fontSize.subtitle },
   requestName: { flex: 1, color: colors.text, fontSize: fontSize.body, fontWeight: '700', textAlign: 'right' },
   pendingNotice: {
     backgroundColor: colors.accentSoft,

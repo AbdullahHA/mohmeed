@@ -169,9 +169,11 @@ export type CommunityMessage = {
   id: string;
   communityId: string;
   fromId: string;
-  fromName: string;
   text: string;
   at: number;
+  /** In the private community-chat bucket. `text` is then just the word صورة. */
+  imagePath: string | null;
+  replyTo: string | null;
 };
 
 export type CommunityRole = 'moderator' | 'member';
@@ -182,6 +184,10 @@ export type Community = {
   tagline: string;
   emoji: string;
   color: string;
+  /** The city the group is about, if it's about one. */
+  destinationId: string | null;
+  /** Folder of the group's photos. Null until 0086_communities.sql is run: no photos or replies yet. */
+  mediaKey: string | null;
   memberCount: number;
   joined: boolean;
   myRole: CommunityRole | null;
@@ -461,7 +467,7 @@ export type PlaceQuickRating = {
   user: { name: string; avatarUrl: string | null } | null;
 };
 
-export type NotificationType = 'friend_request' | 'friend_request_accepted' | 'trip_joined' | 'trip_added' | 'new_follower' | 'guide_application' | 'guide_message' | 'direct_message';
+export type NotificationType = 'friend_request' | 'friend_request_accepted' | 'trip_joined' | 'trip_added' | 'new_follower' | 'guide_application' | 'guide_message' | 'direct_message' | 'community_reply';
 
 export type AppNotification = {
   id: string;

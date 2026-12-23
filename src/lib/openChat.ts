@@ -1,11 +1,11 @@
-// The friend whose chat is on screen, so a banner isn't shown for a message
-// the person is already reading.
-let openFriendId: string | null = null;
+// The chat on screen, so a banner isn't shown for a message the person is
+// already reading: a friend's id, or a community's.
+let openId: string | null = null;
 
-export function setOpenChat(friendId: string | null) {
-  openFriendId = friendId;
+export function setOpenChat(id: string | null) {
+  openId = id;
 }
 
-export function isChatOpenWith(friendId: unknown): boolean {
-  return typeof friendId === 'string' && friendId === openFriendId;
+export function isChatOpenWith(id: unknown): boolean {
+  return typeof id === 'string' && id === openId;
 }

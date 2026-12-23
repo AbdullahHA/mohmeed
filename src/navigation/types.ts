@@ -6,7 +6,7 @@ export type MainTabParamList = {
   Discover: undefined;
   Trips: undefined;
   Home: undefined;
-  Chat: undefined;
+  Chat: { filter?: 'communities' } | undefined;
   Profile: undefined;
 };
 

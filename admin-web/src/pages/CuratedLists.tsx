@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
+import IconTile from '../components/IconTile';
 import DataTable, { type DataTableColumn } from '../components/DataTable';
 
 type Row = {
@@ -41,7 +42,7 @@ export default function CuratedLists() {
       label: 'القائمة',
       render: (r) => (
         <div className="flex items-center gap-3">
-          <span className="text-lg">{r.icon}</span>
+          <IconTile emoji={r.icon} size={36} />
           <div>
             <div className="font-bold text-foreground">{r.title}</div>
             {r.subtitle ? <div className="text-xs text-muted-foreground">{r.subtitle}</div> : null}

@@ -72,3 +72,28 @@ export async function resolveUsernameToUserId(username: string): Promise<string 
   const { data } = await supabase.rpc('resolve_username_to_id', { check_username: username });
   return data ?? null;
 }
+
+// A shared community link (yallansafer://community/<id>). Kept both when the
+// sign-in page is showing and when a guest has to sign up to join.
+const COMMUNITY_KEY = 'pending_community_id';
+const COMMUNITY_URL_RE = /yallansafer:\/\/community\/([^/?#\s]+)/;
+
+export function extractCommunityId(url: string): string | null {
+  const match = url.match(COMMUNITY_URL_RE);
+  if (!match) return null;
+  try {
+    return decodeURIComponent(match[1]);
+  } catch {
+    return null;
+  }
+}
+
+export async function storePendingCommunityId(communityId: string) {
+  await AsyncStorage.setItem(COMMUNITY_KEY, communityId);
+}
+
+export async function consumePendingCommunityId(): Promise<string | null> {
+  const communityId = await AsyncStorage.getItem(COMMUNITY_KEY);
+  if (communityId) await AsyncStorage.removeItem(COMMUNITY_KEY);
+  return communityId;
+}

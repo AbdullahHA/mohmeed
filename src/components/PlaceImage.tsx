@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { Image, StyleSheet, View, type ImageSourcePropType, type ImageStyle, type StyleProp, type ViewStyle } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { destinations as localDestinations, heroDestination } from '../data/destinations';
-import { PLACE_TYPE_ICONS, type PlaceType } from '../data/places';
+import type { PlaceType } from '../data/places';
+import { Glyph } from './IconTile';
 import { fixedColors, iconSize } from '../theme/colors';
 
 type Props = {
@@ -39,7 +39,7 @@ export default function PlaceImage({ source, destinationId, placeType, style, on
     const small = typeof width === 'number' && width <= 80;
     return (
       <View style={[style as StyleProp<ViewStyle>, styles.tile, { backgroundColor: fixedColors.category[placeType] }]}>
-        <Ionicons name={PLACE_TYPE_ICONS[placeType]} size={small ? iconSize.lg : iconSize.xl} color="#fff" />
+        <Glyph name={placeType} size={small ? iconSize.lg : iconSize.xl} color="#fff" />
       </View>
     );
   }
