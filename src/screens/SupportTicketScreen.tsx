@@ -178,7 +178,7 @@ export default function SupportTicketScreen() {
               <Text style={styles.ratingTitle}>قيّم تجربتك مع الدعم</Text>
               <View style={styles.ratingStars}>
                 {[1, 2, 3, 4, 5].map((n) => (
-                  <TouchableOpacity key={n} onPress={() => submitRating(n)} hitSlop={6}>
+                  <TouchableOpacity key={n} onPress={() => submitRating(n)} accessibilityLabel={`تقييم ${n} من 5`} hitSlop={6}>
                     <Ionicons name="star" size={iconSize.lg} color={colors.accentDark} />
                   </TouchableOpacity>
                 ))}

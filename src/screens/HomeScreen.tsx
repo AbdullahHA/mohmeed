@@ -42,11 +42,14 @@ import { isBirthdayToday } from '../lib/yearWrapped';
 import { getActiveOccasion } from '../lib/occasions';
 import useCurrentHour from '../hooks/useCurrentHour';
 import { getRecommendedDestinations, ageApproxFromBirthDate } from '../lib/recommendations';
+import { countApprovedGuides } from '../lib/tourGuides';
 import type { FeedPost } from '../types';
 import type { RootStackParamList } from '../navigation/types';
 import SendIcon from '../components/SendIcon';
 
 const ONBOARDING_QUIZ_SEEN_PREFIX = 'yalla-nsafer:onboarding-quiz-seen:';
+
+const MIN_GUIDES_FOR_BUTTON = 3;
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 
@@ -97,6 +100,25 @@ export default function HomeScreen() {
     }
     loadFollowingFeed(4).then(setFeed);
   }, [profile?.id, followingIds.length]);
+
+  // Replaces "رمز دعوة" once there are enough guides to choose from; the code
+  // stays in "رحلاتي". Until then guides are only the card at the bottom.
+  const [showGuidesButton, setShowGuidesButton] = useState(false);
+  useEffect(() => {
+    if (!profile) {
+      setShowGuidesButton(false);
+      return;
+    }
+    let cancelled = false;
+    countApprovedGuides()
+      .then((count) => {
+        if (!cancelled) setShowGuidesButton(count >= MIN_GUIDES_FOR_BUTTON);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [profile?.id]);
 
   const unreadNotifications = notifications.filter((n) => !n.read).length;
 
@@ -205,6 +227,9 @@ export default function HomeScreen() {
           {profile ? (
             <TouchableOpacity
               style={styles.bellButton}
+              hitSlop={10}
+              accessibilityRole="button"
+              accessibilityLabel={unreadNotifications > 0 ? `الإشعارات، ${unreadNotifications} غير مقروء` : 'الإشعارات'}
               activeOpacity={0.8}
               onPress={() => navigation.navigate('Notifications')}
             >
@@ -258,7 +283,7 @@ export default function HomeScreen() {
                   <Text style={styles.countBadgeLabel}>{daysToNextTrip >= 3 && daysToNextTrip <= 10 ? 'أيام' : 'يوم'}</Text>
                 </View>
               ) : null}
-              <View style={styles.nextTripIn}>
+              <View style={[styles.nextTripIn, nextTripPhase === 'upcoming' && styles.nextTripInBelowBadge]}>
                 <Text style={styles.nextTripLbl}>
                   {nextTripPhase === 'ongoing' ? 'رحلتك الحين' : nextTripPhase === 'undated' ? 'رحلة تخطط لها' : 'رحلتك الجاية'}
                 </Text>
@@ -297,7 +322,7 @@ export default function HomeScreen() {
                 <TouchableOpacity
                   style={styles.planTripBtn}
                   activeOpacity={0.85}
-                  onPress={() => requireAccount('trip', () => navigation.navigate('CreateTrip'))}
+                  onPress={() => navigation.navigate('CreateTrip')}
                 >
                   <Ionicons name="add" size={iconSize.xs} color="#141a2b" />
                   <Text style={styles.planTripBtnText}>{trips.length > 0 ? 'خطط رحلتك الجاية' : 'خطط رحلتك الأولى'}</Text>
@@ -344,7 +369,7 @@ export default function HomeScreen() {
           <TouchableOpacity
             style={styles.qactItem}
             activeOpacity={0.85}
-            onPress={() => requireAccount('trip', () => navigation.navigate('CreateTrip'))}
+            onPress={() => navigation.navigate('CreateTrip')}
           >
             <View style={[styles.qactIcon, styles.qactIconMain]}><Ionicons name="airplane" size={iconSize.lg} color={colors.textOnPrimary} /></View>
             <Text style={styles.qactText}>خطط رحلة</Text>
@@ -357,14 +382,30 @@ export default function HomeScreen() {
             <View style={styles.qactIcon}><Ionicons name="flame" size={iconSize.lg} color={colors.primaryInk} /></View>
             <Text style={styles.qactText}>الأكثر طلبًا</Text>
           </TouchableOpacity>
-          <TouchableOpacity
-            style={styles.qactItem}
-            activeOpacity={0.85}
-            onPress={() => requireAccount('trip', () => navigation.navigate('JoinTrip'))}
-          >
-            <View style={styles.qactIcon}><Ionicons name="ticket" size={iconSize.lg} color={colors.primaryInk} /></View>
-            <Text style={styles.qactText}>رمز دعوة</Text>
-          </TouchableOpacity>
+          {showGuidesButton ? (
+            <TouchableOpacity
+              style={styles.qactItem}
+              activeOpacity={0.85}
+              onPress={() => navigation.navigate('TourGuides')}
+            >
+              <View style={styles.qactIcon}>
+                <Ionicons name="person" size={iconSize.lg} color={colors.primaryInk} />
+                <View style={styles.qactIconBadge}>
+                  <Ionicons name="checkmark-circle" size={iconSize.sm} color={colors.success} />
+                </View>
+              </View>
+              <Text style={styles.qactText}>مرشد سياحي</Text>
+            </TouchableOpacity>
+          ) : (
+            <TouchableOpacity
+              style={styles.qactItem}
+              activeOpacity={0.85}
+              onPress={() => requireAccount('trip', () => navigation.navigate('JoinTrip'))}
+            >
+              <View style={styles.qactIcon}><Ionicons name="ticket" size={iconSize.lg} color={colors.primaryInk} /></View>
+              <Text style={styles.qactText}>رمز دعوة</Text>
+            </TouchableOpacity>
+          )}
           <TouchableOpacity
             style={styles.qactItem}
             activeOpacity={0.85}
@@ -491,38 +532,25 @@ export default function HomeScreen() {
           )}
         </RtlScrollRow>
 
-        <TouchableOpacity
-          style={styles.banner}
-          activeOpacity={0.85}
-          onPress={() => requireAccount('trip', () => navigation.navigate('CreateTrip'))}
-        >
-          <View style={styles.bannerIcon}>
-            <Ionicons name="people-outline" size={iconSize.md} color={colors.primaryInk} />
-          </View>
-          <View style={styles.bannerTextWrap}>
-            <Text style={styles.bannerTitle}>خطط رحلتك مع أصدقائك</Text>
-            <Text style={styles.bannerSubtitle}>ميزانية، جدول، ومحادثة جماعية بمكان واحد</Text>
-          </View>
-          <Ionicons name="chevron-back" size={iconSize.md} color={colors.primaryInk} />
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={styles.banner}
-          activeOpacity={0.85}
-          onPress={() => navigation.navigate('TourGuides')}
-        >
-          <View style={styles.bannerIcon}>
-            <Ionicons name="person-outline" size={iconSize.md} color={colors.primaryInk} />
-            <View style={styles.bannerIconBadge}>
-              <Ionicons name="checkmark-circle" size={iconSize.xs} color={colors.success} />
+        {showGuidesButton ? null : (
+          <TouchableOpacity
+            style={styles.banner}
+            activeOpacity={0.85}
+            onPress={() => navigation.navigate('TourGuides')}
+          >
+            <View style={styles.bannerIcon}>
+              <Ionicons name="person-outline" size={iconSize.md} color={colors.primaryInk} />
+              <View style={styles.bannerIconBadge}>
+                <Ionicons name="checkmark-circle" size={iconSize.xs} color={colors.success} />
+              </View>
             </View>
-          </View>
-          <View style={styles.bannerTextWrap}>
-            <Text style={styles.bannerTitle}>المرشدون السياحيون</Text>
-            <Text style={styles.bannerSubtitle}>تصفّح دليل مرشدين معتمدين وابدأ محادثة معهم</Text>
-          </View>
-          <Ionicons name="chevron-back" size={iconSize.md} color={colors.primaryInk} />
-        </TouchableOpacity>
+            <View style={styles.bannerTextWrap}>
+              <Text style={styles.bannerTitle}>المرشدون السياحيون</Text>
+              <Text style={styles.bannerSubtitle}>تصفّح دليل مرشدين معتمدين وابدأ محادثة معهم</Text>
+            </View>
+            <Ionicons name="chevron-back" size={iconSize.md} color={colors.primaryInk} />
+          </TouchableOpacity>
+        )}
       </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -599,7 +627,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   hiGreeting: { color: colors.textMuted, fontSize: fontSize.base, textAlign: 'right' },
   hiName: { color: colors.text, fontSize: fontSize.subtitle, fontWeight: '700', textAlign: 'right' },
   nextTripWrap: { marginHorizontal: spacing.lg, marginBottom: spacing.lg },
-  nextTripBg: { height: 190, borderRadius: radius.xl },
+  nextTripBg: { minHeight: 190, justifyContent: 'flex-end', borderRadius: radius.xl },
   countBadge: {
     position: 'absolute',
     top: spacing.md,
@@ -612,7 +640,9 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   },
   countBadgeNum: { color: '#141a2b', fontSize: fontSize.title, fontWeight: '700' },
   countBadgeLabel: { color: '#5b6378', fontSize: fontSize.tiny },
-  nextTripIn: { position: 'absolute', bottom: spacing.md, right: spacing.lg, left: spacing.lg, gap: spacing.xs },
+  nextTripIn: { paddingHorizontal: spacing.lg, paddingBottom: spacing.md, paddingTop: spacing.xl, gap: spacing.xs },
+  // Clear of the days-left badge in the corner.
+  nextTripInBelowBadge: { paddingTop: spacing.xxl * 2 },
   nextTripLbl: { color: 'rgba(255,255,255,0.9)', fontSize: fontSize.small, fontWeight: '600', textAlign: 'right' },
   nextTripTitle: { color: '#fff', fontSize: fontSize.title, fontWeight: '700', textAlign: 'right' },
   glassRow: { flexDirection: 'row-reverse', flexWrap: 'wrap', gap: spacing.xs },
@@ -668,7 +698,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     borderColor: colors.border,
     borderRadius: radius.md,
     paddingHorizontal: spacing.sm,
-    height: 44,
+    minHeight: 44,
   },
   askInput: { flex: 1, color: colors.text, fontSize: fontSize.body },
   askGo: {
@@ -705,6 +735,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     justifyContent: 'center',
   },
   qactIconMain: { backgroundColor: colors.primary },
+  qactIconBadge: { position: 'absolute', bottom: spacing.sm, left: spacing.sm, backgroundColor: colors.primarySoft, borderRadius: radius.pill },
   qactText: { color: colors.text, fontSize: fontSize.small, fontWeight: '600' },
   storiesRow: { flexDirection: 'row-reverse', paddingHorizontal: spacing.lg, gap: spacing.md, marginBottom: spacing.xl },
   storyItem: { alignItems: 'center', width: 84, gap: spacing.xs },

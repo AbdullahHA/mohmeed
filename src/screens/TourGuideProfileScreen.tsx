@@ -21,7 +21,7 @@ import { useRequireAccount } from '../hooks/useRequireAccount';
 import { supabase } from '../lib/supabase';
 import { loadApprovedGuideId } from '../lib/tourGuides';
 import PersonAvatar from '../components/PersonAvatar';
-import type { TourGuideRow } from './TourGuidesScreen';
+import type { TourGuideRow } from '../lib/tourGuides';
 import type { RootStackParamList } from '../navigation/types';
 import { countOf, REVIEWS } from '../lib/arabicCount';
 

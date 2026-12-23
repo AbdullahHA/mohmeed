@@ -32,6 +32,7 @@ import AlertHost from './src/components/AlertHost';
 import NotificationTapHandler from './src/components/NotificationTapHandler';
 import type { RootStackParamList } from './src/navigation/types';
 import { Alert } from './src/lib/alert';
+import { hasTripDraft } from './src/lib/tripDraft';
 import {
   extractJoinCode,
   storePendingJoinCode,
@@ -58,9 +59,13 @@ function showInvalidProfileLinkAlert() {
 const linking: LinkingOptions<RootStackParamList> = {
   prefixes: ['yallansafer://'],
   config: {
+    // Home stays underneath, so the back button has somewhere to go when a link
+    // is what opened the app.
+    initialRouteName: 'MainTabs',
     screens: {
       JoinTrip: 'join/:code',
       UserProfile: 'user-id/:userId',
+      CreateTrip: 'new-trip/:draft',
     },
   },
   // A link tapped while logged out never reaches here live (see Gate()'s
@@ -77,6 +82,7 @@ const linking: LinkingOptions<RootStackParamList> = {
     }
     const pendingUserId = await consumePendingProfileId();
     if (pendingUserId) return `yallansafer://user-id/${pendingUserId}`;
+    if (await hasTripDraft()) return 'yallansafer://new-trip/1';
     const url = await Linking.getInitialURL();
     if (!url) return undefined;
     const liveUsername = extractProfileUsername(url);

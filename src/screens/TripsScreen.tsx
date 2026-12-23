@@ -192,7 +192,7 @@ export default function TripsScreen() {
           <TouchableOpacity
             style={styles.newButton}
             activeOpacity={0.85}
-            onPress={() => requireAccount('trip', () => navigation.navigate('CreateTrip'))}
+            onPress={() => navigation.navigate('CreateTrip')}
           >
             <Ionicons name="add" size={iconSize.sm} color={colors.textOnPrimary} />
             <Text style={styles.newButtonText}>رحلة جديدة</Text>

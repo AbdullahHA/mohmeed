@@ -136,7 +136,7 @@ export default function CreateTripTemplateScreen() {
           ))}
         </RtlScrollRow>
         <View style={styles.addRow}>
-          <TouchableOpacity style={styles.addButton} activeOpacity={0.85} onPress={addItem} hitSlop={8}>
+          <TouchableOpacity style={styles.addButton} activeOpacity={0.85} onPress={addItem} accessibilityLabel="إضافة عنصر" hitSlop={8}>
             <Ionicons name="add" size={iconSize.md} color={colors.textOnPrimary} />
           </TouchableOpacity>
           <TextInput

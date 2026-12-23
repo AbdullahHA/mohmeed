@@ -289,6 +289,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   },
   actionsRow: {
     flexDirection: 'row-reverse',
+    flexWrap: 'wrap',
     gap: spacing.sm,
     marginTop: spacing.md,
   },

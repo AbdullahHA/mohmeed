@@ -16,7 +16,7 @@ export type RootStackParamList = {
   DestinationDetail: { destinationId: string };
   Results: { title: string; category?: PlaceType; query?: string; destinationId?: string };
   TripDetail: { tripId: string };
-  CreateTrip: { destinationId?: string } | undefined;
+  CreateTrip: { destinationId?: string; draft?: string } | undefined;
   TripDatesVote: { tripId: string };
   TripSummary: { tripId: string };
   TripCard: { tripId: string };
@@ -87,7 +87,7 @@ export type RootStackParamList = {
   AdminEditDestination: { destinationId: string };
   AdminEditPlace: { placeId: string };
   AdminNotifications: undefined;
-  TourGuides: undefined;
+  TourGuides: { destinationId?: string } | undefined;
   TourGuideProfile: { guideId: string };
   TourGuideChat: {
     conversationId: string;

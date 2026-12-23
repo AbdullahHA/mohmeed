@@ -15,7 +15,6 @@ import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/
 import { useTheme } from '../context/ThemeContext';
 import { useAppState } from '../context/AppState';
 import { useContent } from '../context/ContentContext';
-import { useRequireAccount } from '../hooks/useRequireAccount';
 import { getActiveOccasion } from '../lib/occasions';
 import type { RootStackParamList } from '../navigation/types';
 
@@ -29,7 +28,6 @@ export default function OccasionScreen() {
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { sendGuideMessage } = useAppState();
   const { destinations } = useContent();
-  const { requireAccount } = useRequireAccount();
   // Kept for the whole visit, even past midnight.
   const occasion = useMemo(() => getActiveOccasion(), []);
 
@@ -73,7 +71,7 @@ export default function OccasionScreen() {
             style={styles.primary}
             activeOpacity={0.85}
             accessibilityRole="button"
-            onPress={() => requireAccount('trip', () => navigation.navigate('CreateTrip'))}
+            onPress={() => navigation.navigate('CreateTrip')}
           >
             <Text style={styles.primaryText}>خطط رحلتك من الحين</Text>
           </TouchableOpacity>

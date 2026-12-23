@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   SafeAreaView,
   View,
@@ -21,6 +21,8 @@ import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/
 import { useTheme } from '../context/ThemeContext';
 import { useAppState } from '../context/AppState';
 import { useContent } from '../context/ContentContext';
+import { useRequireAccount } from '../hooks/useRequireAccount';
+import { consumeTripDraft, storeTripDraft } from '../lib/tripDraft';
 import PersonAvatar from '../components/PersonAvatar';
 import { countDays, toIsoDate as formatDate } from '../lib/tripDates';
 import type { RootStackParamList } from '../navigation/types';
@@ -51,6 +53,7 @@ export default function CreateTripScreen() {
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { friends, createTrip, sendGuideMessage } = useAppState();
   const { destinations } = useContent();
+  const { isGuest, requireAccount } = useRequireAccount();
 
   const preselectedDestinationId = route.params?.destinationId;
 
@@ -77,6 +80,34 @@ export default function CreateTripScreen() {
 
   const [suggestItinerary, setSuggestItinerary] = useState(true);
   const [creating, setCreating] = useState(false);
+
+  // Back from signing up: what they picked as a guest. The destination is set
+  // apart, since the list may still be loading.
+  const [draftDestinationId, setDraftDestinationId] = useState<string | null>(null);
+  const resumeDraft = !!route.params?.draft;
+  useEffect(() => {
+    if (!resumeDraft) return;
+    consumeTripDraft().then((draft) => {
+      if (!draft) return;
+      setDraftDestinationId(draft.destinationId);
+      setDatesMode(draft.datesMode);
+      setStartDate(draft.startDate ? new Date(draft.startDate) : null);
+      setEndDate(draft.endDate ? new Date(draft.endDate) : null);
+      setFlexibleMonthIndex(draft.flexibleMonthIndex);
+      setFlexibleDays(draft.flexibleDays);
+      setTravelerType(draft.travelerType);
+      setNeeds(draft.needs);
+      setSuggestItinerary(draft.suggestItinerary);
+      setStep(4);
+    });
+  }, [resumeDraft]);
+  useEffect(() => {
+    if (!draftDestinationId) return;
+    const match = destinations.find((d) => d.id === draftDestinationId);
+    if (!match) return;
+    setDestination(match);
+    setDraftDestinationId(null);
+  }, [draftDestinationId, destinations]);
 
   const currentMonth = new Date().getMonth() + 1;
   const seasonalSuggestions = destinations.filter((d) => d.bestMonths.includes(currentMonth)).slice(0, 6);
@@ -109,6 +140,23 @@ export default function CreateTripScreen() {
     if (!destination) return 'رحلة جديدة';
     const suffix = travelerType === 'group' ? ' مع الشلة' : travelerType === 'couple' ? ' مع شريكي' : travelerType === 'family' ? ' مع العائلة' : '';
     return `رحلة ${destination.name}${suffix}`;
+  };
+
+  const handleSubmit = () => {
+    if (!canSubmit || !destination || !datesMode || !travelerType) return;
+    requireAccount('saveTrip', handleCreate, () =>
+      storeTripDraft({
+        destinationId: destination.id,
+        datesMode,
+        startDate: startDate?.toISOString() ?? null,
+        endDate: endDate?.toISOString() ?? null,
+        flexibleMonthIndex,
+        flexibleDays,
+        travelerType,
+        needs,
+        suggestItinerary,
+      })
+    );
   };
 
   const handleCreate = async () => {
@@ -441,7 +489,7 @@ export default function CreateTripScreen() {
                   <>
                     <TouchableOpacity
                       style={styles.helpLink}
-                hitSlop={12}
+                      hitSlop={12}
                       activeOpacity={0.7}
                       onPress={() => setShowInviteList((v) => !v)}
                     >
@@ -498,10 +546,11 @@ export default function CreateTripScreen() {
           style={[styles.submitButton, !canSubmit && styles.submitDisabled]}
           activeOpacity={0.85}
           disabled={!canSubmit}
-          onPress={handleCreate}
+          onPress={handleSubmit}
         >
           <Text style={styles.submitText}>{creating ? 'جاري الإنشاء...' : 'سوّ الرحلة'}</Text>
         </TouchableOpacity>
+        {isGuest ? <Text style={styles.guestNote}>جهّز رحلتك براحتك، ونحتاج تسجيلك وقت الحفظ بس</Text> : null}
       </View>
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -658,6 +707,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     paddingVertical: spacing.md,
     alignItems: 'center',
   },
+  guestNote: { color: colors.textMuted, fontSize: fontSize.small, textAlign: 'center' },
   submitDisabled: { opacity: 0.5 },
   submitText: { color: colors.textOnPrimary, fontWeight: '700', fontSize: fontSize.bodyLg },
 });

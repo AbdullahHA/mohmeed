@@ -277,7 +277,7 @@ export default function DiscoverScreen() {
                       onPress={() => navigation.navigate('CuratedList', { listId: l.id, title: l.title })}
                     >
                       <Text style={styles.curatedEmoji}>{l.icon}</Text>
-                      <Text style={styles.curatedTitle} numberOfLines={2}>{l.title}</Text>
+                      <Text style={styles.curatedTitle} numberOfLines={2} maxFontSizeMultiplier={1.5}>{l.title}</Text>
                     </TouchableOpacity>
                   ))}
                 </RtlScrollRow>
@@ -384,7 +384,13 @@ export default function DiscoverScreen() {
                 <Text style={styles.secTitleText}>كل الأماكن</Text>
               </View>
               {filteredPlaces.length === 0 ? (
-                <Text style={styles.emptyText}>ما لقينا شي بهالفلاتر</Text>
+                <Text style={styles.emptyText}>
+                  {query.trim()
+                    ? `ما لقينا «${query.trim()}». جرّب اسم أقصر أو مدينة ثانية.`
+                    : currentCity
+                      ? `ما فيه أماكن في ${currentCity.name} حاليًا، نضيفها قريب`
+                      : 'ما فيه أماكن حاليًا، نضيفها قريب'}
+                </Text>
               ) : (
                 <FlatList
                   keyboardShouldPersistTaps="handled"

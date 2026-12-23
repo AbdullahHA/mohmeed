@@ -181,8 +181,14 @@ export default function ResultsScreen() {
       ) : results.length === 0 ? (
         <EmptyState
           icon="search-outline"
-          title="ما لقينا شي بهالفلاتر"
-          subtitle="جرّب تمسح الفلاتر أو تبدّل التصنيف."
+          title={priceFilter.size > 0 ? 'ما لقينا شي بهالفلاتر' : query?.trim() ? `ما لقينا «${query.trim()}»` : 'ما فيه أماكن هنا حاليًا'}
+          subtitle={
+            priceFilter.size > 0
+              ? 'امسح الفلاتر أو جرّب سعر ثاني.'
+              : query?.trim()
+                ? 'جرّب اسم أقصر أو كلمة ثانية.'
+                : 'نضيف أماكن جديدة باستمرار، جرّب تصنيف ثاني.'
+          }
           actionLabel={priceFilter.size > 0 ? 'امسح الفلاتر' : undefined}
           onAction={priceFilter.size > 0 ? () => setPriceFilter(new Set()) : undefined}
         />

@@ -629,7 +629,7 @@ export default function TripDetailScreen() {
               onPress={() => navigation.navigate('GroupChat', { tripId: trip.id })}
             >
               <Ionicons name="chatbubble-ellipses-outline" size={iconSize.sm} color={colors.text} />
-              <Text style={styles.tabText}>الشلة</Text>
+              <Text style={styles.tabText} maxFontSizeMultiplier={1.4}>الشلة</Text>
             </TouchableOpacity>
             {([
               ['checklist', 'التجهيز'],
@@ -642,7 +642,7 @@ export default function TripDetailScreen() {
                 activeOpacity={0.8}
                 onPress={() => setActiveTab(tab)}
               >
-                <Text style={[styles.tabText, activeTab === tab && styles.tabTextActive]}>{label}</Text>
+                <Text style={[styles.tabText, activeTab === tab && styles.tabTextActive]} maxFontSizeMultiplier={1.4}>{label}</Text>
               </TouchableOpacity>
             ))}
           </View>
@@ -744,7 +744,7 @@ export default function TripDetailScreen() {
                   <View style={styles.addItinerarySection}>
                     <SlotPicker value={itinSlot} onChange={setItinSlot} />
                     <View style={styles.addRow}>
-                      <TouchableOpacity style={styles.addButton} activeOpacity={0.85} onPress={handleAddItinerary} disabled={adding}>
+                      <TouchableOpacity style={styles.addButton} activeOpacity={0.85} onPress={handleAddItinerary} disabled={adding} accessibilityLabel="إضافة للجدول" hitSlop={8}>
                         {adding ? <ActivityIndicator size="small" color={colors.textOnPrimary} /> : <Ionicons name="add" size={iconSize.md} color={colors.textOnPrimary} />}
                       </TouchableOpacity>
                       <TextInput
@@ -905,7 +905,7 @@ export default function TripDetailScreen() {
                     ))}
                   </RtlScrollRow>
                   <View style={styles.addRow}>
-                    <TouchableOpacity style={styles.addButton} activeOpacity={0.85} onPress={handleAddBudgetItem} disabled={adding}>
+                    <TouchableOpacity style={styles.addButton} activeOpacity={0.85} onPress={handleAddBudgetItem} disabled={adding} accessibilityLabel="إضافة مصروف" hitSlop={8}>
                       {adding ? <ActivityIndicator size="small" color={colors.textOnPrimary} /> : <Ionicons name="add" size={iconSize.md} color={colors.textOnPrimary} />}
                     </TouchableOpacity>
                     <TextInput
@@ -1061,7 +1061,7 @@ export default function TripDetailScreen() {
                     ))}
                   </RtlScrollRow>
                   <View style={styles.addRow}>
-                    <TouchableOpacity style={styles.addButton} activeOpacity={0.85} onPress={handleAddChecklist} disabled={adding}>
+                    <TouchableOpacity style={styles.addButton} activeOpacity={0.85} onPress={handleAddChecklist} disabled={adding} accessibilityLabel="إضافة للتجهيزات" hitSlop={8}>
                       {adding ? <ActivityIndicator size="small" color={colors.textOnPrimary} /> : <Ionicons name="add" size={iconSize.md} color={colors.textOnPrimary} />}
                     </TouchableOpacity>
                     <TextInput

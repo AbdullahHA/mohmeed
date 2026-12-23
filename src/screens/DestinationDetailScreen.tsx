@@ -23,6 +23,7 @@ import { useTheme } from '../context/ThemeContext';
 import { useColumnWidth } from '../lib/columns';
 import { Alert } from '../lib/alert';
 import { PLACE_TYPE_LABELS, type PlaceType } from '../data/places';
+import TourGuideCard from '../components/TourGuideCard';
 import PlaceCard from '../components/PlaceCard';
 import PersonAvatar from '../components/PersonAvatar';
 import PrayerTimesCard from '../components/PrayerTimesCard';
@@ -34,6 +35,7 @@ import { useRequireAccount } from '../hooks/useRequireAccount';
 import { supabase } from '../lib/supabase';
 import { searchGooglePlaces, cacheGooglePlace, getPlacePhotoUrl, type GooglePlaceResult } from '../lib/googlePlaces';
 import { fetchDestinationStatusFlag, type PlaceStatusFlag } from '../lib/placeStatus';
+import { loadApprovedGuides, type TourGuideRow } from '../lib/tourGuides';
 import { fetchWeatherNow, type WeatherNow } from '../lib/weather';
 import { estimateFlightMinutes, formatFlightDuration } from '../lib/geo';
 import type { RootStackParamList } from '../navigation/types';
@@ -70,6 +72,7 @@ export default function DestinationDetailScreen() {
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const topImage = useTopImage(260);
+  const singleGuideWidth = useColumnWidth(1, 0, spacing.xl);
   const postWidth = useColumnWidth(3, 2, spacing.xl);
   const {
     currentUser,
@@ -98,6 +101,7 @@ export default function DestinationDetailScreen() {
   const [openingResultId, setOpeningResultId] = useState<string | null>(null);
   const [weather, setWeather] = useState<WeatherNow | null>(null);
   const [friendCheckIns, setFriendCheckIns] = useState<CheckInRecord[]>([]);
+  const [guides, setGuides] = useState<TourGuideRow[]>([]);
   const [statusFlag, setStatusFlag] = useState<PlaceStatusFlag | null>(null);
 
   useEffect(() => {
@@ -109,6 +113,20 @@ export default function DestinationDetailScreen() {
     fetchDestinationStatusFlag(destination.id).then((flag) => {
       if (!cancelled) setStatusFlag(flag);
     });
+    return () => {
+      cancelled = true;
+    };
+  }, [destination?.id]);
+
+  useEffect(() => {
+    if (!destination) return;
+    let cancelled = false;
+    setGuides([]);
+    loadApprovedGuides(destination.id)
+      .then((rows) => {
+        if (!cancelled) setGuides(rows);
+      })
+      .catch(() => {});
     return () => {
       cancelled = true;
     };
@@ -343,6 +361,31 @@ export default function DestinationDetailScreen() {
             />
           ) : null}
 
+          {guides.length > 0 ? (
+            <>
+              <View style={styles.guidesHeader}>
+                <Text style={[styles.sectionTitle, styles.guidesTitle]}>مرشدين في {destination.name}</Text>
+                <TouchableOpacity
+                  hitSlop={12}
+                  activeOpacity={0.8}
+                  onPress={() => navigation.navigate('TourGuides', { destinationId: destination.id })}
+                >
+                  <Text style={styles.guidesAll}>الكل</Text>
+                </TouchableOpacity>
+              </View>
+              <RtlScrollRow style={styles.guidesScroll} contentContainerStyle={styles.guidesRow}>
+                {guides.map((guide) => (
+                  <TourGuideCard
+                    key={guide.id}
+                    guide={guide}
+                    width={guides.length === 1 ? singleGuideWidth : 250}
+                    onPress={() => navigation.navigate('TourGuideProfile', { guideId: guide.id })}
+                  />
+                ))}
+              </RtlScrollRow>
+            </>
+          ) : null}
+
           <View style={styles.tabsRow}>
             <TouchableOpacity
               style={[styles.tabButton, activeTab === 'places' && styles.tabButtonActive]}
@@ -382,7 +425,7 @@ export default function DestinationDetailScreen() {
               {hasCoordinate ? (
                 <View style={styles.googleSearchWrap}>
                   <View style={styles.googleSearchBar}>
-                    <TouchableOpacity activeOpacity={0.8} onPress={handleGoogleSearch} disabled={googleSearching}>
+                    <TouchableOpacity activeOpacity={0.8} onPress={handleGoogleSearch} disabled={googleSearching} accessibilityLabel="بحث" hitSlop={14}>
                       {googleSearching ? (
                         <ActivityIndicator size="small" color={colors.primaryInk} />
                       ) : (
@@ -546,9 +589,7 @@ export default function DestinationDetailScreen() {
         <TouchableOpacity
           style={styles.planTripButton}
           activeOpacity={0.85}
-          onPress={() =>
-            requireAccount('trip', () => navigation.navigate('CreateTrip', { destinationId: destination.id }))
-          }
+          onPress={() => navigation.navigate('CreateTrip', { destinationId: destination.id })}
         >
           <Text style={styles.planTripButtonText}>خطط رحلة لـ{destination.name}</Text>
         </TouchableOpacity>
@@ -585,6 +626,11 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     paddingVertical: 4,
   },
   countryBadgeText: { color: colors.textOnPrimary, fontSize: fontSize.small, fontWeight: '700' },
+  guidesHeader: { flexDirection: 'row-reverse', alignItems: 'baseline', justifyContent: 'space-between', gap: spacing.md },
+  guidesTitle: { flex: 1 },
+  guidesAll: { color: colors.primaryInk, fontSize: fontSize.base, fontWeight: '700' },
+  guidesScroll: { marginBottom: spacing.lg },
+  guidesRow: { flexDirection: 'row-reverse', gap: spacing.md, paddingVertical: spacing.xs },
   stampButton: {
     alignSelf: 'flex-end',
     flexDirection: 'row-reverse',

@@ -10,55 +10,38 @@ import {
 import Text from '../components/Text';
 import BackButton, { HeaderButton, HeaderSpacer } from '../components/BackButton';
 import { Ionicons } from '@expo/vector-icons';
-import { useFocusEffect, useNavigation } from '@react-navigation/native';
+import { useFocusEffect, useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { fontSize, iconSize, radius, spacing, cardShadow, type ThemeColors } from '../theme/colors';
+import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import { useContent } from '../context/ContentContext';
-import { supabase } from '../lib/supabase';
-import PersonAvatar from '../components/PersonAvatar';
+import TourGuideCard from '../components/TourGuideCard';
 import FilterChip from '../components/FilterChip';
 import RtlScrollRow from '../components/RtlScrollRow';
 import EmptyState from '../components/EmptyState';
 import { useAuth } from '../context/AuthContext';
 import { useRequireAccount } from '../hooks/useRequireAccount';
-import { loadMyGuideApplication, type GuideStatus } from '../lib/tourGuides';
+import { loadApprovedGuides, loadMyGuideApplication, type GuideStatus, type TourGuideRow } from '../lib/tourGuides';
 import type { RootStackParamList } from '../navigation/types';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
-
-// Manually-typed row (not a generated Supabase type) matching
-// supabase/migrations/0074_tour_guides.sql exactly. Mobile only ever
-// queries status='approved' (RLS enforces this regardless), so that
-// column isn't part of the shape fetched here.
-export type TourGuideRow = {
-  id: string;
-  full_name: string;
-  bio: string;
-  destination_id: string;
-  languages: string[];
-  specialties: string[];
-  price_label: string;
-  photo_url: string | null;
-  rating_avg: number;
-  rating_count: number;
-};
 
 const ALL = '__all__';
 
 export default function TourGuidesScreen() {
   const navigation = useNavigation<Nav>();
+  const route = useRoute<RouteProp<RootStackParamList, 'TourGuides'>>();
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { destinations } = useContent();
-  const { session } = useAuth();
+  const { session, exitGuestMode } = useAuth();
   const { requireAccount } = useRequireAccount();
   const userId = session?.user.id;
   const [myStatus, setMyStatus] = useState<GuideStatus | null>(null);
   const [guides, setGuides] = useState<TourGuideRow[] | null>(null);
   const [loadError, setLoadError] = useState(false);
   const [retryTick, setRetryTick] = useState(0);
-  const [destinationFilter, setDestinationFilter] = useState(ALL);
+  const [destinationFilter, setDestinationFilter] = useState(route.params?.destinationId ?? ALL);
   const [languageFilter, setLanguageFilter] = useState(ALL);
 
   useEffect(() => {
@@ -66,17 +49,12 @@ export default function TourGuidesScreen() {
     (async () => {
       setLoadError(false);
       setGuides(null);
-      const { data, error } = await supabase
-        .from('tour_guides')
-        .select('id,full_name,bio,destination_id,languages,specialties,price_label,photo_url,rating_avg,rating_count')
-        .eq('status', 'approved')
-        .order('rating_avg', { ascending: false });
-      if (cancelled) return;
-      if (error) {
-        setLoadError(true);
-        return;
+      try {
+        const rows = await loadApprovedGuides();
+        if (!cancelled) setGuides(rows);
+      } catch {
+        if (!cancelled) setLoadError(true);
       }
-      setGuides((data ?? []) as TourGuideRow[]);
     })();
     return () => {
       cancelled = true;
@@ -161,6 +139,14 @@ export default function TourGuidesScreen() {
         <View style={styles.centerState}>
           <ActivityIndicator color={colors.primaryInk} />
         </View>
+      ) : guides.length === 0 && !userId ? (
+        <EmptyState
+          icon="person-outline"
+          title="سجّل عشان تشوف المرشدين"
+          subtitle="قائمة المرشدين ومراسلتهم للمسجّلين بس."
+          actionLabel="سجّل الآن"
+          onAction={exitGuestMode}
+        />
       ) : guides.length === 0 ? (
         <EmptyState
           icon="person-outline"
@@ -201,45 +187,12 @@ export default function TourGuidesScreen() {
           ) : (
             <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.list}>
               {filteredGuides.map((guide) => (
-                <TouchableOpacity
+                <TourGuideCard
                   key={guide.id}
-                  style={styles.card}
-                  activeOpacity={0.88}
+                  guide={guide}
+                  destinationName={destinationName(guide.destination_id)}
                   onPress={() => navigation.navigate('TourGuideProfile', { guideId: guide.id })}
-                >
-                  <View style={styles.cardTop}>
-                    <View style={styles.avatarWrap}>
-                      <PersonAvatar avatarUrl={guide.photo_url} size={52} />
-                      <View style={styles.verifiedBadge}>
-                        <Ionicons name="checkmark-circle" size={iconSize.sm} color={colors.success} />
-                      </View>
-                    </View>
-                    <View style={styles.cardInfo}>
-                      <Text style={styles.cardName} numberOfLines={1}>{guide.full_name}</Text>
-                      <View style={styles.destRow}>
-                        <Ionicons name="location-outline" size={iconSize.xs} color={colors.textMuted} />
-                        <Text style={styles.destText} numberOfLines={1}>{destinationName(guide.destination_id)}</Text>
-                      </View>
-                      {guide.languages.length > 0 ? (
-                        <Text style={styles.languagesText} numberOfLines={1}>{guide.languages.join(' · ')}</Text>
-                      ) : null}
-                    </View>
-                  </View>
-                  <View style={styles.cardBottom}>
-                    <View style={styles.ratingGroup}>
-                      <Ionicons name="star" size={iconSize.xs} color={colors.accent} />
-                      <Text style={styles.ratingText}>
-                        {guide.rating_count > 0 ? guide.rating_avg.toFixed(1) : 'جديد'}
-                      </Text>
-                      {guide.rating_count > 0 ? (
-                        <Text style={styles.ratingCount}>({guide.rating_count})</Text>
-                      ) : null}
-                    </View>
-                    {guide.price_label ? (
-                      <Text style={styles.priceText} numberOfLines={1}>{guide.price_label}</Text>
-                    ) : null}
-                  </View>
-                </TouchableOpacity>
+                />
               ))}
             </ScrollView>
           )}
@@ -285,39 +238,4 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   retryBtnText: { color: colors.textOnPrimary, fontSize: fontSize.body, fontWeight: '700' },
   chipsRow: { flexDirection: 'row-reverse', paddingHorizontal: spacing.lg, paddingTop: spacing.md },
   list: { padding: spacing.lg, paddingBottom: spacing.xxl, gap: spacing.md },
-  card: {
-    borderRadius: radius.card,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: spacing.md,
-    gap: spacing.sm,
-    ...cardShadow,
-  },
-  cardTop: { flexDirection: 'row-reverse', alignItems: 'center', gap: spacing.md },
-  avatarWrap: { position: 'relative' },
-  verifiedBadge: {
-    position: 'absolute',
-    bottom: -2,
-    left: -2,
-    backgroundColor: colors.surface,
-    borderRadius: radius.pill,
-  },
-  cardInfo: { flex: 1, gap: 2 },
-  cardName: { color: colors.text, fontSize: fontSize.bodyLg, fontWeight: '700', textAlign: 'right' },
-  destRow: { flexDirection: 'row-reverse', alignItems: 'center', gap: 4 },
-  destText: { color: colors.textMuted, fontSize: fontSize.small, textAlign: 'right' },
-  languagesText: { color: colors.textFaint, fontSize: fontSize.small, textAlign: 'right' },
-  cardBottom: {
-    flexDirection: 'row-reverse',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingTop: spacing.sm,
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
-  },
-  ratingGroup: { flexDirection: 'row-reverse', alignItems: 'center', gap: 4 },
-  ratingText: { color: colors.text, fontSize: fontSize.body, fontWeight: '700' },
-  ratingCount: { color: colors.textFaint, fontSize: fontSize.small },
-  priceText: { color: colors.primaryInk, fontSize: fontSize.body, fontWeight: '600' },
 });

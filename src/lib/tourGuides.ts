@@ -1,5 +1,41 @@
 import { supabase } from './supabase';
 
+// Matches supabase/migrations/0074_tour_guides.sql. Only approved guides are
+// ever listed, so `status` isn't part of it.
+export type TourGuideRow = {
+  id: string;
+  full_name: string;
+  bio: string;
+  destination_id: string;
+  languages: string[];
+  specialties: string[];
+  price_label: string;
+  photo_url: string | null;
+  rating_avg: number;
+  rating_count: number;
+};
+
+/** Approved guides, best rated first. Signed-in users only (RLS returns none to a guest). */
+export async function loadApprovedGuides(destinationId?: string): Promise<TourGuideRow[]> {
+  let query = supabase
+    .from('tour_guides')
+    .select('id,full_name,bio,destination_id,languages,specialties,price_label,photo_url,rating_avg,rating_count')
+    .eq('status', 'approved');
+  if (destinationId) query = query.eq('destination_id', destinationId);
+  const { data, error } = await query.order('rating_avg', { ascending: false });
+  if (error) throw error;
+  return (data ?? []) as TourGuideRow[];
+}
+
+/** How many approved guides there are, without downloading them. */
+export async function countApprovedGuides(): Promise<number> {
+  const { count } = await supabase
+    .from('tour_guides')
+    .select('id', { count: 'exact', head: true })
+    .eq('status', 'approved');
+  return count ?? 0;
+}
+
 export type GuideStatus = 'pending' | 'approved' | 'rejected' | 'suspended';
 
 export type MyGuideApplication = {

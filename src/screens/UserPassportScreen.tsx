@@ -186,7 +186,7 @@ export default function UserPassportScreen() {
                       </View>
                     ) : null}
                   </View>
-                  <Text style={[styles.badgeLabel, !unlocked && styles.badgeLabelLocked]} numberOfLines={1}>
+                  <Text style={[styles.badgeLabel, !unlocked && styles.badgeLabelLocked]} numberOfLines={2} maxFontSizeMultiplier={1.5}>
                     {badge.label}
                   </Text>
                   <Text style={styles.badgeDescription} numberOfLines={2}>{badge.description}</Text>

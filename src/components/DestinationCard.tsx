@@ -49,12 +49,12 @@ const CARD_WIDTH = 150;
 const createStyles = (colors: ThemeColors) => StyleSheet.create({
   card: {
     width: CARD_WIDTH,
-    height: 190,
+    minHeight: 190,
     borderRadius: radius.md,
     overflow: 'hidden',
   },
   image: {
-    flex: 1,
+    flexGrow: 1,
     justifyContent: 'flex-end',
   },
   imageRadius: {
@@ -87,6 +87,8 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   },
   textWrap: {
     padding: spacing.sm,
+    // Clear of the "most searched" badge when the text is large.
+    paddingTop: spacing.xxl,
   },
   name: {
     color: colors.textOnPrimary,

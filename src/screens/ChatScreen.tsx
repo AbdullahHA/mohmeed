@@ -424,7 +424,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   filterChipTextActive: { color: colors.primaryInk },
   filterChipN: {
     minWidth: 18,
-    height: 18,
+    minHeight: 18,
     borderRadius: 9,
     paddingHorizontal: 4,
     backgroundColor: colors.primary,

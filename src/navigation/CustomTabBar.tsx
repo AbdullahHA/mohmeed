@@ -261,7 +261,7 @@ export default function CustomTabBar({ state, navigation }: BottomTabBarProps) {
               size={iconSize.lg}
               color={isFocused ? colors.primaryInk : glass.inactive}
             />
-            <Text numberOfLines={1} style={[styles.label, isFocused && styles.activeLabel]}>
+            <Text numberOfLines={1} maxFontSizeMultiplier={1.2} style={[styles.label, isFocused && styles.activeLabel]}>
               {TAB_LABELS[name]}
             </Text>
           </TouchableOpacity>
@@ -291,7 +291,7 @@ export default function CustomTabBar({ state, navigation }: BottomTabBarProps) {
           floatingAnimatedStyle,
         ]}
       >
-        <TouchableOpacity activeOpacity={0.8} onPress={handleCollapsedPress} style={styles.floatingTouchable}>
+        <TouchableOpacity activeOpacity={0.8} onPress={handleCollapsedPress} style={styles.floatingTouchable} accessibilityRole="button" accessibilityLabel="إظهار شريط التنقل">
           {GlassView ? (
             <GlassView glassEffectStyle="regular" style={styles.floatingButton}>
               <Ionicons name={TAB_ACTIVE_ICONS[activeName]} size={iconSize.lg} color={colors.primaryInk} />
