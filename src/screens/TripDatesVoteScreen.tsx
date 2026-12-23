@@ -154,7 +154,7 @@ export default function TripDatesVoteScreen() {
       return;
     }
     logEvent('trip_dates_confirmed', { tripId: trip.id });
-    navigation.replace('TripDetail', { tripId: trip.id });
+    navigation.popTo('TripDetail', { tripId: trip.id });
   };
 
   const handleRemind = async (memberId: string) => {

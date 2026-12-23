@@ -138,7 +138,8 @@ export default function RootNavigator() {
       <Stack.Screen name="PlaceDetail" component={PlaceDetailScreen} />
       <Stack.Screen name="DestinationDetail" component={DestinationDetailScreen} />
       <Stack.Screen name="Results" component={ResultsScreen} />
-      {/* One open copy per trip: with `pop`, going to it again returns to it. */}
+      {/* Screens with getId keep one copy per trip, chat or ticket: with `pop`,
+          going to it again returns to it, and another chat never takes over its draft. */}
       <Stack.Screen name="TripDetail" component={TripDetailScreen} getId={({ params }) => params.tripId} />
       <Stack.Screen name="CreateTrip" component={CreateTripScreen} />
       <Stack.Screen name="TripDatesVote" component={TripDatesVoteScreen} />
@@ -161,12 +162,12 @@ export default function RootNavigator() {
       <Stack.Screen name="Contact" component={ContactScreen} />
       <Stack.Screen name="Support" component={SupportScreen} />
       <Stack.Screen name="NewSupportTicket" component={NewSupportTicketScreen} />
-      <Stack.Screen name="SupportTicket" component={SupportTicketScreen} />
+      <Stack.Screen name="SupportTicket" component={SupportTicketScreen} getId={({ params }) => params.ticketId} />
       <Stack.Screen name="CuratedList" component={CuratedListScreen} />
       <Stack.Screen name="Trending" component={TrendingScreen} />
       <Stack.Screen name="SavedPlaces" component={SavedPlacesScreen} />
       <Stack.Screen name="BlockedUsers" component={BlockedUsersScreen} />
-      <Stack.Screen name="FriendChat" component={FriendChatScreen} />
+      <Stack.Screen name="FriendChat" component={FriendChatScreen} getId={({ params }) => params.friendId} />
       <Stack.Screen name="LocationShare" component={LocationShareScreen} />
       <Stack.Screen name="LocationView" component={LocationViewScreen} />
       <Stack.Screen name="EditProfile" component={EditProfileScreen} />
@@ -214,7 +215,7 @@ export default function RootNavigator() {
       <Stack.Screen name="AdminNotifications" component={AdminNotificationsScreen} />
       <Stack.Screen name="TourGuides" component={TourGuidesScreen} />
       <Stack.Screen name="TourGuideProfile" component={TourGuideProfileScreen} />
-      <Stack.Screen name="TourGuideChat" component={TourGuideChatScreen} />
+      <Stack.Screen name="TourGuideChat" component={TourGuideChatScreen} getId={({ params }) => params.conversationId} />
       <Stack.Screen name="TourGuideApply" component={TourGuideApplyScreen} />
       <Stack.Screen name="TourGuideInbox" component={TourGuideInboxScreen} />
     </Stack.Navigator>

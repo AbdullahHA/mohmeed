@@ -96,9 +96,11 @@ export function ContentProvider({ children }: { children: React.ReactNode }) {
       let nextDestinations = latestRef.current.destinations;
       let nextPlaces = latestRef.current.places;
       if (destRes.data && destRes.data.length > 0) {
-        // Every bundled destination is in the table too, so one that's missing
-        // here was deleted from the dashboard.
-        nextDestinations = destRes.data.map(mapDestinationRow);
+        // Merge rather than replace: a destination only seeded locally (not
+        // yet synced to the DB) must not vanish just because other rows exist.
+        const liveDestinations = destRes.data.map(mapDestinationRow);
+        const liveIds = new Set(liveDestinations.map((d) => d.id));
+        nextDestinations = [...liveDestinations, ...localDestinations.filter((d) => !liveIds.has(d.id))];
         setDestinations(nextDestinations);
       }
       if (placeRows.length > 0) {
@@ -106,10 +108,9 @@ export function ContentProvider({ children }: { children: React.ReactNode }) {
         // or cached from a live Google search, so most bundled places (e.g.
         // a destination nobody has searched in yet) have no DB row at all —
         // replacing the whole list would silently drop them from the app.
-        const destinationIds = new Set(nextDestinations.map((d) => d.id));
         const livePlaces = placeRows.map(mapPlaceRow);
         const liveIds = new Set(livePlaces.map((p) => p.id));
-        nextPlaces = [...livePlaces, ...localPlaces.filter((p) => !liveIds.has(p.id) && destinationIds.has(p.destinationId))];
+        nextPlaces = [...livePlaces, ...localPlaces.filter((p) => !liveIds.has(p.id))];
         setPlaces(nextPlaces);
       }
       setSynced(true);
