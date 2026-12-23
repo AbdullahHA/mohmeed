@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { SafeAreaView, View, StyleSheet, ScrollView, TouchableOpacity, Linking, ActivityIndicator } from 'react-native';
 import Text from '../components/Text';
+import { Alert } from '../lib/alert';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -93,12 +94,11 @@ export default function EventDetailScreen() {
   const toggleInterest = async () => {
     if (!session?.user.id || !event) return;
     setTogglingInterest(true);
-    if (interested) {
-      await supabase.from('event_interests').delete().eq('event_id', event.id).eq('user_id', session.user.id);
-    } else {
-      await supabase.from('event_interests').insert({ event_id: event.id, user_id: session.user.id });
-    }
-    setInterested(!interested);
+    const { error } = interested
+      ? await supabase.from('event_interests').delete().eq('event_id', event.id).eq('user_id', session.user.id)
+      : await supabase.from('event_interests').insert({ event_id: event.id, user_id: session.user.id });
+    if (error) Alert.alert('ما انحفظ اختيارك', 'تأكد من الاتصال وحاول مرة ثانية.');
+    else setInterested(!interested);
     setTogglingInterest(false);
   };
 
@@ -150,7 +150,7 @@ export default function EventDetailScreen() {
         {showSoonBanner ? (
           <View style={styles.soonBanner}>
             <Ionicons name="flash" size={14} color={colors.accentDark} />
-            <Text style={styles.soonBannerText}>يصير هالوكند</Text>
+            <Text style={styles.soonBannerText}>{now >= startMs ? 'جارية الآن' : 'قريبًا'}</Text>
           </View>
         ) : null}
 
@@ -188,7 +188,9 @@ export default function EventDetailScreen() {
           <TouchableOpacity
             style={styles.officialBtn}
             activeOpacity={0.85}
-            onPress={() => Linking.openURL(event.official_url!)}
+            onPress={() =>
+              Linking.openURL(event.official_url!).catch(() => Alert.alert('ما قدرنا نفتح الموقع', 'جرّب مرة ثانية بعد شوي.'))
+            }
           >
             <Ionicons name="open-outline" size={16} color={colors.textOnPrimary} />
             <Text style={styles.officialBtnText}>زيارة الموقع الرسمي</Text>

@@ -22,6 +22,7 @@ import { supabase } from '../lib/supabase';
 import { tripDateRange } from '../components/DayPicker';
 import { haversineDistanceKm } from '../lib/geo';
 import type { RootStackParamList } from '../navigation/types';
+import { countDays } from '../lib/tripDates';
 
 type Route = RouteProp<RootStackParamList, 'TripSummary'>;
 type Nav = NativeStackNavigationProp<RootStackParamList>;
@@ -69,7 +70,8 @@ export default function TripSummaryScreen() {
   const placeCount = new Set(placeItems.map((i) => i.placeId)).size;
   const spent = trip.budgetItems.reduce((sum, b) => sum + b.amount, 0);
 
-  const totalKm = useMemo(() => {
+  // Not a hook: this runs after the early return above.
+  const totalKm = (() => {
     const byDay = new Map<string, typeof placeItems>();
     for (const item of placeItems) {
       const key = item.itemDate ?? 'undated';
@@ -85,11 +87,11 @@ export default function TripSummaryScreen() {
       }
     }
     return km;
-  }, [placeItems, places]);
+  })();
 
   const destination = destinations.find((d) => d.name === trip.destination);
 
-  const summaryLine = `رحلتي إلى ${trip.destination}: ${days.length > 0 ? `${days.length} أيام` : ''} · ${placeCount} مكان${newStamps ? ` · ${newStamps} ختم جديد` : ''}`;
+  const summaryLine = `رحلتي إلى ${trip.destination}: ${days.length > 0 ? `${countDays(days.length)} · ` : ''}${placeCount} مكان${newStamps ? ` · ${newStamps} ختم جديد` : ''}`;
 
   const handleShare = () => {
     Share.share({ message: summaryLine });

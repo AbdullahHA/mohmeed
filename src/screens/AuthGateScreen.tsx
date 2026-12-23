@@ -196,10 +196,10 @@ export default function AuthGateScreen() {
                     disabled={appleLoading}
                   >
                     {appleLoading ? (
-                      <ActivityIndicator color="#5b4538" />
+                      <ActivityIndicator color="#000" />
                     ) : (
                       <>
-                        <Ionicons name="logo-apple" size={20} color="#5b4538" />
+                        <Ionicons name="logo-apple" size={20} color="#000" />
                         <Text style={styles.ssoAppleText}>المتابعة بحساب Apple</Text>
                       </>
                     )}
@@ -533,8 +533,8 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     justifyContent: 'center',
     gap: spacing.sm,
   },
-  ssoApple: { backgroundColor: 'rgba(255,255,255,0.5)' },
-  ssoAppleText: { color: '#5b4538', fontWeight: '600', fontSize: fontSize.subtitle },
+  ssoApple: { backgroundColor: '#fff' },
+  ssoAppleText: { color: '#000', fontWeight: '600', fontSize: fontSize.subtitle },
   ssoGoogle: { backgroundColor: 'rgba(255,255,255,0.14)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.25)' },
   ssoGoogleText: { color: 'rgba(255,255,255,0.65)', fontWeight: '600', fontSize: fontSize.subtitle },
   ssoGoogleActive: { backgroundColor: 'rgba(255,255,255,0.14)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.5)' },

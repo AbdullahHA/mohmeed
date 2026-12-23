@@ -24,6 +24,24 @@ async function readCache(base: string): Promise<ExchangeRates | null> {
   }
 }
 
+/** Offline with no saved rates for `base`: work them out from any other
+ * currency's saved rates (base→X = other→X ÷ other→base), newest first. */
+async function readCacheViaOther(base: string): Promise<ExchangeRates | null> {
+  try {
+    const keys = (await AsyncStorage.getAllKeys()).filter((k) => k.startsWith(CACHE_PREFIX));
+    const saved = await Promise.all(keys.map((k) => readCache(k.slice(CACHE_PREFIX.length))));
+    const usable = saved
+      .filter((c): c is ExchangeRates => !!c && c.rates[base] > 0)
+      .sort((a, b) => b.fetchedAt - a.fetchedAt)[0];
+    if (!usable) return null;
+    const toBase = usable.rates[base];
+    const rates = Object.fromEntries(Object.entries(usable.rates).map(([code, r]) => [code, r / toBase]));
+    return { base, rates, fetchedAt: usable.fetchedAt, stale: true };
+  } catch {
+    return null;
+  }
+}
+
 async function writeCache(base: string, rates: Record<string, number>, fetchedAt: number) {
   try {
     await AsyncStorage.setItem(CACHE_PREFIX + base, JSON.stringify({ rates, fetchedAt }));
@@ -47,8 +65,8 @@ export async function fetchExchangeRates(base: string): Promise<ExchangeRates | 
       await writeCache(base, data.rates, fetchedAt);
       return { base, rates: data.rates, fetchedAt, stale: false };
     }
-    return await readCache(base);
+    return (await readCache(base)) ?? (await readCacheViaOther(base));
   } catch {
-    return await readCache(base);
+    return (await readCache(base)) ?? (await readCacheViaOther(base));
   }
 }

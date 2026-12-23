@@ -18,6 +18,7 @@ import { supabase } from '../lib/supabase';
 import { Alert } from '../lib/alert';
 import { logEvent } from '../lib/analytics';
 import { formatIsoDate } from '../components/DayPicker';
+import { countDays } from '../lib/tripDates';
 import type { RootStackParamList } from '../navigation/types';
 
 type Route = RouteProp<RootStackParamList, 'TripDatesVote'>;
@@ -37,6 +38,28 @@ function buildMonthDays(year: number, month: number): (Date | null)[] {
   const cells: (Date | null)[] = Array.from({ length: leadBlanks }, () => null);
   for (let d = 1; d <= daysInMonth; d++) cells.push(new Date(year, month, d));
   return cells;
+}
+
+type BestWindow = { start: string; end: string; count: number };
+
+/**
+ * The stretch of consecutive days, as long as the trip, that the most members
+ * can make. Judged by its least popular day, which must still reach `threshold`.
+ */
+function findBestWindow(votesByDate: Map<string, Set<string>>, tripDays: number, threshold: number): BestWindow | null {
+  const dates = Array.from(votesByDate.keys()).sort();
+  const length = Math.min(tripDays, dates.length);
+  if (length < 1) return null;
+  let best: BestWindow | null = null;
+  for (let i = 0; i + length <= dates.length; i++) {
+    const start = dates[i];
+    const end = dates[i + length - 1];
+    const span = Math.round((new Date(`${end}T00:00:00`).getTime() - new Date(`${start}T00:00:00`).getTime()) / 86400000);
+    if (span !== length - 1) continue;
+    const count = Math.min(...dates.slice(i, i + length).map((d) => votesByDate.get(d)!.size));
+    if (count >= Math.max(1, threshold) && (!best || count > best.count)) best = { start, end, count };
+  }
+  return best;
 }
 
 export default function TripDatesVoteScreen() {
@@ -93,6 +116,7 @@ export default function TripDatesVoteScreen() {
   }
 
   const today = new Date();
+  const todayIso = formatIsoDate(today);
   const baseMonth = new Date(today.getFullYear(), today.getMonth() + monthOffset, 1);
   const cells = buildMonthDays(baseMonth.getFullYear(), baseMonth.getMonth());
 
@@ -107,39 +131,17 @@ export default function TripDatesVoteScreen() {
   const toggleDay = async (date: Date) => {
     const iso = formatIsoDate(date);
     const alreadyVoted = myVotedDates.has(iso);
-    if (alreadyVoted) {
-      await supabase.from('trip_date_votes').delete().eq('trip_id', trip.id).eq('user_id', profile.id).eq('date', iso);
-    } else {
-      await supabase.from('trip_date_votes').insert({ trip_id: trip.id, user_id: profile.id, date: iso });
-    }
+    const { error } = alreadyVoted
+      ? await supabase.from('trip_date_votes').delete().eq('trip_id', trip.id).eq('user_id', profile.id).eq('date', iso)
+      : await supabase.from('trip_date_votes').insert({ trip_id: trip.id, user_id: profile.id, date: iso });
+    // 23505: a quick double tap already saved this day.
+    if (error && error.code !== '23505') Alert.alert('ما انحفظ اختيارك', 'تأكد من الاتصال وحاول مرة ثانية.');
     loadVotes();
   };
 
-  const neededLength = trip.flexibleDays ?? 3;
   const threshold = Math.floor(members.length / 2) + 1;
-
-  const bestWindow = useMemo(() => {
-    const sortedDates = Array.from(votesByDate.keys()).sort();
-    let best: { start: string; end: string; count: number; length: number } | null = null;
-    for (let i = 0; i < sortedDates.length; i++) {
-      let runLength = 1;
-      let minCount = votesByDate.get(sortedDates[i])!.size;
-      for (let j = i + 1; j < sortedDates.length; j++) {
-        const prevDate = new Date(sortedDates[j - 1] + 'T00:00:00');
-        const curDate = new Date(sortedDates[j] + 'T00:00:00');
-        const diffDays = Math.round((curDate.getTime() - prevDate.getTime()) / 86400000);
-        if (diffDays !== 1) break;
-        runLength++;
-        minCount = Math.min(minCount, votesByDate.get(sortedDates[j])!.size);
-      }
-      if (runLength >= Math.min(neededLength, sortedDates.length) && minCount >= Math.max(1, threshold)) {
-        if (!best || minCount > best.count || (minCount === best.count && runLength > best.length)) {
-          best = { start: sortedDates[i], end: sortedDates[i + runLength - 1], count: minCount, length: runLength };
-        }
-      }
-    }
-    return best;
-  }, [votes, neededLength, threshold]);
+  const upcomingVotes = new Map([...votesByDate].filter(([date]) => date >= todayIso));
+  const bestWindow = findBestWindow(upcomingVotes, trip.flexibleDays ?? 3, threshold);
 
   const isOrganizer = trip.ownerId === profile.id;
 
@@ -178,13 +180,9 @@ export default function TripDatesVoteScreen() {
       </View>
 
       <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
-        <Text style={styles.hint}>كل عضو يضغط الأيام اللي تناسبه، وكل ما زاد اللون اخضر كل ما اتفق عليه أكثر</Text>
+        <Text style={styles.hint}>كل عضو يضغط الأيام اللي تناسبه، وكل ما زاد الأخضر يعني اتفق عليه ناس أكثر</Text>
 
         <View style={styles.monthRow}>
-          <TouchableOpacity onPress={() => setMonthOffset((m) => m + 1)} hitSlop={10} accessibilityLabel="الشهر التالي">
-            <Ionicons name="chevron-back" size={20} color={colors.text} />
-          </TouchableOpacity>
-          <Text style={styles.monthLabel}>{MONTH_NAMES[baseMonth.getMonth()]} {baseMonth.getFullYear()}</Text>
           <TouchableOpacity
             onPress={() => setMonthOffset((m) => Math.max(0, m - 1))}
             hitSlop={10}
@@ -192,6 +190,10 @@ export default function TripDatesVoteScreen() {
             accessibilityLabel="الشهر السابق"
           >
             <Ionicons name="chevron-forward" size={20} color={monthOffset === 0 ? colors.textFaint : colors.text} />
+          </TouchableOpacity>
+          <Text style={styles.monthLabel}>{MONTH_NAMES[baseMonth.getMonth()]} {baseMonth.getFullYear()}</Text>
+          <TouchableOpacity onPress={() => setMonthOffset((m) => m + 1)} hitSlop={10} accessibilityLabel="الشهر التالي">
+            <Ionicons name="chevron-back" size={20} color={colors.text} />
           </TouchableOpacity>
         </View>
 
@@ -208,6 +210,7 @@ export default function TripDatesVoteScreen() {
             const count = votesByDate.get(iso)?.size ?? 0;
             const ratio = members.length > 0 ? count / members.length : 0;
             const mine = myVotedDates.has(iso);
+            const past = iso < todayIso;
             return (
               <TouchableOpacity
                 key={idx}
@@ -217,9 +220,10 @@ export default function TripDatesVoteScreen() {
                   mine && styles.dayCellMine,
                 ]}
                 activeOpacity={0.7}
+                disabled={past}
                 onPress={() => toggleDay(date)}
               >
-                <Text style={styles.dayNumber}>{date.getDate()}</Text>
+                <Text style={[styles.dayNumber, past && { color: colors.textFaint }]}>{date.getDate()}</Text>
                 {count > 0 ? <Text style={styles.dayCount}>{count}</Text> : null}
               </TouchableOpacity>
             );
@@ -249,7 +253,7 @@ export default function TripDatesVoteScreen() {
               <View key={m.id} style={styles.memberRow}>
                 <Text style={styles.memberName}>{m.id === profile.id ? 'أنت' : m.name}</Text>
                 {count > 0 ? (
-                  <Text style={styles.memberCount}>حدد {count} أيام</Text>
+                  <Text style={styles.memberCount}>حدد {countDays(count)}</Text>
                 ) : m.id === profile.id ? (
                   <Text style={styles.memberCount}>ما حددت بعد</Text>
                 ) : (

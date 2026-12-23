@@ -428,8 +428,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       // updateUser() would otherwise accept the change from anyone holding
       // the active session alone, with no proof they know the old password.
       const { error: verifyError } = await supabase.auth.signInWithPassword({ email, password: currentPassword });
-      if (verifyError) return { error: 'كلمة المرور الحالية غير صحيحة.', errorKind: 'auth' };
+      if (verifyError) {
+        // Only a rejected login means a wrong password; a dropped connection or
+        // rate limit comes back here too.
+        const wrongPassword = verifyError.code === 'invalid_credentials' || verifyError.status === 400;
+        return { error: wrongPassword ? 'كلمة المرور الحالية غير صحيحة.' : verifyError.message, errorKind: wrongPassword ? 'auth' : 'network' };
+      }
       const { error: updateError } = await supabase.auth.updateUser({ password: newPassword });
+      // Whoever knew the old password shouldn't stay signed in elsewhere.
+      if (!updateError) await supabase.auth.signOut({ scope: 'others' }).catch(() => {});
       return { error: updateError?.message ?? null, errorKind: 'auth' };
     } catch (e: any) {
       return { error: e?.message ?? 'network error', errorKind: 'network' };

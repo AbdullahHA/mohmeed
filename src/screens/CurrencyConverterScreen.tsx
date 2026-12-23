@@ -63,6 +63,9 @@ export default function CurrencyConverterScreen() {
     let cancelled = false;
     setLoading(true);
     setError(false);
+    // The old rates belong to the previous currency: showing them next to the
+    // new one would be a wrong amount.
+    setRates(null);
     fetchExchangeRates(fromCode).then((result) => {
       if (cancelled) return;
       setLoading(false);

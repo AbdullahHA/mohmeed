@@ -20,6 +20,7 @@ import { useAppState } from '../context/AppState';
 import { useContent } from '../context/ContentContext';
 import { useRequireAccount } from '../hooks/useRequireAccount';
 import { supabase } from '../lib/supabase';
+import { logEvent } from '../lib/analytics';
 import type { TripPackageRow } from './TripPackagesScreen';
 import type { RootStackParamList } from '../navigation/types';
 
@@ -98,8 +99,10 @@ export default function TripPackageDetailScreen() {
         Alert.alert('تعذّر حفظ الخطة', 'حاول مرة ثانية.');
         return;
       }
+      logEvent('trip_created_from_package', { tripId: trip.id, packageId: pkg.id });
+      let failed = 0;
       for (const step of steps) {
-        await addItineraryItem(trip.id, {
+        const added = await addItineraryItem(trip.id, {
           day: 'غير محدد',
           time: step.time ?? '—',
           title: step.title,
@@ -109,8 +112,12 @@ export default function TripPackageDetailScreen() {
           placeId: null,
           kind: 'note',
         });
+        if (!added) failed++;
       }
       setSaving(false);
+      if (failed > 0) {
+        Alert.alert('انحفظت الرحلة ناقصة', `${failed} من ${steps.length} خطوات ما انضافت للجدول. تقدر تضيفها من صفحة الرحلة.`);
+      }
       navigation.replace('TripDetail', { tripId: trip.id });
     });
   };
