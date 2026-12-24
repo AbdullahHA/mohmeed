@@ -2,6 +2,7 @@ import { createClient } from "npm:@supabase/supabase-js@2.118.0";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+const ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY")!;
 const EXPO_PUSH_URL = "https://exp.host/--/api/v2/push/send";
 
 const corsHeaders = {
@@ -39,12 +40,15 @@ Deno.serve(async (req) => {
       });
     }
 
-    const { data: callerProfile } = await admin
-      .from("profiles")
-      .select("is_admin, admin_role")
-      .eq("id", userData.user.id)
-      .single();
-    if (!callerProfile?.is_admin) {
+    // The database answers with the caller's own session, so staff access means
+    // the same here as in every table: the account, and the two-step code when
+    // it has it on.
+    const caller = createClient(SUPABASE_URL, ANON_KEY, { global: { headers: { Authorization: `Bearer ${jwt}` } } });
+    const [{ data: isStaff }, { data: callerProfile }] = await Promise.all([
+      caller.rpc("is_admin"),
+      admin.from("profiles").select("admin_role").eq("id", userData.user.id).single(),
+    ]);
+    if (isStaff !== true || !callerProfile) {
       return new Response(JSON.stringify({ error: "not_admin" }), {
         status: 403,
         headers: { ...corsHeaders, "Content-Type": "application/json" },

@@ -16,6 +16,7 @@ import { createClient } from "npm:@supabase/supabase-js@2.118.0";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+const ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY")!;
 const ACCESS_KEY = Deno.env.get("UNSPLASH_ACCESS_KEY")?.trim();
 
 const UNSPLASH_API = "https://api.unsplash.com";
@@ -65,14 +66,14 @@ Deno.serve(async (req) => {
   const jwt = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
   if (!jwt) return json({ error: "missing_auth" }, 401);
   const admin = createClient(SUPABASE_URL, SERVICE_ROLE_KEY);
-  const { data: caller, error: callerError } = await admin.auth.getUser(jwt);
-  if (callerError || !caller?.user) return json({ error: "invalid_session" }, 401);
-  const { data: profile } = await admin
-    .from("profiles")
-    .select("is_admin, admin_role")
-    .eq("id", caller.user.id)
-    .maybeSingle();
-  if (!profile?.is_admin || !PHOTO_ROLES.includes(profile.admin_role ?? "owner")) {
+  const { data: callerData, error: callerError } = await admin.auth.getUser(jwt);
+  if (callerError || !callerData?.user) return json({ error: "invalid_session" }, 401);
+  // The database answers with the caller's own session, so staff access means
+  // the same here as in every table: the role, and the two-step code when the
+  // account has it on.
+  const caller = createClient(SUPABASE_URL, ANON_KEY, { global: { headers: { Authorization: `Bearer ${jwt}` } } });
+  const { data: allowed } = await caller.rpc("admin_has_role", { required_roles: PHOTO_ROLES });
+  if (allowed !== true) {
     return json({ error: "forbidden" }, 403);
   }
 

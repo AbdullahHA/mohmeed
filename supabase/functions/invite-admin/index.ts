@@ -24,6 +24,7 @@ import { createClient } from "npm:@supabase/supabase-js@2.118.0";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+const ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY")!;
 
 // Kept in sync with admin-web's src/lib/roles.ts ALL_ROLES — duplicated
 // here deliberately: this function must never trust a role string the
@@ -62,20 +63,13 @@ Deno.serve(async (req) => {
     return json({ error: "invalid_session" }, 401);
   }
 
-  // Service role bypasses RLS, so admin/owner status has to be checked here
-  // explicitly. Unlike most of this codebase's admin-gated functions (which
-  // accept owner OR mod), granting admin access is owner-only — the same
-  // boundary Team.tsx's original comment described.
-  const { data: callerProfile, error: profileError } = await admin
-    .from("profiles")
-    .select("is_admin, admin_role")
-    .eq("id", callerData.user.id)
-    .maybeSingle();
-  if (profileError || !callerProfile) {
-    return json({ error: "forbidden" }, 403);
-  }
-  const callerRole = callerProfile.admin_role ?? "owner"; // legacy-admin fallback, same as admin_has_role()
-  if (!callerProfile.is_admin || callerRole !== "owner") {
+  // Granting staff access is owner-only.
+  // The database answers with the caller's own session, so staff access means
+  // the same here as in every table: the role, and the two-step code when the
+  // account has it on.
+  const caller = createClient(SUPABASE_URL, ANON_KEY, { global: { headers: { Authorization: `Bearer ${jwt}` } } });
+  const { data: allowed } = await caller.rpc("admin_has_role", { required_roles: ["owner"] });
+  if (allowed !== true) {
     return json({ error: "forbidden" }, 403);
   }
 

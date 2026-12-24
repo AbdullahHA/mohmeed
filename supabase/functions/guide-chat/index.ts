@@ -27,9 +27,12 @@ type DestinationContext = {
 // destination list, not for someone using the function as their own chatbot.
 const MAX_MESSAGES = 20;
 const MAX_MESSAGE_LENGTH = 4000;
+const MAX_QUESTION_LENGTH = 1000;
 const MAX_DESTINATIONS = 80;
 
-const text = (value: unknown, max: number): string => (typeof value === "string" ? value.slice(0, max) : "");
+// Cutting can split an emoji in two, and the Claude API refuses half of one.
+const text = (value: unknown, max: number): string =>
+  typeof value === "string" ? value.slice(0, max).toWellFormed() : "";
 const names = (value: unknown): string[] =>
   Array.isArray(value) ? value.slice(0, 6).map((v) => text(v, 80)).filter(Boolean) : [];
 
@@ -233,16 +236,55 @@ function failureCode(error: unknown): string {
 const USER_QUESTIONS_PER_DAY = 15;
 const APP_QUESTIONS_PER_DAY = 500;
 const APP_SEARCHES_PER_DAY = 150;
+// Accounts made in the last three days share half of the app's questions, so
+// one person opening many accounts can't use up everyone's day.
+const NEW_ACCOUNT_DAYS = 3;
+const NEW_ACCOUNTS_QUESTIONS_PER_DAY = 250;
+// Asking on and on after being told no: سند stops for that account until the
+// refusals are a day old.
+const REFUSALS_PER_DAY = 30;
 
 // Not "guide-chat": rows under that name include attempts that failed on our
 // side before failures were refunded, and would eat into the smaller limit.
 const QUESTION_ENDPOINT = "guide-chat-question";
 const SEARCH_ENDPOINT = "guide-chat-search";
+const NEW_ACCOUNT_ENDPOINT = "guide-chat-new-account";
+const REFUSED_ENDPOINT = "guide-chat-refused";
+
+const DAILY_LIMIT_REPLY = "وصلت الحد اليومي للأسئلة. ارجع لي بكرة وأكمل معك.";
+const APP_LIMIT_REPLY = "الأسئلة كثيرة علي اليوم ووصلت حدي. ارجع لي بكرة وأكمل معك.";
+const TOO_LONG_REPLY = `سؤالك طويل علي شوي. اختصره بأقل من ${MAX_QUESTION_LENGTH} حرف، أو قسّمه على أكثر من سؤال وأجاوبك.`;
 
 type CallLimit = "user" | "app";
 
-async function uncountCall(admin: any, callId: number): Promise<void> {
-  const { error } = await admin.from("api_call_log").delete().eq("id", callId);
+const dayAgo = () => new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+
+async function logRow(admin: any, endpoint: string, profileId: string | null): Promise<void> {
+  const { error } = await admin.from("api_call_log").insert({ profile_id: profileId, endpoint });
+  if (error) console.error(`${endpoint} not logged:`, error.message);
+}
+
+// Whether سند answered, with nobody's name on it. The outage watch reads this
+// through guide_health(). Never fails the reply it describes.
+const recordOutcome = (admin: any, answered: boolean) =>
+  logRow(admin, answered ? "guide-chat-answered" : "guide-chat-failed", null).catch(() => {});
+
+async function refusedTooOften(admin: any, profileId: string): Promise<boolean> {
+  const { count } = await admin
+    .from("api_call_log")
+    .select("id", { count: "exact", head: true })
+    .eq("profile_id", profileId)
+    .eq("endpoint", REFUSED_ENDPOINT)
+    .gte("created_at", dayAgo());
+  return (count ?? 0) >= REFUSALS_PER_DAY;
+}
+
+function isNewAccount(createdAt: string | undefined): boolean {
+  return Date.now() - Date.parse(createdAt ?? "") < NEW_ACCOUNT_DAYS * 24 * 60 * 60 * 1000;
+}
+
+async function uncountCall(admin: any, ...callIds: number[]): Promise<void> {
+  const { error } = await admin.from("api_call_log").delete().in("id", callIds);
   if (error) console.error("guide-chat uncount failed:", error.message);
 }
 
@@ -263,7 +305,7 @@ async function reachedLimit(
     .single();
   if (error || !logged) throw new Error(`${endpoint} call log failed: ${error?.message ?? "no row"}`);
 
-  const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+  const since = dayAgo();
   // Up to this call only: ones that arrived after it are judged on their own.
   const countCalls = () =>
     admin
@@ -310,6 +352,8 @@ Deno.serve(async (req) => {
     });
   }
 
+  // From here on a failure means سند didn't answer, not that the request was bad.
+  let asking = false;
   try {
     const { messages, destinations, userContext } = await req.json();
 
@@ -332,7 +376,7 @@ Deno.serve(async (req) => {
         content:
           m.role === "assistant"
             ? takeNameOut(text(m.content, MAX_MESSAGE_LENGTH), firstName)
-            : text(m.content, MAX_MESSAGE_LENGTH),
+            : text(m.content.trim(), MAX_QUESTION_LENGTH),
       }));
     // The Claude API rejects a conversation that opens with an assistant turn.
     // App versions up to 1.0.0 always send سند's welcome message first.
@@ -344,15 +388,44 @@ Deno.serve(async (req) => {
       });
     }
 
+    if (await refusedTooOften(admin, userData.user.id)) return failureReply(DAILY_LIMIT_REPLY, "L1");
+
+    // Sent as an ordinary answer: every app version shows those word for word.
+    const question = messages.findLast((m: any) => m && m.role !== "assistant" && typeof m.content === "string");
+    if (question && question.content.trim().length > MAX_QUESTION_LENGTH) {
+      await logRow(admin, REFUSED_ENDPOINT, userData.user.id);
+      return new Response(JSON.stringify({ reply: TOO_LONG_REPLY, intro: TOO_LONG_REPLY, days: [] }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
     // After the checks above, so a malformed request doesn't use up a question.
     const { reached, callId } = await reachedLimit(admin, userData.user.id, QUESTION_ENDPOINT, {
       user: USER_QUESTIONS_PER_DAY,
       app: APP_QUESTIONS_PER_DAY,
     });
-    if (reached === "user") return failureReply("وصلت الحد اليومي للأسئلة. ارجع لي بكرة وأكمل معك.", "L1");
+    if (reached === "user") {
+      await logRow(admin, REFUSED_ENDPOINT, userData.user.id);
+      return failureReply(DAILY_LIMIT_REPLY, "L1");
+    }
     if (reached === "app") {
       console.warn(`guide-chat app limit reached: ${APP_QUESTIONS_PER_DAY} questions in 24h`);
-      return failureReply("الأسئلة كثيرة علي اليوم ووصلت حدي. ارجع لي بكرة وأكمل معك.", "L2");
+      return failureReply(APP_LIMIT_REPLY, "L2");
+    }
+    const callIds = [callId];
+    if (isNewAccount(userData.user.created_at)) {
+      const share = await reachedLimit(admin, userData.user.id, NEW_ACCOUNT_ENDPOINT, {
+        app: NEW_ACCOUNTS_QUESTIONS_PER_DAY,
+      }).catch(async (error: unknown) => {
+        await uncountCall(admin, callId);
+        throw error;
+      });
+      if (share.reached) {
+        await uncountCall(admin, callId);
+        console.warn(`guide-chat new accounts' share used: ${NEW_ACCOUNTS_QUESTIONS_PER_DAY} questions in 24h`);
+        return failureReply(APP_LIMIT_REPLY, "L2");
+      }
+      callIds.push(share.callId);
     }
 
     const canSearchPlaces = !!GOOGLE_API_KEY;
@@ -375,6 +448,7 @@ Deno.serve(async (req) => {
       }));
     const system = buildSystemPrompt(safeDestinations, canSearchPlaces, safeUserContext, !!firstName);
 
+    asking = true;
     const firstRequest = anthropic.messages.create({
       model: "claude-haiku-5-5",
       max_tokens: 4096,
@@ -387,7 +461,7 @@ Deno.serve(async (req) => {
     });
     // A question that never got through isn't the traveler's to pay for.
     const firstResponse = await firstRequest.catch(async (error: unknown) => {
-      await uncountCall(admin, callId);
+      await uncountCall(admin, ...callIds);
       throw error;
     });
 
@@ -452,12 +526,14 @@ Deno.serve(async (req) => {
 
     const reply = flattenToText(intro, days);
     if (!reply.trim()) throw new Error("empty reply");
+    await recordOutcome(admin, true);
 
     return new Response(JSON.stringify({ reply, intro, days }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   } catch (error) {
     console.error("guide-chat error:", error);
+    if (asking) await recordOutcome(admin, false);
     const code = failureCode(error);
     return failureReply(`ما أقدر أجاوبك الحين، فيه عطل عندي ونشتغل عليه. جرّب بعد شوي. (رمز ${code})`, code);
   }
