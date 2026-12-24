@@ -19,6 +19,8 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import { useAppState } from '../context/AppState';
+import { useAuth } from '../context/AuthContext';
+import { saveForAccount } from '../lib/accountData';
 import EmptyState from '../components/EmptyState';
 import { VENUE_CATEGORY_ICON, VENUE_CATEGORY_LABEL } from '../utils/venueCategory';
 import type { PlaceSearchResult, VenueCategory } from '../types';
@@ -27,7 +29,7 @@ import type { RootStackParamList } from '../navigation/types';
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 type SearchStatus = 'idle' | 'loading' | 'done' | 'error';
 
-const RECENT_SEARCHES_KEY = 'yalla-nsafer:checkin-recent-searches';
+const RECENT_SEARCHES_PREFIX = 'yalla-nsafer:checkin-recent-searches:';
 const MAX_RECENT_SEARCHES = 6;
 
 const QUICK_CATEGORIES: { category: VenueCategory; query: string }[] = [
@@ -43,13 +45,15 @@ export default function CheckInSearchScreen() {
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { searchVenues } = useAppState();
+  const userId = useAuth().session?.user.id ?? null;
+  const recentSearchesKey = `${RECENT_SEARCHES_PREFIX}${userId ?? 'guest'}`;
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<PlaceSearchResult[]>([]);
   const [status, setStatus] = useState<SearchStatus>('idle');
   const [recentSearches, setRecentSearches] = useState<string[]>([]);
 
   useEffect(() => {
-    AsyncStorage.getItem(RECENT_SEARCHES_KEY).then((raw) => {
+    AsyncStorage.getItem(recentSearchesKey).then((raw) => {
       if (!raw) return;
       try {
         const parsed = JSON.parse(raw);
@@ -63,7 +67,7 @@ export default function CheckInSearchScreen() {
   const rememberSearch = (term: string) => {
     setRecentSearches((prev) => {
       const next = [term, ...prev.filter((s) => s !== term)].slice(0, MAX_RECENT_SEARCHES);
-      AsyncStorage.setItem(RECENT_SEARCHES_KEY, JSON.stringify(next)).catch(() => {});
+      saveForAccount(userId, recentSearchesKey, JSON.stringify(next)).catch(() => {});
       return next;
     });
   };
@@ -71,7 +75,7 @@ export default function CheckInSearchScreen() {
   const removeRecentSearch = (term: string) => {
     setRecentSearches((prev) => {
       const next = prev.filter((s) => s !== term);
-      AsyncStorage.setItem(RECENT_SEARCHES_KEY, JSON.stringify(next)).catch(() => {});
+      saveForAccount(userId, recentSearchesKey, JSON.stringify(next)).catch(() => {});
       return next;
     });
   };

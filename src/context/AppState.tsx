@@ -8,6 +8,7 @@ import type { Destination } from '../data/destinations';
 import { useContent } from './ContentContext';
 import { useAuth } from './AuthContext';
 import { supabase } from '../lib/supabase';
+import { saveForAccount, STATE_KEY } from '../lib/accountData';
 import { uniqueTopic } from '../lib/realtimeTopic';
 import { maybeRequestPushPermission, refreshPushToken } from '../lib/pushNotifications';
 import { logEvent } from '../lib/analytics';
@@ -58,7 +59,6 @@ import type {
 } from '../types';
 import { ensureAiConsent } from '../lib/aiConsent';
 
-const STORAGE_KEY = 'yalla-nsafer:state:v1';
 
 const WELCOME_MESSAGE: ChatMessage = {
   id: 'guide-welcome',
@@ -134,6 +134,8 @@ type AppStateValue = {
   showingSavedCopy: boolean;
   reloadAll: () => void;
   pendingTripWritesCount: number;
+  /** Right now, without waiting to see if they arrive: for signing out. */
+  countUnsentChanges: () => number;
   guideMessages: ChatMessage[];
   guideThinking: boolean;
   communities: Community[];
@@ -422,7 +424,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   // to sign in doesn't see someone else's chat with سند or saved places. The
   // plain key belongs to whoever is browsing without an account.
   const storageUserId = session?.user.id ?? null;
-  const storageKey = authLoading ? null : storageUserId ? `${STORAGE_KEY}:${storageUserId}` : STORAGE_KEY;
+  const storageKey = authLoading ? null : storageUserId ? `${STATE_KEY}:${storageUserId}` : STATE_KEY;
   const hydratedKeyRef = useRef<string | null>(null);
   // Legacy AsyncStorage-only data for the three lists below, read once at
   // hydration so it can be migrated into Supabase the first time a signed-in
@@ -439,10 +441,10 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         let raw = await AsyncStorage.getItem(storageKey);
         if (!raw && storageUserId) {
           // First sign-in on this phone: what was saved before it carries over.
-          raw = await AsyncStorage.getItem(STORAGE_KEY);
+          raw = await AsyncStorage.getItem(STATE_KEY);
           if (raw) {
-            await AsyncStorage.setItem(storageKey, raw);
-            await AsyncStorage.removeItem(STORAGE_KEY);
+            await saveForAccount(storageUserId, storageKey, raw);
+            await AsyncStorage.removeItem(STATE_KEY);
           }
         }
         if (raw) parsed = JSON.parse(raw) ?? {};
@@ -495,7 +497,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       recommendedPlaceIds,
       tripTemplates,
     };
-    AsyncStorage.setItem(storageKey, JSON.stringify(payload)).catch(() => {});
+    saveForAccount(storageUserId, storageKey, JSON.stringify(payload)).catch(() => {});
   }, [
     guideMessages,
     feedback,
@@ -1230,7 +1232,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     // Keep the offline copy in sync with every local change (not just a fresh
     // fetch), so a trip created/edited while online is still there if the
     // network drops right after — not just whatever the last full reload saw.
-    AsyncStorage.setItem(tripsCacheKey(profile.id), JSON.stringify(trips)).catch(() => {});
+    saveForAccount(profile.id, tripsCacheKey(profile.id), JSON.stringify(trips)).catch(() => {});
   }, [trips, tripsLoading, tripsOffline, profile?.id]);
 
   const pendingMutationsKey = (userId: string) => `yalla-nsafer:pending-trip-writes:${userId}`;
@@ -1250,7 +1252,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     pendingTripMutationsRef.current = next;
     setPendingTripMutations(next);
     const userId = pendingMutationsLoadedForRef.current;
-    if (userId) AsyncStorage.setItem(pendingMutationsKey(userId), JSON.stringify(next)).catch(() => {});
+    if (userId) saveForAccount(userId, pendingMutationsKey(userId), JSON.stringify(next)).catch(() => {});
   };
 
   useEffect(() => {
@@ -1492,7 +1494,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       documents: personalDocuments,
       notifications: notifications.slice(0, 50),
     };
-    AsyncStorage.setItem(accountCopyKey(profile.id), JSON.stringify(copy)).catch(() => {});
+    saveForAccount(profile.id, accountCopyKey(profile.id), JSON.stringify(copy)).catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     friends,
@@ -1509,8 +1511,6 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
 
   const currentUserRef = useRef<string | null>(null);
   useEffect(() => {
-    // Signed out: someone else may use this phone next.
-    if (!profile && currentUserRef.current) AsyncStorage.removeItem(accountCopyKey(currentUserRef.current)).catch(() => {});
     currentUserRef.current = profile?.id ?? null;
     accountCopyForRef.current = null;
     answeredListsRef.current = new Set();
@@ -2959,6 +2959,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       showingSavedCopy: tripsOffline || listsOffline,
       reloadAll,
       pendingTripWritesCount,
+      countUnsentChanges: () => pendingTripMutationsRef.current.length,
       guideMessages,
       guideThinking,
       communities,

@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { saveForAccount } from './accountData';
 import type { HomeCardSetting } from './homeCards';
 import { daysBetween } from './occasions';
 import { parseIsoDate } from './tripDates';
@@ -92,7 +93,7 @@ export async function getTravelGoalNote(profileId: string): Promise<string> {
 
 export async function saveTravelGoalNote(profileId: string, note: string): Promise<void> {
   try {
-    await AsyncStorage.setItem(goalKey(profileId), note);
+    await saveForAccount(profileId, goalKey(profileId), note);
   } catch {
     // best-effort — losing this note isn't critical
   }

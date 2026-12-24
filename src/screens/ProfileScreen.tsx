@@ -14,6 +14,7 @@ import Text from '../components/Text';
 import DangerButton from '../components/DangerButton';
 import RtlScrollRow from '../components/RtlScrollRow';
 import { Alert } from '../lib/alert';
+import { CHANGES, countOf } from '../lib/arabicCount';
 import { logEvent } from '../lib/analytics';
 import { supabase } from '../lib/supabase';
 import { Ionicons } from '@expo/vector-icons';
@@ -104,6 +105,7 @@ export default function ProfileScreen() {
     myPostsLoading,
     removeTravelPost,
     meetupMatches,
+    countUnsentChanges,
   } = useAppState();
   const { allDestinations, allPlaces, cityOf } = useContent();
   const { profile, session, signOut, exitGuestMode, updateProfile } = useAuth();
@@ -771,12 +773,17 @@ hitSlop={12}
             label="تسجيل الخروج"
             icon="log-out-outline"
             style={{ marginTop: spacing.lg }}
-            onPress={() =>
-              Alert.alert('تسجيل الخروج؟', 'بترجع تحتاج تسجّل دخولك مرة ثانية.', [
-                { text: 'إلغاء', style: 'cancel' },
-                { text: 'تسجيل الخروج', style: 'destructive', onPress: () => signOut() },
-              ])
-            }
+            onPress={() => {
+              const unsent = countUnsentChanges();
+              const message =
+                unsent > 0
+                  ? `باقي ما انرفع لحسابك: ${countOf(unsent, CHANGES)} من المصاريف أو التجهيزات. لو سجّلت خروج الحين، بينحذف نهائيًا.`
+                  : 'بترجع تحتاج تسجّل دخولك مرة ثانية.';
+              Alert.alert('تسجيل الخروج؟', message, [
+                { text: unsent > 0 ? 'ارجع' : 'إلغاء', style: 'cancel' },
+                { text: unsent > 0 ? 'سجّل خروج' : 'تسجيل الخروج', style: 'destructive', onPress: () => signOut() },
+              ]);
+            }}
           />
         ) : null}
       </ScrollView>

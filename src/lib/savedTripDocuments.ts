@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { saveForAccount } from './accountData';
 import { Platform } from 'react-native';
 import type { TripDocument } from '../types';
 
@@ -52,7 +53,7 @@ export async function saveDocuments(userId: string, tripId: string, docs: TripDo
   const own = docs.filter((doc) => canSeeDocument(doc, userId));
   const photos = photoKey(userId, tripId, '');
   const wanted = new Set(own.map((doc) => photos + doc.id));
-  await AsyncStorage.setItem(docsKey(userId, tripId), JSON.stringify(own)).catch(() => {});
+  await saveForAccount(userId, docsKey(userId, tripId), JSON.stringify(own)).catch(() => {});
   await removeWhere((key) => key.startsWith(photos) && !wanted.has(key));
 }
 
@@ -75,7 +76,7 @@ export async function savePhoto(userId: string, doc: TripDocument, url: string):
       reader.readAsDataURL(blob);
     });
     if (point !== removals || data.length > MAX_PHOTO_CHARS) return;
-    await AsyncStorage.setItem(photoKey(userId, doc.tripId, doc.id), data);
+    await saveForAccount(userId, photoKey(userId, doc.tripId, doc.id), data);
   } catch {
     // It opens from the server next time.
   }
@@ -101,10 +102,4 @@ export async function keepDocumentsOnlyOf(userId: string, tripIds: string[]): Pr
     const prefix = own.find((p) => key.startsWith(p));
     return !!prefix && !tripIds.includes(key.slice(prefix.length).split(':')[0]);
   });
-}
-
-/** For signing out: the next person on this phone shouldn't find them. */
-export async function forgetAllTripDocuments(): Promise<void> {
-  removals += 1;
-  await removeWhere((key) => key.startsWith(DOCS) || key.startsWith(PHOTO));
 }

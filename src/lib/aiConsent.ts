@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { saveForAccount } from './accountData';
 import { Alert } from './alert';
 
 // سند sends what the user writes to Anthropic. Nothing goes
@@ -12,7 +13,7 @@ export async function getAiConsent(userId: string): Promise<boolean> {
 }
 
 export async function setAiConsent(userId: string, agreed: boolean): Promise<void> {
-  if (agreed) await AsyncStorage.setItem(key(userId), 'yes').catch(() => {});
+  if (agreed) await saveForAccount(userId, key(userId), 'yes').catch(() => {});
   else await AsyncStorage.removeItem(key(userId)).catch(() => {});
 }
 

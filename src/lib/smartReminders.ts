@@ -1,5 +1,6 @@
 import * as Notifications from 'expo-notifications';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { currentAccount } from './accountData';
 import { Platform } from 'react-native';
 import { getPrayerTimesForDay, PRAYER_LABELS } from './prayerTimes';
 import { toIsoDate } from './tripDates';
@@ -124,6 +125,7 @@ export async function scheduleTripReminders(
   flightDocuments: Pick<TripDocument, 'startsAt'>[] | null,
   coordinate: Coordinate | null
 ): Promise<void> {
+  const account = currentAccount();
   const kept = flightDocuments ? [] : await waitingFlightReminders(trip.id);
   await cancelTripReminders(trip.id, kept);
   if (Platform.OS === 'web') return;
@@ -214,6 +216,7 @@ export async function scheduleTripReminders(
 
   const ids = [...kept];
   for (const c of final) {
+    if (currentAccount() !== account) break;
     const id = await Notifications.scheduleNotificationAsync({
       content: { title: c.title, body: c.body, data: { tripId: trip.id, type: c.type } },
       trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: c.at },
@@ -223,4 +226,6 @@ export async function scheduleTripReminders(
   if (ids.length > 0) {
     await AsyncStorage.setItem(SCHEDULED_KEY_PREFIX + trip.id, JSON.stringify(ids));
   }
+  // Signed out while these were being set.
+  if (currentAccount() !== account) await cancelTripReminders(trip.id);
 }

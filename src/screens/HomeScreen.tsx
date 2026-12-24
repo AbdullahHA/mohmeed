@@ -46,6 +46,7 @@ import { getUrgentPersonalDocuments } from '../lib/personalDocuments';
 import { getYearWrappedStats, isBirthdayToday, isWrappedSeason } from '../lib/yearWrapped';
 import { getActiveOccasion } from '../lib/occasions';
 import type { HomeCardKey } from '../lib/homeCards';
+import { saveForAccount } from '../lib/accountData';
 import useHomeCards from '../hooks/useHomeCards';
 import useCurrentHour from '../hooks/useCurrentHour';
 import { getRecommendedDestinations, ageApproxFromBirthDate } from '../lib/recommendations';
@@ -96,7 +97,7 @@ export default function HomeScreen() {
     const key = `${ONBOARDING_QUIZ_SEEN_PREFIX}${profile.id}`;
     AsyncStorage.getItem(key).then((seen) => {
       if (seen) return;
-      AsyncStorage.setItem(key, '1').catch(() => {});
+      saveForAccount(profile.id, key, '1').catch(() => {});
       navigation.navigate('OnboardingQuiz');
     });
   }, [profile?.id]);

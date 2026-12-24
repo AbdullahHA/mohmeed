@@ -1,14 +1,15 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { Platform } from 'react-native';
 import type { Session } from '@supabase/supabase-js';
-import { forgetAllTripDocuments } from '../lib/savedTripDocuments';
+import { currentAccount, forgetOtherAccounts, saveForAccount, setCurrentAccount } from '../lib/accountData';
 import { cancelAllTripReminders } from '../lib/smartReminders';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as WebBrowser from 'expo-web-browser';
 import { makeRedirectUri } from 'expo-auth-session';
 import * as AppleAuthentication from 'expo-apple-authentication';
 import * as Crypto from 'expo-crypto';
-import { readStoredSession, supabase } from '../lib/supabase';
+import * as Notifications from 'expo-notifications';
+import { hasStoredSession, readStoredSession, removeStoredSession, supabase } from '../lib/supabase';
 import { removePushToken } from '../lib/pushNotifications';
 import { logEvent } from '../lib/analytics';
 import { Alert } from '../lib/alert';
@@ -130,18 +131,35 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       const { data, error } = await supabase.rpc('get_my_profile');
       if (error) throw error;
+      if (currentAccount() !== userId) return;
       if (data) {
         const mapped = mapProfileRow(data, email);
         setProfile(mapped);
-        AsyncStorage.setItem(profileCacheKey(userId), JSON.stringify(mapped)).catch(() => {});
+        saveForAccount(userId, profileCacheKey(userId), JSON.stringify(mapped)).catch(() => {});
       }
     } catch {
       // Network/Supabase unavailable — fall back to the last cached profile so
       // the session doesn't vanish and the rest of the app (trips cache included)
       // stays reachable without internet (SPEC §22.2).
       const cached = await readCachedProfile(userId);
-      if (cached) setProfile(cached);
+      if (cached && currentAccount() === userId) setProfile(cached);
     }
+  };
+
+  const showSession = (next: Session | null) => {
+    setCurrentAccount(next?.user.id ?? null);
+    setSession(next);
+  };
+
+  // Signed out for real, by the person or by the server: someone else may use
+  // this phone next.
+  const leaveAccount = async (deletedUserId?: string) => {
+    // Message previews still in the notification center.
+    if (currentAccount() && Platform.OS !== 'web') Notifications.dismissAllNotificationsAsync().catch(() => {});
+    showSession(null);
+    setProfile(null);
+    await cancelAllTripReminders().catch(() => {});
+    await forgetOtherAccounts(deletedUserId);
   };
 
   useEffect(() => {
@@ -150,14 +168,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (stored) {
         // Opens straight away with what's on the phone. Renewing an expired
         // token without a connection takes about half a minute to give up.
-        setSession(stored);
+        showSession(stored);
+        forgetOtherAccounts();
         const cached = await readCachedProfile(stored.user.id);
-        if (cached) setProfile((current) => current ?? cached);
+        if (cached && currentAccount() === stored.user.id) setProfile((current) => current ?? cached);
         setLoading(false);
         return;
       }
       const { data } = await supabase.auth.getSession();
-      setSession(data.session);
+      showSession(data.session);
       if (data.session) loadProfile(data.session.user.id, data.session.user.email ?? null);
       else if (storedGuestMode === '1') setGuestMode(true);
       setLoading(false);
@@ -166,14 +185,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const { data: listener } = supabase.auth.onAuthStateChange(async (event, newSession) => {
       // No connection to renew the token isn't signing out.
       if (!newSession && event !== 'SIGNED_OUT' && (await readStoredSession())) return;
-      setSession(newSession);
       if (newSession) {
+        const switched = currentAccount() !== newSession.user.id;
+        showSession(newSession);
+        if (switched) forgetOtherAccounts();
         setGuestMode(false);
         AsyncStorage.removeItem(GUEST_MODE_KEY).catch(() => {});
         loadProfile(newSession.user.id, newSession.user.email ?? null);
       } else {
+        // Also when opening signed out, for what a sign-out before 1.0.3 left.
+        // A session that can't be read isn't a sign-out: nothing is removed.
+        if (event === 'SIGNED_OUT' || !(await hasStoredSession())) return leaveAccount();
+        showSession(null);
         setProfile(null);
-        forgetAllTripDocuments();
       }
     });
 
@@ -326,8 +350,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       removePushToken().catch(() => {}),
       new Promise((resolve) => setTimeout(resolve, 2500)),
     ]);
-    await cancelAllTripReminders().catch(() => {});
-    await supabase.auth.signOut();
+    // With an expired token and no connection the library keeps trying to renew
+    // it for half a minute, then gives up without signing out.
+    await Promise.race([
+      supabase.auth.signOut().catch(() => {}),
+      new Promise((resolve) => setTimeout(resolve, 5000)),
+    ]);
+    if (await hasStoredSession()) await removeStoredSession();
+    await leaveAccount();
     setGuestMode(false);
     AsyncStorage.removeItem(GUEST_MODE_KEY).catch(() => {});
   };
@@ -339,11 +369,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (error) return { error: error.message ?? 'network error', errorKind: 'network' };
       if (data?.error) return { error: data.error, errorKind: 'auth' };
       const deletedUserId = session.user.id;
-      await cancelAllTripReminders().catch(() => {});
       await supabase.auth.signOut();
-      // Their trips, chat and saved places are also kept on the phone.
-      const keys = await AsyncStorage.getAllKeys().catch(() => []);
-      await AsyncStorage.multiRemove(keys.filter((k) => k.includes(deletedUserId))).catch(() => {});
+      await leaveAccount(deletedUserId);
       setGuestMode(false);
       AsyncStorage.removeItem(GUEST_MODE_KEY).catch(() => {});
       return { error: null };

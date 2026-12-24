@@ -132,6 +132,19 @@ export async function readStoredSession(): Promise<Session | null> {
   }
 }
 
+/** False only when the phone really has no session: one that can't be read for
+ * now, like before the first unlock, still counts. */
+export async function hasStoredSession(): Promise<boolean> {
+  try {
+    return (await AsyncStorage.getItem(SESSION_KEY)) !== null;
+  } catch {
+    return true;
+  }
+}
+
+/** For when the library can't sign out by itself: an expired token and no connection. */
+export const removeStoredSession = () => resilientStorage.removeItem(SESSION_KEY);
+
 // For about a minute after a failed token renewal the library sends requests
 // as a guest. The database then hides the user's own rows and refuses their
 // writes, as if they had lost access. Failing like a dropped connection
