@@ -164,7 +164,7 @@ export default function DataTable<T>({
                 onClick={() => a.onClick(selectedRows, clearSelection)}
                 className={`rounded-lg whitespace-nowrap border px-3 py-1.5 font-bold transition-colors ${
                   a.destructive
-                    ? 'border-destructive text-destructive hover:bg-destructive/10'
+                    ? 'border-transparent bg-destructive-soft text-destructive-ink'
                     : 'border-border text-foreground hover:bg-muted'
                 }`}
               >

@@ -11,6 +11,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Text from '../components/Text';
+import DangerButton from '../components/DangerButton';
 import RtlScrollRow from '../components/RtlScrollRow';
 import { Alert } from '../lib/alert';
 import { logEvent } from '../lib/analytics';
@@ -779,19 +780,17 @@ hitSlop={12}
         ) : null}
 
         {profile ? (
-          <TouchableOpacity
-            style={styles.signOutButton}
-            activeOpacity={0.8}
+          <DangerButton
+            label="تسجيل الخروج"
+            icon="log-out-outline"
+            style={{ marginTop: spacing.lg }}
             onPress={() =>
               Alert.alert('تسجيل الخروج؟', 'بترجع تحتاج تسجّل دخولك مرة ثانية.', [
                 { text: 'إلغاء', style: 'cancel' },
                 { text: 'تسجيل الخروج', style: 'destructive', onPress: () => signOut() },
               ])
             }
-          >
-            <Ionicons name="log-out-outline" size={iconSize.sm} color={colors.red} />
-            <Text style={styles.signOutText}>تسجيل الخروج</Text>
-          </TouchableOpacity>
+          />
         ) : null}
       </ScrollView>
       {topImage.statusBar}
@@ -1107,18 +1106,4 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     paddingVertical: spacing.sm,
   },
   adminLinkText: { color: colors.textFaint, fontSize: fontSize.base, fontWeight: '600' },
-  signOutButton: {
-    flexDirection: 'row-reverse',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.xs,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.button,
-    paddingVertical: spacing.md,
-    marginTop: spacing.lg,
-    marginHorizontal: spacing.lg,
-  },
-  signOutText: { color: colors.redDark, fontSize: fontSize.bodyLg, fontWeight: '700' },
 });

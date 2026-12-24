@@ -4,11 +4,11 @@ import Svg, { Path } from 'react-native-svg';
 import Text from './Text';
 import { useTheme } from '../context/ThemeContext';
 import { iconSize, radius } from '../theme/colors';
-import { emojiIcon, GLYPHS, mixColors, type GlyphName } from '../theme/glyphs';
+import { emojiIcon, glyphBox, GLYPHS, mixColors, type GlyphName } from '../theme/glyphs';
 
 export function Glyph({ name, size = iconSize.md, color }: { name: GlyphName; size?: number; color: string }) {
   return (
-    <Svg width={size} height={size} viewBox="0 0 256 256">
+    <Svg width={size} height={size} viewBox={glyphBox(name)}>
       <Path d={GLYPHS[name]} fill={color} />
     </Svg>
   );

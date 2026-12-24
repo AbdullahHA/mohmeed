@@ -11,6 +11,7 @@ import {
   Platform,
 } from 'react-native';
 import Text from '../components/Text';
+import DangerButton from '../components/DangerButton';
 import BackButton, { HeaderSpacer } from '../components/BackButton';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
@@ -112,9 +113,7 @@ export default function EditProfileScreen() {
         </TouchableOpacity>
         <Text style={styles.avatarHint}>اضغط على الصورة عشان ترفع صورة من الاستوديو</Text>
         {avatarUrl ? (
-          <TouchableOpacity activeOpacity={0.7} onPress={handleRemoveAvatar} disabled={avatarUploading}>
-            <Text style={styles.avatarRemoveLink}>إزالة الصورة</Text>
-          </TouchableOpacity>
+          <DangerButton label="إزالة الصورة" icon="trash-outline" compact style={{ marginBottom: spacing.sm }} disabled={avatarUploading} onPress={handleRemoveAvatar} />
         ) : null}
         {avatarError ? <Text style={styles.error}>{avatarError}</Text> : null}
 
@@ -195,7 +194,6 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     justifyContent: 'center',
   },
   avatarHint: { color: colors.textFaint, fontSize: fontSize.small, textAlign: 'center', marginTop: -spacing.lg, marginBottom: spacing.sm },
-  avatarRemoveLink: { color: colors.redDark, fontSize: fontSize.base, fontWeight: '600', textAlign: 'center', marginBottom: spacing.sm },
   label: {
     color: colors.textMuted,
     fontSize: fontSize.body,

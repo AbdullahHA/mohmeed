@@ -207,8 +207,8 @@ export default function FriendsScreen() {
                   <TouchableOpacity style={styles.actionButton} activeOpacity={0.7} onPress={() => handleBlock(friend)} accessibilityLabel="حظر">
                     <Ionicons name="hand-left-outline" size={iconSize.md} color={colors.textMuted} />
                   </TouchableOpacity>
-                  <TouchableOpacity style={styles.actionButton} activeOpacity={0.7} onPress={() => handleDelete(friend)} accessibilityLabel="حذف">
-                    <Ionicons name="trash-outline" size={iconSize.md} color={colors.red} />
+                  <TouchableOpacity style={[styles.actionButton, styles.actionDelete]} activeOpacity={0.7} onPress={() => handleDelete(friend)} accessibilityLabel="حذف">
+                    <Ionicons name="trash-outline" size={iconSize.md} color={colors.redDark} />
                   </TouchableOpacity>
                 </View>
               </View>
@@ -269,8 +269,9 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   textWrap: { flex: 1 },
   name: { color: colors.text, fontSize: fontSize.bodyLg, fontWeight: '700', textAlign: 'right' },
   username: { color: colors.textFaint, fontSize: fontSize.small, textAlign: 'right', marginTop: 1 },
-  actions: { flexDirection: 'row-reverse', alignItems: 'center', gap: 2 },
-  actionButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  actions: { flexDirection: 'row-reverse', alignItems: 'center', gap: spacing.xs },
+  actionButton: { width: 44, height: 44, borderRadius: radius.button, backgroundColor: colors.surfaceAlt, alignItems: 'center', justifyContent: 'center' },
+  actionDelete: { backgroundColor: colors.redSoft },
   requestActions: { flexDirection: 'row-reverse', alignItems: 'center', gap: spacing.sm },
   acceptButton: {
     width: 40,

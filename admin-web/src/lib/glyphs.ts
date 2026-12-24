@@ -65,6 +65,48 @@ export const GLYPHS = {
   tent: 'M255.31,188.75l-64-144A8,8,0,0,0,184,40H72a8,8,0,0,0-7.31,4.75h0l0,.12v0L.69,188.75A8,8,0,0,0,8,200H248a8,8,0,0,0,7.31-11.25ZM64,184H20.31L64,85.7Zm16,0V85.7L123.69,184Z',
 } as const;
 
+// Phosphor draws some icons off centre and some smaller than the rest. This is
+// each icon's real [centre x, centre y, visual size] on the 256 grid; `glyphBox`
+// frames them so they all sit in the middle of a tile at one size.
+const FRAMES: Record<keyof typeof GLYPHS, [number, number, number]> = {
+food: [124, 132, 196],
+  cafe: [136, 120, 220],
+  events: [128, 128, 207],
+  experiences: [128, 124, 214],
+  shopping: [128, 116, 218],
+  nature: [128, 132, 218],
+  landmarks: [128, 132, 198],
+  hotels: [136, 128, 223],
+  family: [128, 136, 223],
+  campfire: [128, 128, 204],
+  desert: [128, 120, 220],
+  backpack: [128, 120, 211],
+  camera: [128, 124, 202],
+  compass: [128, 128, 208],
+  plane: [124, 132, 200],
+  mountains: [128, 118, 235],
+  beach: [128, 128, 220],
+  city: [128, 120, 232],
+  moon: [136, 124, 206],
+  gift: [128, 116, 206],
+  snow: [128, 128, 208],
+  sun: [128, 128, 240],
+  flower: [128, 128, 211],
+  heart: [128, 136, 216],
+  star: [128, 124, 222],
+  sparkle: [132, 124, 232],
+  wallet: [132, 120, 194],
+  pin: [128, 128, 211],
+  boat: [128, 112, 236],
+  tent: [128, 120, 229],
+};
+
+export function glyphBox(name: keyof typeof GLYPHS): string {
+  const [x, y, size] = FRAMES[name];
+  const side = Math.round((size / 215) * 256);
+  return `${x - side / 2} ${y - side / 2} ${side} ${side}`;
+}
+
 export type GlyphName = keyof typeof GLYPHS;
 
 export type EmojiIcon = { emoji: string; label: string; glyph: GlyphName; color: string };

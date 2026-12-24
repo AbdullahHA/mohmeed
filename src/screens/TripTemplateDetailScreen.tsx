@@ -8,6 +8,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Text from '../components/Text';
+import DangerButton from '../components/DangerButton';
 import BackButton from '../components/BackButton';
 import { TOP_IMAGE_EDGES, useTopImage } from '../components/useTopImage';
 import { Alert } from '../lib/alert';
@@ -104,10 +105,7 @@ export default function TripTemplateDetailScreen() {
           </TouchableOpacity>
 
           {template.isMine ? (
-            <TouchableOpacity style={styles.deleteButton} activeOpacity={0.8} onPress={handleDelete}>
-              <Ionicons name="trash-outline" size={iconSize.xs} color={colors.red} />
-              <Text style={styles.deleteButtonText}>حذف القالب</Text>
-            </TouchableOpacity>
+            <DangerButton label="حذف القالب" icon="trash-outline" style={{ marginTop: spacing.md }} onPress={handleDelete} />
           ) : null}
         </View>
       </ScrollView>
@@ -147,13 +145,4 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     paddingVertical: spacing.md,
   },
   useButtonText: { color: colors.textOnPrimary, fontWeight: '700', fontSize: fontSize.bodyLg },
-  deleteButton: {
-    flexDirection: 'row-reverse',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 4,
-    marginTop: spacing.lg,
-    paddingVertical: spacing.sm,
-  },
-  deleteButtonText: { color: colors.redDark, fontSize: fontSize.base, fontWeight: '700' },
 });

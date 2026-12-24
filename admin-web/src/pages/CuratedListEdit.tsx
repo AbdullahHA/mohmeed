@@ -213,7 +213,7 @@ export default function CuratedListEdit() {
             {saving ? 'جاري الحفظ...' : 'حفظ'}
           </button>
           {!isNew ? (
-            <button onClick={handleDelete} className="text-sm font-semibold text-destructive">
+            <button onClick={handleDelete} className="btn-danger">
               حذف القائمة
             </button>
           ) : null}
@@ -257,7 +257,7 @@ export default function CuratedListEdit() {
                   <button onClick={() => move(i, 1)} disabled={i === items.length - 1} aria-label="نقل لتحت" className="tap text-muted-foreground disabled:opacity-30">
                     ↓
                   </button>
-                  <button onClick={() => removeItem(item)} className="tap text-xs font-semibold text-destructive">
+                  <button onClick={() => removeItem(item)} className="btn-danger-sm">
                     حذف
                   </button>
                 </div>

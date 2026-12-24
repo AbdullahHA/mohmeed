@@ -12,6 +12,7 @@ import { ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Text from '../components/Text';
+import DangerButton from '../components/DangerButton';
 import BackButton, { HeaderButton } from '../components/BackButton';
 import { TOP_IMAGE_EDGES, useTopImage } from '../components/useTopImage';
 import RtlScrollRow from '../components/RtlScrollRow';
@@ -575,7 +576,7 @@ export default function TripDetailScreen() {
                   <Text style={styles.memberName} numberOfLines={1}>{member.id === profile?.id ? 'أنت' : member.name}</Text>
                   {canLeave ? (
                     <View style={styles.memberLeaveRow}>
-                      <Ionicons name="exit-outline" size={iconSize.xs} color={colors.red} />
+                      <Ionicons name="exit-outline" size={iconSize.xs} color={colors.redDark} />
                       <Text style={[styles.memberRoleText, { color: colors.redDark }]}>اخرج</Text>
                     </View>
                   ) : (
@@ -1093,10 +1094,7 @@ export default function TripDetailScreen() {
           ) : null}
 
           {isOwner ? (
-            <TouchableOpacity style={styles.deleteTrip} activeOpacity={0.8} onPress={handleDeleteTrip}>
-              <Ionicons name="trash-outline" size={iconSize.sm} color={colors.red} />
-              <Text style={styles.deleteTripText}>حذف الرحلة</Text>
-            </TouchableOpacity>
+            <DangerButton label="حذف الرحلة" icon="trash-outline" style={{ marginTop: spacing.xl }} onPress={handleDeleteTrip} />
           ) : null}
         </View>
         </ScrollView>
@@ -1181,7 +1179,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   memberChip: { alignItems: 'center', width: 52 },
   memberName: { color: colors.textMuted, fontSize: fontSize.tiny, marginTop: 4, textAlign: 'center' },
   memberRoleText: { color: colors.textFaint, fontSize: fontSize.tiny, textAlign: 'center' },
-  memberLeaveRow: { flexDirection: 'row-reverse', alignItems: 'center', gap: 2 },
+  memberLeaveRow: { flexDirection: 'row-reverse', alignItems: 'center', gap: 2, backgroundColor: colors.redSoft, borderRadius: radius.tag, paddingHorizontal: spacing.sm, paddingVertical: 2 },
   inviteList: { marginBottom: spacing.md, gap: spacing.xs },
   inviteRow: {
     flexDirection: 'row-reverse',
@@ -1209,15 +1207,6 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   tabButtonActive: { backgroundColor: colors.primarySoft, borderColor: colors.primary },
   tabText: { color: colors.text, fontSize: fontSize.body, fontWeight: '700' },
   tabTextActive: { color: colors.primaryInk },
-  deleteTrip: {
-    flexDirection: 'row-reverse',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.xs,
-    minHeight: 44,
-    marginTop: spacing.xl,
-  },
-  deleteTripText: { color: colors.redDark, fontSize: fontSize.body, fontWeight: '700' },
   budgetTotalButton: {
     flexDirection: 'row-reverse',
     alignItems: 'center',

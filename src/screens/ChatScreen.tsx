@@ -7,6 +7,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Text from '../components/Text';
+import SegmentedTabs from '../components/SegmentedTabs';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -264,30 +265,16 @@ export default function ChatScreen() {
         </View>
 
         <View style={styles.filterRow}>
-          {([
-            ['all', 'الكل'],
-            ['trips', 'الرحلات'],
-            ['communities', 'المجتمعات'],
-            ['direct', 'خاص'],
-          ] as const).map(([key, label]) => {
-            const count = key === 'trips' ? tripRows.length : key === 'communities' ? communityRows.length : key === 'direct' ? directRows.length : 0;
-            const active = filter === key;
-            return (
-              <TouchableOpacity
-                key={key}
-                style={[styles.filterChip, active && styles.filterChipActive]}
-                activeOpacity={0.85}
-                onPress={() => setFilter(key)}
-              >
-                {count > 0 ? (
-                  <View style={styles.filterChipN}>
-                    <Text style={styles.filterChipNText}>{count}</Text>
-                  </View>
-                ) : null}
-                <Text style={[styles.filterChipText, active && styles.filterChipTextActive]}>{label}</Text>
-              </TouchableOpacity>
-            );
-          })}
+          <SegmentedTabs
+            tabs={[
+              { key: 'all', label: 'الكل' },
+              { key: 'trips', label: 'الرحلات' },
+              { key: 'communities', label: 'المجتمعات' },
+              { key: 'direct', label: 'خاص' },
+            ]}
+            value={filter}
+            onChange={setFilter}
+          />
         </View>
 
         {filteredRows.length === 0 ? (
@@ -417,35 +404,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     paddingVertical: spacing.xs,
   },
   guideSuggChipText: { color: colors.textOnPrimary, fontSize: fontSize.base, fontWeight: '600' },
-  filterRow: {
-    flexDirection: 'row-reverse',
-    flexWrap: 'wrap',
-    gap: spacing.sm,
-    paddingHorizontal: spacing.lg,
-    marginBottom: spacing.lg,
-  },
-  filterChip: {
-    flexDirection: 'row-reverse',
-    alignItems: 'center',
-    gap: spacing.xs,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    borderRadius: radius.button,
-    backgroundColor: colors.surfaceAlt, borderWidth: 1, borderColor: colors.border,
-  },
-  filterChipActive: { backgroundColor: colors.primarySoft, borderColor: colors.primary },
-  filterChipText: { color: colors.text, fontSize: fontSize.body, fontWeight: '600' },
-  filterChipTextActive: { color: colors.primaryInk },
-  filterChipN: {
-    minWidth: 18,
-    minHeight: 18,
-    borderRadius: 9,
-    paddingHorizontal: 4,
-    backgroundColor: colors.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  filterChipNText: { color: colors.textOnPrimary, fontSize: fontSize.tiny, fontWeight: '700' },
+  filterRow: { paddingHorizontal: spacing.lg, marginBottom: spacing.lg },
   emptyWrap: { alignItems: 'center' },
   emptyButton: { backgroundColor: colors.primary, borderRadius: radius.button, paddingHorizontal: spacing.xl, paddingVertical: spacing.md, marginBottom: spacing.lg },
   emptyButtonText: { color: colors.textOnPrimary, fontSize: fontSize.body, fontWeight: '700' },

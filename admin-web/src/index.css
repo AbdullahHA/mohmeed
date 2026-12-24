@@ -249,6 +249,49 @@
   font-weight: 600;
   white-space: nowrap;
 }
+/* زر الحذف والإيقاف والخروج: نفس DangerButton في التطبيق (خلفية حمراء فاتحة، حافة 12).
+   ما نستخدم نص أحمر لحاله كزر. btn-danger-sm داخل الجداول والصفوف (حافة 8). */
+@utility btn-danger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.75rem;
+  border-radius: 12px;
+  background-color: var(--color-destructive-soft);
+  padding: 0.5rem 1rem;
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: var(--color-destructive-ink);
+  white-space: nowrap;
+  &:hover {
+    filter: brightness(0.96);
+  }
+  &:disabled {
+    opacity: 0.5;
+  }
+}
+@utility btn-danger-sm {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2rem;
+  border-radius: 8px;
+  background-color: var(--color-destructive-soft);
+  padding: 0.25rem 0.75rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--color-destructive-ink);
+  white-space: nowrap;
+  @media (width < 48rem) {
+    min-height: 2.75rem;
+  }
+  &:hover {
+    filter: brightness(0.96);
+  }
+  &:disabled {
+    opacity: 0.5;
+  }
+}
 @utility surface-float {
   background-color: color-mix(in oklab, var(--color-card) 92%, transparent);
   backdrop-filter: blur(12px);

@@ -71,7 +71,7 @@ function PortalShell({ children, onSignOut }: { children: React.ReactNode; onSig
           <div className="text-sm font-bold text-foreground">بوابة المرشدين السياحيين</div>
           <div className="text-xs text-muted-foreground">يلا نسافر</div>
         </div>
-        <button onClick={onSignOut} className="rounded-md px-3 py-2 text-xs font-semibold text-destructive hover:bg-muted">
+        <button onClick={onSignOut} className="btn-danger-sm">
           تسجيل الخروج
         </button>
       </div>

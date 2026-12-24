@@ -19,6 +19,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useIsFocused, useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import Text from '../components/Text';
+import DangerButton from '../components/DangerButton';
 import BackButton, { HeaderButton } from '../components/BackButton';
 import CommunityCity from '../components/CommunityCity';
 import CopyCommunityLink from '../components/CopyCommunityLink';
@@ -200,9 +201,7 @@ export default function CommunityChatScreen() {
                 ))
               )}
             </ScrollView>
-            <TouchableOpacity style={styles.leaveButton} activeOpacity={0.8} accessibilityRole="button" onPress={leave}>
-              <Text style={styles.leaveText}>مغادرة المجموعة</Text>
-            </TouchableOpacity>
+            <DangerButton label="مغادرة المجموعة" icon="exit-outline" style={{ marginTop: spacing.md }} onPress={leave} />
           </Pressable>
         </Pressable>
       </Modal>
@@ -778,6 +777,4 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   },
   memberNameWrap: { flex: 1, minHeight: 44, justifyContent: 'center' },
   memberName: { color: colors.text, fontSize: fontSize.body, fontWeight: '600', textAlign: 'right' },
-  leaveButton: { minHeight: 44, alignItems: 'center', justifyContent: 'center', marginTop: spacing.md },
-  leaveText: { color: colors.redDark, fontSize: fontSize.body, fontWeight: '700' },
 });

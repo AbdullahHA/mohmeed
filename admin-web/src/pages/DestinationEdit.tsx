@@ -216,7 +216,7 @@ export default function DestinationEdit() {
             {saving ? 'جاري الحفظ...' : 'حفظ'}
           </button>
           {!isNew ? (
-            <button onClick={handleDelete} className="text-sm font-semibold text-destructive">
+            <button onClick={handleDelete} className="btn-danger">
               حذف الوجهة
             </button>
           ) : null}

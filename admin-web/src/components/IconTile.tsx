@@ -1,8 +1,8 @@
-import { EMOJI_ICONS, emojiIcon, GLYPHS, mixColors, type GlyphName } from '../lib/glyphs';
+import { EMOJI_ICONS, emojiIcon, glyphBox, GLYPHS, mixColors, type GlyphName } from '../lib/glyphs';
 
 export function Glyph({ name, size = 20 }: { name: GlyphName; size?: number }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">
+    <svg width={size} height={size} viewBox={glyphBox(name)} fill="currentColor" aria-hidden="true">
       <path d={GLYPHS[name]} />
     </svg>
   );

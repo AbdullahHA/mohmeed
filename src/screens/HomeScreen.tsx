@@ -403,7 +403,7 @@ export default function HomeScreen() {
             activeOpacity={0.85}
             onPress={() => navigation.navigate('CreateTrip')}
           >
-            <View style={[styles.qactIcon, styles.qactIconMain]}><Ionicons name="airplane" size={iconSize.lg} color={colors.textOnPrimary} /></View>
+            <View style={[styles.qactIcon, styles.qactIconMain]}><Ionicons name="airplane" size={iconSize.xl} color={colors.textOnPrimary} /></View>
             <Text style={styles.qactText}>خطط رحلة</Text>
           </TouchableOpacity>
           <TouchableOpacity
@@ -411,7 +411,7 @@ export default function HomeScreen() {
             activeOpacity={0.85}
             onPress={() => navigation.navigate('Trending')}
           >
-            <View style={styles.qactIcon}><Ionicons name="flame" size={iconSize.lg} color={colors.primaryInk} /></View>
+            <View style={styles.qactIcon}><Ionicons name="flame" size={iconSize.xl} color={colors.primaryInk} /></View>
             <Text style={styles.qactText}>الأكثر طلبًا</Text>
           </TouchableOpacity>
           {showGuidesButton ? (
@@ -421,7 +421,7 @@ export default function HomeScreen() {
               onPress={() => navigation.navigate('TourGuides')}
             >
               <View style={styles.qactIcon}>
-                <Ionicons name="person" size={iconSize.lg} color={colors.primaryInk} />
+                <Ionicons name="person" size={iconSize.xl} color={colors.primaryInk} />
                 <View style={styles.qactIconBadge}>
                   <Ionicons name="checkmark-circle" size={iconSize.sm} color={colors.success} />
                 </View>
@@ -434,7 +434,7 @@ export default function HomeScreen() {
               activeOpacity={0.85}
               onPress={() => requireAccount('trip', () => navigation.navigate('JoinTrip'))}
             >
-              <View style={styles.qactIcon}><Ionicons name="ticket" size={iconSize.lg} color={colors.primaryInk} /></View>
+              <View style={styles.qactIcon}><Ionicons name="ticket" size={iconSize.xl} color={colors.primaryInk} /></View>
               <Text style={styles.qactText}>رمز دعوة</Text>
             </TouchableOpacity>
           )}
@@ -443,7 +443,7 @@ export default function HomeScreen() {
             activeOpacity={0.85}
             onPress={() => navigation.navigate('MainTabs', { screen: 'Chat', params: { filter: 'communities' } })}
           >
-            <View style={styles.qactIcon}><Ionicons name="people" size={iconSize.lg} color={colors.primaryInk} /></View>
+            <View style={styles.qactIcon}><Ionicons name="people" size={iconSize.xl} color={colors.primaryInk} /></View>
             <Text style={styles.qactText}>المجتمعات</Text>
           </TouchableOpacity>
         </View>
@@ -747,10 +747,11 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     marginBottom: spacing.xl,
   },
   qactItem: { flex: 1, alignItems: 'center', gap: spacing.xs },
+  // Same tile and icon size as IconTile on the Discover page.
   qactIcon: {
-    width: 56,
-    height: 56,
-    borderRadius: radius.lg,
+    width: 62,
+    height: 62,
+    borderRadius: radius.card,
     backgroundColor: colors.primarySoft,
     alignItems: 'center',
     justifyContent: 'center',

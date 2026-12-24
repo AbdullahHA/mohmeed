@@ -96,7 +96,7 @@ function ReportedContent({
         <button
           onClick={() => onChange('delete')}
           disabled={busy}
-          className="rounded-sm whitespace-nowrap border border-destructive bg-card px-2.5 py-1 text-xs font-bold text-destructive transition-colors hover:bg-destructive/10 disabled:opacity-50"
+          className="btn-danger-sm"
         >
           حذف
         </button>

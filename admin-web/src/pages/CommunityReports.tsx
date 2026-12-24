@@ -333,7 +333,7 @@ export default function CommunityReports() {
                   <button
                     onClick={() => deleteMessage(g)}
                     disabled={busyKey === g.targetKey}
-                    className="rounded-lg whitespace-nowrap border border-destructive px-4 py-1.5 text-xs font-bold text-destructive transition-colors hover:bg-destructive/10 disabled:opacity-50"
+                    className="btn-danger-sm"
                   >
                     حذف الرسالة
                   </button>
@@ -342,7 +342,7 @@ export default function CommunityReports() {
                   <button
                     onClick={() => removeMember(g)}
                     disabled={busyKey === g.targetKey}
-                    className="rounded-lg whitespace-nowrap border border-destructive px-4 py-1.5 text-xs font-bold text-destructive transition-colors hover:bg-destructive/10 disabled:opacity-50"
+                    className="btn-danger-sm"
                   >
                     إزالة العضو
                   </button>

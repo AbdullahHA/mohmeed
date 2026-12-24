@@ -11,6 +11,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Text from '../components/Text';
+import SegmentedTabs from '../components/SegmentedTabs';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -240,30 +241,14 @@ export default function TripsScreen() {
       ) : (
         <>
           <View style={styles.seg}>
-            <TouchableOpacity
-              style={[styles.segItem, activeTab === 'upcoming' && styles.segItemActive]}
-              activeOpacity={0.85}
-              onPress={() => setActiveTab('upcoming')}
-            >
-              {upcomingTrips.length > 0 ? (
-                <View style={[styles.segN, activeTab === 'upcoming' && styles.segNActive]}>
-                  <Text style={[styles.segNText, activeTab === 'upcoming' && styles.segNTextActive]}>{upcomingTrips.length}</Text>
-                </View>
-              ) : null}
-              <Text style={[styles.segText, activeTab === 'upcoming' && styles.segTextActive]}>القادمة</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={[styles.segItem, activeTab === 'past' && styles.segItemActive]}
-              activeOpacity={0.85}
-              onPress={() => setActiveTab('past')}
-            >
-              {pastTrips.length > 0 ? (
-                <View style={[styles.segN, activeTab === 'past' && styles.segNActive]}>
-                  <Text style={[styles.segNText, activeTab === 'past' && styles.segNTextActive]}>{pastTrips.length}</Text>
-                </View>
-              ) : null}
-              <Text style={[styles.segText, activeTab === 'past' && styles.segTextActive]}>السابقة</Text>
-            </TouchableOpacity>
+            <SegmentedTabs
+              tabs={[
+                { key: 'upcoming', label: 'القادمة', count: upcomingTrips.length },
+                { key: 'past', label: 'السابقة', count: pastTrips.length },
+              ]}
+              value={activeTab}
+              onChange={setActiveTab}
+            />
           </View>
 
           {visibleTrips.length === 0 ? (
@@ -326,31 +311,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     paddingVertical: spacing.sm,
   },
   newButtonText: { color: colors.textOnPrimary, fontSize: fontSize.base, fontWeight: '700' },
-  seg: {
-    flexDirection: 'row-reverse',
-    gap: 4,
-    marginHorizontal: spacing.lg,
-    marginBottom: spacing.lg,
-    backgroundColor: colors.surfaceAlt,
-    borderRadius: radius.md,
-    padding: 4,
-  },
-  segItem: {
-    flex: 1,
-    flexDirection: 'row-reverse',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    paddingVertical: spacing.sm,
-    borderRadius: radius.sm,
-  },
-  segItemActive: { backgroundColor: colors.surface },
-  segText: { color: colors.textMuted, fontSize: fontSize.body, fontWeight: '600' },
-  segTextActive: { color: colors.text, fontWeight: '700' },
-  segN: { minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4, backgroundColor: colors.border, alignItems: 'center', justifyContent: 'center' },
-  segNActive: { backgroundColor: colors.primarySoft },
-  segNText: { color: colors.textMuted, fontSize: fontSize.tiny, fontWeight: '700' },
-  segNTextActive: { color: colors.primaryInk },
+  seg: { marginHorizontal: spacing.lg, marginBottom: spacing.lg },
   list: { paddingHorizontal: spacing.lg, paddingBottom: 140 },
   emptyBody: { flexGrow: 1, gap: spacing.xl, paddingBottom: 140 },
   card: {

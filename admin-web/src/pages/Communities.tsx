@@ -152,7 +152,7 @@ export default function Communities() {
               e.stopPropagation();
               handleDelete(c);
             }}
-            className="tap text-xs font-semibold text-destructive"
+            className="btn-danger-sm"
           >
             حذف
           </button>

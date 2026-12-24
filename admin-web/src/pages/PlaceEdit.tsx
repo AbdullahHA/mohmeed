@@ -260,7 +260,7 @@ export default function PlaceEdit() {
             {saving ? 'جاري الحفظ...' : 'حفظ'}
           </button>
           {!isNew ? (
-            <button onClick={handleDelete} className="text-sm font-semibold text-destructive">
+            <button onClick={handleDelete} className="btn-danger">
               حذف المكان
             </button>
           ) : null}

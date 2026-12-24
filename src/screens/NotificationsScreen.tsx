@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { SafeAreaView, View, StyleSheet, ScrollView, TouchableOpacity, RefreshControl } from 'react-native';
 import Text from '../components/Text';
+import SegmentedTabs from '../components/SegmentedTabs';
 import BackButton from '../components/BackButton';
 import { Alert } from '../lib/alert';
 import { Ionicons } from '@expo/vector-icons';
@@ -122,42 +123,45 @@ export default function NotificationsScreen() {
     setHandledIds((prev) => new Set(prev).add(item.id));
   };
 
+  const unread = notifications.filter((n) => !n.read);
+
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
         <BackButton onPress={() => navigation.goBack()} />
         <Text style={styles.headerTitle}>الإشعارات</Text>
-        {notifications.some((n) => !n.read) ? (
+        {unread.length > 0 ? (
           <TouchableOpacity onPress={() => markAllNotificationsRead()} hitSlop={12} activeOpacity={0.8}>
             <Text style={styles.markAllText}>قراءة الكل</Text>
           </TouchableOpacity>
         ) : (
-          <View style={{ width: 60 }} />
+          <View style={{ width: 44 }} />
         )}
       </View>
 
       <View style={styles.filterRow}>
-        {([
-          ['all', 'الكل'],
-          ['trips', 'رحلاتي'],
-          ['friends', 'الأصدقاء'],
-        ] as const).map(([key, label]) => (
-          <TouchableOpacity
-            key={key}
-            style={[styles.filterChip, filter === key && styles.filterChipActive]}
-            activeOpacity={0.85}
-            onPress={() => setFilter(key)}
-          >
-            <Text style={[styles.filterChipText, filter === key && styles.filterChipTextActive]}>{label}</Text>
-          </TouchableOpacity>
-        ))}
+        <SegmentedTabs
+          tabs={[
+            { key: 'all', label: 'الكل', count: unread.length },
+            { key: 'trips', label: 'رحلاتي', count: unread.filter((n) => TRIP_TYPES.includes(n.type)).length },
+            { key: 'friends', label: 'الأصدقاء', count: unread.filter((n) => FRIEND_TYPES.includes(n.type)).length },
+          ]}
+          value={filter}
+          onChange={setFilter}
+        />
       </View>
 
       {visible.length === 0 ? (
         <EmptyState
           icon="notifications-outline"
-          title="ما فيه إشعارات بعد"
-          subtitle="إشعارات طلبات الأصدقاء ورحلاتك بتظهر هنا أول ما تصير."
+          title={filter === 'trips' ? 'ما فيه إشعارات عن رحلاتك' : filter === 'friends' ? 'ما فيه إشعارات من أصدقائك' : 'ما فيه إشعارات بعد'}
+          subtitle={
+            filter === 'trips'
+              ? 'إذا أحد انضم لرحلتك أو أضافك لرحلة، يطلع لك هنا.'
+              : filter === 'friends'
+                ? 'طلبات الصداقة ورسائل أصدقائك تطلع لك هنا.'
+                : 'طلبات الأصدقاء وأخبار رحلاتك تطلع لك هنا أول ما تصير.'
+          }
         />
       ) : (
       <ScrollView
@@ -237,16 +241,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   },
   headerTitle: { flex: 1, color: colors.text, fontSize: fontSize.subtitle, fontWeight: '700', textAlign: 'center' },
   markAllText: { color: colors.primaryInk, fontSize: fontSize.body, fontWeight: '700' },
-  filterRow: { flexDirection: 'row-reverse', gap: spacing.sm, paddingHorizontal: spacing.lg, marginBottom: spacing.md },
-  filterChip: {
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.sm,
-    borderRadius: radius.button,
-    backgroundColor: colors.surfaceAlt, borderWidth: 1, borderColor: colors.border,
-  },
-  filterChipActive: { backgroundColor: colors.primarySoft, borderColor: colors.primary },
-  filterChipText: { color: colors.text, fontSize: fontSize.body, fontWeight: '600' },
-  filterChipTextActive: { color: colors.primaryInk },
+  filterRow: { padding: spacing.lg },
   list: { padding: spacing.lg, paddingTop: 0, paddingBottom: spacing.xxl },
   groupHeading: { color: colors.textMuted, fontSize: fontSize.base, fontWeight: '700', textAlign: 'right', marginTop: spacing.md, marginBottom: spacing.sm },
   row: {

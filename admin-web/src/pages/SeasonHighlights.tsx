@@ -221,7 +221,7 @@ export default function SeasonHighlights() {
                   />
                 </label>
                 {form.image_url ? (
-                  <button onClick={() => setForm({ ...form, image_url: null })} className="text-sm font-semibold text-destructive">
+                  <button onClick={() => setForm({ ...form, image_url: null })} className="btn-danger">
                     إزالة الصورة
                   </button>
                 ) : null}
@@ -296,7 +296,7 @@ export default function SeasonHighlights() {
                 {saving ? 'جاري الحفظ...' : 'حفظ'}
               </button>
               {form.id ? (
-                <button onClick={remove} className="text-sm font-semibold text-destructive">حذف</button>
+                <button onClick={remove} className="btn-danger">حذف</button>
               ) : null}
             </div>
           </div>

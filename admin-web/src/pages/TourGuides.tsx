@@ -282,7 +282,7 @@ export default function TourGuides() {
                   review(r, false);
                 }}
                 disabled={busyId === r.id}
-                className="rounded-lg whitespace-nowrap border border-border px-3 py-1.5 text-xs font-bold text-destructive transition-colors hover:bg-destructive/10 disabled:opacity-50"
+                className="btn-danger-sm"
               >
                 رفض
               </button>
@@ -295,7 +295,7 @@ export default function TourGuides() {
                 suspend(r);
               }}
               disabled={busyId === r.id}
-              className="rounded-lg whitespace-nowrap border border-border px-3 py-1.5 text-xs font-bold text-destructive transition-colors hover:bg-destructive/10 disabled:opacity-50"
+              className="btn-danger-sm"
             >
               إيقاف
             </button>

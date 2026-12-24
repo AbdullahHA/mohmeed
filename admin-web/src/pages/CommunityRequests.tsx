@@ -173,7 +173,7 @@ export default function CommunityRequests() {
               reject(r);
             }}
             disabled={busyId === r.id}
-            className="rounded-lg whitespace-nowrap border border-border px-3 py-1.5 text-xs font-bold text-destructive disabled:opacity-50"
+            className="btn-danger-sm"
           >
             رفض
           </button>
