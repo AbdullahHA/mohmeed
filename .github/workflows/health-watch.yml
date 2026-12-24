@@ -1,0 +1,201 @@
+name: Outage watch
+
+# Every 10 minutes: is sign-in working, do trips open, does سند answer? When two
+# checks in a row fail it opens one issue, so GitHub emails the owner, and closes
+# it when everything is back. Says nothing while all is well.
+#
+# Schedules run only from the repository's default branch, and GitHub pauses
+# them after 60 days without a commit.
+
+on:
+  schedule:
+    - cron: '3-59/10 * * * *'
+  workflow_dispatch: {}
+
+permissions:
+  issues: write
+
+# One run at a time, so two runs can never open the same issue.
+concurrency:
+  group: health-watch
+  cancel-in-progress: false
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 9
+    steps:
+      - name: Check
+        shell: node {0}
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          # The same public address and key as the web pages (admin-web-pages.yml).
+          APP_URL: https://jxsdiumqzbjxrvkmydgu.supabase.co
+          APP_KEY: sb_publishable_Fjgt1ajw8SQ4Iy4V0_0NNw_j-gPO4eW
+          SECOND_CHECK_AFTER_SECONDS: '180'
+        run: |
+          const { APP_URL, APP_KEY, GITHUB_TOKEN, GITHUB_API_URL, GITHUB_REPOSITORY } = process.env;
+          const [OWNER, REPO] = GITHUB_REPOSITORY.split('/');
+          const DASHBOARD = `https://${OWNER.toLowerCase()}.github.io/${REPO}/`;
+          const SERVICES = {
+            login: { name: 'تسجيل الدخول', broken: 'تسجيل الدخول واقف', up: 'شغال', down: 'واقف' },
+            trips: { name: 'الرحلات', broken: 'الرحلات ما تفتح', up: 'شغالة', down: 'ما تفتح' },
+            guide: { name: 'سند', broken: 'سند ما يرد', up: 'شغال', down: 'ما يرد' },
+          };
+          const wait = (seconds) => new Promise((done) => setTimeout(done, seconds * 1000));
+          const riyadhTime = (date) =>
+            date.toLocaleString('ar-SA-u-ca-gregory-nu-latn', {
+              timeZone: 'Asia/Riyadh', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit',
+            });
+
+          // ── The checks. Each one is 'up', 'down', or null when it can't tell. ──
+
+          async function ask(path, body) {
+            try {
+              const response = await fetch(APP_URL + path, {
+                method: 'POST',
+                headers: { apikey: APP_KEY, 'Content-Type': 'application/json' },
+                body: JSON.stringify(body),
+                signal: AbortSignal.timeout(20_000),
+              });
+              return { status: response.status, data: await response.json().catch(() => null) };
+            } catch {
+              return { status: 0, data: null };
+            }
+          }
+
+          async function check() {
+            const [login, trip, health] = await Promise.all([
+              // An account that doesn't exist: being refused means sign-in works.
+              ask('/auth/v1/token?grant_type=password', { email: 'health-check@example.com', password: 'health-check' }),
+              // An invite code that doesn't exist: "no trip" means trips can be read.
+              ask('/rest/v1/rpc/preview_trip_by_code', { _code: 'HEALTHCHECK' }),
+              ask('/rest/v1/rpc/guide_health', {}),
+            ]);
+            const guide = health.status === 200 ? [health.data].flat()[0] : null;
+            return {
+              login: [400, 429].includes(login.status) ? 'up' : 'down',
+              trips: trip.status === 200 && Array.isArray(trip.data) ? 'up' : 'down',
+              guide: typeof guide?.ok === 'boolean' ? (guide.ok ? 'up' : 'down') : null,
+              limit: typeof guide?.near_limit === 'boolean' ? (guide.near_limit ? 'near' : 'fine') : null,
+              lastAnswer: guide?.last_answer_at ? new Date(guide.last_answer_at) : null,
+            };
+          }
+
+          // ── The issues. What was last reported is kept inside the issue, so ──
+          // ── closing one by hand doesn't open another for the same outage.   ──
+
+          async function github(method, path, body, tries = 3) {
+            for (let attempt = 1; ; attempt++) {
+              try {
+                const response = await fetch(`${GITHUB_API_URL}/repos/${GITHUB_REPOSITORY}/issues${path}`, {
+                  method,
+                  headers: { Authorization: `Bearer ${GITHUB_TOKEN}`, Accept: 'application/vnd.github+json' },
+                  body: body && JSON.stringify(body),
+                  signal: AbortSignal.timeout(20_000),
+                });
+                if (response.ok) return await response.json();
+                throw new Error(`GitHub answered ${response.status}`);
+              } catch (error) {
+                if (attempt >= tries) throw error;
+                await wait(process.env.RETRY_SECONDS ?? 5);
+              }
+            }
+          }
+
+          const marker = (kind, value) => `<!-- watch:${kind}=${value} -->`;
+
+          /** The newest issue of this kind that has not been marked as over. */
+          async function current(kind) {
+            for (let page = 1; page <= 5; page++) {
+              const issues = await github('GET', `?state=all&sort=created&direction=desc&per_page=100&page=${page}`);
+              for (const issue of issues) {
+                // Anyone can open an issue in a public repository, so only ours count.
+                if (issue.user?.login !== 'github-actions[bot]') continue;
+                const value = issue.body?.match(new RegExp(`<!-- watch:${kind}=(.*?) -->`))?.[1];
+                if (value === undefined) continue;
+                return value ? { number: issue.number, value, body: issue.body } : null;
+              }
+              if (issues.length < 100) return null;
+            }
+            return null;
+          }
+
+          /** Tried once: a lost answer could mean it was opened, and the next run looks first. */
+          async function open(title, body) {
+            try {
+              await github('POST', '', { title, body, assignees: [OWNER] }, 1);
+            } catch (error) {
+              if (!/422/.test(error.message)) throw error;
+              await github('POST', '', { title, body }, 1);
+            }
+          }
+
+          const close = (issue, kind, comment) =>
+            change(issue, { state: 'closed', body: issue.body.replace(marker(kind, issue.value), marker(kind, '')) }, comment);
+
+          async function change(issue, fields, comment) {
+            await github('PATCH', `/${issue.number}`, fields);
+            await github('POST', `/${issue.number}/comments`, { body: comment }, 1);
+          }
+
+          // ── Compare what is reported with what is true now ──
+
+          async function main() {
+            const first = await check();
+            let outage, limit;
+            try {
+              [outage, limit] = [await current('down'), await current('limit')];
+            } catch (error) {
+              const healthy = first.login === 'up' && first.trips === 'up' && first.guide !== 'down' && first.limit !== 'near';
+              if (healthy) return console.log('All is well, and GitHub did not answer.');
+              throw error;
+            }
+            const reported = { limit: limit ? 'near' : 'fine' };
+            for (const key in SERVICES) reported[key] = outage?.value.split(',').includes(key) ? 'down' : 'up';
+
+            const isNew = (result, key) => result[key] !== null && result[key] !== reported[key];
+            const keys = Object.keys(reported);
+            if (!keys.some((key) => isNew(first, key))) return console.log('No change.');
+
+            // One bad (or good) answer proves nothing. Look again before saying anything.
+            await wait(Number(process.env.SECOND_CHECK_AFTER_SECONDS));
+            const second = await check();
+            const now = Object.fromEntries(
+              keys.map((key) => [key, isNew(first, key) && first[key] === second[key] ? second[key] : reported[key]])
+            );
+
+            const at = riyadhTime(new Date());
+            const down = Object.keys(SERVICES).filter((key) => now[key] === 'down');
+            const value = down.join(',');
+            if (value !== (outage?.value ?? '')) {
+              const title = `عطل: ${down.map((key) => SERVICES[key].broken).join('، و')}`;
+              const list = Object.entries(SERVICES)
+                .filter(([key]) => now[key] === 'down' || second[key] !== null)
+                .map(([key, s]) => `- ${s.name}: **${s[now[key]]}**`)
+                .join('\n');
+              const answer = now.guide === 'down' && second.lastAnswer ? `آخر رد ناجح من سند: ${riyadhTime(second.lastAnswer)}\n\n` : '';
+              const body = `تأكدنا مرتين، وآخر فحص كان ${at}.\n\n${list}\n\n${answer}[افتح لوحة التحكم](${DASHBOARD})\n\nنكتب لك هنا أول ما يرجع كل شي.\n\n${marker('down', value)}`;
+              if (!outage) await open(title, body);
+              else if (down.length) await change(outage, { title, body }, `تغيّر الوضع، ${at}.\n\n${list}`);
+              else await close(outage, 'down', `رجع كل شي يشتغل. آخر فحص كان ${at}.`);
+            }
+
+            if (now.limit !== reported.limit) {
+              if (!limit) {
+                await open(
+                  'تنبيه: سند قرّب من حده اليومي',
+                  `أسئلة اليوم قرّبت من الحد، ${at}. لو وصلت له، ما يقدر سند يرد على الكل لين يخف العدد.\n\n[افتح لوحة التحكم](${DASHBOARD})\n\n${marker('limit', 'near')}`
+                );
+              } else {
+                await close(limit, 'limit', `رجع سند لوضعه العادي ${at}.`);
+              }
+            }
+            console.log('Done.');
+          }
+
+          // A failed run emails too, so an outage is not lost when GitHub's own API is down.
+          main().catch((error) => {
+            console.log(`Could not finish: ${error.message}`);
+            process.exitCode = 1;
+          });
