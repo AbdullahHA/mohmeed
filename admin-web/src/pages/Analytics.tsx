@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { fetchTripStats } from '../lib/tripStats';
 import { fetchAll } from '../lib/fetchAll';
+import { fetchStaffIds } from '../lib/staff';
 import { fetchCheckInActivity } from '../lib/adminActivity';
 import { bucketByDay, lastNDays, startOfLastNDays } from '../lib/riyadhDays';
 import TrendChart from '../components/TrendChart';
@@ -12,7 +13,17 @@ import DataTable, { type DataTableColumn } from '../components/DataTable';
 import { ActivityIcon, UsersIcon, RouteIcon } from '../components/icons';
 
 type FunnelStep = { label: string; count: number };
-type Retention = { d7Pct: number | null; d30Pct: number | null; eligibleD7: number; eligibleD30: number };
+type Retention = {
+  d7Pct: number | null;
+  d30Pct: number | null;
+  eligibleD7: number;
+  eligibleD30: number;
+  /** Counted by opening the app. Before 0094_release_january.sql is run: by making a trip or checking in. */
+  byOpening: boolean;
+};
+type RetentionRow = { eligible_d7: number; returned_d7: number; eligible_d30: number; returned_d30: number };
+
+const percent = (part: number, whole: number) => (whole ? Math.round((part / whole) * 100) : null);
 type EventRow = { name: string; created_at: string; profile_id: string | null };
 
 // Every name currently emitted by logEvent(...) in the mobile app (src/lib/analytics.ts
@@ -61,6 +72,7 @@ const RANGE_OPTIONS = [7, 30, 90] as const;
 export default function Analytics() {
   const [funnel, setFunnel] = useState<FunnelStep[] | null>(null);
   const [retention, setRetention] = useState<Retention | null>(null);
+  const [withoutTeam, setWithoutTeam] = useState(false);
 
   const [rangeDays, setRangeDays] = useState<(typeof RANGE_OPTIONS)[number]>(30);
   const [rangeEvents, setRangeEvents] = useState<EventRow[] | null>(null);
@@ -69,13 +81,16 @@ export default function Analytics() {
   // below (they're lifetime/cohort metrics, not "last N days" counters).
   useEffect(() => {
     (async () => {
-      const [profiles, trips, checkIns] = await Promise.all([
+      const [staff, { data: returned }, profiles, trips, checkIns] = await Promise.all([
+        fetchStaffIds(),
+        supabase.rpc('admin_retention').maybeSingle<RetentionRow>(),
         fetchAll<any>((from, to) => supabase.from('profiles').select('id,created_at').order('id').range(from, to)),
         fetchTripStats(),
         fetchCheckInActivity(),
       ]);
 
-      const allUsers = profiles;
+      setWithoutTeam(staff !== null);
+      const allUsers = profiles.filter((u) => !staff?.has(u.id));
       const tripUsers = new Set(trips.map((t: any) => t.owner_id));
       const checkInUsers = new Set(checkIns.map((c: any) => c.user_id));
 
@@ -84,6 +99,17 @@ export default function Analytics() {
         { label: 'أنشأوا رحلة', count: allUsers.filter((u: any) => tripUsers.has(u.id)).length },
         { label: 'سجّلوا حضور', count: allUsers.filter((u: any) => checkInUsers.has(u.id)).length },
       ]);
+
+      if (returned) {
+        setRetention({
+          d7Pct: percent(returned.returned_d7, returned.eligible_d7),
+          d30Pct: percent(returned.returned_d30, returned.eligible_d30),
+          eligibleD7: returned.eligible_d7,
+          eligibleD30: returned.eligible_d30,
+          byOpening: true,
+        });
+        return;
+      }
 
       // Real retention: does a user have at least one real action (trip or
       // check-in) timestamped at or after signup+7d /
@@ -115,10 +141,11 @@ export default function Analytics() {
       const activeD30 = eligibleD30.filter((u: any) => isActiveAfter(u.id, new Date(u.created_at).getTime(), 30 * DAY));
 
       setRetention({
-        d7Pct: eligibleD7.length ? Math.round((activeD7.length / eligibleD7.length) * 100) : null,
-        d30Pct: eligibleD30.length ? Math.round((activeD30.length / eligibleD30.length) * 100) : null,
+        d7Pct: percent(activeD7.length, eligibleD7.length),
+        d30Pct: percent(activeD30.length, eligibleD30.length),
         eligibleD7: eligibleD7.length,
         eligibleD30: eligibleD30.length,
+        byOpening: false,
       });
     })();
   }, []);
@@ -129,16 +156,19 @@ export default function Analytics() {
     setRangeEvents(null);
     (async () => {
       const since = startOfLastNDays(rangeDays).toISOString();
-      const events = await fetchAll<EventRow>((from, to) =>
-        supabase
-          .from('analytics_events')
-          .select('name,created_at,profile_id')
-          .gte('created_at', since)
-          .order('created_at', { ascending: true })
-          .order('id')
-          .range(from, to)
-      );
-      if (active) setRangeEvents(events);
+      const [staff, events] = await Promise.all([
+        fetchStaffIds(),
+        fetchAll<EventRow>((from, to) =>
+          supabase
+            .from('analytics_events')
+            .select('name,created_at,profile_id')
+            .gte('created_at', since)
+            .order('created_at', { ascending: true })
+            .order('id')
+            .range(from, to)
+        ),
+      ]);
+      if (active) setRangeEvents(events.filter((e) => !e.profile_id || !staff?.has(e.profile_id)));
     })();
     return () => {
       active = false;
@@ -200,6 +230,7 @@ export default function Analytics() {
       <p className="mb-6 text-sm text-muted-foreground">
         قمع تفعيل حقيقي محسوب من بيانات فعلية (تسجيل، رحلات، تسجيلات حضور)، بالإضافة لتحليل سلوك المستخدمين من
         الأحداث الخفيفة المسجّلة (analytics_events) لمتابعة هل الميزات الجديدة فعليًا تُستخدم.
+        {withoutTeam ? ' الأرقام بدون حسابات فريقك.' : ''}
       </p>
 
       <h2 className="mb-3 text-sm font-bold text-foreground">قمع التفعيل</h2>
@@ -231,14 +262,14 @@ export default function Analytics() {
       <div className="mb-8 grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div className="surface-card p-5">
           <div className="num text-2xl font-bold text-foreground">{retention?.d7Pct == null ? '—' : `${retention.d7Pct}%`}</div>
-          <div className="mt-1 text-sm text-muted-foreground">فعّالون بعد 7 أيام من التسجيل</div>
+          <div className="mt-1 text-sm text-muted-foreground">{retention?.byOpening ? 'فتحوا التطبيق بعد 7 أيام أو أكثر من تسجيلهم' : 'فعّالون بعد 7 أيام من التسجيل'}</div>
           <div className="mt-0.5 text-xs text-muted-foreground">
             {retention ? `من ${retention.eligibleD7} مستخدم عمره أسبوع فأكثر` : ''}
           </div>
         </div>
         <div className="surface-card p-5">
           <div className="num text-2xl font-bold text-foreground">{retention?.d30Pct == null ? '—' : `${retention.d30Pct}%`}</div>
-          <div className="mt-1 text-sm text-muted-foreground">فعّالون بعد 30 يوم من التسجيل</div>
+          <div className="mt-1 text-sm text-muted-foreground">{retention?.byOpening ? 'فتحوا التطبيق بعد 30 يوم أو أكثر من تسجيلهم' : 'فعّالون بعد 30 يوم من التسجيل'}</div>
           <div className="mt-0.5 text-xs text-muted-foreground">
             {retention ? `من ${retention.eligibleD30} مستخدم عمره شهر فأكثر` : ''}
           </div>

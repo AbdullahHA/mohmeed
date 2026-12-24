@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="theme-color" content="#16245c" />
+    <meta property="og:title" content="يلا نسافر" />
+    <meta property="og:description" content="رفيقك في كل رحلة" />
+    <title>يلا نسافر</title>
+    <link rel="icon" href="/go/icon.png" />
+    <!-- A trip for someone without the app: trip.html#j=<code>. It opens only
+         when the organizer turned the page on in the app. Colors and radii are
+         the light ones of src/index.css. -->
+    <style>
+      :root {
+        --background: #f6f8fb; --foreground: #141a2b; --card: #fff; --muted: #eef1f7; --muted-foreground: #5b6378;
+        --border: #e3e7f0; --navy: #16245c; --primary: oklch(0.5 0.23 262); --secondary: oklch(0.94 0.04 262);
+        --success-soft: oklch(0.95 0.04 157); --success-ink: #13744a; --destructive-soft: #fdeceb; --destructive-ink: #b3322a;
+      }
+      * { box-sizing: border-box; }
+      body { margin: 0; background: var(--background); color: var(--foreground); font: 16px/1.6 -apple-system, "SF Arabic", "Segoe UI", Tahoma, sans-serif; overflow-wrap: anywhere; }
+      header { padding: 24px 16px; background: var(--navy); color: #fff; }
+      header > div { max-width: 528px; margin: 0 auto; }
+      main { max-width: 560px; margin: 0 auto; }
+      #photo { display: block; width: 100%; height: 200px; margin-bottom: 16px; border-radius: 18px; object-fit: cover; background: #0f1a45; }
+      h1 { margin: 0; font-size: 24px; line-height: 1.4; }
+      header p { margin: 4px 0 0; color: #cfd8f5; }
+      #members { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 0; padding: 0; list-style: none; }
+      #members li { padding: 2px 12px; border-radius: 99px; background: rgba(255, 255, 255, 0.14); font-size: 14px; }
+      main { padding: 16px 16px 40px; display: grid; gap: 16px; }
+      nav { display: flex; flex-wrap: wrap; gap: 8px; }
+      section { padding: 16px; border: 1px solid var(--border); border-radius: 14px; background: var(--card); scroll-margin-top: 16px; }
+      h2 { margin: 0 0 8px; font-size: 18px; }
+      h3 { margin: 16px 0 4px; font-size: 14px; color: var(--muted-foreground); }
+      section p { margin: 0 0 12px; font-size: 14px; color: var(--muted-foreground); }
+      label { display: block; margin-bottom: 4px; font-size: 14px; font-weight: 700; }
+      input { width: 100%; min-height: 48px; padding: 8px 14px; border: 1px solid var(--border); border-radius: 12px; background: #fff; color: inherit; font: inherit; }
+      button, .button { display: inline-block; min-height: 48px; padding: 10px 20px; border: 1px solid var(--border); border-radius: 12px; background: #fff; color: inherit; font: inherit; font-weight: 700; text-align: center; text-decoration: none; cursor: pointer; }
+      button:disabled { cursor: default; opacity: 0.5; }
+      button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
+      .main { border-color: transparent; background: var(--primary); color: #fff; }
+      .danger { border-color: transparent; background: var(--destructive-soft); color: var(--destructive-ink); }
+      nav button { min-height: 44px; padding: 6px 16px; border-radius: 99px; font-size: 14px; }
+      #join button { width: 100%; margin-top: 12px; }
+      .row { display: flex; flex-wrap: wrap; gap: 8px; }
+      .item { display: flex; gap: 12px; padding: 12px 0; border-top: 1px solid var(--border); }
+      .item time { flex: 0 0 76px; font-size: 14px; color: var(--muted-foreground); }
+      .item small { display: block; font-size: 14px; color: var(--muted-foreground); }
+      .month { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; font-weight: 700; }
+      .month button { min-height: 44px; padding: 6px 14px; font-size: 14px; }
+      .grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; text-align: center; }
+      .grid > span { font-size: 11px; color: var(--muted-foreground); }
+      .day { display: grid; align-content: center; min-height: 48px; padding: 0; border-color: transparent; background: var(--muted); font-weight: 500; line-height: 1.3; }
+      .day small { font-size: 12px; font-weight: 700; }
+      .day.voted { background: var(--success-soft); color: var(--success-ink); }
+      .day[aria-pressed="true"] { background: var(--primary); color: #fff; }
+      .day.past { opacity: 0.35; }
+      .day:disabled:not(.past) { opacity: 1; }
+      #share-amount { font-size: 24px; font-weight: 700; }
+      .error { margin: 12px 0 0; color: var(--destructive-ink); }
+      .center { padding: 48px 0; text-align: center; }
+      [hidden] { display: none !important; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div>
+        <img id="photo" alt="" hidden />
+        <h1 id="title">يلا نسافر</h1>
+        <p id="when" hidden></p>
+        <ul id="members" aria-label="المسافرين" hidden></ul>
+      </div>
+    </header>
+    <main>
+      <div id="state" class="center" role="status">
+        <p id="state-text">لحظة، نجيب لك الرحلة...</p>
+        <button id="retry" type="button" class="main" hidden>حاول مرة ثانية</button>
+      </div>
+
+      <nav id="tabs" aria-label="أقسام الرحلة" hidden></nav>
+
+      <section id="join" hidden>
+        <h2>تبي تسافر معهم؟</h2>
+        <form>
+          <label for="name">اسمك الأول</label>
+          <input id="name" name="name" autocomplete="given-name" maxlength="40" />
+          <button class="main">أنا معكم</button>
+        </form>
+        <p id="join-error" class="error" role="alert" hidden></p>
+      </section>
+
+      <section id="me" hidden>
+        <h2>أنت معهم، <bdi id="my-name"></bdi></h2>
+        <p>انحفظت مشاركتك في هذا المتصفح بس. افتح الرابط منه كل مرة.</p>
+        <button id="leave" type="button">انسحب من الرحلة</button>
+        <div id="leave-sure" hidden>
+          <p>ينحذف اسمك واختياراتك من الرحلة. أكيد؟</p>
+          <div class="row">
+            <button id="leave-yes" type="button" class="danger">نعم، انسحب</button>
+            <button id="leave-no" type="button">إلغاء</button>
+          </div>
+        </div>
+        <p id="me-error" class="error" role="alert" hidden></p>
+      </section>
+
+      <section id="share" hidden>
+        <h2>حصتي</h2>
+        <p>حصتك من المصاريف المسجلة عليك</p>
+        <div id="share-amount"></div>
+      </section>
+
+      <section id="vote" hidden>
+        <h2>متى نسافر؟</h2>
+        <p id="vote-hint"></p>
+        <div class="month">
+          <button id="before" type="button">السابق</button>
+          <span id="month" aria-live="polite"></span>
+          <button id="after" type="button">التالي</button>
+        </div>
+        <div id="days" class="grid"></div>
+        <p id="vote-error" class="error" role="alert" hidden></p>
+      </section>
+
+      <section id="schedule" hidden>
+        <h2>الجدول</h2>
+        <div id="items"></div>
+      </section>
+
+      <a id="app" class="button" hidden>عندك التطبيق؟ افتح الرحلة فيه</a>
+    </main>
+    <script type="module" src="./trip.js"></script>
+  </body>
+</html>

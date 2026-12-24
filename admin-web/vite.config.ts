@@ -6,6 +6,6 @@ import { defineConfig } from 'vite'
 export default defineConfig({
   base: process.env.GITHUB_PAGES ? '/mohmeed/' : './',
   plugins: [react(), tailwindcss()],
-  // go/ is the small page that links shared from the app open.
-  build: { rollupOptions: { input: ['index.html', 'go/index.html'] } },
+  // go/ holds the small pages that links shared from the app open.
+  build: { rollupOptions: { input: ['index.html', 'go/index.html', 'go/trip.html'] } },
 })

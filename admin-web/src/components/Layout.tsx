@@ -45,6 +45,7 @@ const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
       { to: '/guide-questions', label: 'أسئلة سند', icon: ChatIcon },
       { to: '/curated-lists', label: 'المختارات والمواسم', icon: ListIcon },
       { to: '/home-cards', label: 'بطاقات الرئيسية', icon: HomeIcon },
+      { to: '/school-holidays', label: 'إجازات المدارس', icon: CalendarIcon },
       { to: '/season-highlights', label: 'لفتات الموسم', icon: ImageIcon },
     ],
   },

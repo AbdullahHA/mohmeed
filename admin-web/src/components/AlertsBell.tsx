@@ -1,18 +1,37 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { supabase } from '../lib/supabase';
+import { HANDLED_READ_HEADER, supabase } from '../lib/supabase';
 import { canAccess, type AdminRole, type PageKey } from '../lib/roles';
 import { BellIcon } from './icons';
 
 type AlertSource = { to: PageKey; label: string; count: number };
 
-const SOURCES: { to: PageKey; label: string; table: string; column: string; value: string | string[] }[] = [
+type Source = { to: PageKey; label: string; table: string; column: string; value: string | string[] };
+
+const SOURCES: Source[] = [
   { to: '/community-requests', label: 'طلبات إنشاء مجتمعات', table: 'community_requests', column: 'status', value: 'pending' },
   { to: '/community-reports', label: 'بلاغات المجتمعات', table: 'community_reports', column: 'status', value: 'open' },
   { to: '/user-reports', label: 'بلاغات المستخدمين', table: 'user_reports', column: 'status', value: 'open' },
   { to: '/tour-guides', label: 'طلبات مرشدين جديدة', table: 'tour_guides', column: 'status', value: 'pending' },
   { to: '/support', label: 'تذاكر دعم مفتوحة', table: 'support_tickets', column: 'status', value: ['open', 'in_progress'] },
 ];
+
+async function countOpen({ table, column, value }: Source): Promise<number | null> {
+  const query = supabase.from(table).select('id', { count: 'exact', head: true });
+  const { count } = Array.isArray(value) ? await query.in(column, value) : await query.eq(column, value);
+  return count;
+}
+
+/** What reports hid and nobody decided on yet. Zero until 0094_release_january.sql is run. */
+async function countHidden(): Promise<number | null> {
+  const { count, error } = await supabase
+    .from('hidden_content')
+    .select('content_id', { count: 'exact', head: true })
+    .is('decision', null)
+    .setHeader(HANDLED_READ_HEADER, '1');
+  // A table that doesn't exist answers with no count and no error.
+  return count ?? (error ? null : 0);
+}
 
 export type Alerts = {
   /** What is waiting. Null until the first counts arrive. */
@@ -33,14 +52,14 @@ export function useAlertSources(role: AdminRole, refreshKey: string): Alerts {
   useEffect(() => {
     let cancelled = false;
     const load = async () => {
-      const applicable = SOURCES.filter((s) => canAccess(role, s.to));
-      const results = await Promise.all(
-        applicable.map(async (s) => {
-          const query = supabase.from(s.table).select('id', { count: 'exact', head: true });
-          const { count } = Array.isArray(s.value) ? await query.in(s.column, s.value) : await query.eq(s.column, s.value);
-          return { to: s.to, label: s.label, count };
-        })
-      );
+      const counted = [
+        // Support can see these but not decide on them.
+        ...(['owner', 'mod'].includes(role)
+          ? [{ to: '/user-reports' as PageKey, label: 'محتوى انخفى وينتظر قرارك', count: countHidden }]
+          : []),
+        ...SOURCES.map((s) => ({ to: s.to, label: s.label, count: () => countOpen(s) })),
+      ].filter((s) => canAccess(role, s.to));
+      const results = await Promise.all(counted.map(async (s) => ({ ...s, count: await s.count() })));
       if (cancelled) return;
       setLoaded({
         role,
@@ -103,7 +122,7 @@ export default function AlertsBell({ alerts }: { alerts: Alerts }) {
             <div className="divide-y divide-border">
               {sources.map((s) => (
                 <Link
-                  key={s.to}
+                  key={s.label}
                   to={s.to}
                   onClick={() => setOpen(false)}
                   className="flex items-center justify-between px-4 py-2.5 text-sm text-foreground transition-colors hover:bg-muted"

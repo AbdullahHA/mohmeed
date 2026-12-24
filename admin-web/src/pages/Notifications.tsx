@@ -5,9 +5,12 @@ import { logAction } from '../lib/auditLog';
 import { fetchTripStats } from '../lib/tripStats';
 import { fetchAll } from '../lib/fetchAll';
 import { fetchPushDevices } from '../lib/adminActivity';
+import { countOf, PEOPLE } from '../lib/arabicCount';
 import { useConfirm } from '../context/ConfirmContext';
 
 type LogEntry = { id: string; title: string; body: string; recipient_count: number; sent_at: string };
+/** Travelers it was sent to, and who opened it. The team is left out. */
+type Reach = { log_id: string; people: number; opened: number };
 type Segment = 'all' | 'new_7d' | 'has_trip';
 
 const SEGMENT_OPTIONS: { value: Segment; label: string }[] = [
@@ -15,6 +18,13 @@ const SEGMENT_OPTIONS: { value: Segment; label: string }[] = [
   { value: 'new_7d', label: 'سجّلوا آخر 7 أيام' },
   { value: 'has_trip', label: 'عندهم رحلة واحدة على الأقل' },
 ];
+
+function sentTo(item: LogEntry, reach: Reach | undefined): string {
+  // Nobody outside the team, or sent before people were counted.
+  if (!reach?.people) return `وصل إلى ${item.recipient_count} جهاز`;
+  const opened = reach.opened ? `وفتحه ${countOf(reach.opened, PEOPLE)}` : 'وما فتحه أحد للحين';
+  return `انرسل إلى ${countOf(reach.people, PEOPLE)} غير فريقك، ${opened}`;
+}
 
 export default function Notifications() {
   const { profile } = useAuth();
@@ -26,15 +36,19 @@ export default function Notifications() {
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [log, setLog] = useState<LogEntry[]>([]);
+  // Empty until 0094_release_january.sql is run.
+  const [reach, setReach] = useState<Map<string, Reach>>(new Map());
   const [audienceCount, setAudienceCount] = useState<number | null>(null);
 
   const load = async () => {
-    const [devices, { data: logRows }] = await Promise.all([
+    const [devices, { data: logRows }, { data: reachRows }] = await Promise.all([
       fetchPushDevices().catch(() => null),
       supabase.from('notifications_log').select('id,title,body,recipient_count,sent_at').order('sent_at', { ascending: false }).limit(20),
+      supabase.rpc('admin_notification_reach'),
     ]);
     setTokenCount(devices?.length ?? null);
     setLog(logRows ?? []);
+    setReach(new Map(((reachRows ?? []) as Reach[]).map((r) => [r.log_id, r])));
   };
 
   useEffect(() => {
@@ -202,7 +216,7 @@ export default function Notifications() {
               <div className="text-sm font-bold text-foreground">{item.title}</div>
               <div className="mt-0.5 text-xs text-muted-foreground">{item.body}</div>
               <div className="mt-1 text-xs text-muted-foreground">
-                {new Date(item.sent_at).toLocaleString('ar-SA-u-ca-gregory-nu-latn')} · وصل إلى {item.recipient_count} جهاز
+                {new Date(item.sent_at).toLocaleString('ar-SA-u-ca-gregory-nu-latn')} · {sentTo(item, reach.get(item.id))}
               </div>
             </div>
           ))

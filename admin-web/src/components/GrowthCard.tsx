@@ -14,7 +14,7 @@ type GrowthStats = {
 const ENOUGH = 20;
 
 /** Three signs that people bring others and come back. */
-export default function GrowthCard() {
+export default function GrowthCard({ withoutTeam }: { withoutTeam: boolean }) {
   const [stats, setStats] = useState<GrowthStats | null>(null);
   const [failed, setFailed] = useState(false);
 
@@ -38,11 +38,12 @@ export default function GrowthCard() {
   return (
     <section aria-label="هل التطبيق ينتشر؟" className="surface-card mb-6 p-4">
       <h2 className="text-sm font-bold text-foreground">هل التطبيق ينتشر؟</h2>
+      {withoutTeam ? <p className="mt-0.5 text-xs text-muted-foreground">بدون حسابات فريقك</p> : null}
       {stats ? (
         <div className="mt-3 grid gap-4 sm:grid-cols-3">
           <Share part={stats.trips_invited_joined} whole={stats.trips_invited} label="رحلات انرسلت دعوتها وانضم لها أحد" />
           <Share part={stats.trips_with_group} whole={stats.trips_total} label="رحلات فيها شخصين أو أكثر" />
-          <Share part={stats.people_returned} whole={stats.people_past_week} label="رجعوا للتطبيق بعد أسبوع من تسجيلهم" />
+          <Share part={stats.people_returned} whole={stats.people_past_week} label={withoutTeam ? 'فتحوا التطبيق بعد أسبوع من تسجيلهم' : 'رجعوا للتطبيق بعد أسبوع من تسجيلهم'} />
         </div>
       ) : (
         <p role="alert" className="mt-2 text-sm text-destructive">ما انحمّلت الأرقام. أعد تحميل الصفحة.</p>

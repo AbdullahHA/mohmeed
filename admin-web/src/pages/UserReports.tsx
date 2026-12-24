@@ -7,6 +7,7 @@ import { fetchSuspended, setSuspended, SUSPEND_DESCRIPTION } from '../lib/suspen
 import { logAction } from '../lib/auditLog';
 import { fetchAll } from '../lib/fetchAll';
 import { countReports, type ReportCounts, type ReportTab } from '../lib/reports';
+import HiddenContent from '../components/HiddenContent';
 import ReviewedReports, { ReportTabs } from '../components/ReviewedReports';
 import {
   contentAction,
@@ -262,6 +263,8 @@ export default function UserReports() {
           بلاغات فأكثر على نفس الشخص.
         </p>
       </div>
+
+      <HiddenContent />
 
       <ReportTabs tab={tab} counts={counts} onChange={setTab} />
 

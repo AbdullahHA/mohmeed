@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { logAction } from '../lib/auditLog';
 import { friendlyDbError } from '../lib/friendlyError';
@@ -142,7 +143,11 @@ export default function SeasonHighlights() {
         </button>
       </div>
       <p className="mb-6 text-sm text-muted-foreground">
-        الدوائر اللي تظهر في الصفحة الرئيسية بالتطبيق. كل وحدة لها صورة وأشهر تظهر فيها، والضغط عليها يفتح الوجهة.
+        الدوائر اللي تظهر في الصفحة الرئيسية بالتطبيق. كل وحدة لها صورة وأشهر تظهر فيها، والضغط عليها يفتح الوجهة. تواريخ الإجازات من صفحة{' '}
+        <Link to="/school-holidays" className="font-bold text-primary-ink underline underline-offset-2">
+          إجازات المدارس
+        </Link>
+        .
       </p>
 
       {loadError ? (

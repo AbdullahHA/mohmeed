@@ -3,6 +3,7 @@ import { Link, useOutletContext } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { fetchTripStats } from '../lib/tripStats';
 import { fetchAll } from '../lib/fetchAll';
+import { fetchStaffIds } from '../lib/staff';
 import { fetchCheckInActivity, fetchPushDevices } from '../lib/adminActivity';
 import { bucketByDay, lastNDays, startOfLastNDays } from '../lib/riyadhDays';
 import TrendChart from '../components/TrendChart';
@@ -17,11 +18,11 @@ import { UsersIcon, RouteIcon, PinIcon, BellIcon } from '../components/icons';
 const TREND_DAYS = 30;
 const WEEKDAY_LABELS = ['أحد', 'اثنين', 'ثلاثاء', 'أربعاء', 'خميس', 'جمعة', 'سبت'];
 
-async function usersSince(since: Date): Promise<string[]> {
-  const rows = await fetchAll<{ created_at: string }>((from, to) =>
-    supabase.from('profiles').select('created_at').gte('created_at', since.toISOString()).order('created_at').order('id').range(from, to)
+async function usersSince(since: Date, isStaff: (id: string) => boolean): Promise<string[]> {
+  const rows = await fetchAll<{ id: string; created_at: string }>((from, to) =>
+    supabase.from('profiles').select('id,created_at').gte('created_at', since.toISOString()).order('created_at').order('id').range(from, to)
   );
-  return rows.map((r) => r.created_at);
+  return rows.filter((r) => !isStaff(r.id)).map((r) => r.created_at);
 }
 
 function bucketByWeekday(timestamps: string[]): { label: string; value: number }[] {
@@ -60,6 +61,7 @@ type Kpis = {
 
 export default function Dashboard() {
   const alerts = useOutletContext<Alerts>();
+  const [withoutTeam, setWithoutTeam] = useState(false);
   const [counts, setCounts] = useState<Counts | null>(null);
   const [userTrend, setUserTrend] = useState<{ date: string; value: number }[] | null>(null);
   const [tripTrend, setTripTrend] = useState<{ date: string; value: number }[] | null>(null);
@@ -68,15 +70,26 @@ export default function Dashboard() {
   const [topDestinations, setTopDestinations] = useState<{ label: string; value: number }[] | null>(null);
 
   useEffect(() => {
+    const staff = fetchStaffIds();
+    staff.then((ids) => setWithoutTeam(ids !== null));
+    // Everything but the totals at the bottom is about travelers, not the team.
+    const staffCheck = async () => {
+      const ids = await staff;
+      return (id: string) => ids?.has(id) ?? false;
+    };
     // One request serves every number about trips on this page.
     const allTrips = fetchTripStats();
+    const travelerTrips = async () => {
+      const isStaff = await staffCheck();
+      return (await allTrips).filter((t) => !isStaff(t.owner_id));
+    };
     const tripsSince = async (since: Date) =>
-      (await allTrips).map((t) => t.created_at).filter((at) => new Date(at).getTime() >= since.getTime());
+      (await travelerTrips()).map((t) => t.created_at).filter((at) => new Date(at).getTime() >= since.getTime());
 
     (async () => {
       const days = lastNDays(TREND_DAYS);
       const since = startOfLastNDays(TREND_DAYS);
-      const [userTimes, tripTimes] = await Promise.all([usersSince(since), tripsSince(since)]);
+      const [userTimes, tripTimes] = await Promise.all([usersSince(since, await staffCheck()), tripsSince(since)]);
       setUserTrend(bucketByDay(userTimes, days));
       setTripTrend(bucketByDay(tripTimes, days));
     })();
@@ -107,8 +120,9 @@ export default function Dashboard() {
       const start7 = new Date(now);
       start7.setDate(start7.getDate() - 7);
 
+      const isStaff = await staffCheck();
       const [userTimes, tripTimes, checkIns, devices] = await Promise.all([
-        usersSince(start14),
+        usersSince(start14, isStaff),
         tripsSince(start14),
         fetchCheckInActivity(),
         fetchPushDevices(),
@@ -126,8 +140,8 @@ export default function Dashboard() {
       setKpis({
         users: makeWindowCounts(userTimes),
         trips: makeWindowCounts(tripTimes),
-        checkIns: makeWindowCounts(checkIns.map((c) => c.created_at)),
-        pushTokens: makeWindowCounts(devices.map((d) => d.created_at)),
+        checkIns: makeWindowCounts(checkIns.filter((c) => !isStaff(c.user_id)).map((c) => c.created_at)),
+        pushTokens: makeWindowCounts(devices.filter((d) => !isStaff(d.profile_id)).map((d) => d.created_at)),
       });
     })();
 
@@ -138,7 +152,7 @@ export default function Dashboard() {
     })();
 
     (async () => {
-      const data = await allTrips;
+      const data = await travelerTrips();
       const tally: Record<string, number> = {};
       for (const r of data) tally[r.destination] = (tally[r.destination] ?? 0) + 1;
       setTopDestinations(
@@ -163,9 +177,12 @@ export default function Dashboard() {
     <div>
       <h1 className="mb-6 text-xl font-bold text-foreground">نظرة عامة</h1>
       <WaitingForStaff alerts={alerts} />
-      <GrowthCard />
+      <GrowthCard withoutTeam={withoutTeam} />
 
       {/* مؤشرات سلوك المستخدم — آخر 7 أيام مقابل الأسبوع اللي قبله */}
+      {withoutTeam ? (
+        <p className="mb-3 text-xs text-muted-foreground">الأرقام والرسوم التالية بدون حسابات فريقك، إلا إجمالي المحتوى.</p>
+      ) : null}
       <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
         <KpiTile
           icon={<UsersIcon />}
@@ -264,7 +281,7 @@ function WaitingForStaff({ alerts: { sources, incomplete } }: { alerts: Alerts }
         {sources === null ? <p className="px-4 py-3 text-sm text-muted-foreground">جاري التحميل...</p> : null}
         {sources?.map((s) => (
           <Link
-            key={s.to}
+            key={s.label}
             to={s.to}
             className="flex items-center justify-between gap-3 px-4 py-3 text-sm font-semibold text-foreground transition-colors hover:bg-muted"
           >

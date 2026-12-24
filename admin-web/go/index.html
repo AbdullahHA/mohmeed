@@ -46,27 +46,24 @@
     <div id="code" hidden></div>
     <div class="actions">
       <a class="main" id="open" hidden>افتح في التطبيق</a>
+      <a class="main" id="trip" hidden>شوف الرحلة هنا</a>
       <button id="copy" type="button" hidden>انسخ الكود</button>
       <a class="second" id="store" href="https://apps.apple.com/sa/app/id6828879673">حمّل التطبيق</a>
     </div>
     <small id="hint" hidden>ما عندك التطبيق؟ حمّله أول، وبعدها ارجع لهذي الصفحة واضغط «<span id="again">افتح في التطبيق</span>».</small>
-    <script>
+    <script type="module">
+      import { $, call, countOf, INVITE_CODE, isAndroid, isolated, read, tripDates } from './shared.js';
+
       const link = new URLSearchParams(location.hash.slice(1));
       const username = (link.get('u') || '').toLowerCase();
       const code = link.get('j') || '';
       const community = link.get('c') || '';
       const place = link.get('p') || '';
-      const $ = (id) => document.getElementById(id);
       const show = (title, text, url) => {
         $('title').replaceChildren(...title);
         $('text').textContent = text;
         $('open').href = url;
         $('open').hidden = $('hint').hidden = false;
-      };
-      const isolated = (value) => {
-        const el = document.createElement('bdi');
-        el.textContent = value;
-        return el;
       };
       const showPhoto = (url) => {
         if (!/^https:\/\//.test(url || '')) return;
@@ -75,22 +72,6 @@
           $('logo').hidden = true;
         };
         $('photo').src = url;
-      };
-      // Same dates as the app (src/lib/tripDates.ts): "23 – 27 ديسمبر", and nothing for a trip with no dates.
-      const tripDates = (start, end) => {
-        const [from, to] = [start, end].map((day) => new Date(/^\d{4}-\d{2}-\d{2}/.test(day || '') ? day.slice(0, 10) : NaN));
-        if (isNaN(from)) return '';
-        const format = (date, options) =>
-          date.toLocaleDateString('ar-SA-u-ca-gregory-nu-latn', { day: 'numeric', timeZone: 'UTC', ...options });
-        const full = { month: 'long', ...(from.getUTCFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' }) };
-        if (isNaN(to) || to <= from) return format(from, full);
-        const sameMonth = start.slice(0, 7) === end.slice(0, 7);
-        return format(from, sameMonth ? {} : { month: 'long' }) + ' – ' + format(to, full);
-      };
-      const membersText = (n) => {
-        if (!Number.isInteger(n) || n < 1) return '';
-        if (n < 3) return n === 1 ? 'عضو واحد' : 'عضوين';
-        return n + (n % 100 >= 3 && n % 100 <= 10 ? ' أعضاء' : ' عضو');
       };
       const showTrip = (trip) => {
         const name = (trip.inviter_first_name || '').trim();
@@ -101,7 +82,7 @@
           ...(name ? ['من ', isolated(name), ' '] : []),
           ...(place ? ['لرحلة ', isolated(place)] : ['لرحلة'])
         );
-        const when = [tripDates(trip.start_date, trip.end_date), membersText(trip.members)].filter(Boolean).join(' · ');
+        const when = [tripDates(trip.start_date, trip.end_date), countOf(trip.members, 'عضو واحد', 'عضوين', 'أعضاء', 'عضو')].filter(Boolean).join(' · ');
         $('when').textContent = when;
         $('when').hidden = !when;
         showPhoto(trip.cover_image_url);
@@ -111,7 +92,7 @@
         who.id = 'who';
         who.textContent = '@' + username;
         show([who], 'شوف ملفه وتابعه على يلا نسافر', 'yallansafer://user/' + username);
-      } else if (/^[A-Za-z0-9]{4,20}$/.test(code)) {
+      } else if (INVITE_CODE.test(code)) {
         show(['وصلتك دعوة رحلة'], 'كود الدعوة', 'yallansafer://join/' + code);
         $('code').textContent = code;
         $('code').hidden = $('copy').hidden = false;
@@ -126,23 +107,19 @@
           }
         };
         // The page above already works. This only says who invited you and where to.
-        fetch('%VITE_SUPABASE_URL%/rest/v1/rpc/invite_page', {
-          method: 'POST',
-          headers: { apikey: '%VITE_SUPABASE_ANON_KEY%', 'Content-Type': 'application/json' },
-          body: JSON.stringify({ _code: code }),
-          signal: AbortSignal.timeout?.(5000),
-        })
-          .then((r) => (r.ok ? r.json() : []))
-          .then(([trip]) => trip && showTrip(trip))
-          .catch(() => {});
+        call('invite_page', { _code: code }, 5000).then(({ data, error }) => {
+          if (data?.[0]) showTrip(data[0]);
+          else if (error === 'too_many_codes') {
+            $('when').textContent = 'ما قدرنا نعرض تفاصيل الرحلة الحين. جرّب بعد ساعة.';
+            $('when').hidden = false;
+          }
+        });
       } else if (community && community.length <= 80) {
         show(['انضم لمجتمع السفر'], 'سوالف المسافرين وتجاربهم على يلا نسافر', 'yallansafer://community/' + encodeURIComponent(community));
       } else if (/^[A-Za-z0-9_-]{1,255}$/.test(place)) {
         show(['وصلك مكان حلو'], 'شفه في يلا نسافر', 'yallansafer://place/' + place);
         $('open').textContent = $('again').textContent = 'افتح المكان';
-        const api = '%VITE_SUPABASE_URL%/rest/v1/places?select=name,image_url,destinations(name)&id=eq.' + place;
-        fetch(api, { headers: { apikey: '%VITE_SUPABASE_ANON_KEY%' } })
-          .then((r) => (r.ok ? r.json() : []))
+        read('places?select=name,image_url,destinations(name)&id=eq.' + place)
           .then(([row]) => {
             if (!row) return;
             $('title').textContent = row.name;
@@ -152,11 +129,18 @@
           .catch(() => {});
       }
       // There is no Android app yet, so neither button would lead anywhere.
-      if (/Android/i.test(navigator.userAgent)) {
+      if (isAndroid) {
         $('open').hidden = $('store').hidden = true;
         $('hint').textContent =
           'التطبيق على الآيفون حاليًا.' + ($('code').hidden ? '' : ' خلّ الكود معك، وتقدر تدخل الرحلة فيه من أي آيفون.');
         $('hint').hidden = false;
+        // Offered only when the organizer opened the trip for the browser.
+        if (INVITE_CODE.test(code) && !username) {
+          call('web_trip', { _code: code }, 5000).then(({ data }) => {
+            $('trip').href = './trip.html#j=' + code;
+            $('trip').hidden = !data;
+          });
+        }
       }
       // A second link tapped while this page is open only changes the hash.
       addEventListener('hashchange', () => location.reload());

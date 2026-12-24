@@ -36,6 +36,15 @@ async function countIn(table: 'places' | 'visited_stamps', destinationId: string
   return error ? null : count;
 }
 
+/** Every traveler's stamps. Before 0095_release_104.sql is run, the rows themselves are counted. */
+async function countStamps(destinationId: string): Promise<number | null> {
+  const { data, error } = await supabase
+    .rpc('admin_stamp_count', { _destination_id: destinationId })
+    .abortSignal(AbortSignal.timeout(8000));
+  if (error) return ['PGRST202', '42883'].includes(error.code) ? countIn('visited_stamps', destinationId) : null;
+  return data;
+}
+
 const EMPTY: FormState = {
   id: '',
   name: '',
@@ -133,7 +142,7 @@ export default function DestinationEdit() {
   const handleDelete = async () => {
     if (!id) return;
     setCounting(true);
-    const [places, stamps] = await Promise.all([countIn('places', id), countIn('visited_stamps', id)]);
+    const [places, stamps] = await Promise.all([countIn('places', id), countStamps(id)]);
     setCounting(false);
     const description = [
       savedHidden === false ? 'الأفضل تخفيها: أطفئ «ظاهرة في التطبيق» واحفظ، وترجعها متى ما بغيت.\n' : null,

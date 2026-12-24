@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import Switch from '../components/Switch';
 import { HANDLED_READ_HEADER, supabase } from '../lib/supabase';
 import { useToast } from '../context/ToastContext';
@@ -120,7 +121,12 @@ export default function HomeCards() {
       <h1 className="mb-1 text-xl font-bold text-foreground">بطاقات الرئيسية</h1>
       <p className="mb-6 text-sm text-muted-foreground">
         البطاقات اللي تطلع فوق في الصفحة الرئيسية بالتطبيق. اختر أي بطاقة تظهر، ومن متى لمتى، ومتى ترجع للي يقفلها. كل تغيير ينحفظ على
-        طول{canEditOccasions ? '، إلا النصوص لها زر حفظ' : ''}. المدة تتكرر كل سنة مع موعد المناسبة.
+        طول{canEditOccasions ? '، إلا النصوص لها زر حفظ' : ''}. المدة تتكرر كل سنة مع موعد المناسبة. تواريخ الإجازات لها
+        صفحة ثانية:{' '}
+        <Link to="/school-holidays" className="font-bold text-primary-ink underline underline-offset-2">
+          إجازات المدارس
+        </Link>
+        .
       </p>
       {error ? (
         <div role="alert" className="mb-4 flex items-center justify-between gap-3 text-sm text-destructive">

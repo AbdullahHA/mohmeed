@@ -2,6 +2,8 @@ type Forms = { one: string; two: string; few: string; many: string };
 
 export const PLACES: Forms = { one: 'مكان واحد', two: 'مكانين', few: 'أماكن', many: 'مكان' };
 export const STAMPS: Forms = { one: 'ختم سفر واحد', two: 'ختمين سفر', few: 'أختام سفر', many: 'ختم سفر' };
+export const PEOPLE: Forms = { one: 'شخص واحد', two: 'شخصين', few: 'أشخاص', many: 'شخص' };
+export const REPORTS: Forms = { one: 'بلاغ واحد', two: 'بلاغين', few: 'بلاغات', many: 'بلاغ' };
 
 /** Arabic counting: مكان واحد، مكانين، 5 أماكن، 12 مكان. Same rule as src/lib/arabicCount.ts in the app. */
 export function countOf(n: number, forms: Forms): string {

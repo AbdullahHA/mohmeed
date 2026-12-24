@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { supabase } from '../lib/supabase';
+import { HANDLED_READ_HEADER, supabase } from '../lib/supabase';
 import { ROLE_LABELS, ALL_ROLES, effectiveRole, type AdminRole } from '../lib/roles';
 import { ShieldIcon } from '../components/icons';
+import Switch from '../components/Switch';
 import DataTable, { type DataTableColumn } from '../components/DataTable';
 import { useAuth } from '../context/AuthContext';
 import { useConfirm } from '../context/ConfirmContext';
@@ -10,7 +11,14 @@ import { useToast } from '../context/ToastContext';
 import { logAction } from '../lib/auditLog';
 import { friendlyDbError } from '../lib/friendlyError';
 
-type Row = { id: string; name: string; username: string; admin_role: string | null };
+type Row = {
+  id: string;
+  name: string;
+  username: string;
+  admin_role: string | null;
+  /** Missing until 0095_release_104.sql is run. */
+  team_badge?: boolean;
+};
 
 // supabase-js throws FunctionsHttpError for a non-2xx edge function
 // response, with the raw Response on `.context` — same pattern TourGuides.tsx
@@ -68,7 +76,13 @@ export default function Team() {
       .filter((r) => r.is_admin)
       .sort((a, b) => a.name.localeCompare(b.name))
       .map((r) => ({ id: r.id, name: r.name, username: r.username, admin_role: r.admin_role }));
-    setRows(admins);
+    const { data: badges } = await supabase
+      .from('profiles')
+      .select('id,team_badge')
+      .in('id', admins.map((r) => r.id))
+      .setHeader(HANDLED_READ_HEADER, '1');
+    const badgeOf = new Map((badges ?? []).map((b) => [b.id as string, b.team_badge as boolean]));
+    setRows(admins.map((r) => ({ ...r, team_badge: badgeOf.get(r.id) })));
   };
 
   useEffect(() => {
@@ -130,6 +144,20 @@ export default function Team() {
       target: row.name,
       diff: { admin_role: { before: currentRole, after: role } },
     });
+    load();
+  };
+
+  const setBadge = async (row: Row, on: boolean) => {
+    setMemberError(null);
+    setBusyId(row.id);
+    // The database writes this one to the audit log itself.
+    const { error } = await supabase.rpc('set_team_badge', { _user_id: row.id, _on: on });
+    setBusyId(null);
+    if (error) {
+      setMemberError(`ما تغيّرت شارة "${row.name}". ${FN_ERROR_LABELS[error.message] ?? friendlyDbError(error)}`);
+      return;
+    }
+    showToast(on ? `ظهرت شارة الفريق عند "${row.name}"` : `اختفت شارة الفريق من "${row.name}"`);
     load();
   };
 
@@ -199,6 +227,22 @@ export default function Team() {
         );
       },
     },
+    ...(rows?.some((r) => r.team_badge !== undefined)
+      ? [
+          {
+            key: 'badge',
+            label: 'شارة الفريق في التطبيق',
+            render: (r: Row) => (
+              <Switch
+                checked={r.team_badge === true}
+                onChange={(on) => setBadge(r, on)}
+                label={`شارة الفريق عند ${r.name}`}
+                disabled={busyId === r.id || r.team_badge === undefined}
+              />
+            ),
+          },
+        ]
+      : []),
     {
       key: 'remove',
       label: '',

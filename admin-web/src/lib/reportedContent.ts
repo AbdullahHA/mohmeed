@@ -36,7 +36,12 @@ export function contentLabel(kind: string): string {
 /** What is stored now, read from the table and not from the report. */
 export type StoredContent = { text: string; imageUrl: string | null; hidden: boolean };
 
-type Reported = { content_kind?: string | null; content_id?: string | null; reported_user_id: string };
+type Reported = {
+  content_kind?: string | null;
+  content_id?: string | null;
+  /** Null when the writer deleted their account. */
+  reported_user_id: string | null;
+};
 
 export const contentKey = (r: Reported) => `${r.content_kind}:${r.content_id}:${r.reported_user_id}`;
 
@@ -94,7 +99,7 @@ export function contentAction(kind: string | null | undefined, role: AdminRole):
 /** Hides, shows again or deletes. Returns an error message, or null when done. */
 export async function moderateContent(report: Reported, change: ContentAction | 'show'): Promise<string | null> {
   const rule = RULES[report.content_kind ?? ''];
-  if (!rule || !report.content_id) return 'هذا المحتوى ما ينشال من هنا';
+  if (!rule || !report.content_id || !report.reported_user_id) return 'هذا المحتوى ما ينشال من هنا';
   if (change === 'unpublish') {
     const { error } = await supabase.rpc('admin_unpublish_trip', { _trip_id: report.content_id });
     return error?.message ?? null;
