@@ -23,7 +23,18 @@ export type HomeCardSetting = {
   lastsDays: number;
   /** Days until a closed card comes back. 0: the next time the app opens. Null: not again. */
   hideDays: number | null;
+  /** The occasion's first day when staff moved it, such as after the moon sighting. */
+  startOn: string | null;
+  /** Staff's own words. What's missing keeps the app's (src/lib/occasions.ts). */
+  texts: HomeCardTexts;
 };
+
+export type HomeCardTexts = Partial<
+  Record<
+    'beforeTitle' | 'beforeHeadline' | 'beforeBody' | 'duringTitle' | 'duringSubtitle' | 'duringHeadline' | 'duringBody',
+    string
+  >
+>;
 
 export type HomeCardSettings = Record<HomeCardKey, HomeCardSetting>;
 
@@ -32,6 +43,8 @@ const card = (leadDays: number, lastsDays: number, hideDays: number | null = 3):
   leadDays,
   lastsDays,
   hideDays,
+  startOn: null,
+  texts: {},
 });
 
 /** Used until the dashboard's choices arrive. Same numbers as the migration. */
@@ -53,7 +66,16 @@ export type ClosedCards = Record<string, string>;
 const SETTINGS_KEY = 'yalla-nsafer:home-cards';
 const CLOSED_KEY = 'yalla-nsafer:home-cards-closed';
 
-type Row = { key: string; enabled: boolean; lead_days: number; lasts_days: number; hide_days: number | null };
+type Row = {
+  key: string;
+  enabled: boolean;
+  lead_days: number;
+  lasts_days: number;
+  hide_days: number | null;
+  /** The last two came with 0092, and a saved copy may be older. */
+  start_on?: string | null;
+  texts?: HomeCardTexts | null;
+};
 
 function fromRows(rows: Row[]): HomeCardSettings {
   const settings = { ...DEFAULT_HOME_CARDS };
@@ -64,6 +86,8 @@ function fromRows(rows: Row[]): HomeCardSettings {
       leadDays: row.lead_days,
       lastsDays: row.lasts_days,
       hideDays: row.hide_days,
+      startOn: row.start_on ?? null,
+      texts: row.texts ?? {},
     };
   }
   return settings;
@@ -75,7 +99,7 @@ export const currentHomeCards = (): HomeCardSettings => current;
 
 /** The dashboard's choices, or the last ones this phone got. */
 export async function loadHomeCards(): Promise<HomeCardSettings> {
-  const { data, error } = await supabase.from('home_cards').select('key,enabled,lead_days,lasts_days,hide_days');
+  const { data, error } = await supabase.from('home_cards').select('*');
   if (!error && data) {
     current = fromRows(data);
     AsyncStorage.setItem(SETTINGS_KEY, JSON.stringify(data)).catch(() => {});

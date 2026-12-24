@@ -20,10 +20,12 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import { useAppState } from '../context/AppState';
+import { useAuth } from '../context/AuthContext';
 import { useContent } from '../context/ContentContext';
 import { useRequireAccount } from '../hooks/useRequireAccount';
 import { consumeTripDraft, storeTripDraft } from '../lib/tripDraft';
 import PersonAvatar from '../components/PersonAvatar';
+import { countOf, MEMBERS } from '../lib/arabicCount';
 import { countDays, toIsoDate as formatDate } from '../lib/tripDates';
 import type { RootStackParamList } from '../navigation/types';
 import {
@@ -51,11 +53,15 @@ export default function CreateTripScreen() {
   const route = useRoute<Route>();
   const { colors, scheme } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  const { friends, createTrip, sendGuideMessage } = useAppState();
+  const { friends, trips, createTrip, addSameGroup, sendGuideMessage } = useAppState();
   const { destinations } = useContent();
   const { isGuest, requireAccount } = useRequireAccount();
 
   const preselectedDestinationId = route.params?.destinationId;
+  const { profile } = useAuth();
+  // An earlier trip whose people come along.
+  const groupTrip = trips.find((t) => t.id === route.params?.sameGroupAs);
+  const groupIds = (groupTrip?.memberIds ?? []).filter((id) => id !== profile?.id);
 
   // Step 1: وين؟
   const [step, setStep] = useState(1);
@@ -73,7 +79,9 @@ export default function CreateTripScreen() {
   const [flexibleDays, setFlexibleDays] = useState(5);
 
   // Step 3: مين معك؟
-  const [travelerType, setTravelerType] = useState<TravelerType | null>(null);
+  const [travelerType, setTravelerType] = useState<TravelerType | null>(
+    groupTrip ? (groupTrip.travelerType && groupTrip.travelerType !== 'solo' ? groupTrip.travelerType : 'group') : null
+  );
   const [needs, setNeeds] = useState<TripNeed[]>([]);
   const [showInviteList, setShowInviteList] = useState(false);
   const [selectedFriendIds, setSelectedFriendIds] = useState<string[]>([]);
@@ -128,7 +136,7 @@ export default function CreateTripScreen() {
   const dateSummary = useMemo(() => {
     if (datesMode === 'exact' && startDate && endDate) return `${formatDate(startDate)} → ${formatDate(endDate)}`;
     if (datesMode === 'flexible' && flexibleMonthIndex !== null) return `${MONTH_NAMES[flexibleMonthIndex]} · ${countDays(flexibleDays)}`;
-    if (datesMode === 'vote') return 'خل الشلة تصوّت';
+    if (datesMode === 'vote') return `خل الشلة تصوّت · ${countDays(flexibleDays)}`;
     return null;
   }, [datesMode, startDate, endDate, flexibleMonthIndex, flexibleDays]);
 
@@ -174,13 +182,20 @@ export default function CreateTripScreen() {
       needs,
       datesMode,
       flexibleMonth: datesMode === 'flexible' && flexibleMonthIndex !== null ? MONTH_NAMES[flexibleMonthIndex] : null,
-      flexibleDays: datesMode === 'flexible' ? flexibleDays : null,
+      flexibleDays: datesMode === 'exact' ? null : flexibleDays,
     });
-    setCreating(false);
     if (!trip) {
+      setCreating(false);
       Alert.alert('تعذّر إنشاء الرحلة', 'حاول مرة ثانية.');
       return;
     }
+    if (groupTrip && travelerType !== 'solo') {
+      const missing = groupIds.filter((id) => !selectedFriendIds.includes(id)).length;
+      const added = missing > 0 ? await addSameGroup(groupTrip.id, trip.id) : 0;
+      if (missing > 0 && !added) Alert.alert('ما قدرنا نضيف الشلة', 'رحلتك جاهزة. أرسل لهم الدعوة من هذي الصفحة.');
+      else if (added !== null && added < missing) Alert.alert('ما انضاف كل الشلة', `انضاف ${added} من ${missing}. أرسل للباقين الدعوة من هذي الصفحة.`);
+    }
+    setCreating(false);
 
     if (suggestItinerary) {
       sendGuideMessage(
@@ -224,6 +239,15 @@ export default function CreateTripScreen() {
       </View>
 
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
+        {groupTrip && groupIds.length > 0 ? (
+          <View style={styles.groupNote}>
+            <Ionicons name="people" size={iconSize.sm} color={colors.textOnSoft} />
+            <Text style={styles.groupNoteText}>
+              مع نفس شلة «{groupTrip.title}» ({countOf(groupIds.length + 1, MEMBERS)}). بنضيفهم لك أول ما تنشئ الرحلة
+            </Text>
+          </View>
+        ) : null}
+
         {/* Step 1: وين؟ */}
         <View style={styles.questionCard}>
           <TouchableOpacity
@@ -406,6 +430,11 @@ export default function CreateTripScreen() {
                         </TouchableOpacity>
                       ))}
                     </RtlScrollRow>
+                  </>
+                ) : null}
+
+                {datesMode === 'flexible' || datesMode === 'vote' ? (
+                  <>
                     <Text style={styles.subLabel}>عدد الأيام</Text>
                     <View style={styles.stepperRow}>
                       <TouchableOpacity
@@ -580,6 +609,15 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   progressSegment: { flex: 1, height: 4, borderRadius: 2, backgroundColor: colors.border },
   progressSegmentActive: { backgroundColor: colors.primary },
   body: { padding: spacing.lg, paddingBottom: spacing.xxl, gap: spacing.md },
+  groupNote: {
+    flexDirection: 'row-reverse',
+    alignItems: 'center',
+    gap: spacing.sm,
+    padding: spacing.md,
+    borderRadius: radius.md,
+    backgroundColor: colors.primarySoft,
+  },
+  groupNoteText: { flex: 1, color: colors.textOnSoft, fontSize: fontSize.body, fontWeight: '600', textAlign: 'right', lineHeight: 21 },
   questionCard: {
     backgroundColor: colors.surface,
     borderWidth: 1,

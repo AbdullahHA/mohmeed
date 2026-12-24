@@ -69,11 +69,10 @@ export async function setReminderEnabled(type: ReminderType, enabled: boolean): 
   );
 }
 
-async function requestPermission(): Promise<boolean> {
-  if (Platform.OS === 'web') return false;
-  const { status: existing } = await Notifications.getPermissionsAsync();
-  if (existing === 'granted') return true;
-  const { status } = await Notifications.requestPermissionsAsync();
+// Only looks. iPhone asks once in a lifetime, and maybeRequestPushPermission
+// does it at a moment that explains why, where «لاحقًا» keeps the question.
+async function isAllowed(): Promise<boolean> {
+  const { status } = await Notifications.getPermissionsAsync();
   return status === 'granted';
 }
 
@@ -114,8 +113,7 @@ export async function scheduleTripReminders(
   await cancelTripReminders(trip.id);
   if (Platform.OS === 'web') return;
 
-  const granted = await requestPermission();
-  if (!granted) return;
+  if (!(await isAllowed())) return;
 
   const settings = await getReminderSettings();
   const now = Date.now();

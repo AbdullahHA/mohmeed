@@ -5,6 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import Text from '../Text';
+import DangerButton from '../DangerButton';
 import RtlScrollRow from '../RtlScrollRow';
 import SlotPicker, { SLOT_LABELS } from '../SlotPicker';
 import { tripDateRange, WEEKDAY_SHORT } from '../DayPicker';
@@ -12,9 +13,9 @@ import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../../the
 import { useTheme } from '../../context/ThemeContext';
 import { useAppState } from '../../context/AppState';
 import { Alert } from '../../lib/alert';
-import { formatClock, itemTimeLabel, slotForTime, sortByTime } from '../../lib/itineraryTime';
+import { formatClock, itemTimeLabel, parseClock, slotForTime, sortByTime } from '../../lib/itineraryTime';
 import { toIsoDate } from '../../lib/tripDates';
-import type { ItineraryItem, ItinerarySlot, Trip } from '../../types';
+import type { ItineraryItem, ItineraryItemChange, ItinerarySlot, Trip } from '../../types';
 import type { RootStackParamList } from '../../navigation/types';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
@@ -35,12 +36,16 @@ function defaultTime(): Date {
   return date;
 }
 
+function dayLabel(iso: string, date: Date, today?: string): string {
+  return iso === today ? `اليوم ${date.getDate()}` : `${WEEKDAY_SHORT[date.getDay()]} ${date.getDate()}`;
+}
+
 /** The trip day by day, opened on today while the trip is on. */
 export default function TripScheduleTab({ trip, canEdit, isOwner, nameOf, onSetDates }: Props) {
   const navigation = useNavigation<Nav>();
-  const { colors, scheme } = useTheme();
+  const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  const { addItineraryItem, removeItineraryItem } = useAppState();
+  const { addItineraryItem, updateItineraryItem, removeItineraryItem } = useAppState();
 
   const today = toIsoDate(new Date());
   const days = useMemo(
@@ -55,44 +60,36 @@ export default function TripScheduleTab({ trip, canEdit, isOwner, nameOf, onSetD
   const selected = isPickable ? picked : isos.includes(today) ? today : isos[0] ?? NO_DAY;
 
   const [adding, setAdding] = useState(false);
-  const [title, setTitle] = useState('');
-  const [slot, setSlot] = useState<ItinerarySlot | null>(null);
-  const [time, setTime] = useState<Date | null>(null);
-  const [pickingTime, setPickingTime] = useState(false);
-  const [saving, setSaving] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
 
   const shown = sortByTime(selected === NO_DAY ? withoutDay : trip.itinerary.filter((i) => i.itemDate === selected));
 
-  const handleAdd = async () => {
-    if (!title.trim() || saving) return;
-    setSaving(true);
-    const itemDate = selected === NO_DAY ? null : selected;
-    const saved = await addItineraryItem(trip.id, {
-      day: itemDate ?? 'غير محدد',
-      time: time ? formatClock(time) : slot ? SLOT_LABELS[slot] : '—',
-      title: title.trim(),
-      itemDate,
-      slot: time ? slotForTime(time) : slot,
-      placeId: null,
-      kind: 'place',
-    });
-    setSaving(false);
-    if (!saved) {
-      // What was typed stays, to try again.
-      Alert.alert('ما انحفظت الإضافة', 'تأكد من الاتصال وحاول مرة ثانية.');
-      return;
-    }
-    setTitle('');
-    setSlot(null);
-    setTime(null);
-    setPickingTime(false);
-    setAdding(false);
+  const handleAdd = async (values: ItineraryItemChange): Promise<boolean> => {
+    const saved = await addItineraryItem(trip.id, { ...values, placeId: null, kind: 'place' });
+    if (saved) setAdding(false);
+    return !!saved;
+  };
+
+  const handleEdit = async (item: ItineraryItem, values: ItineraryItemChange): Promise<boolean> => {
+    const saved = await updateItineraryItem(trip.id, item.id, values);
+    if (!saved) return false;
+    setEditingId(null);
+    // Follow the item to the day it went to.
+    if (values.itemDate !== item.itemDate) setPicked(values.itemDate ?? NO_DAY);
+    return true;
   };
 
   const confirmRemove = (item: ItineraryItem) => {
     Alert.alert('حذف من الجدول؟', `بيُحذف "${item.title}" من الجدول لكل الأعضاء.`, [
       { text: 'إلغاء', style: 'cancel' },
-      { text: 'حذف', style: 'destructive', onPress: () => removeItineraryItem(trip.id, item.id) },
+      {
+        text: 'حذف',
+        style: 'destructive',
+        onPress: () => {
+          setEditingId(null);
+          removeItineraryItem(trip.id, item.id);
+        },
+      },
     ]);
   };
 
@@ -105,7 +102,7 @@ export default function TripScheduleTab({ trip, canEdit, isOwner, nameOf, onSetD
               {days.map(({ iso, date }) => (
                 <DayChip
                   key={iso}
-                  label={iso === today ? `اليوم ${date.getDate()}` : `${WEEKDAY_SHORT[date.getDay()]} ${date.getDate()}`}
+                  label={dayLabel(iso, date, today)}
                   active={selected === iso}
                   onPress={() => setPicked(iso)}
                 />
@@ -140,6 +137,21 @@ export default function TripScheduleTab({ trip, canEdit, isOwner, nameOf, onSetD
           shown.map((item, index) => {
             const when = itemTimeLabel(item);
             const { placeId } = item;
+            if (editingId === item.id && canEdit) {
+              return (
+                <View key={item.id} style={[styles.form, index > 0 && styles.itemBorder]}>
+                  <ItemForm
+                    item={item}
+                    dayIso={selected === NO_DAY ? null : selected}
+                    days={days}
+                    today={today}
+                    onSave={(values) => handleEdit(item, values)}
+                    onCancel={() => setEditingId(null)}
+                    onRemove={() => confirmRemove(item)}
+                  />
+                </View>
+              );
+            }
             return (
               <View key={item.id} style={[styles.item, index > 0 && styles.itemBorder]}>
                 <Text style={[styles.when, !when && styles.whenEmpty]} maxFontSizeMultiplier={1.4}>{when ?? '—'}</Text>
@@ -154,14 +166,17 @@ export default function TripScheduleTab({ trip, canEdit, isOwner, nameOf, onSetD
                 </TouchableOpacity>
                 {canEdit ? (
                   <TouchableOpacity
-                    style={styles.removeButton}
+                    style={styles.editButton}
                     activeOpacity={0.7}
                     hitSlop={6}
                     accessibilityRole="button"
-                    accessibilityLabel={`حذف ${item.title}`}
-                    onPress={() => confirmRemove(item)}
+                    accessibilityLabel={`تعديل ${item.title}`}
+                    onPress={() => {
+                      setAdding(false);
+                      setEditingId(item.id);
+                    }}
                   >
-                    <Ionicons name="close" size={iconSize.sm} color={colors.textMuted} />
+                    <Ionicons name="pencil" size={iconSize.sm} color={colors.textMuted} />
                   </TouchableOpacity>
                 ) : null}
               </View>
@@ -171,75 +186,138 @@ export default function TripScheduleTab({ trip, canEdit, isOwner, nameOf, onSetD
       </View>
 
       {!canEdit ? null : !adding ? (
-        <TouchableOpacity style={styles.openAdd} activeOpacity={0.8} accessibilityRole="button" onPress={() => setAdding(true)}>
+        <TouchableOpacity
+          style={styles.openAdd}
+          activeOpacity={0.8}
+          accessibilityRole="button"
+          onPress={() => {
+            setEditingId(null);
+            setAdding(true);
+          }}
+        >
           <Ionicons name="add" size={iconSize.md} color={colors.primaryInk} />
           <Text style={styles.openAddText}>أضف للجدول</Text>
         </TouchableOpacity>
       ) : (
-        <View style={[styles.card, styles.form]}>
-          <TextInput
-            style={styles.input}
-            placeholder="مثال: غداء بمطعم محلي"
-            placeholderTextColor={colors.textFaint}
-            value={title}
-            onChangeText={setTitle}
-            textAlign="right"
-            maxLength={120}
-            autoFocus
-          />
-          <View style={styles.slotRow}>
-            <SlotPicker
-              value={time ? null : slot}
-              onChange={(next) => {
-                setSlot(next);
-                setTime(null);
-                setPickingTime(false);
-              }}
-            />
-          </View>
-          <TouchableOpacity
-            style={[styles.timeButton, time && styles.timeButtonActive]}
-            activeOpacity={0.8}
-            accessibilityRole="button"
-            onPress={() => {
-              if (!time) setTime(defaultTime());
-              setPickingTime((open) => !open);
-            }}
-          >
-            <Ionicons name="time-outline" size={iconSize.sm} color={time ? colors.primaryInk : colors.text} />
-            <Text style={[styles.timeText, time && styles.timeTextActive]}>{time ? formatClock(time) : 'أو حدد الساعة'}</Text>
-          </TouchableOpacity>
-          {pickingTime ? (
-            <DateTimePicker
-              value={time ?? defaultTime()}
-              mode="time"
-              minuteInterval={5}
-              display={Platform.OS === 'ios' ? 'spinner' : 'default'}
-              locale="ar"
-              themeVariant={scheme}
-              onChange={(_event, next) => {
-                if (Platform.OS === 'android') setPickingTime(false);
-                if (next) setTime(next);
-              }}
-            />
-          ) : null}
-          <View style={styles.formButtons}>
-            <TouchableOpacity
-              style={[styles.save, (!title.trim() || saving) && styles.disabled]}
-              activeOpacity={0.85}
-              accessibilityRole="button"
-              disabled={!title.trim() || saving}
-              onPress={handleAdd}
-            >
-              {saving ? <ActivityIndicator size="small" color={colors.textOnPrimary} /> : <Text style={styles.saveText}>أضف</Text>}
-            </TouchableOpacity>
-            <TouchableOpacity style={styles.cancel} activeOpacity={0.8} accessibilityRole="button" onPress={() => setAdding(false)}>
-              <Text style={styles.cancelText}>إلغاء</Text>
-            </TouchableOpacity>
-          </View>
+        <View style={[styles.card, styles.form, styles.addForm]}>
+          <ItemForm dayIso={selected === NO_DAY ? null : selected} onSave={handleAdd} onCancel={() => setAdding(false)} />
         </View>
       )}
     </View>
+  );
+}
+
+type ItemFormProps = {
+  /** The item being changed; none when adding. */
+  item?: ItineraryItem;
+  /** The day it is on, or goes to. */
+  dayIso: string | null;
+  /** With these it can be moved to another day. */
+  days?: { iso: string; date: Date }[];
+  today?: string;
+  onSave: (values: ItineraryItemChange) => Promise<boolean>;
+  onCancel: () => void;
+  onRemove?: () => void;
+};
+
+function ItemForm({ item, dayIso, days = [], today, onSave, onCancel, onRemove }: ItemFormProps) {
+  const { colors, scheme } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
+  const [title, setTitle] = useState(item?.title ?? '');
+  const [day, setDay] = useState(dayIso);
+  const [time, setTime] = useState<Date | null>(() => (item ? parseClock(item.time) : null));
+  const [slot, setSlot] = useState<ItinerarySlot | null>(item?.slot ?? null);
+  const [pickingTime, setPickingTime] = useState(false);
+  const [saving, setSaving] = useState(false);
+
+  const handleSave = async () => {
+    if (!title.trim() || saving) return;
+    setSaving(true);
+    const saved = await onSave({
+      title: title.trim(),
+      day: day ?? 'غير محدد',
+      itemDate: day,
+      time: time ? formatClock(time) : slot ? SLOT_LABELS[slot] : '—',
+      slot: time ? slotForTime(time) : slot,
+    });
+    if (saved) return;
+    // What was typed stays, to try again.
+    setSaving(false);
+    Alert.alert(item ? 'ما انحفظ التعديل' : 'ما انحفظت الإضافة', 'تأكد من الاتصال وحاول مرة ثانية.');
+  };
+
+  return (
+    <>
+      <TextInput
+        style={styles.input}
+        placeholder="مثال: غداء بمطعم محلي"
+        placeholderTextColor={colors.textFaint}
+        value={title}
+        onChangeText={setTitle}
+        textAlign="right"
+        maxLength={120}
+        autoFocus={!item}
+      />
+      {days.length > 0 ? (
+        <RtlScrollRow contentContainerStyle={styles.days}>
+          {days.map(({ iso, date }) => (
+            <DayChip key={iso} label={dayLabel(iso, date, today)} active={day === iso} onPress={() => setDay(iso)} />
+          ))}
+          <DayChip label="بدون يوم" active={day === null} onPress={() => setDay(null)} />
+        </RtlScrollRow>
+      ) : null}
+      <View style={styles.slotRow}>
+        <SlotPicker
+          value={time ? null : slot}
+          onChange={(next) => {
+            setSlot(next);
+            setTime(null);
+            setPickingTime(false);
+          }}
+        />
+      </View>
+      <TouchableOpacity
+        style={[styles.timeButton, time && styles.timeButtonActive]}
+        activeOpacity={0.8}
+        accessibilityRole="button"
+        onPress={() => {
+          if (!time) setTime(defaultTime());
+          setPickingTime((open) => !open);
+        }}
+      >
+        <Ionicons name="time-outline" size={iconSize.sm} color={time ? colors.primaryInk : colors.text} />
+        <Text style={[styles.timeText, time && styles.timeTextActive]}>{time ? formatClock(time) : 'أو حدد الساعة'}</Text>
+      </TouchableOpacity>
+      {pickingTime ? (
+        <DateTimePicker
+          value={time ?? defaultTime()}
+          mode="time"
+          minuteInterval={5}
+          display={Platform.OS === 'ios' ? 'spinner' : 'default'}
+          locale="ar"
+          themeVariant={scheme}
+          onChange={(_event, next) => {
+            if (Platform.OS === 'android') setPickingTime(false);
+            if (next) setTime(next);
+          }}
+        />
+      ) : null}
+      <View style={styles.formButtons}>
+        <TouchableOpacity
+          style={[styles.save, (!title.trim() || saving) && styles.disabled]}
+          activeOpacity={0.85}
+          accessibilityRole="button"
+          disabled={!title.trim() || saving}
+          onPress={handleSave}
+        >
+          {saving ? <ActivityIndicator size="small" color={colors.textOnPrimary} /> : <Text style={styles.saveText}>{item ? 'حفظ' : 'أضف'}</Text>}
+        </TouchableOpacity>
+        <TouchableOpacity style={styles.cancel} activeOpacity={0.8} accessibilityRole="button" onPress={onCancel}>
+          <Text style={styles.cancelText}>إلغاء</Text>
+        </TouchableOpacity>
+      </View>
+      {onRemove ? <DangerButton compact label="حذف من الجدول" icon="trash-outline" onPress={onRemove} /> : null}
+    </>
   );
 }
 
@@ -322,7 +400,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   whenEmpty: { color: colors.textFaint },
   itemTitle: { color: colors.text, fontSize: fontSize.subtitle, fontWeight: '600', textAlign: 'right' },
   itemMeta: { color: colors.textMuted, fontSize: fontSize.small, textAlign: 'right', marginTop: 2 },
-  removeButton: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
+  editButton: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
   openAdd: {
     flexDirection: 'row-reverse',
     alignItems: 'center',
@@ -336,7 +414,8 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     backgroundColor: colors.surface,
   },
   openAddText: { color: colors.primaryInk, fontSize: fontSize.body, fontWeight: '700' },
-  form: { marginTop: spacing.md, paddingVertical: spacing.md, gap: spacing.sm },
+  form: { paddingVertical: spacing.md, gap: spacing.sm },
+  addForm: { marginTop: spacing.md },
   input: {
     minHeight: 48,
     paddingHorizontal: spacing.md,

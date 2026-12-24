@@ -1,10 +1,11 @@
 import type { Ionicons } from '@expo/vector-icons';
 import type { ComponentProps } from 'react';
-import { DEFAULT_HOME_CARDS, type HomeCardSettings } from './homeCards';
+import { DEFAULT_HOME_CARDS, type HomeCardSettings, type HomeCardTexts } from './homeCards';
 
 // The seasonal card on Home and the page it opens. Dates come from fixed
 // lists, so the same day gives the same occasion on every phone. The dashboard
-// has the same dates in admin-web/src/lib/homeCards.ts: change both together.
+// has the same dates and words in admin-web/src/lib/homeCards.ts: change both
+// together. Staff can move a date or change the words from there.
 
 export type OccasionId = 'new-year' | 'ramadan' | 'eid-fitr' | 'eid-adha' | 'founding-day' | 'national-day';
 
@@ -184,14 +185,36 @@ function parseDay(iso: string): Date {
   return new Date(year, month - 1, day);
 }
 
+/** How far staff can move an occasion. */
+const MAX_MOVE_DAYS = 30;
+
+/** Staff's date replaces only the year it was meant for, so the next one comes from the list again. */
+function movedStarts(starts: string[], startOn: string | null): string[] {
+  if (!startOn) return starts;
+  const distance = (iso: string) => Math.abs(daysBetween(parseDay(iso), parseDay(startOn)));
+  const nearest = starts.reduce((a, b) => (distance(b) < distance(a) ? b : a));
+  return distance(nearest) > MAX_MOVE_DAYS ? starts : starts.map((iso) => (iso === nearest ? startOn : iso));
+}
+
+function withStaffWords(copy: Copy, texts: HomeCardTexts, when: 'before' | 'during'): Copy {
+  const own = (field: 'Title' | 'Subtitle' | 'Headline' | 'Body') =>
+    (texts as Record<string, unknown>)[`${when}${field}`]?.toString().trim() || null;
+  return {
+    title: own('Title') ?? copy.title,
+    subtitle: own('Subtitle') ?? copy.subtitle,
+    headline: own('Headline') ?? copy.headline,
+    body: own('Body') ?? copy.body,
+  };
+}
+
 /** The occasion to show at `now`: one that is on today, else the nearest one coming. */
 export function getActiveOccasion(now: Date = new Date(), cards: HomeCardSettings = DEFAULT_HOME_CARDS): Occasion | null {
   let best: { definition: Definition; iso: string; start: Date; days: number } | null = null;
   for (const definition of DEFINITIONS) {
-    const { enabled, leadDays, lastsDays } = cards[definition.id];
+    const { enabled, leadDays, lastsDays, startOn } = cards[definition.id];
     if (!enabled) continue;
     const starts = [...new Set([now.getFullYear(), now.getFullYear() + 1].flatMap(definition.starts))];
-    for (const iso of starts) {
+    for (const iso of movedStarts(starts, startOn)) {
       const start = parseDay(iso);
       const days = daysBetween(now, start);
       if (days > leadDays || days <= -lastsDays) continue;
@@ -201,7 +224,9 @@ export function getActiveOccasion(now: Date = new Date(), cards: HomeCardSetting
   if (!best) return null;
   const { definition, start } = best;
   const daysUntil = Math.max(best.days, 0);
-  const copy = daysUntil > 0 ? definition.before : definition.during;
+  const { texts } = cards[definition.id];
+  const copy =
+    daysUntil > 0 ? withStaffWords(definition.before, texts, 'before') : withStaffWords(definition.during, texts, 'during');
   return {
     id: definition.id,
     start: best.iso,

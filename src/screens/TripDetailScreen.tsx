@@ -23,6 +23,7 @@ import RtlScrollRow from '../components/RtlScrollRow';
 import SegmentedTabs from '../components/SegmentedTabs';
 import PersonAvatar from '../components/PersonAvatar';
 import CountryInfoCard from '../components/CountryInfoCard';
+import ChecklistItemSheet from '../components/trip/ChecklistItemSheet';
 import TripBudgetTab from '../components/trip/TripBudgetTab';
 import TripScheduleTab from '../components/trip/TripScheduleTab';
 import TripDatesSheet from '../components/TripDatesSheet';
@@ -55,7 +56,6 @@ const TABS = [
   { key: 'budget', label: 'الميزانية' },
 ] as const;
 const CHECKLIST_GROUPS: ChecklistGroup[] = ['الحجوزات', 'الشنطة', 'الأوراق', 'أخرى'];
-const FACE_COLORS = ['#e07b24', '#2a9bb0', '#b2449a', '#2a55d8', '#1f9d63'];
 const FACES_SHOWN = 4;
 
 export default function TripDetailScreen() {
@@ -73,7 +73,6 @@ export default function TripDetailScreen() {
     tripUnread,
     addChecklistItem,
     toggleChecklistItem,
-    removeChecklistItem,
     applyTripRealtimeChange,
     sendGuideMessage,
     confirmTripDates,
@@ -90,6 +89,7 @@ export default function TripDetailScreen() {
   const [livePresence, setLivePresence] = useState<{ userId: string; name: string }[]>([]);
   const [checklistGroup, setChecklistGroup] = useState<ChecklistGroup>('أخرى');
   const [checklistTitle, setChecklistTitle] = useState('');
+  const [editingTaskId, setEditingTaskId] = useState<string | null>(null);
 
   useEffect(() => {
     getHijriDateEnabled().then(setHijriEnabled);
@@ -200,13 +200,7 @@ export default function TripDetailScreen() {
       ? [trip.startDate, trip.endDate].map((d) => formatHijriDate(parseIsoDate(d)!)).filter(Boolean).join(' إلى ')
       : '';
   const unread = tripUnread[trip.id] ?? 0;
-
-  const handleRemoveChecklistItem = (itemId: string, title: string) => {
-    Alert.alert('حذف هذه المهمة؟', `بيُحذف "${title}" من قائمة التجهيز لكل الأعضاء.`, [
-      { text: 'إلغاء', style: 'cancel' },
-      { text: 'حذف', style: 'destructive', onPress: () => removeChecklistItem(trip.id, itemId) },
-    ]);
-  };
+  const editingTask = trip.checklist.find((c) => c.id === editingTaskId);
 
   const handleAddChecklist = async () => {
     if (!checklistTitle.trim() || adding) return;
@@ -411,48 +405,55 @@ export default function TripDetailScreen() {
                 return (
                   <View key={group} style={styles.checklistGroupWrap}>
                     <Text style={styles.slotHeading}>{group} · {done}/{items.length}</Text>
-                    {items.map((item) => (
-                      <TouchableOpacity
-                        key={item.id}
-                        style={styles.checklistRow2}
-                        activeOpacity={0.7}
-                        disabled={isViewer}
-                        onPress={() => toggleChecklistItem(trip.id, item.id)}
-                      >
-                        <Ionicons
-                          name={item.done ? 'checkmark-circle' : 'ellipse-outline'}
-                          size={iconSize.lg}
-                          color={item.done ? colors.success : colors.textFaint}
-                        />
-                        <View style={styles.checklistTextWrap2}>
-                          <Text style={[styles.checklistTitle, item.done && styles.checklistTitleDone]}>{item.title}</Text>
-                          {item.dueDate ? (
-                            <Text style={styles.checklistDueDate}>قبل {formatTripDate(item.dueDate)}</Text>
+                    {items.map((item) => {
+                      const assignee = members.find((m) => m.id === item.assigneeId);
+                      return (
+                        <TouchableOpacity
+                          key={item.id}
+                          style={styles.checklistRow2}
+                          activeOpacity={0.7}
+                          disabled={isViewer}
+                          onPress={() => toggleChecklistItem(trip.id, item.id)}
+                        >
+                          <Ionicons
+                            name={item.done ? 'checkmark-circle' : 'ellipse-outline'}
+                            size={iconSize.lg}
+                            color={item.done ? colors.success : colors.textFaint}
+                          />
+                          <View style={styles.checklistTextWrap2}>
+                            <Text style={[styles.checklistTitle, item.done && styles.checklistTitleDone]}>{item.title}</Text>
+                            {assignee || item.dueDate ? (
+                              <Text style={styles.checklistMeta}>
+                                {[
+                                  assignee ? (assignee.id === profile?.id ? 'عليك' : `على ${assignee.name}`) : null,
+                                  item.dueDate ? `قبل ${formatTripDate(item.dueDate)}` : null,
+                                ]
+                                  .filter(Boolean)
+                                  .join(' · ')}
+                              </Text>
+                            ) : null}
+                          </View>
+                          {!isViewer ? (
+                            <TouchableOpacity
+                              style={styles.checklistEdit}
+                              onPress={() => setEditingTaskId(item.id)}
+                              activeOpacity={0.7}
+                              hitSlop={8}
+                              accessibilityRole="button"
+                              accessibilityLabel={`مين عليه ${item.title} ومتى`}
+                            >
+                              {assignee ? (
+                                <PersonAvatar avatarUrl={assignee.avatarUrl} size={28} />
+                              ) : (
+                                <Ionicons name="person-add-outline" size={iconSize.sm} color={colors.textMuted} />
+                              )}
+                            </TouchableOpacity>
+                          ) : assignee ? (
+                            <PersonAvatar avatarUrl={assignee.avatarUrl} size={28} />
                           ) : null}
-                        </View>
-                        <View style={styles.checklistAssignee}>
-                          {item.assigneeId ? (
-                            <View
-                              style={[
-                                styles.checklistAssigneeDot,
-                                { backgroundColor: FACE_COLORS[members.findIndex((m) => m.id === item.assigneeId) % FACE_COLORS.length] },
-                              ]}
-                            />
-                          ) : (
-                            <Ionicons name="add" size={iconSize.xs} color={colors.textFaint} />
-                          )}
-                        </View>
-                        {!isViewer ? (
-                          <TouchableOpacity
-                            onPress={() => handleRemoveChecklistItem(item.id, item.title)}
-                            activeOpacity={0.7}
-                            hitSlop={12}
-                          accessibilityLabel="حذف">
-                            <Ionicons name="close" size={iconSize.xs} color={colors.textFaint} />
-                          </TouchableOpacity>
-                        ) : null}
-                      </TouchableOpacity>
-                    ))}
+                        </TouchableOpacity>
+                      );
+                    })}
                   </View>
                 );
               })}
@@ -498,6 +499,16 @@ export default function TripDetailScreen() {
         </ScrollView>
         {topImage.statusBar}
       </KeyboardAvoidingView>
+      {editingTask ? (
+        <ChecklistItemSheet
+          key={editingTask.id}
+          trip={trip}
+          item={editingTask}
+          members={members}
+          nameOf={nameOf}
+          onClose={() => setEditingTaskId(null)}
+        />
+      ) : null}
       <TripDatesSheet
         visible={showDates}
         startDate={trip.startDate}
@@ -664,17 +675,8 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     borderTopColor: colors.border,
   },
   checklistTextWrap2: { flex: 1 },
-  checklistDueDate: { color: colors.textFaint, fontSize: fontSize.small, textAlign: 'right', marginTop: 1 },
-  checklistAssignee: {
-    width: 22,
-    height: 22,
-    borderRadius: radius.pill,
-    borderWidth: 1,
-    borderColor: colors.border,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  checklistAssigneeDot: { width: 22, height: 22, borderRadius: 11 },
+  checklistMeta: { color: colors.textMuted, fontSize: fontSize.small, textAlign: 'right', marginTop: 1 },
+  checklistEdit: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
   checklistTitle: { color: colors.text, fontSize: fontSize.body, textAlign: 'right', flex: 1 },
   checklistTitleDone: { color: colors.textFaint, textDecorationLine: 'line-through' },
 });

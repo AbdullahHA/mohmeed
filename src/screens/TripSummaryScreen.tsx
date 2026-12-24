@@ -19,6 +19,7 @@ import { useAuth } from '../context/AuthContext';
 import { useRegion } from '../context/RegionContext';
 import { useContent } from '../context/ContentContext';
 import { supabase } from '../lib/supabase';
+import { formatAmount, ownShare } from '../lib/tripExpenses';
 import { getTripStats } from '../lib/tripStats';
 import type { RootStackParamList } from '../navigation/types';
 import { TripNotFound } from '../components/NotFound';
@@ -61,7 +62,8 @@ export default function TripSummaryScreen() {
   }
 
   const { dayCount, placeCount, km: totalKm } = getTripStats(trip, places);
-  const spent = trip.budgetItems.reduce((sum, b) => sum + b.amount, 0);
+  const total = trip.budgetItems.reduce((sum, b) => sum + b.amount, 0);
+  const myShare = profile ? ownShare(trip, profile.id) : 0;
 
   const destination = destinations.find((d) => d.name === trip.destination);
 
@@ -113,10 +115,13 @@ export default function TripSummaryScreen() {
           </View>
         </View>
 
-        {spent > 0 ? (
+        {total > 0 ? (
           <View style={styles.budgetCard}>
             <Ionicons name="wallet-outline" size={iconSize.sm} color={colors.textMuted} />
-            <Text style={styles.budgetText}>صرفت {spent.toLocaleString('en-US')} {currency.symbol} على الرحلة</Text>
+            <Text style={styles.budgetText}>
+              حصتك {formatAmount(myShare)} {currency.symbol}
+              {formatAmount(total) !== formatAmount(myShare) ? ` من مصاريف الرحلة (${formatAmount(total)})` : ''}
+            </Text>
           </View>
         ) : null}
 
@@ -128,6 +133,17 @@ export default function TripSummaryScreen() {
           <Ionicons name="image-outline" size={iconSize.sm} color={colors.textOnPrimary} />
           <Text style={styles.primaryButtonText}>انشر بطاقة رحلتك</Text>
         </TouchableOpacity>
+
+        {trip.memberIds.length > 1 ? (
+          <TouchableOpacity
+            style={styles.secondaryButton}
+            activeOpacity={0.85}
+            onPress={() => navigation.navigate('CreateTrip', { sameGroupAs: trip.id })}
+          >
+            <Ionicons name="people-outline" size={iconSize.sm} color={colors.text} />
+            <Text style={styles.secondaryButtonText}>رحلة ثانية مع نفس الشلة</Text>
+          </TouchableOpacity>
+        ) : null}
 
         <TouchableOpacity style={styles.secondaryButton} activeOpacity={0.85} onPress={handleWriteBlog}>
           <Ionicons name="create-outline" size={iconSize.sm} color={colors.text} />

@@ -57,6 +57,12 @@ const NOTIFICATION_COLORS: Record<NotificationType, string> = {
 const FRIEND_TYPES: NotificationType[] = ['friend_request', 'friend_request_accepted', 'direct_message'];
 const TRIP_TYPES: NotificationType[] = ['trip_joined', 'trip_added', 'trip_message'];
 
+function iconOf({ type, data }: AppNotification): keyof typeof Ionicons.glyphMap {
+  // A trip's new dates come as `trip_added`, which older versions know too.
+  if ((data as { kind?: string } | null)?.kind === 'dates') return 'calendar-outline';
+  return NOTIFICATION_ICONS[type] ?? 'notifications-outline';
+}
+
 function dayGroup(ts: number): string {
   const d = new Date(ts);
   const now = new Date();
@@ -186,8 +192,8 @@ export default function NotificationsScreen() {
                   onPress={() => handlePress(item)}
                 >
                   <View style={styles.iconColWrap}>
-                    <View style={[styles.iconCircle, { backgroundColor: NOTIFICATION_COLORS[item.type] }]}>
-                      <Ionicons name={NOTIFICATION_ICONS[item.type]} size={iconSize.md} color="#fff" />
+                    <View style={[styles.iconCircle, { backgroundColor: NOTIFICATION_COLORS[item.type] ?? '#2a55d8' }]}>
+                      <Ionicons name={iconOf(item)} size={iconSize.md} color="#fff" />
                     </View>
                     {!item.read ? <View style={styles.unreadDot} /> : null}
                   </View>

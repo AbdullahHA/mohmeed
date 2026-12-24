@@ -29,6 +29,7 @@ import {
   isBiometricAvailable,
   setBiometricLockEnabled,
 } from '../lib/biometric';
+import { maybeRequestPushPermission } from '../lib/pushNotifications';
 import { getHijriDateEnabled, setHijriDateEnabled } from '../lib/hijriSetting';
 import {
   getReminderSettings,
@@ -141,6 +142,7 @@ export default function SettingsScreen() {
   const handleToggleReminder = async (type: ReminderType, value: boolean) => {
     setReminderSettingsState((prev) => (prev ? { ...prev, [type]: value } : prev));
     await setReminderEnabled(type, value);
+    if (value && profile) void maybeRequestPushPermission(profile.id, 'انحفظ اختيارك. فعّل الإشعارات عشان يوصلك التذكير على جوالك.');
   };
 
   const handleToggleMarketing = async (channel: MarketingChannel, value: boolean) => {

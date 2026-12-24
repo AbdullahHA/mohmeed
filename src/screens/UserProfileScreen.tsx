@@ -145,6 +145,8 @@ export function UserProfile({ userId, postId }: { userId: string; postId?: strin
         ? 'outgoing'
         : 'none';
 
+  const blockedIdsRef = useRef(blockedUserIds);
+  blockedIdsRef.current = blockedUserIds;
   const requestRef = useRef(0);
   const load = useCallback(() => {
     const request = ++requestRef.current;
@@ -159,11 +161,13 @@ export function UserProfile({ userId, postId }: { userId: string; postId?: strin
       supabase.rpc('list_published_trips', { _owner_id: userId }),
       loadApprovedGuideOf(userId),
       supabase.rpc('traveler_points', { _user_id: userId }),
-    ]).then(([p, userPosts, followers, following, visited, publishedTripsResult, approvedGuide, points]) => {
+      // True as well when I blocked them, and then their page stays, to unblock.
+      supabase.rpc('blocked_with_me', { _other: userId }),
+    ]).then(([p, userPosts, followers, following, visited, publishedTripsResult, approvedGuide, points, blocked]) => {
       if (request !== requestRef.current) return;
       setGuide(approvedGuide);
       setLevel(typeof points.data === 'number' ? computeTravelerLevel(points.data).label : null);
-      setProfile(p);
+      setProfile(blocked.data === true && !blockedIdsRef.current.includes(userId) ? null : p);
       setPosts(userPosts);
       setFollowersCount(followers.length);
       setFollowingCount(following.length);

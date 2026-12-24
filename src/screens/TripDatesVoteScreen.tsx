@@ -20,7 +20,7 @@ import { uniqueTopic } from '../lib/realtimeTopic';
 import { Alert } from '../lib/alert';
 import { logEvent } from '../lib/analytics';
 import { formatIsoDate } from '../components/DayPicker';
-import { countDays } from '../lib/tripDates';
+import { countDays, formatTripDateRange } from '../lib/tripDates';
 import type { RootStackParamList } from '../navigation/types';
 import { TripNotFound } from '../components/NotFound';
 
@@ -43,6 +43,9 @@ function buildMonthDays(year: number, month: number): (Date | null)[] {
   return cells;
 }
 
+/** For a trip made before its length was asked. */
+const DEFAULT_DAYS = 3;
+
 type BestWindow = { start: string; end: string; count: number };
 
 /**
@@ -51,8 +54,7 @@ type BestWindow = { start: string; end: string; count: number };
  */
 function findBestWindow(votesByDate: Map<string, Set<string>>, tripDays: number, threshold: number): BestWindow | null {
   const dates = Array.from(votesByDate.keys()).sort();
-  const length = Math.min(tripDays, dates.length);
-  if (length < 1) return null;
+  const length = Math.max(1, tripDays);
   let best: BestWindow | null = null;
   for (let i = 0; i + length <= dates.length; i++) {
     const start = dates[i];
@@ -70,7 +72,7 @@ export default function TripDatesVoteScreen() {
   const route = useRoute<Route>();
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  const { trips, confirmTripDates } = useAppState();
+  const { trips, confirmTripDates, updateTripLength } = useAppState();
   const { profile } = useAuth();
 
   const trip = trips.find((t) => t.id === route.params.tripId);
@@ -78,6 +80,8 @@ export default function TripDatesVoteScreen() {
   const [votes, setVotes] = useState<{ userId: string; date: string }[]>([]);
   const [monthOffset, setMonthOffset] = useState(0);
   const [confirming, setConfirming] = useState(false);
+  const [savingDays, setSavingDays] = useState(false);
+  const [remindedIds, setRemindedIds] = useState<string[]>([]);
 
   useEffect(() => {
     if (!trip) return;
@@ -138,9 +142,13 @@ export default function TripDatesVoteScreen() {
     loadVotes();
   };
 
-  const threshold = Math.floor(members.length / 2) + 1;
+  const memberCount = trip.memberIds.length;
+  // One person agreeing with themselves is not a vote.
+  const isAlone = memberCount < 2;
+  const threshold = Math.floor(memberCount / 2) + 1;
+  const tripDays = trip.flexibleDays ?? DEFAULT_DAYS;
   const upcomingVotes = new Map([...votesByDate].filter(([date]) => date >= todayIso));
-  const bestWindow = findBestWindow(upcomingVotes, trip.flexibleDays ?? 3, threshold);
+  const bestWindow = isAlone ? null : findBestWindow(upcomingVotes, tripDays, threshold);
 
   const isOrganizer = trip.ownerId === profile.id;
 
@@ -157,15 +165,25 @@ export default function TripDatesVoteScreen() {
     navigation.popTo('TripDetail', { tripId: trip.id });
   };
 
-  const handleRemind = async (memberId: string) => {
+  const changeDays = async (days: number) => {
+    if (savingDays || days < 1 || days > 30) return;
+    setSavingDays(true);
+    const { error } = await updateTripLength(trip.id, days);
+    setSavingDays(false);
+    if (error) Alert.alert('ما انحفظ عدد الأيام', 'تأكد من الاتصال وحاول مرة ثانية.');
+  };
+
+  const handleRemind = async ({ id, name }: MemberProfile) => {
     const { error } = await supabase.from('trip_messages').insert({
       trip_id: trip.id,
       from_id: profile.id,
-      text: '⏰ تذكير: حدد الأيام اللي تناسبك عشان نحدد موعد الرحلة',
+      text: `⏰ ${name}، باقي أيامك. حددها من «متى نسافر؟» عشان نعتمد موعد الرحلة`,
     });
     if (error) {
       Alert.alert('تعذّر إرسال التذكير', 'حاول مرة ثانية.');
+      return;
     }
+    setRemindedIds((prev) => [...prev, id]);
   };
 
   return (
@@ -178,6 +196,37 @@ export default function TripDatesVoteScreen() {
 
       <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
         <Text style={styles.hint}>كل عضو يضغط الأيام اللي تناسبه، وكل ما زاد الأخضر يعني اتفق عليه ناس أكثر</Text>
+
+        <View style={styles.lengthRow}>
+          <Text style={styles.lengthLabel}>مدة الرحلة</Text>
+          {isOrganizer ? (
+            <View style={styles.stepper}>
+              <TouchableOpacity
+                style={styles.stepperButton}
+                activeOpacity={0.7}
+                accessibilityRole="button"
+                accessibilityLabel="زيادة يوم"
+                disabled={savingDays}
+                onPress={() => changeDays(tripDays + 1)}
+              >
+                <Ionicons name="add" size={iconSize.sm} color={colors.text} />
+              </TouchableOpacity>
+              <Text style={styles.lengthValue}>{countDays(tripDays)}</Text>
+              <TouchableOpacity
+                style={styles.stepperButton}
+                activeOpacity={0.7}
+                accessibilityRole="button"
+                accessibilityLabel="إنقاص يوم"
+                disabled={savingDays}
+                onPress={() => changeDays(tripDays - 1)}
+              >
+                <Ionicons name="remove" size={iconSize.sm} color={colors.text} />
+              </TouchableOpacity>
+            </View>
+          ) : (
+            <Text style={styles.lengthValue}>{countDays(tripDays)}</Text>
+          )}
+        </View>
 
         <View style={styles.monthRow}>
           <TouchableOpacity
@@ -232,7 +281,7 @@ export default function TripDatesVoteScreen() {
             <Ionicons name="sparkles" size={iconSize.sm} color={colors.accentDark} />
             <View style={styles.bestTextWrap}>
               <Text style={styles.bestTitle}>أفضل موعد</Text>
-              <Text style={styles.bestMeta}>{bestWindow.start} → {bestWindow.end} · يتفق عليه {bestWindow.count} من {members.length}</Text>
+              <Text style={styles.bestMeta}>{formatTripDateRange(bestWindow.start, bestWindow.end)} · يتفق عليه {bestWindow.count} من {memberCount}</Text>
             </View>
             {isOrganizer ? (
               <TouchableOpacity style={styles.adoptButton} activeOpacity={0.85} onPress={handleConfirm} disabled={confirming}>
@@ -240,7 +289,25 @@ export default function TripDatesVoteScreen() {
               </TouchableOpacity>
             ) : null}
           </View>
-        ) : null}
+        ) : isAlone ? (
+          <TouchableOpacity
+            style={styles.note}
+            activeOpacity={0.8}
+            accessibilityRole="button"
+            onPress={() => navigation.navigate('TripMembers', { tripId: trip.id })}
+          >
+            <Ionicons name="person-add-outline" size={iconSize.sm} color={colors.textOnSoft} />
+            <Text style={styles.noteText}>ما فيه أحد معك في الرحلة بعد. نادِ أصدقاءك عشان يصوّتون</Text>
+            <Ionicons name="chevron-back" size={iconSize.sm} color={colors.textOnSoft} />
+          </TouchableOpacity>
+        ) : (
+          <View style={styles.note}>
+            <Ionicons name="information-circle-outline" size={iconSize.sm} color={colors.textOnSoft} />
+            <Text style={styles.noteText}>
+              {tripDays === 1 ? 'أول ما يتفق أكثر من نصكم على يوم' : `أول ما يتفق أكثر من نصكم على ${countDays(tripDays)} ورا بعض`}، يطلع لكم الموعد هنا
+            </Text>
+          </View>
+        )}
 
         <Text style={styles.sectionLabel}>الأعضاء</Text>
         <View style={styles.membersList}>
@@ -253,9 +320,16 @@ export default function TripDatesVoteScreen() {
                   <Text style={styles.memberCount}>حدد {countDays(count)}</Text>
                 ) : m.id === profile.id ? (
                   <Text style={styles.memberCount}>ما حددت بعد</Text>
+                ) : remindedIds.includes(m.id) ? (
+                  <Text style={styles.memberCount}>انرسل التذكير</Text>
                 ) : (
-                  <TouchableOpacity onPress={() => handleRemind(m.id)} hitSlop={12}>
-                    <Text style={styles.remindText}>ذكّره</Text>
+                  <TouchableOpacity
+                    onPress={() => handleRemind(m)}
+                    hitSlop={12}
+                    accessibilityRole="button"
+                    accessibilityLabel={`أرسل تذكير باسم ${m.name}`}
+                  >
+                    <Text style={styles.remindText}>أرسل تذكير</Text>
                   </TouchableOpacity>
                 )}
               </View>
@@ -297,6 +371,43 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   dayCellMine: { borderWidth: 2, borderColor: colors.primary },
   dayNumber: { color: colors.text, fontSize: fontSize.body, fontWeight: '700' },
   dayCount: { color: colors.successDark, fontSize: fontSize.tiny, fontWeight: '700' },
+  lengthRow: {
+    flexDirection: 'row-reverse',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    minHeight: 48,
+    marginBottom: spacing.md,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+  },
+  lengthLabel: { color: colors.text, fontSize: fontSize.body, fontWeight: '700' },
+  lengthValue: { minWidth: 56, color: colors.text, fontSize: fontSize.body, fontWeight: '700', textAlign: 'center' },
+  stepper: { flexDirection: 'row-reverse', alignItems: 'center', gap: spacing.sm },
+  stepperButton: {
+    width: 40,
+    height: 40,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: radius.button,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surfaceAlt,
+  },
+  note: {
+    flexDirection: 'row-reverse',
+    alignItems: 'center',
+    gap: spacing.sm,
+    minHeight: 48,
+    marginTop: spacing.lg,
+    padding: spacing.md,
+    borderRadius: radius.md,
+    backgroundColor: colors.primarySoft,
+  },
+  noteText: { flex: 1, color: colors.textOnSoft, fontSize: fontSize.body, fontWeight: '600', textAlign: 'right', lineHeight: 21 },
   bestCard: {
     flexDirection: 'row-reverse',
     alignItems: 'center',

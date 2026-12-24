@@ -45,6 +45,9 @@ export type ItineraryItem = {
   done: boolean;
 };
 
+/** What editing a schedule item can change. */
+export type ItineraryItemChange = Pick<ItineraryItem, 'title' | 'day' | 'itemDate' | 'time' | 'slot'>;
+
 export type ChecklistGroup = 'الحجوزات' | 'الشنطة' | 'الأوراق' | 'أخرى';
 
 export type ChecklistItem = {

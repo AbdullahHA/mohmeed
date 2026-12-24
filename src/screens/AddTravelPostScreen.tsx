@@ -117,6 +117,7 @@ export default function AddTravelPostScreen() {
           placeholderTextColor={colors.textFaint}
           value={caption}
           onChangeText={setCaption}
+          maxLength={2000}
           multiline
           textAlign="right"
         />

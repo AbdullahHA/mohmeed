@@ -29,6 +29,7 @@ import type {
   Feedback,
   Friend,
   ItineraryItem,
+  ItineraryItemChange,
   LoyaltyMembership,
   PersonalDocument,
   Trip,
@@ -168,6 +169,10 @@ type AppStateValue = {
   joinTripByCode: (code: string) => Promise<{ tripId: string | null; error: string | null }>;
   previewTripByCode: (code: string) => Promise<{ preview: TripPreview | null; error: string | null }>;
   updateTripBudget: (tripId: string, budgetTotal: number) => Promise<{ error: string | null }>;
+  /** How many days the group is voting for. */
+  updateTripLength: (tripId: string, days: number) => Promise<{ error: string | null }>;
+  /** Brings the people of an earlier trip to a new one. Resolves to how many joined, or null when it failed. */
+  addSameGroup: (fromTripId: string, toTripId: string) => Promise<number | null>;
   deleteTrip: (tripId: string) => Promise<{ error: string | null }>;
   leaveTrip: (tripId: string) => Promise<{ error: string | null }>;
   addMember: (tripId: string, friendId: string) => Promise<{ error: string | null }>;
@@ -182,10 +187,12 @@ type AppStateValue = {
   removeMember: (tripId: string, memberId: string) => Promise<{ error: string | null }>;
   resetTripCode: (tripId: string) => Promise<{ error: string | null }>;
   addItineraryItem: (tripId: string, item: Omit<ItineraryItem, 'id' | 'addedBy' | 'done'>) => Promise<ItineraryItem | null>;
+  /** Changes an item's words, day or time. False when it didn't save. */
+  updateItineraryItem: (tripId: string, itemId: string, change: ItineraryItemChange) => Promise<boolean>;
   removeItineraryItem: (tripId: string, itemId: string) => Promise<void>;
-  toggleItineraryItemDone: (tripId: string, itemId: string) => Promise<void>;
-  postponeItineraryItemToTomorrow: (tripId: string, itemId: string) => Promise<void>;
   addChecklistItem: (tripId: string, item: Omit<ChecklistItem, 'id' | 'done'>) => Promise<boolean>;
+  /** Who has to do it, and by when. */
+  updateChecklistItem: (tripId: string, itemId: string, change: Pick<ChecklistItem, 'assigneeId' | 'dueDate'>) => Promise<boolean>;
   toggleChecklistItem: (tripId: string, itemId: string) => Promise<void>;
   removeChecklistItem: (tripId: string, itemId: string) => Promise<void>;
   applyTripRealtimeChange: (
@@ -252,6 +259,11 @@ type AppStateValue = {
   loadFollowingFeed: (limit?: number) => Promise<FeedPost[]>;
   meetupMatches: MeetupMatch[];
 };
+
+/** What the database says when someone reached a daily limit. */
+function limitMessage(error: { message: string } | null): string | null {
+  return error?.message.startsWith('وصلت الحد') ? error.message : null;
+}
 
 function uid(prefix: string) {
   return `${prefix}-${Date.now()}-${Math.floor(Math.random() * 10000)}`;
@@ -968,7 +980,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       .insert({ user_id: profile.id, image_url: imageUrl, caption: caption.trim(), destination_id: destinationId })
       .select('id,user_id,image_url,caption,destination_id,created_at')
       .single();
-    if (error || !data) return { error: 'تعذّر نشر المدونة، حاول مرة ثانية' };
+    if (error || !data) return { error: limitMessage(error) ?? 'تعذّر نشر المدونة، حاول مرة ثانية' };
     setMyPosts((prev) => [mapPostRow(data), ...prev]);
     return { error: null };
   };
@@ -1725,6 +1737,13 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     return { error: null };
   };
 
+  const updateTripLength = async (tripId: string, days: number): Promise<{ error: string | null }> => {
+    const { data, error } = await supabase.from('trips').update({ flexible_days: days }).eq('id', tripId).select('id');
+    if (error || !data?.length) return { error: 'تعذّر حفظ عدد الأيام، حاول مرة ثانية' };
+    updateTripLocal(tripId, (t) => ({ ...t, flexibleDays: days }));
+    return { error: null };
+  };
+
   const deleteTrip = async (tripId: string): Promise<{ error: string | null }> => {
     if (!profile) return { error: 'سجّل دخولك أولاً' };
     // The trip's rows go with it, but not the photos behind them. Once the trip
@@ -1870,6 +1889,20 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     return { error: null };
   };
 
+  const addSameGroup = async (fromTripId: string, toTripId: string): Promise<number | null> => {
+    const { data, error } = await supabase.rpc('add_same_group', { _from: fromTripId, _to: toTripId });
+    let added = typeof data === 'number' ? data : null;
+    if (error?.code === 'PGRST202') {
+      // Before 0092 only friends can be added.
+      const group = trips.find((t) => t.id === fromTripId)?.memberIds ?? [];
+      const rows = friends.filter((f) => group.includes(f.id)).map((f) => ({ trip_id: toTripId, profile_id: f.id }));
+      const { error: friendsError } = rows.length > 0 ? await supabase.from('trip_members').insert(rows) : { error: null };
+      added = friendsError ? null : rows.length;
+    }
+    if (added) await loadTrips({ quiet: true });
+    return added;
+  };
+
   const removeMember = async (tripId: string, memberId: string): Promise<{ error: string | null }> => {
     const { data, error } = await supabase
       .from('trip_members')
@@ -1976,6 +2009,18 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     return mapped;
   };
 
+  const updateItineraryItem = async (tripId: string, itemId: string, change: ItineraryItemChange): Promise<boolean> => {
+    const { data, error } = await supabase
+      .from('itinerary_items')
+      .update({ title: change.title, day: change.day, item_date: change.itemDate, time: change.time, slot: change.slot })
+      .eq('id', itemId)
+      .select('id');
+    // No row back: someone removed it in the meantime.
+    if (error || !data?.length) return false;
+    updateTripLocal(tripId, (t) => ({ ...t, itinerary: t.itinerary.map((i) => (i.id === itemId ? { ...i, ...change } : i)) }));
+    return true;
+  };
+
   const removeItineraryItem = async (tripId: string, itemId: string) => {
     const removed = trips.find((t) => t.id === tripId)?.itinerary.find((i) => i.id === itemId);
     updateTripLocal(tripId, (t) => ({ ...t, itinerary: t.itinerary.filter((i) => i.id !== itemId) }));
@@ -1986,51 +2031,11 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  const toggleItineraryItemDone = async (tripId: string, itemId: string) => {
-    const trip = trips.find((t) => t.id === tripId);
-    const item = trip?.itinerary.find((i) => i.id === itemId);
-    if (!item) return;
-    const done = !item.done;
-    updateTripLocal(tripId, (t) => ({
-      ...t,
-      itinerary: t.itinerary.map((i) => (i.id === itemId ? { ...i, done } : i)),
-    }));
-    const { error } = await supabase.from('itinerary_items').update({ done }).eq('id', itemId);
-    if (error) {
-      updateTripLocal(tripId, (t) => ({
-        ...t,
-        itinerary: t.itinerary.map((i) => (i.id === itemId ? { ...i, done: item.done } : i)),
-      }));
-      alertNotSaved();
-    }
-  };
-
   // "أجّل" (SPEC 22.4): pushes the item to the same slot/time tomorrow. A
   // precise "next free gap today" (as the mockup literally says) would need
   // real commute-time + venue-hours data we don't have — same gap already
   // called out and left unfaked in خريطة اليوم's conflict detection — so this
   // is the honest, simple version: move it a day forward, not invent a gap.
-  const postponeItineraryItemToTomorrow = async (tripId: string, itemId: string) => {
-    const trip = trips.find((t) => t.id === tripId);
-    const item = trip?.itinerary.find((i) => i.id === itemId);
-    if (!item?.itemDate) return;
-    const nextDate = new Date(`${item.itemDate}T00:00:00`);
-    nextDate.setDate(nextDate.getDate() + 1);
-    const itemDate = toIsoDate(nextDate);
-    updateTripLocal(tripId, (t) => ({
-      ...t,
-      itinerary: t.itinerary.map((i) => (i.id === itemId ? { ...i, itemDate } : i)),
-    }));
-    const { error } = await supabase.from('itinerary_items').update({ item_date: itemDate }).eq('id', itemId);
-    if (error) {
-      updateTripLocal(tripId, (t) => ({
-        ...t,
-        itinerary: t.itinerary.map((i) => (i.id === itemId ? { ...i, itemDate: item.itemDate } : i)),
-      }));
-      alertNotSaved();
-    }
-  };
-
   const addChecklistItem = async (tripId: string, item: Omit<ChecklistItem, 'id' | 'done'>): Promise<boolean> => {
     const { data, error } = await supabase
       .from('trip_checklist')
@@ -2045,6 +2050,21 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       .single();
     if (error || !data) return false;
     updateTripLocal(tripId, (t) => ({ ...t, checklist: withItem(t.checklist, mapChecklistRow(data)) }));
+    return true;
+  };
+
+  const updateChecklistItem = async (
+    tripId: string,
+    itemId: string,
+    change: Pick<ChecklistItem, 'assigneeId' | 'dueDate'>
+  ): Promise<boolean> => {
+    const { data, error } = await supabase
+      .from('trip_checklist')
+      .update({ assignee_id: change.assigneeId, due_date: change.dueDate })
+      .eq('id', itemId)
+      .select('id');
+    if (error || !data?.length) return false;
+    updateTripLocal(tripId, (t) => ({ ...t, checklist: t.checklist.map((c) => (c.id === itemId ? { ...c, ...change } : c)) }));
     return true;
   };
 
@@ -2360,7 +2380,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       reported_message_id: messageId,
       reason: reason.trim() || 'غير محدد',
     });
-    if (error) return { error: 'تعذّر إرسال البلاغ' };
+    if (error) return { error: limitMessage(error) ?? 'تعذّر إرسال البلاغ' };
     return { error: null };
   };
 
@@ -2376,7 +2396,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       reported_user_id: memberId,
       reason: reason.trim() || 'غير محدد',
     });
-    if (error) return { error: 'تعذّر إرسال البلاغ' };
+    if (error) return { error: limitMessage(error) ?? 'تعذّر إرسال البلاغ' };
     return { error: null };
   };
 
@@ -2403,7 +2423,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         reason: `${why} (${content.kind} ${content.id}) ${content.text ?? ''}`.trim().slice(0, 500),
       }));
     }
-    if (error) return { error: 'تعذّر إرسال البلاغ' };
+    if (error) return { error: limitMessage(error) ?? 'تعذّر إرسال البلاغ' };
     return { error: null };
   };
 
@@ -2874,6 +2894,8 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       confirmTripDates,
       publishTrip,
       updateTripBudget,
+      updateTripLength,
+      addSameGroup,
       deleteTrip,
       leaveTrip,
       copyPublishedTrip,
@@ -2888,10 +2910,10 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       removeMember,
       resetTripCode,
       addItineraryItem,
+      updateItineraryItem,
       removeItineraryItem,
-      toggleItineraryItemDone,
-      postponeItineraryItemToTomorrow,
       addChecklistItem,
+      updateChecklistItem,
       toggleChecklistItem,
       removeChecklistItem,
       applyTripRealtimeChange,

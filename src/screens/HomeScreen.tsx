@@ -24,6 +24,7 @@ import FilterChip from '../components/FilterChip';
 import PersonAvatar from '../components/PersonAvatar';
 import RtlScrollRow from '../components/RtlScrollRow';
 import HomeCard from '../components/HomeCard';
+import TodayNextCard from '../components/TodayNextCard';
 import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import { useColumnWidth } from '../lib/columns';
@@ -36,7 +37,11 @@ import { useAuth } from '../context/AuthContext';
 import { useRegion } from '../context/RegionContext';
 import { useTabBarScroll } from '../context/TabBarScrollContext';
 import { useRequireAccount } from '../hooks/useRequireAccount';
-import { daysUntilTrip, formatTripDateRange, tripPhase } from '../lib/tripDates';
+import { daysUntilTrip, formatTripDateRange, toIsoDate, tripPhase } from '../lib/tripDates';
+import { nextOfDay } from '../lib/itineraryTime';
+import { openLink } from '../lib/openLink';
+import { formatAmount, ownShare } from '../lib/tripExpenses';
+import { getMapsUrl } from '../utils/place';
 import { getUrgentPersonalDocuments } from '../lib/personalDocuments';
 import { getYearWrappedStats, isBirthdayToday, isWrappedSeason } from '../lib/yearWrapped';
 import { getActiveOccasion } from '../lib/occasions';
@@ -77,7 +82,7 @@ export default function HomeScreen() {
     useAppState();
   const { requireAccount } = useRequireAccount();
   const { currency } = useRegion();
-  const { destinations } = useContent();
+  const { destinations, places } = useContent();
   const { profile } = useAuth();
   const currentHour = useCurrentHour();
   const cards = useHomeCards(currentHour);
@@ -144,7 +149,16 @@ export default function HomeScreen() {
   }, [trips, ongoingTrip]);
   const nextTripPhase = nextTrip ? tripPhase(nextTrip) : null;
   const daysToNextTrip = nextTrip ? daysUntilTrip(nextTrip) : null;
-  const tripBudgetSpent = nextTrip ? nextTrip.budgetItems.reduce((sum, i) => sum + i.amount, 0) : 0;
+  const myTripShare = nextTrip && profile ? ownShare(nextTrip, profile.id) : 0;
+  const nextItem = useMemo(() => {
+    if (!ongoingTrip) return null;
+    const now = new Date();
+    const today = toIsoDate(now);
+    return nextOfDay(ongoingTrip.itinerary.filter((i) => i.itemDate === today), now);
+    // The hour moves it to the next one.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ongoingTrip, currentHour]);
+  const nextPlace = nextItem?.placeId ? places.find((p) => p.id === nextItem.placeId) : undefined;
   const checklistTotal = nextTrip?.checklist.length ?? 0;
   const checklistDone = nextTrip?.checklist.filter((c) => c.done).length ?? 0;
 
@@ -329,12 +343,11 @@ export default function HomeScreen() {
                       <Text style={styles.glassChipText}>التجهيز {checklistDone} من {checklistTotal}</Text>
                     </View>
                   ) : null}
-                  {tripBudgetSpent > 0 ? (
+                  {myTripShare > 0 ? (
                     <View style={styles.glassChip}>
                       <Ionicons name="wallet-outline" size={iconSize.xs} color="#fff" />
                       <Text style={styles.glassChipText}>
-                        صرفت {tripBudgetSpent.toLocaleString('en-US')}
-                        {nextTrip.budgetTotal > 0 ? ` من ${nextTrip.budgetTotal.toLocaleString('en-US')}` : ''} {currency.symbol}
+                        حصتك {formatAmount(myTripShare)} {currency.symbol}
                       </Text>
                     </View>
                   ) : null}
@@ -359,6 +372,14 @@ export default function HomeScreen() {
             </DesertHero>
           </View>
         )}
+
+        {nextItem && ongoingTrip ? (
+          <TodayNextCard
+            item={nextItem}
+            onPress={() => navigation.navigate('TripDetail', { tripId: ongoingTrip.id }, { pop: true })}
+            onDirections={nextPlace ? () => openLink(getMapsUrl(nextPlace.coordinate)) : undefined}
+          />
+        ) : null}
 
         <View style={styles.askCard}>
           <View style={styles.askTop}>

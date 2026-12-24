@@ -10,6 +10,7 @@ import { TripNotFound } from '../components/NotFound';
 import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import { useAppState } from '../context/AppState';
+import { countOf, MEMBERS } from '../lib/arabicCount';
 import type { RootStackParamList } from '../navigation/types';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
@@ -39,7 +40,9 @@ export default function TripReadyScreen() {
           <Ionicons name="checkmark" size={iconSize.xl} color="#fff" />
         </View>
         <Text style={styles.title}>رحلتك جاهزة</Text>
-        <Text style={styles.subtitle}>باقي تنادي أصدقاءك</Text>
+        <Text style={styles.subtitle}>
+          {trip.memberIds.length > 1 ? `فيها ${countOf(trip.memberIds.length, MEMBERS)}، وتقدر تدعو غيرهم` : 'باقي تنادي أصدقاءك'}
+        </Text>
 
         <View style={styles.buttons}>
           <TripInviteButtons trip={trip} />

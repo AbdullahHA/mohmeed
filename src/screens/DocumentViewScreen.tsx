@@ -7,11 +7,16 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import Text from '../components/Text';
+import DangerButton from '../components/DangerButton';
 import BackButton, { HeaderSpacer } from '../components/BackButton';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { fontSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
+import { useAppState } from '../context/AppState';
+import { useAuth } from '../context/AuthContext';
+import { useTripMembers } from '../hooks/useTripMembers';
+import { Alert } from '../lib/alert';
 import { supabase } from '../lib/supabase';
 import { documentStartsAt, getTripDocumentSignedUrl } from '../lib/tripDocuments';
 import { TRIP_DOCUMENT_KIND_LABELS, type TripDocument } from '../types';
@@ -29,6 +34,40 @@ export default function DocumentViewScreen() {
   const [doc, setDoc] = useState<TripDocument | null>(null);
   const [signedUrl, setSignedUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [deleting, setDeleting] = useState(false);
+  const { trips } = useAppState();
+  const { profile } = useAuth();
+
+  const trip = trips.find((t) => t.id === route.params.tripId);
+  const { isOrganizer } = useTripMembers(trip);
+  const canDelete = !!doc && (doc.ownerId === profile?.id || (isOrganizer && doc.visibility === 'shared'));
+
+  const handleDelete = () => {
+    if (!doc) return;
+    const inSchedule = doc.startsAt && (doc.kind === 'flight' || doc.kind === 'stay');
+    Alert.alert(
+      'حذف المستند؟',
+      `بيُحذف "${doc.title}"${doc.visibility === 'shared' ? ' عند كل الأعضاء' : ''}.${inSchedule ? ' موعده يبقى في جدول الرحلة، وتقدر تحذفه من هناك.' : ''}`,
+      [
+        { text: 'إلغاء', style: 'cancel' },
+        {
+          text: 'حذف',
+          style: 'destructive',
+          onPress: async () => {
+            setDeleting(true);
+            const { data, error } = await supabase.from('trip_documents').delete().eq('id', doc.id).select('id');
+            if (error || !data?.length) {
+              setDeleting(false);
+              Alert.alert('تعذّر حذف المستند', 'تأكد من الاتصال وحاول مرة ثانية.');
+              return;
+            }
+            if (doc.fileUrl) supabase.storage.from('trip-documents').remove([doc.fileUrl]).catch(() => {});
+            navigation.goBack();
+          },
+        },
+      ]
+    );
+  };
 
   useEffect(() => {
     (async () => {
@@ -110,6 +149,10 @@ export default function DocumentViewScreen() {
           ) : (
             <Text style={styles.noImageHint}>ما فيه صورة مرفقة</Text>
           )}
+
+          {canDelete ? (
+            <DangerButton label="حذف المستند" icon="trash-outline" disabled={deleting} style={styles.delete} onPress={handleDelete} />
+          ) : null}
         </View>
       )}
     </SafeAreaView>
@@ -137,6 +180,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     gap: spacing.xs,
     marginBottom: spacing.lg,
   },
+  delete: { alignSelf: 'stretch', marginTop: spacing.lg },
   detailText: { color: '#fff', fontSize: fontSize.body, textAlign: 'right' },
   fullImage: { width: '100%', flex: 1, backgroundColor: '#fff', borderRadius: radius.md },
   noImageHint: { color: 'rgba(255,255,255,0.5)', fontSize: fontSize.body, marginTop: spacing.xxl },

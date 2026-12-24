@@ -16,7 +16,8 @@ export type RootStackParamList = {
   DestinationDetail: { destinationId: string };
   Results: { title: string; category?: PlaceType; query?: string; destinationId?: string };
   TripDetail: { tripId: string };
-  CreateTrip: { destinationId?: string; draft?: string } | undefined;
+  /** `sameGroupAs`: a trip whose people come along to the new one. */
+  CreateTrip: { destinationId?: string; draft?: string; sameGroupAs?: string } | undefined;
   /** Shown once, right after creating a trip with others. */
   TripReady: { tripId: string; askedGuide?: boolean };
   TripMembers: { tripId: string };
