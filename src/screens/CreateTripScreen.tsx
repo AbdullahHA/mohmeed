@@ -68,11 +68,11 @@ export default function CreateTripScreen() {
   const groupIds = (groupTrip?.memberIds ?? []).filter((id) => id !== profile?.id);
 
   // Step 1: وين؟
-  const [step, setStep] = useState(1);
   const [query, setQuery] = useState('');
   const [destination, setDestination] = useState<TripCity | null>(
     destinations.find((d) => d.id === preselectedDestinationId) ?? null
   );
+  const [step, setStep] = useState(destination ? 2 : 1);
 
   // Step 2: متى؟
   const [datesMode, setDatesMode] = useState<TripDatesMode | null>(null);
