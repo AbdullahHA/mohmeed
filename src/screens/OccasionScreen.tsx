@@ -12,12 +12,13 @@ import EmptyState from '../components/EmptyState';
 import { colors as light, fontSize, radius, spacing } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import { useAppState } from '../context/AppState';
+import { currentHomeCards } from '../lib/homeCards';
 import { getActiveOccasion } from '../lib/occasions';
 import type { RootStackParamList } from '../navigation/types';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 
-/** Opened from Home's seasonal banner: one full-screen picture for the occasion and a way to plan for it. */
+/** Opened from Home's seasonal card: one full-screen picture for the occasion and a way to plan for it. */
 export default function OccasionScreen() {
   const navigation = useNavigation<Nav>();
   const insets = useSafeAreaInsets();
@@ -25,7 +26,7 @@ export default function OccasionScreen() {
   const { colors } = useTheme();
   const { sendGuideMessage } = useAppState();
   // Kept for the whole visit, even past midnight.
-  const occasion = useMemo(() => getActiveOccasion(), []);
+  const occasion = useMemo(() => getActiveOccasion(new Date(), currentHomeCards()), []);
   const [artHeight, setArtHeight] = useState(0);
 
   const back = (

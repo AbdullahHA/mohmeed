@@ -1,12 +1,21 @@
-// The seasonal banner on Home and the page it opens. Dates come from fixed
-// lists, so the same day gives the same occasion on every phone.
+import type { Ionicons } from '@expo/vector-icons';
+import type { ComponentProps } from 'react';
+import { DEFAULT_HOME_CARDS, type HomeCardSettings } from './homeCards';
+
+// The seasonal card on Home and the page it opens. Dates come from fixed
+// lists, so the same day gives the same occasion on every phone. The dashboard
+// has the same dates in admin-web/src/lib/homeCards.ts: change both together.
 
 export type OccasionId = 'new-year' | 'ramadan' | 'eid-fitr' | 'eid-adha' | 'founding-day' | 'national-day';
 
+type IconName = ComponentProps<typeof Ionicons>['name'];
+
 export type Occasion = {
   id: OccasionId;
-  emoji: string;
-  /** Banner. */
+  /** Its first day, which tells this year's from next year's. */
+  start: string;
+  icon: IconName;
+  /** Card. */
   title: string;
   subtitle: string;
   /** Page. */
@@ -26,11 +35,9 @@ type Copy = { title: string; subtitle?: string; headline: string; body: string }
 
 type Definition = {
   id: OccasionId;
-  emoji: string;
+  icon: IconName;
   /** Used in "باقي 5 أيام على …". */
   name: (start: Date) => string;
-  leadDays: number;
-  lastsDays: number;
   starts: (year: number) => string[];
   saudiOnly?: boolean;
   sighting?: boolean;
@@ -47,10 +54,8 @@ const EID_ADHA = ['2027-05-16', '2028-05-05', '2029-04-24', '2030-04-13', '2031-
 const DEFINITIONS: Definition[] = [
   {
     id: 'new-year',
-    emoji: '🎆',
+    icon: 'sparkles',
     name: (start) => String(start.getFullYear()),
-    leadDays: 12,
-    lastsDays: 1,
     starts: (year) => [`${year}-01-01`],
     question: 'وين تنصحني أسافر في رأس السنة؟',
     before: {
@@ -67,10 +72,8 @@ const DEFINITIONS: Definition[] = [
   },
   {
     id: 'ramadan',
-    emoji: '🌙',
+    icon: 'moon',
     name: () => 'رمضان',
-    leadDays: 14,
-    lastsDays: 3,
     starts: () => RAMADAN,
     sighting: true,
     question: 'وين تنصحني أسافر في رمضان؟',
@@ -88,10 +91,8 @@ const DEFINITIONS: Definition[] = [
   },
   {
     id: 'eid-fitr',
-    emoji: '🎈',
+    icon: 'balloon',
     name: () => 'عيد الفطر',
-    leadDays: 21,
-    lastsDays: 4,
     starts: () => EID_FITR,
     sighting: true,
     question: 'وين تنصحني أسافر في إجازة عيد الفطر؟',
@@ -109,10 +110,8 @@ const DEFINITIONS: Definition[] = [
   },
   {
     id: 'eid-adha',
-    emoji: '🐑',
+    icon: 'sunny',
     name: () => 'عيد الأضحى',
-    leadDays: 21,
-    lastsDays: 4,
     starts: () => EID_ADHA,
     sighting: true,
     question: 'وين تنصحني أسافر في إجازة عيد الأضحى؟',
@@ -130,10 +129,8 @@ const DEFINITIONS: Definition[] = [
   },
   {
     id: 'founding-day',
-    emoji: '🏰',
+    icon: 'business',
     name: () => 'يوم التأسيس',
-    leadDays: 10,
-    lastsDays: 1,
     starts: (year) => [`${year}-02-22`],
     saudiOnly: true,
     question: 'وين أروح في السعودية يوم التأسيس؟',
@@ -151,10 +148,8 @@ const DEFINITIONS: Definition[] = [
   },
   {
     id: 'national-day',
-    emoji: '🇸🇦',
+    icon: 'flag',
     name: () => 'اليوم الوطني',
-    leadDays: 14,
-    lastsDays: 1,
     starts: (year) => [`${year}-09-23`],
     saudiOnly: true,
     question: 'وين أروح في السعودية في إجازة اليوم الوطني؟',
@@ -179,7 +174,7 @@ function countdown(days: number, name: string): string {
 }
 
 /** Whole calendar days from `from` to `to`, whatever the hour. */
-function daysBetween(from: Date, to: Date): number {
+export function daysBetween(from: Date, to: Date): number {
   const utc = (d: Date) => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
   return Math.round((utc(to) - utc(from)) / 86400000);
 }
@@ -190,15 +185,17 @@ function parseDay(iso: string): Date {
 }
 
 /** The occasion to show at `now`: one that is on today, else the nearest one coming. */
-export function getActiveOccasion(now: Date = new Date()): Occasion | null {
-  let best: { definition: Definition; start: Date; days: number } | null = null;
+export function getActiveOccasion(now: Date = new Date(), cards: HomeCardSettings = DEFAULT_HOME_CARDS): Occasion | null {
+  let best: { definition: Definition; iso: string; start: Date; days: number } | null = null;
   for (const definition of DEFINITIONS) {
+    const { enabled, leadDays, lastsDays } = cards[definition.id];
+    if (!enabled) continue;
     const starts = [...new Set([now.getFullYear(), now.getFullYear() + 1].flatMap(definition.starts))];
     for (const iso of starts) {
       const start = parseDay(iso);
       const days = daysBetween(now, start);
-      if (days > definition.leadDays || days <= -definition.lastsDays) continue;
-      if (!best || Math.max(days, 0) < Math.max(best.days, 0)) best = { definition, start, days };
+      if (days > leadDays || days <= -lastsDays) continue;
+      if (!best || Math.max(days, 0) < Math.max(best.days, 0)) best = { definition, iso, start, days };
     }
   }
   if (!best) return null;
@@ -207,7 +204,8 @@ export function getActiveOccasion(now: Date = new Date()): Occasion | null {
   const copy = daysUntil > 0 ? definition.before : definition.during;
   return {
     id: definition.id,
-    emoji: definition.emoji,
+    start: best.iso,
+    icon: definition.icon,
     title: copy.title,
     subtitle: daysUntil > 0 ? countdown(daysUntil, definition.name(start)) : copy.subtitle ?? '',
     headline: copy.headline,

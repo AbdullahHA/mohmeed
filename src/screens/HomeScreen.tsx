@@ -22,8 +22,7 @@ import DestinationCard from '../components/DestinationCard';
 import FilterChip from '../components/FilterChip';
 import PersonAvatar from '../components/PersonAvatar';
 import RtlScrollRow from '../components/RtlScrollRow';
-import BirthdayBanner from '../components/BirthdayBanner';
-import OccasionBanner from '../components/OccasionBanner';
+import HomeCard from '../components/HomeCard';
 import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import { useColumnWidth } from '../lib/columns';
@@ -40,6 +39,7 @@ import { daysUntilTrip, formatTripDateRange, tripPhase } from '../lib/tripDates'
 import { getUrgentPersonalDocuments } from '../lib/personalDocuments';
 import { getYearWrappedStats, isBirthdayToday, isWrappedSeason } from '../lib/yearWrapped';
 import { getActiveOccasion } from '../lib/occasions';
+import useHomeCards from '../hooks/useHomeCards';
 import useCurrentHour from '../hooks/useCurrentHour';
 import { getRecommendedDestinations, ageApproxFromBirthDate } from '../lib/recommendations';
 import { countApprovedGuides } from '../lib/tourGuides';
@@ -79,6 +79,7 @@ export default function HomeScreen() {
   const { destinations, offline } = useContent();
   const { profile } = useAuth();
   const currentHour = useCurrentHour();
+  const cards = useHomeCards(currentHour);
   const [query, setQuery] = useState('');
   const [activeInterest, setActiveInterest] = useState<string | null>(null);
   const [feed, setFeed] = useState<FeedPost[]>([]);
@@ -152,9 +153,9 @@ export default function HomeScreen() {
       if (!/^\d{4}-\d{2}-\d{2}$/.test(t.endDate)) return false;
       const endMs = new Date(t.endDate + 'T23:59:59').getTime();
       const daysSinceEnd = (now - endMs) / 86400000;
-      return daysSinceEnd >= 0 && daysSinceEnd <= 7;
+      return daysSinceEnd >= 0 && daysSinceEnd <= cards.settings['trip-return'].lastsDays;
     });
-  }, [trips]);
+  }, [trips, cards.settings]);
 
   // Most urgent personal document (expired, or expiring within 90 days) —
   // same 90-day threshold PersonalDocumentsScreen's status badge uses
@@ -169,17 +170,19 @@ export default function HomeScreen() {
 
   // Today's occasion theming (New Year's countdown, يوم التأسيس, ...) — see
   // src/lib/occasions.ts.
-  const occasion = useMemo(() => getActiveOccasion(new Date(currentHour)), [currentHour]);
+  const occasion = useMemo(() => getActiveOccasion(new Date(currentHour), cards.settings), [currentHour, cards.settings]);
 
-  // Birthday and New Year banners → "سنتك في السفر" (see src/lib/yearWrapped.ts).
-  const showBirthdayBanner = useMemo(() => isBirthdayToday(profile?.birthDate ?? null), [profile?.birthDate]);
+  // Birthday and New Year cards → "سنتك في السفر" (see src/lib/yearWrapped.ts).
+  const isBirthday = useMemo(() => isBirthdayToday(profile?.birthDate ?? null), [profile?.birthDate]);
+
+  const thisYear = String(new Date(currentHour).getFullYear());
 
   const travelYear = useMemo(() => {
     const now = new Date(currentHour);
-    if (showBirthdayBanner || !isWrappedSeason(now)) return null;
+    if (isBirthday || !isWrappedSeason(now, cards.settings['year-wrapped'])) return null;
     const stats = getYearWrappedStats(trips, now);
     return stats.tripsCount > 0 ? stats.year : null;
-  }, [showBirthdayBanner, currentHour, trips]);
+  }, [isBirthday, currentHour, trips, cards.settings]);
 
   const navigateToYearWrapped = () => {
     navigation.navigate('YearWrapped');
@@ -246,20 +249,41 @@ export default function HomeScreen() {
           ) : null}
         </View>
 
-        {occasion ? <OccasionBanner occasion={occasion} onPress={() => navigation.navigate('Occasion')} /> : null}
-        {showBirthdayBanner ? <BirthdayBanner onPress={navigateToYearWrapped} /> : null}
-        {travelYear ? <BirthdayBanner year={travelYear} onPress={navigateToYearWrapped} /> : null}
-
-        {recentlyEndedTrip ? (
-          <TouchableOpacity
-            style={styles.returnBanner}
-            activeOpacity={0.85}
+        {occasion && cards.isVisible(occasion.id, occasion.start) ? (
+          <HomeCard
+            icon={occasion.icon}
+            title={occasion.title}
+            subtitle={occasion.subtitle}
+            onPress={() => navigation.navigate('Occasion')}
+            onClose={() => cards.close(occasion.id, occasion.start)}
+          />
+        ) : null}
+        {isBirthday && cards.isVisible('birthday', thisYear) ? (
+          <HomeCard
+            icon="gift"
+            title="عيد ميلاد سعيد!"
+            subtitle="شوف سنتك في السفر"
+            onPress={navigateToYearWrapped}
+            onClose={() => cards.close('birthday', thisYear)}
+          />
+        ) : null}
+        {travelYear && cards.isVisible('year-wrapped', String(travelYear)) ? (
+          <HomeCard
+            icon="airplane"
+            title={`سنتك في السفر ${travelYear}`}
+            subtitle="شوف وين رحت وشاركها ربعك"
+            onPress={navigateToYearWrapped}
+            onClose={() => cards.close('year-wrapped', String(travelYear))}
+          />
+        ) : null}
+        {recentlyEndedTrip && cards.isVisible('trip-return', recentlyEndedTrip.id) ? (
+          <HomeCard
+            icon="location"
+            title={`كيف كانت ${recentlyEndedTrip.destination}؟`}
+            subtitle="شوف ملخص رحلتك"
             onPress={() => navigation.navigate('TripSummary', { tripId: recentlyEndedTrip.id })}
-          >
-            <Ionicons name="sparkles-outline" size={iconSize.md} color={colors.accentDark} />
-            <Text style={styles.returnBannerText}>كيف كانت {recentlyEndedTrip.destination}؟</Text>
-            <Ionicons name="chevron-back" size={iconSize.sm} color={colors.accentDark} />
-          </TouchableOpacity>
+            onClose={() => cards.close('trip-return', recentlyEndedTrip.id)}
+          />
         ) : null}
 
         {urgentDocument ? (
@@ -582,17 +606,6 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     paddingHorizontal: spacing.lg,
   },
   offlineText: { color: colors.textMuted, fontSize: fontSize.small, fontWeight: '600' },
-  returnBanner: {
-    flexDirection: 'row-reverse',
-    alignItems: 'center',
-    gap: spacing.sm,
-    backgroundColor: colors.accentSoft,
-    borderRadius: radius.md,
-    marginHorizontal: spacing.lg,
-    marginTop: spacing.sm,
-    padding: spacing.md,
-  },
-  returnBannerText: { flex: 1, color: colors.accentDark, fontSize: fontSize.body, fontWeight: '700', textAlign: 'right' },
   documentBanner: {
     flexDirection: 'row-reverse',
     alignItems: 'center',

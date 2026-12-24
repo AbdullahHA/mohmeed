@@ -1,4 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import type { HomeCardSetting } from './homeCards';
+import { daysBetween } from './occasions';
 import { parseIsoDate } from './tripDates';
 import type { Trip } from '../types';
 
@@ -24,14 +26,16 @@ export type YearWrappedStats = {
   highlightTrip: Trip | null;
 };
 
-/** The first two weeks of January still look back at the year that just ended. */
+/** January still looks back at the year that just ended. */
 export function wrappedYear(now: Date = new Date()): number {
-  return now.getMonth() === 0 && now.getDate() <= 14 ? now.getFullYear() - 1 : now.getFullYear();
+  return now.getMonth() === 0 ? now.getFullYear() - 1 : now.getFullYear();
 }
 
 /** Around New Year, when Home invites people to see their year. */
-export function isWrappedSeason(now: Date = new Date()): boolean {
-  return (now.getMonth() === 11 && now.getDate() >= 20) || (now.getMonth() === 0 && now.getDate() <= 14);
+export function isWrappedSeason(now: Date, { leadDays, lastsDays }: HomeCardSetting): boolean {
+  const newYear = new Date(now.getMonth() === 0 ? now.getFullYear() : now.getFullYear() + 1, 0, 1);
+  const days = daysBetween(now, newYear);
+  return days <= leadDays && days > -lastsDays;
 }
 
 /** Trips that started in the year and aren't still ahead. One without dates
