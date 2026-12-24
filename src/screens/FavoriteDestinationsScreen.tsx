@@ -10,6 +10,8 @@ import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/
 import { useTheme } from '../context/ThemeContext';
 import { useAppState } from '../context/AppState';
 import { useContent } from '../context/ContentContext';
+import { useSavedCities } from '../hooks/useSavedItems';
+import { Alert } from '../lib/alert';
 import { useRequireAccount } from '../hooks/useRequireAccount';
 import type { RootStackParamList } from '../navigation/types';
 import PlaceImage from '../components/PlaceImage';
@@ -21,9 +23,11 @@ export default function FavoriteDestinationsScreen() {
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { destinations, cityOf, isHiddenCity } = useContent();
-  const { favoriteDestinationIds, toggleFavoriteDestination } = useAppState();
+  const { favoriteDestinationIds, addWishlistItem } = useAppState();
+  const savedCities = useSavedCities();
   const { requireAccount } = useRequireAccount();
   const [query, setQuery] = useState('');
+  const [saving, setSaving] = useState(false);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -36,12 +40,22 @@ export default function FavoriteDestinationsScreen() {
     );
   }, [destinations, query, favoriteDestinationIds, isHiddenCity, cityOf]);
 
+  // Anywhere in the world can be saved, even where the app has no page for it.
+  const saveTyped = async () => {
+    if (saving) return;
+    setSaving(true);
+    const ok = await addWishlistItem(query);
+    setSaving(false);
+    if (!ok) Alert.alert('ما انحفظت', 'تأكد من الاتصال وحاول مرة ثانية');
+    else navigation.goBack();
+  };
+
   return (
     <SafeAreaView style={styles.container}>
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <View style={styles.header}>
         <BackButton onPress={() => navigation.goBack()} />
-        <Text style={styles.headerTitle}>الوجهات المفضلة</Text>
+        <Text style={styles.headerTitle}>أضف مدينة</Text>
         <HeaderSpacer />
       </View>
       <OfflineBar />
@@ -65,9 +79,23 @@ export default function FavoriteDestinationsScreen() {
         keyExtractor={(item) => item.id}
         contentContainerStyle={styles.list}
         showsVerticalScrollIndicator={false}
-        ListEmptyComponent={<Text style={styles.emptyText}>ما لقينا وجهة بهذا الاسم</Text>}
+        ListEmptyComponent={
+          <View style={styles.emptyWrap}>
+            <Text style={styles.emptyText}>ما عندنا صفحة لـ«{query.trim()}»، وتقدر تحفظ اسمها.</Text>
+            <TouchableOpacity
+              style={styles.saveTyped}
+              activeOpacity={0.85}
+              accessibilityRole="button"
+              disabled={saving}
+              onPress={() => requireAccount('favoriteDestination', saveTyped)}
+            >
+              <Ionicons name="heart" size={iconSize.md} color={colors.textOnPrimary} />
+              <Text style={styles.saveTypedText}>احفظها في محفوظاتي</Text>
+            </TouchableOpacity>
+          </View>
+        }
         renderItem={({ item }) => {
-          const active = favoriteDestinationIds.includes(item.id);
+          const active = savedCities.isSaved(item);
           return (
             <TouchableOpacity
               style={styles.row}
@@ -82,8 +110,8 @@ export default function FavoriteDestinationsScreen() {
               <TouchableOpacity
                 activeOpacity={0.7}
                 hitSlop={10}
-                accessibilityLabel={active ? 'إزالة من المفضلة' : 'إضافة للمفضلة'}
-                onPress={() => requireAccount('favoriteDestination', () => toggleFavoriteDestination(item.id))}
+                accessibilityLabel={active ? 'إزالة من محفوظاتي' : 'احفظ في محفوظاتي'}
+                onPress={() => requireAccount('favoriteDestination', () => savedCities.toggle(item))}
               >
                 <Ionicons name={active ? 'heart' : 'heart-outline'} size={iconSize.lg} color={colors.heart} />
               </TouchableOpacity>
@@ -119,11 +147,23 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     borderRadius: radius.button,
     paddingHorizontal: spacing.lg,
     marginHorizontal: spacing.lg,
-    marginBottom: spacing.md,
+    marginVertical: spacing.md,
   },
   searchInput: { flex: 1, color: colors.text, fontSize: fontSize.bodyLg, paddingVertical: spacing.sm + 2 },
   list: { padding: spacing.lg, paddingTop: 0, gap: spacing.md, paddingBottom: spacing.xxl },
-  emptyText: { color: colors.textMuted, textAlign: 'center', marginTop: spacing.xxl },
+  emptyWrap: { alignItems: 'center', gap: spacing.lg, marginTop: spacing.xxl },
+  emptyText: { color: colors.textMuted, fontSize: fontSize.subtitle, textAlign: 'center' },
+  saveTyped: {
+    minHeight: 50,
+    flexDirection: 'row-reverse',
+    alignItems: 'center',
+    gap: spacing.sm,
+    backgroundColor: colors.primary,
+    borderRadius: radius.button,
+    paddingHorizontal: spacing.xl,
+    paddingVertical: spacing.sm,
+  },
+  saveTypedText: { color: colors.textOnPrimary, fontSize: fontSize.subtitle, fontWeight: '700' },
   row: {
     flexDirection: 'row-reverse',
     alignItems: 'center',

@@ -17,6 +17,8 @@ import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { fontSize, iconSize, radius, spacing, cardShadow, type ThemeColors } from '../theme/colors';
 import { useTheme, type ThemeMode } from '../context/ThemeContext';
+import useSavedItems from '../hooks/useSavedItems';
+import { visitChoice } from '../lib/visitPrivacy';
 import { useRegion } from '../context/RegionContext';
 import { useAuth } from '../context/AuthContext';
 import { useAppState } from '../context/AppState';
@@ -79,7 +81,8 @@ export default function SettingsScreen() {
   const { profile, session, deleteAccount, exitGuestMode } = useAuth();
   const canChangePassword = (session?.user?.app_metadata?.provider ?? 'email') === 'email';
   const { country, currency } = useRegion();
-  const { recommendedPlaceIds, followersCount } = useAppState();
+  const { followersCount } = useAppState();
+  const savedCount = useSavedItems().length;
   const [deleting, setDeleting] = useState(false);
 
   const [biometricAvailable, setBiometricAvailable] = useState(false);
@@ -212,14 +215,14 @@ export default function SettingsScreen() {
             <View style={styles.tileRow}>
               <TouchableOpacity style={styles.tile} activeOpacity={0.85} onPress={() => navigation.navigate('SavedPlaces')}>
                 <View style={[styles.tileIconWrap, { backgroundColor: colors.accentSoft }]}>
-                  <Ionicons name="bookmark-outline" size={iconSize.md} color={colors.accentDark} />
+                  <Ionicons name="heart-outline" size={iconSize.md} color={colors.accentDark} />
                 </View>
-                <Text style={styles.tileValue}>{recommendedPlaceIds.length}</Text>
-                <Text style={styles.tileLabel}>مفضلاتي</Text>
+                <Text style={styles.tileValue}>{savedCount}</Text>
+                <Text style={styles.tileLabel}>محفوظاتي</Text>
               </TouchableOpacity>
               <TouchableOpacity style={styles.tile} activeOpacity={0.85} onPress={() => navigation.navigate('TravelPreferences')}>
                 <View style={[styles.tileIconWrap, { backgroundColor: colors.primarySoft }]}>
-                  <Ionicons name="heart-outline" size={iconSize.md} color={colors.primaryInk} />
+                  <Ionicons name="options-outline" size={iconSize.md} color={colors.primaryInk} />
                 </View>
                 <Text style={styles.tileValue}>{profile.interests.length} من {INTEREST_TAGS.length}</Text>
                 <Text style={styles.tileLabel}>تفضيلات السفر</Text>
@@ -415,6 +418,17 @@ export default function SettingsScreen() {
           <>
             <Text style={styles.sectionTitle}>الخصوصية والأمور القانونية</Text>
             <View style={styles.card}>
+              {profile.visitedVisibility ? (
+                <>
+                  <ListRow
+                    icon="earth-outline"
+                    label="مين يشوف المدن اللي زرتها؟"
+                    value={visitChoice(profile.visitedVisibility).label}
+                    onPress={() => navigation.navigate('VisitedPrivacy')}
+                  />
+                  <RowDivider />
+                </>
+              ) : null}
               <View style={styles.switchRow}>
                 <Ionicons name="sparkles-outline" size={iconSize.lg} color={colors.text} />
                 <View style={styles.switchTextWrap}>

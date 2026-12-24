@@ -1,4 +1,5 @@
 import * as ImagePicker from 'expo-image-picker';
+import { uploadPhoto } from './photoUpload';
 import { supabase } from './supabase';
 
 /**
@@ -12,20 +13,11 @@ export async function pickAndUploadTravelPostImage(userId: string): Promise<stri
     mediaTypes: ['images'],
     allowsEditing: true,
     aspect: [1, 1],
-    quality: 0.85,
+    quality: 1,
   });
   if (result.canceled || !result.assets?.[0]) return null;
 
-  const asset = result.assets[0];
-  const response = await fetch(asset.uri);
-  const bytes = await response.arrayBuffer();
-  const ext = asset.uri.split('.').pop()?.split('?')[0] || 'jpg';
-  const path = `${userId}/${Date.now()}.${ext}`;
-
-  const { error } = await supabase.storage
-    .from('travel-posts')
-    .upload(path, bytes, { contentType: asset.mimeType ?? 'image/jpeg' });
-  if (error) throw error;
+  const path = await uploadPhoto('travel-posts', `${userId}/${Date.now()}`, result.assets[0], 'photo');
 
   const { data } = supabase.storage.from('travel-posts').getPublicUrl(path);
   return data.publicUrl;

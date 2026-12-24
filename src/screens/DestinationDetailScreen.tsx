@@ -13,6 +13,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Text from '../components/Text';
+import { PersonName } from '../components/TeamBadge';
 import BackButton, { HeaderButton } from '../components/BackButton';
 import { TOP_IMAGE_EDGES, useTopImage } from '../components/useTopImage';
 import { Ionicons } from '@expo/vector-icons';
@@ -34,6 +35,7 @@ import RtlScrollRow from '../components/RtlScrollRow';
 import PlaceStatusBanner from '../components/PlaceStatusBanner';
 import { useAppState } from '../context/AppState';
 import { useContent } from '../context/ContentContext';
+import { useSavedCities } from '../hooks/useSavedItems';
 import { useRequireAccount } from '../hooks/useRequireAccount';
 import { supabase } from '../lib/supabase';
 import { searchGooglePlaces, cacheGooglePlace, getPlacePhotoUrl, type GooglePlaceResult } from '../lib/googlePlaces';
@@ -80,16 +82,12 @@ export default function DestinationDetailScreen() {
     currentUser,
     visitedStamps,
     toggleVisited,
-    favoriteDestinationIds,
-    toggleFavoriteDestination,
     sendGuideMessage,
-    wishlist,
-    addWishlistItem,
-    removeWishlistItem,
     blockedUserIds,
     communities,
   } = useAppState();
   const { destinations, places, refresh, isHiddenCity } = useContent();
+  const savedCities = useSavedCities();
   const { requireAccount } = useRequireAccount();
   const destination = destinations.find((d) => d.id === route.params.destinationId);
   const community = communities.find((c) => c.destinationId === route.params.destinationId);
@@ -191,7 +189,7 @@ export default function DestinationDetailScreen() {
   }
 
   const isVisited = visitedStamps.some((s) => s.destinationId === destination.id);
-  const isFavorite = favoriteDestinationIds.includes(destination.id);
+  const isSaved = savedCities.isSaved(destination);
 
   const flightMinutes =
     destination.id !== 'riyadh' && destination.latitude != null && destination.longitude != null
@@ -243,16 +241,6 @@ export default function DestinationDetailScreen() {
     Share.share({ message: `${destination.name}: ${destination.tagline}\nشوفها في يلا نسافر: https://apps.apple.com/sa/app/id6828879673` });
   };
 
-  const wishlistItem = wishlist.find((item) => item.name === destination.name);
-  const wishlisted = Boolean(wishlistItem);
-
-  const handleWishlist = () => {
-    requireAccount('wishlist', () => {
-      if (wishlistItem) removeWishlistItem(wishlistItem.id);
-      else addWishlistItem(destination.name);
-    });
-  };
-
   return (
     <SafeAreaView style={styles.container} edges={TOP_IMAGE_EDGES}>
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
@@ -265,10 +253,10 @@ export default function DestinationDetailScreen() {
               <HeaderButton variant="overlay" icon="share-outline" label="مشاركة" onPress={handleShare} />
               <HeaderButton
                 variant="overlay"
-                icon={isFavorite ? 'heart' : 'heart-outline'}
-                color={isFavorite ? colors.heart : undefined}
-                label={isFavorite ? 'إزالة من الوجهات المفضلة' : 'إضافة للوجهات المفضلة'}
-                onPress={() => requireAccount('favoriteDestination', () => toggleFavoriteDestination(destination.id))}
+                icon={isSaved ? 'heart' : 'heart-outline'}
+                color={isSaved ? colors.heart : undefined}
+                label={isSaved ? 'إزالة من محفوظاتي' : 'احفظ في محفوظاتي'}
+                onPress={() => requireAccount('favoriteDestination', () => savedCities.toggle(destination))}
               />
             </View>
           </View>
@@ -516,7 +504,7 @@ export default function DestinationDetailScreen() {
                   <Image source={{ uri: post.imageUrl }} style={styles.postImage} />
                   <View style={styles.postAuthorRow}>
                     <PersonAvatar avatarUrl={post.authorAvatarUrl ?? undefined} size={18} />
-                    <Text style={styles.postAuthorName} numberOfLines={1}>{post.authorName}</Text>
+                    <PersonName userId={post.userId} style={styles.postAuthorName} numberOfLines={1}>{post.authorName}</PersonName>
                   </View>
                 </TouchableOpacity>
               ))}
@@ -561,18 +549,6 @@ export default function DestinationDetailScreen() {
       />
 
       <View style={styles.stickyBar}>
-        <TouchableOpacity
-          style={[styles.wishlistButton, wishlisted && styles.wishlistButtonActive]}
-          activeOpacity={0.85}
-          onPress={handleWishlist}
-          accessibilityLabel={wishlisted ? 'إزالة من قائمة الأمنيات' : 'إضافة لقائمة الأمنيات'}
-        >
-          <Ionicons
-            name={wishlisted ? 'bookmark' : 'bookmark-outline'}
-            size={iconSize.md}
-            color={wishlisted ? colors.primaryInk : colors.text}
-          />
-        </TouchableOpacity>
         <TouchableOpacity
           style={styles.planTripButton}
           activeOpacity={0.85}
@@ -784,16 +760,6 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     borderTopColor: colors.border,
     backgroundColor: colors.background,
   },
-  wishlistButton: {
-    width: 48,
-    height: 48,
-    borderRadius: radius.pill,
-    borderWidth: 1,
-    borderColor: colors.border,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  wishlistButtonActive: { borderColor: colors.primary, backgroundColor: colors.primarySoft },
   planTripButton: {
     flex: 1,
     backgroundColor: colors.primary,

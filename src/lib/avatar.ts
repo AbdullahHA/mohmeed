@@ -1,4 +1,5 @@
 import * as ImagePicker from 'expo-image-picker';
+import { uploadPhoto } from './photoUpload';
 import { supabase } from './supabase';
 
 /**
@@ -12,20 +13,11 @@ export async function pickAndUploadAvatar(userId: string): Promise<string | null
     mediaTypes: ['images'],
     allowsEditing: true,
     aspect: [1, 1],
-    quality: 0.85,
+    quality: 1,
   });
   if (result.canceled || !result.assets?.[0]) return null;
 
-  const asset = result.assets[0];
-  const response = await fetch(asset.uri);
-  const bytes = await response.arrayBuffer();
-  const ext = asset.uri.split('.').pop()?.split('?')[0] || 'jpg';
-  const path = `${userId}/avatar.${ext}`;
-
-  const { error } = await supabase.storage
-    .from('avatars')
-    .upload(path, bytes, { contentType: asset.mimeType ?? 'image/jpeg', upsert: true });
-  if (error) throw error;
+  const path = await uploadPhoto('avatars', `${userId}/avatar`, result.assets[0], 'avatar', true);
 
   const { data } = supabase.storage.from('avatars').getPublicUrl(path);
   // Bust any cached copy of the previous photo at this same path.

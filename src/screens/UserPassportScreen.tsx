@@ -19,6 +19,8 @@ import CircularProgress from '../components/CircularProgress';
 import DestinationsMapView from '../components/DestinationsMapView';
 import { fontSize, iconSize, radius, spacing, fixedColors, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
+import EmptyState from '../components/EmptyState';
+import { canSeeVisits } from '../lib/visitPrivacy';
 import { useAppState } from '../context/AppState';
 import type { Destination } from '../data/destinations';
 import { useContent } from '../context/ContentContext';
@@ -50,6 +52,7 @@ export default function UserPassportScreen() {
   const { cityOf } = useContent();
 
   const [loading, setLoading] = useState(true);
+  const [hidden, setHidden] = useState(false);
   const [visitedDestinations, setVisitedDestinations] = useState<
     { destination: Destination; visitedAt: number }[]
   >([]);
@@ -60,8 +63,9 @@ export default function UserPassportScreen() {
   useEffect(() => {
     let active = true;
     setLoading(true);
-    loadUserVisitedPlaces(params.userId).then((visited) => {
+    Promise.all([loadUserVisitedPlaces(params.userId), canSeeVisits(params.userId)]).then(([visited, shown]) => {
       if (!active) return;
+      setHidden(!shown);
       const mapped = visited.stamps
         .map((stamp) => {
           const destination = cityOf(stamp.destinationId);
@@ -145,6 +149,14 @@ export default function UserPassportScreen() {
       {loading ? (
         <View style={styles.centerState}>
           <ActivityIndicator color={colors.primaryInk} />
+        </View>
+      ) : hidden ? (
+        <View style={styles.centerState}>
+          <EmptyState
+            icon="lock-closed-outline"
+            title="المدن هنا خاصة"
+            subtitle="كل شخص يختار مين يشوف المدن اللي زارها. وأنت تقدر تختار لمدنك من الإعدادات."
+          />
         </View>
       ) : (
         <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>

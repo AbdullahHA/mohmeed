@@ -25,6 +25,7 @@ import { toName } from '../lib/toName';
 import { useAppState } from '../context/AppState';
 import type { Destination } from '../data/destinations';
 import { useContent } from '../context/ContentContext';
+import { canSeeVisits } from '../lib/visitPrivacy';
 import { useAuth } from '../context/AuthContext';
 import { useRequireAccount } from '../hooks/useRequireAccount';
 import { supabase } from '../lib/supabase';
@@ -124,7 +125,8 @@ export function UserProfile({ userId, postId }: { userId: string; postId?: strin
   const { starting: startingChat, openGuideChat } = useGuideChat();
   const [followersCount, setFollowersCount] = useState(0);
   const [followingCount, setFollowingCount] = useState(0);
-  const [countriesVisited, setCountriesVisited] = useState(0);
+  // Null when they keep it private.
+  const [countriesVisited, setCountriesVisited] = useState<number | null>(0);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -164,7 +166,8 @@ export function UserProfile({ userId, postId }: { userId: string; postId?: strin
       supabase.rpc('traveler_points', { _user_id: userId }),
       // True as well when I blocked them, and then their page stays, to unblock.
       supabase.rpc('blocked_with_me', { _other: userId }),
-    ]).then(([p, userPosts, followers, following, visited, publishedTripsResult, approvedGuide, points, blocked]) => {
+      canSeeVisits(userId),
+    ]).then(([p, userPosts, followers, following, visited, publishedTripsResult, approvedGuide, points, blocked, visitsShown]) => {
       if (request !== requestRef.current) return;
       setGuide(approvedGuide);
       setLevel(typeof points.data === 'number' ? computeTravelerLevel(points.data).label : null);
@@ -180,7 +183,7 @@ export function UserProfile({ userId, postId }: { userId: string; postId?: strin
         const country = place.kind === 'country' ? place.name : place.country;
         if (country) countrySet.add(country);
       }
-      setCountriesVisited(countrySet.size);
+      setCountriesVisited(visitsShown ? countrySet.size : null);
       setPublishedTrips((publishedTripsResult.data ?? []) as { id: string; title: string; destination: string }[]);
       setLoading(false);
     }).catch(() => {
@@ -441,6 +444,7 @@ export function UserProfile({ userId, postId }: { userId: string; postId?: strin
         </DesertHero>
 
         <ProfileIdentity
+          userId={profile.id}
           avatarUrl={profile.avatarUrl ?? guide?.photo_url}
           name={profile.name}
           username={profile.username}
@@ -453,7 +457,7 @@ export function UserProfile({ userId, postId }: { userId: string; postId?: strin
               value: countriesVisited,
               label: 'دولة',
               onPress:
-                countriesVisited > 0 ? () => navigation.navigate('UserPassport', { userId, name: profile.name }) : undefined,
+                countriesVisited !== 0 ? () => navigation.navigate('UserPassport', { userId, name: profile.name }) : undefined,
             },
             { value: posts.length, label: 'مدونة' },
             { value: followersCount, label: 'متابع', onPress: () => navigation.navigate('FollowList', { userId, mode: 'followers' }) },
@@ -567,6 +571,7 @@ export function UserProfile({ userId, postId }: { userId: string; postId?: strin
           visible={alertsOpen}
           name={profile.name}
           alerts={alerts}
+          visitsHidden={countriesVisited === null}
           onClose={() => setAlertsOpen(false)}
           onSave={saveAlerts}
         />

@@ -4,7 +4,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 // so signing out can find all of it. A new key must follow the same shape, and
 // be written with `saveForAccount`.
 const OWNER = /^yalla-nsafer:(?!reminder-ids:)(?:[^:]+:)+?([0-9a-f]{8}-[0-9a-f-]{27})(?::|$)/i;
-/** سند's chat, the app rating and the person's own trip templates. */
+/** سند's chat, the app rating, saved places and the person's own trip templates. */
 export const STATE_KEY = 'yalla-nsafer:state:v1';
 /** Before 1.0.3 this one was shared by everyone who used the phone. */
 const OLD_SEARCHES_KEY = 'yalla-nsafer:checkin-recent-searches';
@@ -26,8 +26,8 @@ export async function saveForAccount(userId: string | null, key: string, value: 
 let last: Promise<void> = Promise.resolve();
 
 /** Removes what the phone keeps of every account except the signed-in one.
- * Trip templates stay for their owner's next sign-in, because they are saved
- * nowhere else, unless the account itself was deleted. */
+ * What is saved nowhere else stays for its owner's next sign-in, unless the
+ * account itself was deleted. */
 export function forgetOtherAccounts(deletedUserId?: string): Promise<void> {
   last = last.then(() => forget(deletedUserId)).catch(() => {});
   return last;
@@ -38,18 +38,24 @@ async function forget(deletedUserId?: string): Promise<void> {
   for (const key of await AsyncStorage.getAllKeys()) {
     const owner = OWNER.exec(key)?.[1];
     if (!owner || owner === current) continue;
-    const templates = key === `${STATE_KEY}:${owner}` && owner !== deletedUserId ? await ownTemplates(key) : [];
-    if (templates.length > 0) await AsyncStorage.setItem(key, JSON.stringify({ tripTemplates: templates }));
+    const kept = key === `${STATE_KEY}:${owner}` && owner !== deletedUserId ? await onlyOnPhone(key) : null;
+    if (kept) await AsyncStorage.setItem(key, JSON.stringify(kept));
     else remove.push(key);
   }
   await AsyncStorage.multiRemove(remove);
 }
 
-async function ownTemplates(key: string): Promise<unknown[]> {
+/** Their own trip templates, and the hearts that didn't reach the server.
+ * Before 1.0.4 no saved place did. */
+async function onlyOnPhone(key: string): Promise<object | null> {
   try {
-    const { tripTemplates } = JSON.parse((await AsyncStorage.getItem(key)) ?? '{}');
-    return Array.isArray(tripTemplates) ? tripTemplates.filter((t) => t?.isMine) : [];
+    const state = JSON.parse((await AsyncStorage.getItem(key)) ?? '{}');
+    const tripTemplates = Array.isArray(state.tripTemplates) ? state.tripTemplates.filter((t: any) => t?.isMine) : [];
+    const saved: string[] = Array.isArray(state.recommendedPlaceIds) ? state.recommendedPlaceIds : [];
+    const placesToSend: Record<string, boolean> = state.placesToSend ?? Object.fromEntries(saved.map((id) => [id, true]));
+    if (tripTemplates.length === 0 && Object.keys(placesToSend).length === 0) return null;
+    return { tripTemplates, recommendedPlaceIds: saved.filter((id) => placesToSend[id]), placesToSend };
   } catch {
-    return [];
+    return null;
   }
 }

@@ -39,6 +39,7 @@ import CuratedListScreen from '../screens/CuratedListScreen';
 import TrendingScreen from '../screens/TrendingScreen';
 import SavedPlacesScreen from '../screens/SavedPlacesScreen';
 import BlockedUsersScreen from '../screens/BlockedUsersScreen';
+import VisitedPrivacyScreen from '../screens/VisitedPrivacyScreen';
 import FriendChatScreen from '../screens/FriendChatScreen';
 import LocationShareScreen from '../screens/LocationShareScreen';
 import LocationViewScreen from '../screens/LocationViewScreen';
@@ -52,7 +53,6 @@ import ChangePasswordScreen from '../screens/ChangePasswordScreen';
 import YearWrappedScreen from '../screens/YearWrappedScreen';
 import OccasionScreen from '../screens/OccasionScreen';
 import AddLoyaltyMembershipScreen from '../screens/AddLoyaltyMembershipScreen';
-import AddWishlistItemScreen from '../screens/AddWishlistItemScreen';
 import PersonalDocumentsScreen from '../screens/PersonalDocumentsScreen';
 import AddVisitedPlaceScreen from '../screens/AddVisitedPlaceScreen';
 import CheckInSearchScreen from '../screens/CheckInSearchScreen';
@@ -162,6 +162,7 @@ export default function RootNavigator() {
       <Stack.Screen name="Trending" component={TrendingScreen} />
       <Stack.Screen name="SavedPlaces" component={SavedPlacesScreen} />
       <Stack.Screen name="BlockedUsers" component={BlockedUsersScreen} />
+      <Stack.Screen name="VisitedPrivacy" component={VisitedPrivacyScreen} />
       <Stack.Screen name="FriendChat" component={FriendChatScreen} getId={({ params }) => params.friendId} />
       <Stack.Screen name="LocationShare" component={LocationShareScreen} />
       <Stack.Screen name="LocationView" component={LocationViewScreen} />
@@ -175,7 +176,6 @@ export default function RootNavigator() {
       <Stack.Screen name="YearWrapped" component={YearWrappedScreen} />
       <Stack.Screen name="Occasion" component={OccasionScreen} />
       <Stack.Screen name="AddLoyaltyMembership" component={AddLoyaltyMembershipScreen} />
-      <Stack.Screen name="AddWishlistItem" component={AddWishlistItemScreen} />
       <Stack.Screen name="AddVisitedPlace" component={AddVisitedPlaceScreen} />
       <Stack.Screen name="CheckInSearch" component={CheckInSearchScreen} />
       <Stack.Screen name="CheckInVenue" component={CheckInVenueScreen} />

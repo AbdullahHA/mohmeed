@@ -255,7 +255,7 @@ export default function PlaceDetailScreen() {
                 variant="overlay"
                 icon={isRecommended ? 'heart' : 'heart-outline'}
                 color={isRecommended ? colors.heart : undefined}
-                label={isRecommended ? 'إلغاء التوصية بالمكان' : 'أوصي بالمكان'}
+                label={isRecommended ? 'إزالة من محفوظاتي' : 'احفظ في محفوظاتي'}
                 onPress={() => requireAccount('recommend', () => toggleRecommended(place.id))}
               />
             </View>

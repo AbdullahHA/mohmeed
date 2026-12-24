@@ -2,6 +2,7 @@ type Forms = { one: string; two: string; few: string; many: string };
 
 export const PLACES: Forms = { one: 'مكان واحد', two: 'مكانين', few: 'أماكن', many: 'مكان' };
 export const MEMBERS: Forms = { one: 'عضو واحد', two: 'عضوين', few: 'أعضاء', many: 'عضو' };
+export const PEOPLE: Forms = { one: 'شخص واحد', two: 'شخصين', few: 'أشخاص', many: 'شخص' };
 export const REVIEWS: Forms = { one: 'تقييم واحد', two: 'تقييمين', few: 'تقييمات', many: 'تقييم' };
 export const COUNTRIES: Forms = { one: 'دولة واحدة', two: 'دولتين', few: 'دول', many: 'دولة' };
 export const CITIES: Forms = { one: 'مدينة واحدة', two: 'مدينتين', few: 'مدن', many: 'مدينة' };

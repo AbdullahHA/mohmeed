@@ -13,6 +13,7 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import Text from '../components/Text';
+import { PersonName } from '../components/TeamBadge';
 import BackButton, { HeaderButton } from '../components/BackButton';
 import { Ionicons } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
@@ -450,7 +451,7 @@ export default function FriendChatScreen() {
         >
           <PersonAvatar avatarUrl={friend.avatarUrl} size={40} />
           <View style={styles.headerTextWrap}>
-            <Text style={styles.headerTitle} numberOfLines={1}>{friend.name}</Text>
+            <PersonName userId={friendId} style={styles.headerTitle} numberOfLines={1}>{friend.name}</PersonName>
             <Text style={styles.headerSubtitle} numberOfLines={1}>@{friend.username}</Text>
           </View>
         </TouchableOpacity>

@@ -13,6 +13,7 @@ import {
   Image,
 } from 'react-native';
 import Text from '../components/Text';
+import { PersonName } from '../components/TeamBadge';
 import BackButton, { HeaderButton } from '../components/BackButton';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useIsFocused, useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
@@ -338,7 +339,7 @@ export default function GroupChatScreen() {
     const time = <Text style={[styles.time, mine && styles.timeMine]}>{clockTime(item.at)}</Text>;
     const sender = mine ? null : (
       <View style={styles.senderRow}>
-        <Text style={styles.senderName}>{senderName(item.fromId)}</Text>
+        <PersonName userId={item.fromId} style={styles.senderName}>{senderName(item.fromId)}</PersonName>
         <ReportButton
           onPress={() =>
             report.open({
@@ -355,7 +356,7 @@ export default function GroupChatScreen() {
     if (pollRef) {
       return (
         <View style={[styles.pollWrap, mine && styles.pollWrapMine]}>
-          {sender ?? <Text style={styles.senderName}>{senderName(item.fromId)}</Text>}
+          {sender ?? <PersonName userId={item.fromId} style={styles.senderName}>{senderName(item.fromId)}</PersonName>}
           <PollMessageCard pollId={pollRef.pollId} meId={meId ?? ''} />
           {time}
         </View>

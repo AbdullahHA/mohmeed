@@ -2,7 +2,15 @@
   "expo": {
     "name": "يلا نسافر",
     "slug": "yalla-nsafer",
-    "version": "1.0.3",
+    "version": "1.0.4",
+    "runtimeVersion": {
+      "policy": "fingerprint"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/44a23fa1-c44c-42b0-8320-92967af2907e",
+      "checkAutomatically": "ON_LOAD",
+      "fallbackToCacheTimeout": 0
+    },
     "orientation": "portrait",
     "scheme": "yallansafer",
     "icon": "./assets/icon.png",
@@ -74,7 +82,8 @@
       "expo-apple-authentication",
       "expo-notifications",
       "expo-web-browser",
-      "expo-secure-store"
+      "expo-secure-store",
+      "expo-updates"
     ]
   }
 }

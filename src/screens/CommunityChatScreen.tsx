@@ -19,6 +19,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useIsFocused, useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import Text from '../components/Text';
+import { PersonName } from '../components/TeamBadge';
 import DangerButton from '../components/DangerButton';
 import BackButton, { HeaderButton } from '../components/BackButton';
 import CommunityCity from '../components/CommunityCity';
@@ -189,7 +190,7 @@ export default function CommunityChatScreen() {
                         navigation.navigate('UserProfile', { userId: m.id });
                       }}
                     >
-                      <Text style={styles.memberName} numberOfLines={1}>{m.name}</Text>
+                      <PersonName userId={m.id} style={styles.memberName} numberOfLines={1}>{m.name}</PersonName>
                     </TouchableOpacity>
                     <ReportButton onPress={() => reportMember(m)} />
                   </View>
@@ -500,7 +501,7 @@ function Conversation({ community }: { community: Community }) {
         >
           {!mine ? (
             <View style={styles.senderRow}>
-              <Text style={styles.senderName}>{nameOf(item)}</Text>
+              <PersonName userId={item.fromId} style={styles.senderName}>{nameOf(item)}</PersonName>
               <ReportButton onPress={() => reportMessage(item)} />
             </View>
           ) : null}

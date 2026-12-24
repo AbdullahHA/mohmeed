@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   SafeAreaView,
   View,
@@ -9,7 +9,7 @@ import {
 import Text from '../components/Text';
 import BackButton, { HeaderSpacer } from '../components/BackButton';
 import { Ionicons } from '@expo/vector-icons';
-import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
+import { useFocusEffect, useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
@@ -72,7 +72,7 @@ export default function TripDatesVoteScreen() {
   const route = useRoute<Route>();
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  const { trips, confirmTripDates, updateTripLength } = useAppState();
+  const { trips, confirmTripDates, updateTripLength, refreshTripPeople } = useAppState();
   const { profile } = useAuth();
 
   const trip = trips.find((t) => t.id === route.params.tripId);
@@ -92,10 +92,18 @@ export default function TripDatesVoteScreen() {
       .then(({ data }) => setMembers((data ?? []).map((r: any) => ({ id: r.id, name: r.name }))));
   }, [trip?.memberIds.join(',')]);
 
+  const hasWebPage = trip?.webOpen !== undefined;
   const loadVotes = async () => {
     if (!trip) return;
-    const { data } = await supabase.from('trip_date_votes').select('user_id,date').eq('trip_id', trip.id);
-    setVotes((data ?? []).map((r: any) => ({ userId: r.user_id, date: r.date })));
+    const [{ data }, web] = await Promise.all([
+      supabase.from('trip_date_votes').select('user_id,date').eq('trip_id', trip.id),
+      // Before 0095 there is no page in the browser to vote from.
+      hasWebPage ? supabase.from('trip_web_votes').select('person_id,date').eq('trip_id', trip.id) : { data: [] },
+    ]);
+    setVotes([
+      ...(data ?? []).map((r: any) => ({ userId: r.user_id, date: r.date })),
+      ...(web.data ?? []).map((r: any) => ({ userId: r.person_id, date: r.date })),
+    ]);
   };
 
   useEffect(() => {
@@ -112,7 +120,17 @@ export default function TripDatesVoteScreen() {
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [trip?.id]);
+  }, [trip?.id, hasWebPage]);
+
+  // Votes from the browser don't arrive on their own.
+  useFocusEffect(
+    useCallback(() => {
+      if (!trip || !hasWebPage) return;
+      refreshTripPeople(trip.id);
+      loadVotes();
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [trip?.id, hasWebPage])
+  );
 
   if (!trip || !profile) {
     return <TripNotFound />;
@@ -142,7 +160,8 @@ export default function TripDatesVoteScreen() {
     loadVotes();
   };
 
-  const memberCount = trip.memberIds.length;
+  const webGuests = (trip.people ?? []).filter((p) => p.source === 'web');
+  const memberCount = trip.memberIds.length + webGuests.length;
   // One person agreeing with themselves is not a vote.
   const isAlone = memberCount < 2;
   const threshold = Math.floor(memberCount / 2) + 1;
@@ -254,7 +273,7 @@ export default function TripDatesVoteScreen() {
             if (!date) return <View key={idx} style={styles.dayCell} />;
             const iso = formatIsoDate(date);
             const count = votesByDate.get(iso)?.size ?? 0;
-            const ratio = members.length > 0 ? count / members.length : 0;
+            const ratio = members.length > 0 ? Math.min(1, count / (members.length + webGuests.length)) : 0;
             const mine = myVotedDates.has(iso);
             const past = iso < todayIso;
             return (
@@ -332,6 +351,15 @@ export default function TripDatesVoteScreen() {
                     <Text style={styles.remindText}>أرسل تذكير</Text>
                   </TouchableOpacity>
                 )}
+              </View>
+            );
+          })}
+          {webGuests.map((guest) => {
+            const count = votes.filter((v) => v.userId === guest.id).length;
+            return (
+              <View key={guest.id} style={styles.memberRow}>
+                <Text style={[styles.memberName, styles.guestName]}>{guest.name}</Text>
+                <Text style={styles.memberCount}>من المتصفح · {count > 0 ? `حدد ${countDays(count)}` : 'ما حدد بعد'}</Text>
               </View>
             );
           })}
@@ -435,6 +463,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     padding: spacing.md,
   },
   memberName: { color: colors.text, fontSize: fontSize.body, fontWeight: '700' },
+  guestName: { flexShrink: 1 },
   memberCount: { color: colors.textMuted, fontSize: fontSize.base },
   remindText: { color: colors.primaryInk, fontSize: fontSize.base, fontWeight: '700' },
 });

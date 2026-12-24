@@ -11,6 +11,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Text from '../components/Text';
+import { PersonName } from '../components/TeamBadge';
 import OfflineBar from '../components/OfflineBar';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -37,7 +38,7 @@ import { useAuth } from '../context/AuthContext';
 import { useRegion } from '../context/RegionContext';
 import { useTabBarScroll } from '../context/TabBarScrollContext';
 import { useRequireAccount } from '../hooks/useRequireAccount';
-import { daysBetween, daysUntilTrip, formatTripDateRange, toIsoDate, tripPhase } from '../lib/tripDates';
+import { daysBetween, daysUntilTrip, formatTripDate, formatTripDateRange, toIsoDate, tripPhase } from '../lib/tripDates';
 import { nextOfDay } from '../lib/itineraryTime';
 import { openLink } from '../lib/openLink';
 import { formatAmount, ownShare, tripCurrency } from '../lib/tripExpenses';
@@ -48,6 +49,9 @@ import { getActiveOccasion } from '../lib/occasions';
 import type { HomeCardKey } from '../lib/homeCards';
 import { saveForAccount } from '../lib/accountData';
 import useHomeCards from '../hooks/useHomeCards';
+import useSchoolHolidays from '../hooks/useSchoolHolidays';
+import { comingHoliday } from '../lib/schoolHolidays';
+import { countOf, DAYS } from '../lib/arabicCount';
 import useCurrentHour from '../hooks/useCurrentHour';
 import { getRecommendedDestinations, ageApproxFromBirthDate } from '../lib/recommendations';
 import { countApprovedGuides } from '../lib/tourGuides';
@@ -80,14 +84,15 @@ export default function HomeScreen() {
   const halfCard = useColumnWidth(2, spacing.md, spacing.lg);
   const shortRowWidth = (count: number) => (count === 1 ? fullCard : count === 2 ? halfCard : undefined);
   const onTabBarScroll = useTabBarScroll();
-  const { trips, sendGuideMessage, currentUser, loadFollowingFeed, followingIds, notifications, personalDocuments } =
+  const { trips, tripsLoading, sendGuideMessage, currentUser, loadFollowingFeed, followingIds, notifications, personalDocuments } =
     useAppState();
   const { requireAccount } = useRequireAccount();
-  const { currency } = useRegion();
+  const { country, currency } = useRegion();
   const { destinations, allPlaces, isHiddenCity } = useContent();
   const { profile } = useAuth();
   const currentHour = useCurrentHour();
   const cards = useHomeCards(currentHour);
+  const schoolHolidays = useSchoolHolidays(currentHour);
   const [query, setQuery] = useState('');
   const [activeInterest, setActiveInterest] = useState<string | null>(null);
   const [feed, setFeed] = useState<FeedPost[]>([]);
@@ -205,6 +210,15 @@ export default function HomeScreen() {
     navigation.navigate('YearWrapped');
   };
 
+  const holiday = useMemo(() => {
+    // They are Saudi schools' holidays. Until the trips are here, there may be one in it.
+    if (country.code !== 'SA' || (profile && tripsLoading)) return null;
+    const today = toIsoDate(new Date(currentHour));
+    const next = comingHoliday(schoolHolidays, trips, today);
+    const daysUntil = next ? daysBetween(today, next.startsOn) : 0;
+    return next && daysUntil <= cards.settings['school-holiday'].leadDays ? { ...next, daysUntil } : null;
+  }, [country.code, profile, tripsLoading, currentHour, schoolHolidays, trips, cards.settings]);
+
   // One card at most: what is on today first, then what comes soonest.
   type SeasonCard = {
     key: HomeCardKey;
@@ -213,6 +227,7 @@ export default function HomeScreen() {
     icon: React.ComponentProps<typeof HomeCard>['icon'];
     title: string;
     subtitle: string;
+    action?: string;
     onPress: () => void;
   };
   const seasonCards: (SeasonCard | null)[] = [
@@ -259,6 +274,21 @@ export default function HomeScreen() {
           title: `سنتك في السفر ${travelYear}`,
           subtitle: 'شوف وين رحت وشاركها ربعك',
           onPress: navigateToYearWrapped,
+        }
+      : null,
+    holiday
+      ? {
+          key: 'school-holiday',
+          instance: holiday.startsOn,
+          daysUntil: holiday.daysUntil,
+          icon: 'calendar',
+          title: `إجازتك الجاية: ${holiday.name.replace(/^إجازة\s+/, '')}`,
+          subtitle: `باقي ${countOf(holiday.daysUntil, DAYS)} · ${
+            holiday.endsOn ? formatTripDateRange(holiday.startsOn, holiday.endsOn) : `تبدأ ${formatTripDate(holiday.startsOn)}`
+          }`,
+          action: 'خطط رحلة بهالتواريخ',
+          onPress: () =>
+            navigation.navigate('CreateTrip', { startDate: holiday.startsOn, endDate: holiday.endsOn ?? undefined }),
         }
       : null,
   ];
@@ -412,6 +442,7 @@ export default function HomeScreen() {
             icon={seasonCard.icon}
             title={seasonCard.title}
             subtitle={seasonCard.subtitle}
+            action={seasonCard.action}
             onPress={seasonCard.onPress}
             onClose={() => cards.close(seasonCard.key, seasonCard.instance)}
           />
@@ -583,7 +614,7 @@ export default function HomeScreen() {
                   <View style={styles.feedWho}>
                     <PersonAvatar avatarUrl={author.avatarUrl} size={28} />
                     <View>
-                      <Text style={styles.feedAuthor}>{author.name}</Text>
+                      <PersonName userId={author.id} style={styles.feedAuthor}>{author.name}</PersonName>
                       <Text style={styles.feedWhen}>كتب مدونة</Text>
                     </View>
                   </View>

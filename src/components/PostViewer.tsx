@@ -2,6 +2,7 @@ import React from 'react';
 import { Image, Modal, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Text from './Text';
+import { PersonName } from './TeamBadge';
 import BackButton, { HeaderButton } from './BackButton';
 import { useContentReport } from '../hooks/useContentReport';
 import { fontSize, spacing } from '../theme/colors';
@@ -28,7 +29,7 @@ export default function PostViewer({ post, author, onAuthorPress, onClose }: Pro
             <View style={[styles.footer, { paddingBottom: insets.bottom + spacing.lg }]}>
               {author && onAuthorPress ? (
                 <TouchableOpacity onPress={onAuthorPress} activeOpacity={0.8} hitSlop={8} accessibilityRole="button">
-                  <Text style={styles.author}>{author.name}</Text>
+                  <PersonName userId={author.id} style={styles.author}>{author.name}</PersonName>
                 </TouchableOpacity>
               ) : null}
               {post.caption ? <Text style={styles.caption}>{post.caption}</Text> : null}

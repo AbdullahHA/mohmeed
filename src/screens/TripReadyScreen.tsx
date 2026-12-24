@@ -27,10 +27,10 @@ export default function TripReadyScreen() {
   if (!trip) return <TripNotFound />;
 
   // The trip stays underneath, so going back from the next page lands on it.
-  const next = (route: 'GuideChat' | 'TripDatesVote') => {
+  const next = (route: 'GuideChat' | 'TripDatesVote' | 'TripMembers') => {
     navigation.replace('TripDetail', { tripId });
     if (route === 'GuideChat') navigation.navigate('GuideChat');
-    else navigation.navigate('TripDatesVote', { tripId });
+    else navigation.navigate(route, { tripId });
   };
 
   return (
@@ -48,6 +48,9 @@ export default function TripReadyScreen() {
           <TripInviteButtons trip={trip} />
         </View>
 
+        {trip.travelerType === 'family' && trip.webOpen !== undefined ? (
+          <NextStep icon="person-add-outline" title="أضف عائلتك" text="الأطفال والوالدين بأسمائهم، بدون حسابات" onPress={() => next('TripMembers')} />
+        ) : null}
         {trip.datesMode === 'vote' ? (
           <NextStep icon="calendar-outline" title="صوّتوا على التواريخ" text="اختر الأيام اللي تناسبك، وأصدقاؤك يختارون" onPress={() => next('TripDatesVote')} />
         ) : null}

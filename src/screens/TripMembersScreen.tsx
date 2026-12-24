@@ -1,16 +1,19 @@
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Clipboard from 'expo-clipboard';
 import { Ionicons } from '@expo/vector-icons';
-import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
+import { useFocusEffect, useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import Text from '../components/Text';
+import { PersonName } from '../components/TeamBadge';
 import BackButton, { HeaderSpacer } from '../components/BackButton';
 import DangerButton from '../components/DangerButton';
 import OfflineBar from '../components/OfflineBar';
 import PersonAvatar from '../components/PersonAvatar';
 import TripInviteButtons from '../components/trip/TripInviteButtons';
+import TripPersonSheet from '../components/trip/TripPersonSheet';
+import TripWebCard from '../components/trip/TripWebCard';
 import { TripNotFound } from '../components/NotFound';
 import { Alert } from '../lib/alert';
 import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
@@ -18,6 +21,8 @@ import { useTheme } from '../context/ThemeContext';
 import { useAppState } from '../context/AppState';
 import { useAuth } from '../context/AuthContext';
 import { useTripMembers, type TripMember, type TripMemberRole } from '../hooks/useTripMembers';
+import { personLabel } from '../lib/tripPeople';
+import type { TripPerson } from '../types';
 import type { RootStackParamList } from '../navigation/types';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
@@ -30,6 +35,9 @@ const ROLE_ACTIONS: Record<TripMemberRole, string> = {
   viewer: 'خلّه مشاهد (يشوف بس)',
 };
 
+/** The browser page works only with the current code. */
+const NEW_LINK_NOTE = 'اللي يفتحون الرحلة من المتصفح يحتاجون الرابط الجديد.';
+
 /** Who is on the trip, calling more people to it, and taking someone out. */
 export default function TripMembersScreen() {
   const navigation = useNavigation<Nav>();
@@ -37,14 +45,37 @@ export default function TripMembersScreen() {
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { profile } = useAuth();
-  const { trips, friends, addMember, removeMember, resetTripCode, leaveTrip } = useAppState();
+  const { trips, friends, addMember, removeMember, resetTripCode, leaveTrip, transferTrip, removeTripPerson, loadTrips } =
+    useAppState();
   const trip = trips.find((t) => t.id === tripId);
-  const { members, roleOf, changeRole, isOrganizer, isOwner } = useTripMembers(trip);
+  const { members, roleOf, changeRole, nameOf, isOrganizer, isViewer, isOwner } = useTripMembers(trip);
   const [busy, setBusy] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const scroll = useRef<React.ElementRef<typeof ScrollView>>(null);
+  /** Choosing who the trip is handed to; `leave` when that's the way out of it. */
+  const [handing, setHanding] = useState<'stay' | 'leave' | null>(null);
+  const [heirId, setHeirId] = useState<string | null>(null);
+  /** The person open in the sheet, or a new one. */
+  const [editing, setEditing] = useState<TripPerson | 'new' | null>(null);
+
+  // Before 0095 none of this is there.
+  const hasPeople = trip?.webOpen !== undefined;
+  useFocusEffect(
+    useCallback(() => {
+      if (hasPeople) loadTrips({ quiet: true });
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [hasPeople])
+  );
 
   if (!trip) return <TripNotFound />;
 
+  const people = trip.people ?? [];
+  const others = members.filter((m) => m.id !== trip.ownerId);
+  const heir = others.find((m) => m.id === heirId);
+  const personalTasks = trip.checklist.flatMap((item) => {
+    const person = people.find((p) => p.id === item.personId);
+    return person ? [{ item, person }] : [];
+  });
   const invitable = friends.filter((f) => !trip.memberIds.includes(f.id));
 
   const run = async (key: string, action: () => Promise<{ error: string | null }>) => {
@@ -85,14 +116,61 @@ export default function TripMembersScreen() {
   };
 
   const confirmNewCode = () => {
-    Alert.alert('كود جديد؟', 'الكود القديم ورابطه يوقفون. أعضاء الرحلة ما يتأثرون.', [
+    Alert.alert('كود جديد؟', `الكود القديم ورابطه يوقفون. أعضاء الرحلة ما يتأثرون.${trip.webOpen ? ` ${NEW_LINK_NOTE}` : ''}`, [
       { text: 'إلغاء', style: 'cancel' },
       { text: 'كود جديد', onPress: () => run('code', () => resetTripCode(trip.id)) },
     ]);
   };
 
-  const confirmLeave = () => {
-    Alert.alert('تطلع من هذي الرحلة؟', 'ما تقدر تشوف جدولها إلا لو دعوك مرة ثانية.', [
+  const startHanding = (then: 'stay' | 'leave') => {
+    setHanding(then);
+    setHeirId(others.length === 1 ? others[0].id : null);
+    scroll.current?.scrollTo({ y: 0, animated: true });
+  };
+
+  const confirmTransfer = () => {
+    if (!heir) return;
+    Alert.alert(
+      `تسليم التنظيم إلى ${heir.name}؟`,
+      `المواعيد والميزانية وحذف الرحلة تصير بيد ${heir.name}، وأنت تبقى عضو في الرحلة.${trip.isPublished ? ' وينشال جدولها من «رحلات جاهزة».' : ''}`,
+      [
+        { text: 'إلغاء', style: 'cancel' },
+        {
+          text: 'سلّم التنظيم',
+          onPress: async () => {
+            if (!(await run('transfer', () => transferTrip(trip.id, heir.id)))) return;
+            const leaving = handing === 'leave';
+            setHanding(null);
+            if (leaving) confirmLeave('تم التسليم. تطلع الحين؟');
+            else Alert.alert('تم التسليم', `${heir.name} الآن منظّم الرحلة. تقدر تطلع منها متى ما تبي.`);
+          },
+        },
+      ]
+    );
+  };
+
+  const handleLeave = () => {
+    if (!isOwner) confirmLeave();
+    else if (others.length === 0) {
+      Alert.alert('ما فيه أحد يستلم الرحلة', 'أنت لحالك فيها. ادعُ أحد يستلم التنظيم، أو احذف الرحلة من صفحتها.');
+    } else {
+      Alert.alert('سلّم التنظيم أول', 'أنت منظّم الرحلة. اختر عضو يستلمها، وبعدها تقدر تطلع.', [
+        { text: 'إلغاء', style: 'cancel' },
+        { text: 'اختر المنظّم الجديد', onPress: () => startHanding('leave') },
+      ]);
+    }
+  };
+
+  const confirmRemoveGuest = (guest: TripPerson) => {
+    Alert.alert(`إزالة ${guest.name}؟`, `ينحذف الاسم والتصويت من الرحلة، ويتغير كود الدعوة. ${NEW_LINK_NOTE}`, [
+      { text: 'إلغاء', style: 'cancel' },
+      { text: 'إزالة', style: 'destructive', onPress: () => run(guest.id, () => removeTripPerson(trip.id, guest)) },
+    ]);
+  };
+
+  const confirmLeave = (title = 'تطلع من هذي الرحلة؟') => {
+    const family = people.some((p) => p.addedBy === profile?.id) ? ' واللي أضفتهم بدون حساب يطلعون معك.' : '';
+    Alert.alert(title, `ما تقدر تشوف جدولها إلا لو دعوك مرة ثانية.${family}`, [
       { text: 'إلغاء', style: 'cancel' },
       {
         text: 'اطلع',
@@ -113,7 +191,7 @@ export default function TripMembersScreen() {
         <HeaderSpacer />
       </View>
       <OfflineBar />
-      <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
+      <ScrollView ref={scroll} contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
         <View style={styles.list}>
           {members.map((member, index) => {
             const isSelf = member.id === profile?.id;
@@ -130,7 +208,7 @@ export default function TripMembersScreen() {
                 >
                   <PersonAvatar avatarUrl={member.avatarUrl} size={44} />
                   <View style={styles.personText}>
-                    <Text style={styles.name} numberOfLines={1}>{isSelf ? 'أنت' : member.name}</Text>
+                    <PersonName userId={isSelf ? null : member.id} style={styles.name} numberOfLines={1}>{isSelf ? 'أنت' : member.name}</PersonName>
                     <Text style={styles.role}>{ROLE_LABELS[roleOf(member.id)]}</Text>
                   </View>
                 </TouchableOpacity>
@@ -143,10 +221,128 @@ export default function TripMembersScreen() {
                     onPress={() => confirmRemove(member)}
                   />
                 ) : null}
+                {isSelf && isOwner && hasPeople && others.length > 0 && !handing ? (
+                  <TouchableOpacity
+                    style={styles.addButton}
+                    activeOpacity={0.8}
+                    accessibilityRole="button"
+                    disabled={busy !== null}
+                    onPress={() => startHanding('stay')}
+                  >
+                    <Text style={styles.addButtonText}>سلّم التنظيم</Text>
+                  </TouchableOpacity>
+                ) : null}
+              </View>
+            );
+          })}
+          {people.map((person) => {
+            const isWeb = person.source === 'web';
+            const canEdit = !isWeb && !isViewer;
+            return (
+              <View key={person.id} style={[styles.row, styles.rowBorder]}>
+                <TouchableOpacity
+                  style={styles.person}
+                  activeOpacity={0.7}
+                  disabled={!canEdit}
+                  accessibilityRole={canEdit ? 'button' : 'text'}
+                  accessibilityLabel={`${person.name}، ${personLabel(person)}`}
+                  onPress={() => setEditing(person)}
+                >
+                  <PersonAvatar size={44} style={styles.noAccount} />
+                  <View style={styles.personText}>
+                    <Text style={styles.name} numberOfLines={1}>{person.name}</Text>
+                    <Text style={styles.role}>{personLabel(person)}</Text>
+                  </View>
+                  {canEdit ? <Ionicons name="pencil" size={iconSize.sm} color={colors.textMuted} /> : null}
+                </TouchableOpacity>
+                {isWeb && isOrganizer ? (
+                  <DangerButton
+                    label="إزالة"
+                    icon="person-remove-outline"
+                    small
+                    disabled={busy !== null}
+                    onPress={() => confirmRemoveGuest(person)}
+                  />
+                ) : null}
               </View>
             );
           })}
         </View>
+
+        {handing && isOwner && others.length > 0 ? (
+          <View style={[styles.list, styles.handing]}>
+            <Text style={styles.handingTitle}>مين يستلم التنظيم؟</Text>
+            {others.map((member) => {
+              const selected = member.id === heir?.id;
+              return (
+                <TouchableOpacity
+                  key={member.id}
+                  style={[styles.row, styles.rowBorder]}
+                  activeOpacity={0.7}
+                  accessibilityRole="radio"
+                  accessibilityState={{ checked: selected }}
+                  onPress={() => setHeirId(member.id)}
+                >
+                  <PersonAvatar avatarUrl={member.avatarUrl} size={40} />
+                  <Text style={[styles.name, styles.personText]} numberOfLines={1}>{member.name}</Text>
+                  <Ionicons
+                    name={selected ? 'checkmark-circle' : 'ellipse-outline'}
+                    size={iconSize.lg}
+                    color={selected ? colors.primaryInk : colors.textFaint}
+                  />
+                </TouchableOpacity>
+              );
+            })}
+            <TouchableOpacity
+              style={[styles.handButton, (!heir || busy !== null) && styles.disabled]}
+              activeOpacity={0.85}
+              accessibilityRole="button"
+              disabled={!heir || busy !== null}
+              onPress={confirmTransfer}
+            >
+              {busy === 'transfer' ? (
+                <ActivityIndicator size="small" color={colors.textOnPrimary} />
+              ) : (
+                <Ionicons name="key-outline" size={iconSize.md} color={colors.textOnPrimary} />
+              )}
+              <Text style={styles.handButtonText}>{heir ? `سلّم ${heir.name} التنظيم` : 'اختر عضو'}</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.handCancel} activeOpacity={0.7} accessibilityRole="button" onPress={() => setHanding(null)}>
+              <Text style={styles.handCancelText}>إلغاء</Text>
+            </TouchableOpacity>
+          </View>
+        ) : null}
+
+        {hasPeople && !isViewer ? (
+          <TouchableOpacity style={styles.addPerson} activeOpacity={0.8} accessibilityRole="button" onPress={() => setEditing('new')}>
+            <Ionicons name="add" size={iconSize.md} color={colors.primaryInk} />
+            <Text style={styles.addPersonText}>أضف شخص بدون حساب</Text>
+          </TouchableOpacity>
+        ) : null}
+
+        {personalTasks.length > 0 ? (
+          <>
+            <Text style={styles.sectionTitle}>التجهيز حسب الشخص</Text>
+            <View style={styles.list}>
+              {personalTasks.map(({ item, person }, index) => (
+                <View key={item.id} style={[styles.row, styles.task, index > 0 && styles.rowBorder]}>
+                  <Ionicons
+                    name={item.done ? 'checkmark-circle' : 'ellipse-outline'}
+                    size={iconSize.md}
+                    color={item.done ? colors.success : colors.textFaint}
+                  />
+                  <View style={styles.personText}>
+                    <Text style={styles.taskTitle}>{item.title}</Text>
+                    <Text style={styles.role}>يخص {person.name}</Text>
+                  </View>
+                  {item.assigneeId && trip.memberIds.includes(item.assigneeId) ? (
+                    <Text style={styles.role}>{item.assigneeId === profile?.id ? 'عليك' : `على ${nameOf(item.assigneeId)}`}</Text>
+                  ) : null}
+                </View>
+              ))}
+            </View>
+          </>
+        ) : null}
 
         <Text style={styles.sectionTitle}>ادعُ أصدقاءك</Text>
         <View style={styles.codeCard}>
@@ -179,6 +375,7 @@ export default function TripMembersScreen() {
           ) : null}
         </View>
         <TripInviteButtons trip={trip} />
+        <TripWebCard trip={trip} canSwitch={isOwner} />
 
         {isOrganizer && invitable.length > 0 ? (
           <>
@@ -210,10 +407,11 @@ export default function TripMembersScreen() {
           </>
         ) : null}
 
-        {!isOwner ? (
-          <DangerButton label="اطلع من الرحلة" icon="exit-outline" style={styles.leave} disabled={busy !== null} onPress={confirmLeave} />
+        {!isOwner || hasPeople ? (
+          <DangerButton label="اطلع من الرحلة" icon="exit-outline" style={styles.leave} disabled={busy !== null} onPress={handleLeave} />
         ) : null}
       </ScrollView>
+      {editing ? <TripPersonSheet trip={trip} person={editing === 'new' ? null : editing} onClose={() => setEditing(null)} /> : null}
     </SafeAreaView>
   );
 }
@@ -288,4 +486,38 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   },
   addButtonText: { color: colors.textOnSoft, fontSize: fontSize.body, fontWeight: '700' },
   leave: { marginTop: spacing.xl },
+  noAccount: { backgroundColor: colors.surfaceAlt },
+  handing: { marginTop: spacing.md, paddingVertical: spacing.md },
+  handingTitle: { color: colors.text, fontSize: fontSize.title, fontWeight: '700', textAlign: 'right', marginBottom: spacing.sm },
+  handButton: {
+    flexDirection: 'row-reverse',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.sm,
+    minHeight: 48,
+    marginTop: spacing.sm,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    borderRadius: radius.button,
+    backgroundColor: colors.primary,
+  },
+  handButtonText: { flexShrink: 1, color: colors.textOnPrimary, fontSize: fontSize.body, fontWeight: '700', textAlign: 'center' },
+  handCancel: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+  handCancelText: { color: colors.textMuted, fontSize: fontSize.body, fontWeight: '600' },
+  disabled: { opacity: 0.5 },
+  addPerson: {
+    flexDirection: 'row-reverse',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.sm,
+    minHeight: 48,
+    marginTop: spacing.md,
+    borderRadius: radius.button,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+  },
+  addPersonText: { color: colors.primaryInk, fontSize: fontSize.body, fontWeight: '700' },
+  task: { minHeight: 52 },
+  taskTitle: { color: colors.text, fontSize: fontSize.body, fontWeight: '600', textAlign: 'right' },
 });

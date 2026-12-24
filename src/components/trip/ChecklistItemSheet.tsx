@@ -30,13 +30,15 @@ export default function ChecklistItemSheet({ trip, item, members, nameOf, onClos
   const { updateChecklistItem, removeChecklistItem } = useAppState();
   // Someone who left the trip can't do it any more.
   const [assigneeId, setAssigneeId] = useState(members.some((m) => m.id === item.assigneeId) ? item.assigneeId : null);
+  const people = trip.people ?? [];
+  const [personId, setPersonId] = useState(item.personId ?? null);
   const [dueDate, setDueDate] = useState(item.dueDate);
   const [picking, setPicking] = useState(false);
   const [saving, setSaving] = useState(false);
 
   const handleSave = async () => {
     setSaving(true);
-    const saved = await updateChecklistItem(trip.id, item.id, { assigneeId, dueDate });
+    const saved = await updateChecklistItem(trip.id, item.id, { assigneeId, dueDate, ...(trip.people ? { personId } : null) });
     setSaving(false);
     if (saved) onClose();
     else Alert.alert('ما انحفظ التعديل', 'تأكد من الاتصال وحاول مرة ثانية.');
@@ -89,6 +91,29 @@ export default function ChecklistItemSheet({ trip, item, members, nameOf, onClos
                 );
               })}
             </View>
+
+            {people.length > 0 ? (
+              <>
+                <Text style={styles.label}>يخص مين؟</Text>
+                <View style={styles.chips}>
+                  {people.map((person) => {
+                    const selected = personId === person.id;
+                    return (
+                      <TouchableOpacity
+                        key={person.id}
+                        style={[styles.chip, selected && styles.active]}
+                        activeOpacity={0.8}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected }}
+                        onPress={() => setPersonId(selected ? null : person.id)}
+                      >
+                        <Text style={[styles.dateText, selected && styles.activeText]}>{person.name}</Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+              </>
+            ) : null}
 
             <Text style={styles.label}>قبل متى؟</Text>
             <View style={styles.dateRow}>
@@ -175,6 +200,17 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   personName: { flex: 1, color: colors.text, fontSize: fontSize.subtitle, fontWeight: '600', textAlign: 'right' },
   active: { backgroundColor: colors.primarySoft, borderColor: colors.primary },
   activeText: { color: colors.primaryInk, fontWeight: '700' },
+  chips: { flexDirection: 'row-reverse', flexWrap: 'wrap', gap: spacing.sm },
+  chip: {
+    minHeight: 44,
+    maxWidth: '100%',
+    justifyContent: 'center',
+    paddingHorizontal: spacing.lg,
+    borderRadius: radius.button,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+  },
   dateRow: { flexDirection: 'row-reverse', alignItems: 'center', gap: spacing.sm },
   date: {
     flex: 1,

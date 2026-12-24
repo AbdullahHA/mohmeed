@@ -9,12 +9,14 @@ type Props = {
   icon: React.ComponentProps<typeof Ionicons>['name'];
   title: string;
   subtitle: string;
+  /** What a tap does, when the title doesn't say it. */
+  action?: string;
   onPress: () => void;
   onClose: () => void;
 };
 
 /** A card at the top of Home: opens its page, and the X puts it away (see src/lib/homeCards.ts). */
-export default function HomeCard({ icon, title, subtitle, onPress, onClose }: Props) {
+export default function HomeCard({ icon, title, subtitle, action, onPress, onClose }: Props) {
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   return (
@@ -24,7 +26,7 @@ export default function HomeCard({ icon, title, subtitle, onPress, onClose }: Pr
         activeOpacity={0.85}
         onPress={onPress}
         accessibilityRole="button"
-        accessibilityLabel={`${title}، ${subtitle}`}
+        accessibilityLabel={[title, subtitle, action].filter(Boolean).join('، ')}
       >
         <View style={styles.iconWrap}>
           <Ionicons name={icon} size={iconSize.md} color={colors.accentDark} />
@@ -32,6 +34,11 @@ export default function HomeCard({ icon, title, subtitle, onPress, onClose }: Pr
         <View style={styles.textWrap}>
           <Text style={styles.title}>{title}</Text>
           <Text style={styles.subtitle}>{subtitle}</Text>
+          {action ? (
+            <View style={styles.action}>
+              <Text style={styles.actionText}>{action}</Text>
+            </View>
+          ) : null}
         </View>
       </TouchableOpacity>
       <TouchableOpacity
@@ -75,5 +82,14 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   textWrap: { flex: 1 },
   title: { color: colors.accentDark, fontSize: fontSize.body, fontWeight: '700', textAlign: 'right' },
   subtitle: { color: colors.accentDark, fontSize: fontSize.small, textAlign: 'right', marginTop: 2 },
+  action: {
+    alignSelf: 'flex-end',
+    marginTop: spacing.sm,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs,
+    borderRadius: radius.button,
+    backgroundColor: colors.surface,
+  },
+  actionText: { color: colors.accentDark, fontSize: fontSize.body, fontWeight: '700' },
   close: { width: 44, minHeight: 44, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center' },
 });

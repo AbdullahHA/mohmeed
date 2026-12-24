@@ -16,6 +16,11 @@ export function tripInviteLink(code: string): string {
   return `${OPEN_PAGE}#j=${code}`;
 }
 
+/** The trip itself in the browser, for someone without the app. */
+export function tripWebLink(code: string): string {
+  return `${OPEN_PAGE}trip.html#j=${code}`;
+}
+
 export function placeLink(placeId: string): string {
   return `${OPEN_PAGE}#p=${encodeURIComponent(placeId)}`;
 }

@@ -1,4 +1,5 @@
 import * as ImagePicker from 'expo-image-picker';
+import { uploadPhoto } from './photoUpload';
 import { supabase } from './supabase';
 
 // Mirrors placeShare.ts's structured-message pattern: trip_messages stays
@@ -36,20 +37,11 @@ export function parsePollMessage(text: string): { pollId: string } | null {
 export async function pickAndUploadChatImage(tripId: string, userId: string): Promise<string | null> {
   const result = await ImagePicker.launchImageLibraryAsync({
     mediaTypes: ['images'],
-    quality: 0.8,
+    quality: 1,
   });
   if (result.canceled || !result.assets?.[0]) return null;
 
-  const asset = result.assets[0];
-  const response = await fetch(asset.uri);
-  const bytes = await response.arrayBuffer();
-  const ext = asset.uri.split('.').pop()?.split('?')[0] || 'jpg';
-  const path = `${tripId}/${userId}/${Date.now()}.${ext}`;
-
-  const { error } = await supabase.storage
-    .from('trip-chat')
-    .upload(path, bytes, { contentType: asset.mimeType ?? 'image/jpeg' });
-  if (error) throw error;
+  const path = await uploadPhoto('trip-chat', `${tripId}/${userId}/${Date.now()}`, result.assets[0], 'photo');
 
   return path;
 }

@@ -1,4 +1,5 @@
 import * as ImagePicker from 'expo-image-picker';
+import { uploadPhoto } from './photoUpload';
 import { supabase } from './supabase';
 
 /**
@@ -12,20 +13,11 @@ export async function pickAndUploadCoverPhoto(userId: string): Promise<string | 
     mediaTypes: ['images'],
     allowsEditing: true,
     aspect: [16, 9],
-    quality: 0.85,
+    quality: 1,
   });
   if (result.canceled || !result.assets?.[0]) return null;
 
-  const asset = result.assets[0];
-  const response = await fetch(asset.uri);
-  const bytes = await response.arrayBuffer();
-  const ext = asset.uri.split('.').pop()?.split('?')[0] || 'jpg';
-  const path = `${userId}/cover.${ext}`;
-
-  const { error } = await supabase.storage
-    .from('covers')
-    .upload(path, bytes, { contentType: asset.mimeType ?? 'image/jpeg', upsert: true });
-  if (error) throw error;
+  const path = await uploadPhoto('covers', `${userId}/cover`, result.assets[0], 'cover', true);
 
   const { data } = supabase.storage.from('covers').getPublicUrl(path);
   return `${data.publicUrl}?v=${Date.now()}`;

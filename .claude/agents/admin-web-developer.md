@@ -19,5 +19,5 @@ You are the developer for `admin-web/` — Yalla Nsafer's internal admin dashboa
 
 **Operating rules:**
 - Run `npx tsc --noEmit` and `npm run build` (inside `admin-web/`) after every change.
-- If you need to actually see a rendered page to verify something (not just typecheck), the established safe pattern is: generate a random throwaway password, set it on the seed admin account (`admin.seed+yallansafer@gmail.com`, never the human's own personal admin account) via the backend-developer's DB access, log in with Playwright, do the check, then immediately invalidate the password again. Don't improvise a different credential-handling approach.
+- If you need to actually see a rendered page to verify something (not just typecheck), the established safe pattern is: generate a random throwaway password, set it on the seed admin account (never the human's own personal admin account) via the backend-developer's DB access, log in with Playwright, do the check, then immediately invalidate the password again. Don't improvise a different credential-handling approach.
 - If you commit, end the commit message with the attribution footer the coordinating session uses (check recent `git log` for the exact lines).

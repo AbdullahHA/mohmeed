@@ -24,6 +24,7 @@
     },
     "production": {
       "autoIncrement": true,
+      "channel": "production",
       "env": {
         "EXPO_APPLE_TEAM_ID": "YHG9BJKMLX"
       }

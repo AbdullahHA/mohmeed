@@ -9,7 +9,7 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { fontSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/AuthContext';
-import { useAppState } from '../context/AppState';
+import useSavedItems from '../hooks/useSavedItems';
 import { INTEREST_TAGS } from '../data/destinations';
 import type { RootStackParamList } from '../navigation/types';
 
@@ -27,20 +27,20 @@ export default function TravelPreferencesScreen() {
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { profile } = useAuth();
-  const { favoriteDestinationIds } = useAppState();
+  const savedCount = useSavedItems().length;
 
   const rows: Row[] = [
     {
-      icon: 'heart-outline',
+      icon: 'sparkles-outline',
       label: 'الاهتمامات',
       value: `${profile?.interests.length ?? 0} من ${INTEREST_TAGS.length}`,
       onPress: () => navigation.navigate('Interests'),
     },
     {
-      icon: 'earth-outline',
-      label: 'الوجهات المفضلة',
-      value: `${favoriteDestinationIds.length}`,
-      onPress: () => navigation.navigate('FavoriteDestinations'),
+      icon: 'heart-outline',
+      label: 'محفوظاتي',
+      value: `${savedCount}`,
+      onPress: () => navigation.navigate('SavedPlaces'),
     },
   ];
 

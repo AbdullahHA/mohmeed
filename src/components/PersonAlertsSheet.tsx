@@ -17,12 +17,14 @@ type Props = {
   visible: boolean;
   name: string;
   alerts: PersonAlerts;
+  /** Their cities are private, so there is no telling when they add one. */
+  visitsHidden?: boolean;
   onClose: () => void;
   onSave: (alerts: PersonAlerts) => Promise<void>;
 };
 
 /** Opened by the bell on someone's profile: what to be told about them. */
-export default function PersonAlertsSheet({ visible, name, alerts, onClose, onSave }: Props) {
+export default function PersonAlertsSheet({ visible, name, alerts, visitsHidden, onClose, onSave }: Props) {
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const insets = useSafeAreaInsets();
@@ -49,7 +51,7 @@ export default function PersonAlertsSheet({ visible, name, alerts, onClose, onSa
           <ScrollView style={styles.scroll} bounces={false} showsVerticalScrollIndicator={false}>
             <Text style={styles.title}>نبهني عن {name}</Text>
             <Text style={styles.subtitle}>اختر وش يوصلك إشعار عنه.</Text>
-            {ROWS.map((row, i) => (
+            {ROWS.filter((row) => !(visitsHidden && row.key === 'visits')).map((row, i) => (
               <View key={row.key} style={[styles.row, i > 0 && styles.rowLine]}>
                 <View style={styles.icon}>
                   <Ionicons name={row.icon} size={iconSize.md} color={colors.primaryInk} />

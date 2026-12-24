@@ -38,7 +38,12 @@ export type Profile = {
   countryOfResidence: string | null;
   maritalStatus: string | null;
   bio: string | null;
+  /** Null on a database without migration 0095: then there is nothing to choose. */
+  visitedVisibility: VisitedVisibility | null;
 };
+
+/** Who may see the cities someone has been to. */
+export type VisitedVisibility = 'everyone' | 'friends' | 'me';
 
 export type ProfileUpdateFields = {
   name?: string;
@@ -57,6 +62,7 @@ export type ProfileUpdateFields = {
   country_of_residence?: string | null;
   marital_status?: string | null;
   bio?: string | null;
+  visited_visibility?: VisitedVisibility;
 };
 
 const GUEST_MODE_KEY = 'yalla-nsafer:guest-mode';
@@ -81,10 +87,19 @@ type AuthState = {
   exitGuestMode: () => void;
   requestPasswordReset: (email: string) => Promise<AuthResult>;
   confirmPasswordReset: (email: string, code: string, newPassword: string) => Promise<AuthResult>;
+  /** Emails a code to sign in with. An email without an account gets one too,
+   * so the answer never says which it was. */
+  requestEmailCode: (email: string) => Promise<AuthResult>;
+  verifyEmailCode: (email: string, code: string) => Promise<AuthResult>;
   changePassword: (currentPassword: string, newPassword: string) => Promise<AuthResult>;
 };
 
-export type AuthResult = { error: string | null; errorKind?: 'network' | 'auth' };
+export type AuthResult = {
+  error: string | null;
+  errorKind?: 'network' | 'auth';
+  /** The field that holds a name kept for the team. */
+  reserved?: 'name' | 'username';
+};
 
 const AuthContext = createContext<AuthState | undefined>(undefined);
 
@@ -109,7 +124,19 @@ function mapProfileRow(row: any, email: string | null): Profile {
     countryOfResidence: row.country_of_residence ?? null,
     maritalStatus: row.marital_status ?? null,
     bio: row.bio ?? null,
+    visitedVisibility: row.visited_visibility ?? null,
   };
+}
+
+/** The refusal when one of these is a name kept for the team, else null. A
+ * database without migration 0095 has no such names. */
+async function reservedName(names: { name?: string; username?: string }): Promise<AuthResult | null> {
+  for (const field of ['name', 'username'] as const) {
+    if (!names[field]) continue;
+    const { data } = await supabase.rpc('reserved_name', { _text: names[field] });
+    if (data === true) return { error: 'reserved name', errorKind: 'auth', reserved: field };
+  }
+  return null;
 }
 
 async function readCachedProfile(userId: string): Promise<Profile | null> {
@@ -326,6 +353,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const signUp: AuthState['signUp'] = async (email, password, name, username) => {
     try {
+      // The database would sign them up under another name without a word.
+      const reserved = await reservedName({ name, username });
+      if (reserved) return reserved;
       const { data: isAvailable, error: lookupError } = await supabase.rpc('username_available', {
         check_username: username,
       });
@@ -403,10 +433,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         });
         if (lookupError) return { error: lookupError.message, errorKind: 'network' };
         if (isAvailable === false && fields.username !== profile?.username) {
-          return { error: 'username taken', errorKind: 'auth' };
+          return (await reservedName({ username: fields.username })) ?? { error: 'username taken', errorKind: 'auth' };
         }
       }
       const { error } = await supabase.from('profiles').update(fields).eq('id', session.user.id);
+      if (error?.message.includes('محجوز')) {
+        return (await reservedName(fields)) ?? { error: 'reserved name', errorKind: 'auth', reserved: 'name' };
+      }
       if (!error) await loadProfile(session.user.id, session.user.email ?? null);
       return { error: error?.message ?? null, errorKind: 'network' };
     } catch (e: any) {
@@ -461,6 +494,29 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
+  const codeResult = (error: { name: string; message: string } | null): AuthResult => ({
+    error: error?.message ?? null,
+    errorKind: error?.name === 'AuthRetryableFetchError' ? 'network' : 'auth',
+  });
+
+  const requestEmailCode: AuthState['requestEmailCode'] = async (email) => {
+    try {
+      const { error } = await supabase.auth.signInWithOtp({ email, options: { shouldCreateUser: true } });
+      return codeResult(error);
+    } catch (e: any) {
+      return { error: e?.message ?? 'network error', errorKind: 'network' };
+    }
+  };
+
+  const verifyEmailCode: AuthState['verifyEmailCode'] = async (email, code) => {
+    try {
+      const { error } = await supabase.auth.verifyOtp({ email, token: code, type: 'email' });
+      return codeResult(error);
+    } catch (e: any) {
+      return { error: e?.message ?? 'network error', errorKind: 'network' };
+    }
+  };
+
   const changePassword: AuthState['changePassword'] = async (currentPassword, newPassword) => {
     try {
       const email = session?.user?.email;
@@ -504,6 +560,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         exitGuestMode,
         requestPasswordReset,
         confirmPasswordReset,
+        requestEmailCode,
+        verifyEmailCode,
         changePassword,
       }}
     >

@@ -7,6 +7,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Text from '../components/Text';
+import { PersonName } from '../components/TeamBadge';
 import OfflineBar from '../components/OfflineBar';
 import SegmentedTabs from '../components/SegmentedTabs';
 import { Ionicons } from '@expo/vector-icons';
@@ -43,6 +44,8 @@ type ConvoRow = {
   /** Communities show their icon. */
   tile?: { emoji: string; color: string };
   unread?: boolean;
+  /** The other person, in a private chat. */
+  personId?: string;
   onPress: () => void;
 };
 
@@ -224,6 +227,7 @@ export default function ChatScreen() {
       at: last?.at ?? null,
       avatarUrl: friend.avatarUrl ?? null,
       unread: unreadFrom.has(friend.id),
+      personId: friend.id,
       onPress: () => navigation.navigate('FriendChat', { friendId: friend.id }),
     };
   });
@@ -320,7 +324,7 @@ export default function ChatScreen() {
                 )}
               </View>
               <View style={styles.rowTextWrap}>
-                <Text style={styles.rowTitle} numberOfLines={1}>{row.title}</Text>
+                <PersonName userId={row.personId} style={styles.rowTitle} numberOfLines={1}>{row.title}</PersonName>
                 <Text style={[styles.rowSubtitle, row.unread && styles.rowSubtitleUnread]} numberOfLines={1}>{row.subtitle}</Text>
               </View>
               <View style={styles.rowEnd}>

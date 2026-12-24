@@ -1,11 +1,12 @@
 import * as ImagePicker from 'expo-image-picker';
+import { uploadPhoto } from './photoUpload';
 import { supabase } from './supabase';
 import { toIsoDate } from './tripDates';
 import { canSeeDocument, readSavedDocuments, saveDocuments, savePoint } from './savedTripDocuments';
 import type { TripDocument, TripDocumentVisibility } from '../types';
 
 export async function pickTripDocumentImage(): Promise<ImagePicker.ImagePickerAsset | null> {
-  const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.85 });
+  const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 1 });
   return result.canceled ? null : (result.assets?.[0] ?? null);
 }
 
@@ -22,20 +23,8 @@ export async function uploadTripDocumentImage(
   visibility: TripDocumentVisibility,
   asset: ImagePicker.ImagePickerAsset
 ): Promise<string> {
-  const response = await fetch(asset.uri);
-  const bytes = await response.arrayBuffer();
-  const ext = asset.uri.match(/\.([a-z0-9]{1,5})(?:\?|$)/i)?.[1] ?? 'jpg';
-  const path =
-    visibility === 'private'
-      ? `${tripId}/private/${ownerId}/${Date.now()}.${ext}`
-      : `${tripId}/shared/${Date.now()}.${ext}`;
-
-  const { error } = await supabase.storage
-    .from('trip-documents')
-    .upload(path, bytes, { contentType: asset.mimeType ?? 'image/jpeg' });
-  if (error) throw error;
-
-  return path;
+  const folder = visibility === 'private' ? `${tripId}/private/${ownerId}` : `${tripId}/shared`;
+  return uploadPhoto('trip-documents', `${folder}/${Date.now()}`, asset, 'document');
 }
 
 export async function getTripDocumentSignedUrl(path: string): Promise<string | null> {

@@ -17,7 +17,7 @@ export type RootStackParamList = {
   Results: { title: string; category?: PlaceType; query?: string; destinationId?: string };
   TripDetail: { tripId: string };
   /** `sameGroupAs`: a trip whose people come along to the new one. */
-  CreateTrip: { destinationId?: string; draft?: string; sameGroupAs?: string } | undefined;
+  CreateTrip: { destinationId?: string; draft?: string; sameGroupAs?: string; startDate?: string; endDate?: string } | undefined;
   /** Shown once, right after creating a trip with others. */
   TripReady: { tripId: string; askedGuide?: boolean };
   TripMembers: { tripId: string };
@@ -46,6 +46,7 @@ export type RootStackParamList = {
   Trending: undefined;
   SavedPlaces: undefined;
   BlockedUsers: undefined;
+  VisitedPrivacy: undefined;
   FriendChat: { friendId: string };
   LocationShare: { friendId: string };
   LocationView: { channel: string; friendId: string; expiresAtMs: number };
@@ -59,7 +60,6 @@ export type RootStackParamList = {
   YearWrapped: undefined;
   Occasion: undefined;
   AddLoyaltyMembership: undefined;
-  AddWishlistItem: undefined;
   PersonalDocuments: undefined;
   AddVisitedPlace: undefined;
   CheckInSearch: undefined;

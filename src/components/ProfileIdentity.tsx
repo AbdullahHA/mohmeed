@@ -3,6 +3,7 @@ import { StyleSheet, TouchableOpacity, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import Text from './Text';
+import TeamBadge from './TeamBadge';
 import PersonAvatar from './PersonAvatar';
 import CopyProfileLink from './CopyProfileLink';
 import RoleBadge from './RoleBadge';
@@ -10,6 +11,7 @@ import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/
 import { useTheme } from '../context/ThemeContext';
 
 type Props = {
+  userId?: string | null;
   avatarUrl?: string | null;
   name: string;
   username?: string;
@@ -20,7 +22,8 @@ type Props = {
   interests?: string[];
   bio?: string | null;
   meta?: { icon: keyof typeof Ionicons.glyphMap; text: string }[];
-  stats?: { value: number; label: string; onPress?: () => void }[];
+  /** A null value is kept private by its owner. */
+  stats?: { value: number | null; label: string; onPress?: () => void }[];
   /** The buttons under it. */
   children?: React.ReactNode;
 };
@@ -31,6 +34,7 @@ type Props = {
  * next to the name.
  */
 export default function ProfileIdentity({
+  userId,
   avatarUrl,
   name,
   username,
@@ -58,6 +62,7 @@ export default function ProfileIdentity({
 
       <View style={styles.nameRow}>
         <Text style={styles.name}>{name}</Text>
+        <TeamBadge userId={userId} />
         <RoleBadge isGuide={isGuide} level={level} />
       </View>
       {username ? <CopyProfileLink username={username} style={styles.usernameRow} /> : null}
@@ -97,7 +102,13 @@ export default function ProfileIdentity({
             <React.Fragment key={s.label}>
               {i > 0 ? <View style={styles.statDivider} /> : null}
               <TouchableOpacity style={styles.statCell} activeOpacity={0.7} disabled={!s.onPress} onPress={s.onPress}>
-                <Text style={styles.statValue}>{s.value}</Text>
+                {s.value === null ? (
+                  <View style={styles.statLock} accessible accessibilityLabel="خاص">
+                    <Ionicons name="lock-closed" size={iconSize.md} color={colors.textMuted} />
+                  </View>
+                ) : (
+                  <Text style={styles.statValue}>{s.value}</Text>
+                )}
                 <Text style={styles.statLabel}>{s.label}</Text>
               </TouchableOpacity>
             </React.Fragment>
@@ -153,6 +164,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   },
   statCell: { flex: 1, alignItems: 'center', gap: 2 },
   statDivider: { width: 1, backgroundColor: colors.border, marginVertical: spacing.xs },
+  statLock: { minHeight: 26, justifyContent: 'center' },
   statValue: { color: colors.text, fontSize: fontSize.subtitle, fontWeight: '700' },
   statLabel: { color: colors.textMuted, fontSize: fontSize.small },
 });

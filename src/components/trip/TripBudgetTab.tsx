@@ -37,6 +37,8 @@ const CATEGORY_ICONS: Record<BudgetCategory, keyof typeof Ionicons.glyphMap> = {
   other: 'receipt-outline',
 };
 
+const FAMILY_SHARE_NOTE = 'نصيب العائلة اللي بدون حساب ينحسب على اللي أضافهم.';
+
 type Props = {
   trip: Trip;
   canEdit: boolean;
@@ -44,10 +46,11 @@ type Props = {
   members: TripMember[];
   personOf: (id: string) => TripMember | undefined;
   nameOf: (id: string) => string;
+  isFormer: (id: string) => boolean;
 };
 
 /** What the trip cost, each person's part of it, and who still pays whom. */
-export default function TripBudgetTab({ trip, canEdit, isOwner, members, personOf, nameOf }: Props) {
+export default function TripBudgetTab({ trip, canEdit, isOwner, members, personOf, nameOf, isFormer }: Props) {
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { profile } = useAuth();
@@ -69,7 +72,10 @@ export default function TripBudgetTab({ trip, canEdit, isOwner, members, personO
   const myShare = ownShare(trip, meId);
   const balances = meId ? openBalances(trip, meId) : [];
   const paid = (trip.settlements ?? []).filter((s) => s.fromId === meId || s.toId === meId);
-  const shared = trip.memberIds.length > 1 || balances.length > 0 || paid.length > 0;
+  const people = trip.people ?? [];
+  const shared = trip.memberIds.length > 1 || people.some((p) => p.source === 'web') || balances.length > 0 || paid.length > 0;
+  const familyIds = people.filter((p) => p.source === 'family').map((p) => p.id);
+  const familyCounted = trip.budgetItems.some((item) => item.splitBetween.some((id) => familyIds.includes(id)));
 
   const totals = CATEGORIES.map((category) => ({
     category,
@@ -107,9 +113,19 @@ export default function TripBudgetTab({ trip, canEdit, isOwner, members, personO
   const [amountText, setAmountText] = useState('');
   const [payerId, setPayerId] = useState<string | null>(null);
   const [leftOut, setLeftOut] = useState<string[]>([]);
+  /** People without an account count only when picked. */
+  const [counted, setCounted] = useState<string[]>([]);
 
-  const payer = payerId && trip.memberIds.includes(payerId) ? payerId : meId;
-  const sharers = trip.memberIds.filter((id) => !leftOut.includes(id));
+  const payers = [...members.map((m) => m.id), ...people.filter((p) => p.kind !== 'child').map((p) => p.id)];
+  const payer = payerId && payers.includes(payerId) ? payerId : meId;
+  const sharers = [
+    ...trip.memberIds.filter((id) => !leftOut.includes(id)),
+    ...people.map((p) => p.id).filter((id) => counted.includes(id)),
+  ];
+  const toggleSharer = (id: string) => {
+    const change = trip.memberIds.includes(id) ? setLeftOut : setCounted;
+    change((prev) => (prev.includes(id) ? prev.filter((other) => other !== id) : [...prev, id]));
+  };
 
   const saveTotal = async () => {
     const total = totalText?.trim() ? parseNumber(totalText) : 0;
@@ -143,6 +159,7 @@ export default function TripBudgetTab({ trip, canEdit, isOwner, members, personO
     setAmountText('');
     setPayerId(null);
     setLeftOut([]);
+    setCounted([]);
     setAdding(false);
   };
 
@@ -300,7 +317,7 @@ export default function TripBudgetTab({ trip, canEdit, isOwner, members, personO
           <View style={styles.list}>
             {balances.map(({ personId, net }, index) => (
               <View key={personId} style={[styles.row, index > 0 && styles.rowBorder]}>
-                <PersonAvatar avatarUrl={personOf(personId)?.avatarUrl} size={40} />
+                <PersonAvatar avatarUrl={personOf(personId)?.avatarUrl} size={40} style={isFormer(personId) && styles.former} />
                 <View style={styles.flex}>
                   <Text style={styles.rowTitle}>{net > 0 ? `لك عند ${nameOf(personId)}` : `عليك إلى ${nameOf(personId)}`}</Text>
                   <Text style={[styles.rowAmount, { color: net > 0 ? colors.successDark : colors.accentDark }]}>{money(Math.abs(net))}</Text>
@@ -329,7 +346,7 @@ export default function TripBudgetTab({ trip, canEdit, isOwner, members, personO
                   accessibilityHint="تراجع عن السداد"
                   onPress={() => confirmUndoPaid(settlement)}
                 >
-                  <PersonAvatar avatarUrl={personOf(otherId)?.avatarUrl} size={40} />
+                  <PersonAvatar avatarUrl={personOf(otherId)?.avatarUrl} size={40} style={isFormer(otherId) && styles.former} />
                   <View style={styles.flex}>
                     <Text style={styles.rowTitle}>{nameOf(otherId)}</Text>
                     <Text style={styles.rowSub}>{settlement.fromId === meId ? 'سددت له' : 'سدد لك'} {money(settlement.amount)}</Text>
@@ -341,6 +358,7 @@ export default function TripBudgetTab({ trip, canEdit, isOwner, members, personO
           </View>
         </>
       ) : null}
+      {familyCounted ? <Text style={styles.familyNote}>{FAMILY_SHARE_NOTE}</Text> : null}
 
       <Text style={styles.heading}>المصاريف{trip.budgetItems.length > 0 ? ` (${trip.budgetItems.length})` : ''}</Text>
       {trip.budgetItems.length === 0 ? (
@@ -412,26 +430,27 @@ export default function TripBudgetTab({ trip, canEdit, isOwner, members, personO
               <Chip key={key} label={BUDGET_CATEGORY_LABELS[key]} active={category === key} onPress={() => setCategory(key)} />
             ))}
           </RtlScrollRow>
-          {members.length > 1 ? (
+          {members.length + people.length > 1 ? (
             <>
               <Text style={styles.formLabel}>مين دفع؟</Text>
               <RtlScrollRow contentContainerStyle={styles.chips}>
-                {members.map(({ id }) => (
+                {payers.map((id) => (
                   <Chip key={id} label={nameOf(id)} active={payer === id} onPress={() => setPayerId(id)} />
                 ))}
               </RtlScrollRow>
               <Text style={styles.formLabel}>على مين ينقسم؟</Text>
               <RtlScrollRow contentContainerStyle={styles.chips}>
-                {members.map(({ id }) => (
+                {[...members, ...people].map(({ id }) => (
                   <Chip
                     key={id}
                     label={nameOf(id)}
                     active={sharers.includes(id)}
                     checkable
-                    onPress={() => setLeftOut((prev) => (prev.includes(id) ? prev.filter((other) => other !== id) : [...prev, id]))}
+                    onPress={() => toggleSharer(id)}
                   />
                 ))}
               </RtlScrollRow>
+              {counted.some((id) => familyIds.includes(id)) ? <Text style={styles.familyNote}>{FAMILY_SHARE_NOTE}</Text> : null}
             </>
           ) : null}
           <View style={styles.inputRow}>
@@ -552,6 +571,8 @@ const createStyles = (colors: ThemeColors) => {
     rowTitle: { color: colors.text, fontSize: fontSize.subtitle, fontWeight: '600', textAlign: 'right' },
     rowSub: { color: colors.textMuted, fontSize: fontSize.small, textAlign: 'right', marginTop: 2 },
     rowAmount: { fontSize: fontSize.subtitle, fontWeight: '700', textAlign: 'right', marginTop: 2 },
+    former: { backgroundColor: colors.surfaceAlt },
+    familyNote: { color: colors.textMuted, fontSize: fontSize.small, textAlign: 'right' },
     settle: { minHeight: 40, justifyContent: 'center', paddingHorizontal: spacing.md, borderRadius: radius.tag, backgroundColor: colors.primarySoft },
     settleText: { color: colors.textOnSoft, fontSize: fontSize.body, fontWeight: '700' },
     categoryIcon: { width: 40, height: 40, borderRadius: radius.button, alignItems: 'center', justifyContent: 'center' },

@@ -13,7 +13,8 @@ export type HomeCardKey =
   | 'national-day'
   | 'year-wrapped'
   | 'birthday'
-  | 'trip-return';
+  | 'trip-return'
+  | 'school-holiday';
 
 export type HomeCardSetting = {
   enabled: boolean;
@@ -47,7 +48,8 @@ const card = (leadDays: number, lastsDays: number, hideDays: number | null = 3):
   texts: {},
 });
 
-/** Used until the dashboard's choices arrive. Same numbers as the migration. */
+/** Used until the dashboard's choices arrive. Same numbers as the migration,
+ * which has no row for the school holidays: turning them off is per holiday. */
 export const DEFAULT_HOME_CARDS: HomeCardSettings = {
   'new-year': card(12, 1),
   ramadan: card(14, 3),
@@ -58,6 +60,8 @@ export const DEFAULT_HOME_CARDS: HomeCardSettings = {
   'year-wrapped': card(12, 14),
   birthday: card(0, 1, null),
   'trip-return': card(0, 7, null),
+  // Families book early. The holidays themselves are a list in the dashboard.
+  'school-holiday': card(90, 1, 14),
 };
 
 /** Which cards were closed, and the day each was: `new-year:2027-01-01` → `2026-12-24`. */

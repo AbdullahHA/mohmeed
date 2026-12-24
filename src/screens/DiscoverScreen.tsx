@@ -180,7 +180,7 @@ export default function DiscoverScreen() {
             hitSlop={8}
             activeOpacity={0.7}
             onPress={() => requireAccount('recommend', () => toggleRecommended(place.id))}
-            accessibilityLabel={isRecommended ? 'إزالة من المفضلة' : 'إضافة للمفضلة'}
+            accessibilityLabel={isRecommended ? 'إزالة من محفوظاتي' : 'احفظ في محفوظاتي'}
           >
             <Ionicons name={isRecommended ? 'heart' : 'heart-outline'} size={iconSize.sm} color={isRecommended ? colors.heart : '#fff'} />
           </TouchableOpacity>
@@ -260,7 +260,7 @@ export default function DiscoverScreen() {
                 style={styles.iconBtn}
                 activeOpacity={0.8}
                 onPress={() => requireAccount('recommend', () => navigation.navigate('SavedPlaces'))}
-                accessibilityLabel="الأماكن المحفوظة"
+                accessibilityLabel="محفوظاتي"
                 hitSlop={8}
               >
                 <Ionicons name="heart-outline" size={iconSize.md} color={colors.text} />

@@ -25,28 +25,15 @@ import { colors as light, fontSize, iconSize, radius, spacing, type ThemeColors 
 import { useTheme } from '../context/ThemeContext';
 import { storePendingInvitePage } from '../lib/pendingDeepLink';
 import { useAuth } from '../context/AuthContext';
-import type { AuthResult } from '../context/AuthContext';
+import { friendlyAuthError, RESERVED_NAME_MESSAGE } from '../lib/authErrors';
+import { EMAIL_CODE_SIGN_IN } from '../lib/emailCode';
 import { sanitizeUsernameInput, isValidUsername, USERNAME_RULE_MESSAGE } from '../lib/username';
 import LegalConsent from '../components/LegalConsent';
+import EmailCodeSignIn from '../components/EmailCodeSignIn';
 
 // 'welcome' is the photo, 'entry' the ways to sign in, the rest are forms.
-type Mode = 'welcome' | 'entry' | 'signIn' | 'signUp' | 'forgotPassword';
+type Mode = 'welcome' | 'entry' | 'signIn' | 'signUp' | 'forgotPassword' | 'emailCode';
 type ResetStep = 'request' | 'confirm';
-
-function isRateLimitError(message: string) {
-  return /security purposes|rate limit|after \d+ seconds/i.test(message);
-}
-
-function friendlyAuthError(result: AuthResult, fallback: string) {
-  const rawMessage = result.error ?? '';
-  if (result.errorKind === 'network') {
-    return 'تعذّر الاتصال بالخادم. تأكد من اتصالك بالإنترنت وحاول مرة ثانية.';
-  }
-  if (isRateLimitError(rawMessage)) {
-    return 'طلبات كثيرة بوقت قصير. انتظر دقيقة وحاول مرة ثانية.';
-  }
-  return fallback;
-}
 
 const NAVY = '#0c1233';
 
@@ -82,11 +69,13 @@ export default function AuthGateScreen({ startAtEntry = false }: { startAtEntry?
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const passwordRef = useRef<React.ElementRef<typeof TextInput>>(null);
+  const formRef = useRef<React.ElementRef<typeof ScrollView>>(null);
   const [showPassword, setShowPassword] = useState(false);
   const [showNewPassword, setShowNewPassword] = useState(false);
   const [resetCode, setResetCode] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [reserved, setReserved] = useState<'name' | 'username' | null>(null);
   const [info, setInfo] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -98,6 +87,7 @@ export default function AuthGateScreen({ startAtEntry = false }: { startAtEntry?
   const resetFeedback = () => {
     setError(null);
     setInfo(null);
+    setReserved(null);
   };
 
   const handleSubmit = async () => {
@@ -109,7 +99,11 @@ export default function AuthGateScreen({ startAtEntry = false }: { startAtEntry?
         ? await signIn(email.trim(), password)
         : await signUp(email.trim(), password, name.trim(), username.trim());
     setLoading(false);
-    if (result.error) {
+    // Said under the field itself, which may be scrolled away.
+    if (result.reserved) {
+      setReserved(result.reserved);
+      formRef.current?.scrollTo({ y: 0 });
+    } else if (result.error) {
       setError(
         friendlyAuthError(
           result,
@@ -182,7 +176,7 @@ export default function AuthGateScreen({ startAtEntry = false }: { startAtEntry?
   const goToMode = (next: Mode) => {
     resetFeedback();
     // Only sign-in takes a username; the other forms need a real email.
-    if ((next === 'signUp' || next === 'forgotPassword') && !email.includes('@')) setEmail('');
+    if ((next === 'signUp' || next === 'forgotPassword' || next === 'emailCode') && !email.includes('@')) setEmail('');
     setResetStep('request');
     setResetCode('');
     setNewPassword('');
@@ -315,6 +309,17 @@ export default function AuthGateScreen({ startAtEntry = false }: { startAtEntry?
             >
               <Text style={styles.wideTextLight}>متابعة</Text>
             </TouchableOpacity>
+            {EMAIL_CODE_SIGN_IN ? (
+              <TouchableOpacity
+                style={[styles.wide, styles.wideOutline]}
+                activeOpacity={0.85}
+                accessibilityRole="button"
+                onPress={() => goToMode('emailCode')}
+              >
+                <Ionicons name="mail-outline" size={iconSize.md} color="#fff" />
+                <Text style={styles.wideTextLight}>ادخل برمز على إيميلك</Text>
+              </TouchableOpacity>
+            ) : null}
             <TouchableOpacity style={styles.entryLink} activeOpacity={0.7} accessibilityRole="button" onPress={() => goToMode('signUp')}>
               <Text style={styles.entryLinkText}>ما عندك حساب؟ أنشئ واحد</Text>
             </TouchableOpacity>
@@ -444,13 +449,26 @@ export default function AuthGateScreen({ startAtEntry = false }: { startAtEntry?
     );
   }
 
+  if (mode === 'emailCode') {
+    return (
+      <SafeAreaView style={styles.container}>
+        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
+          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
+            <BackButton style={styles.backButton} onPress={() => goToMode('entry')} />
+            <EmailCodeSignIn initialEmail={email} />
+          </ScrollView>
+        </KeyboardAvoidingView>
+      </SafeAreaView>
+    );
+  }
+
   return (
     <SafeAreaView style={styles.container}>
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={{ flex: 1 }}
       >
-        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
+        <ScrollView ref={formRef} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
           <BackButton style={styles.backButton} onPress={() => goToMode('entry')} />
           <View style={styles.logoBadge}>
             <Image source={require('../../assets/logo.png')} style={styles.logo} resizeMode="contain" />
@@ -464,24 +482,32 @@ export default function AuthGateScreen({ startAtEntry = false }: { startAtEntry?
             <>
               <Text style={styles.label}>الاسم</Text>
               <TextInput
-                style={styles.input}
+                style={[styles.input, reserved === 'name' && styles.inputWrong]}
                 placeholder="عبدالله"
                 placeholderTextColor={colors.textFaint}
                 value={name}
-                onChangeText={setName}
+                onChangeText={(v) => {
+                  setName(v);
+                  setReserved(null);
+                }}
                 textAlign="right"
               />
+              {reserved === 'name' ? <Text style={styles.fieldError}>{RESERVED_NAME_MESSAGE}</Text> : null}
 
               <Text style={styles.label}>اسم المستخدم</Text>
               <TextInput
-                style={styles.input}
+                style={[styles.input, reserved === 'username' && styles.inputWrong]}
                 placeholder="abdullah_s"
                 placeholderTextColor={colors.textFaint}
                 value={username}
-                onChangeText={(v) => setUsername(sanitizeUsernameInput(v))}
+                onChangeText={(v) => {
+                  setUsername(sanitizeUsernameInput(v));
+                  setReserved(null);
+                }}
                 autoCapitalize="none"
                 textAlign="right"
               />
+              {reserved === 'username' ? <Text style={styles.fieldError}>{RESERVED_NAME_MESSAGE}</Text> : null}
               <Text style={styles.usernameHint}>{USERNAME_RULE_MESSAGE}</Text>
             </>
           ) : null}
@@ -585,7 +611,7 @@ export default function AuthGateScreen({ startAtEntry = false }: { startAtEntry?
             <Text style={styles.guestButtonText}>المتابعة كضيف بدون تسجيل</Text>
           </TouchableOpacity>
           <Text style={styles.guestHint}>
-            تقدر تتصفح الوجهات والأماكن، بس ميزات مثل الأصدقاء والمفضلة تحتاج حساب
+            تقدر تتصفح الوجهات والأماكن، بس ميزات مثل الأصدقاء والمحفوظات تحتاج حساب
           </Text>
         </ScrollView>
       </KeyboardAvoidingView>
@@ -708,6 +734,8 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     fontSize: fontSize.bodyLg,
     textAlign: 'right',
   },
+  inputWrong: { borderWidth: 2, borderColor: colors.red },
+  fieldError: { color: colors.redDark, fontSize: fontSize.base, textAlign: 'right', marginTop: spacing.xs },
   passwordRow: {
     justifyContent: 'center',
   },

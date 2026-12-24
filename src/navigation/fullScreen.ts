@@ -17,7 +17,6 @@ const FULL_SCREEN: ReadonlySet<string> = new Set<keyof RootStackParamList>([
   'EditProfile',
   'YearWrapped',
   'AddLoyaltyMembership',
-  'AddWishlistItem',
   'AddVisitedPlace',
   'CheckInSearch',
   'AddTravelPost',

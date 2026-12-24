@@ -24,6 +24,7 @@ import type { Destination } from '../data/destinations';
 import { useContent } from '../context/ContentContext';
 import { useRequireAccount } from '../hooks/useRequireAccount';
 import { flagForRegion } from '../data/countryFlags';
+import { visitChoice } from '../lib/visitPrivacy';
 import { useAuth } from '../context/AuthContext';
 import { useTravelerPoints } from '../hooks/useTravelerPoints';
 import { computeXp, computeTravelerLevel, nextLevelThreshold } from '../utils/travelerStats';
@@ -220,6 +221,19 @@ export default function PassportScreen() {
           </TouchableOpacity>
         </View>
 
+        {profile?.visitedVisibility ? (
+          <TouchableOpacity
+            style={styles.whoSees}
+            activeOpacity={0.7}
+            accessibilityRole="button"
+            onPress={() => navigation.navigate('VisitedPrivacy')}
+          >
+            <Ionicons name={visitChoice(profile.visitedVisibility).icon} size={iconSize.sm} color={colors.textMuted} />
+            <Text style={styles.whoSeesText}>يشوفها: {visitChoice(profile.visitedVisibility).label}</Text>
+            <Text style={styles.linkButtonText}>تغيير</Text>
+          </TouchableOpacity>
+        ) : null}
+
         {combinedStamps.length === 0 ? (
           <Text style={styles.emptyMuted}>ما سجلت أي ختم بعد</Text>
         ) : (
@@ -322,6 +336,16 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     marginBottom: spacing.md,
   },
   sectionTitle: { color: colors.text, fontSize: fontSize.subtitle, fontWeight: '700' },
+  whoSees: {
+    flexDirection: 'row-reverse',
+    alignItems: 'center',
+    gap: spacing.sm,
+    minHeight: 44,
+    marginHorizontal: spacing.lg,
+    marginTop: -spacing.sm,
+    marginBottom: spacing.sm,
+  },
+  whoSeesText: { flexShrink: 1, color: colors.textMuted, fontSize: fontSize.body, textAlign: 'right' },
   linkButton: { flexDirection: 'row-reverse', alignItems: 'center', gap: 2 },
   linkButtonText: { color: colors.primaryInk, fontSize: fontSize.base, fontWeight: '700' },
   emptyMuted: { color: colors.textFaint, fontSize: fontSize.base, textAlign: 'center', paddingVertical: spacing.lg },

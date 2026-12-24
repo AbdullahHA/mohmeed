@@ -35,6 +35,7 @@ import PersonAvatar from '../components/PersonAvatar';
 import { fontSize, iconSize, radius, spacing, fixedColors, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import { useColumnWidth } from '../lib/columns';
+import SavedItems from '../components/SavedItems';
 import { useAppState } from '../context/AppState';
 import type { Destination } from '../data/destinations';
 import { useContent } from '../context/ContentContext';
@@ -67,7 +68,7 @@ const PROFILE_TABS: { key: ProfileTab; label: string; icon: keyof typeof Ionicon
   { key: 'trips', label: 'رحلاتي', icon: 'briefcase-outline' },
   { key: 'posts', label: 'مدوناتي', icon: 'book-outline' },
   { key: 'reviews', label: 'تقييماتي', icon: 'star-outline' },
-  { key: 'saved', label: 'محفوظاتي', icon: 'location-outline' },
+  { key: 'saved', label: 'محفوظاتي', icon: 'heart-outline' },
 ];
 
 export default function ProfileScreen() {
@@ -92,10 +93,6 @@ export default function ProfileScreen() {
     sendFeedback,
     visitedStamps,
     recommendedPlaceIds,
-    favoriteDestinationIds,
-    toggleFavoriteDestination,
-    wishlist,
-    removeWishlistItem,
     manualVisitedPlaces,
     removeManualVisitedPlace,
     tripTemplates,
@@ -166,10 +163,6 @@ export default function ProfileScreen() {
       return destination ? { destination, visitedAt: stamp.visitedAt } : null;
     })
     .filter((entry): entry is { destination: Destination; visitedAt: number } => Boolean(entry));
-
-  const favoriteDestinations = favoriteDestinationIds
-    .map((id) => cityOf(id))
-    .filter((d): d is Destination => Boolean(d));
 
   const recommendedPlaces = allPlaces.filter((p) => recommendedPlaceIds.includes(p.id));
   const recommendedByCity = allDestinations
@@ -297,6 +290,7 @@ export default function ProfileScreen() {
         </DesertHero>
 
         <ProfileIdentity
+          userId={profile?.id}
           avatarUrl={currentUser.avatarUrl}
           name={currentUser.name}
           username={profile?.username}
@@ -641,94 +635,18 @@ hitSlop={12}
         )}
 
         {activeTab === 'saved' && (
-          <>
-            <View style={styles.sectionHeaderRow}>
-              <Text style={styles.sectionTitle}>أماكن حفظتها</Text>
-            </View>
-            {recommendedByCity.length === 0 ? (
-              <Text style={styles.emptyMuted}>
-                ما حفظت أي مكان بعد. اضغط على القلب بأي مكان من "اكتشف" ويظهر هنا
-              </Text>
-            ) : (
-              recommendedByCity.map((group) => (
-                <View key={group.destination.id} style={styles.recommendGroup}>
-                  <Text style={styles.recommendCity}>{group.destination.name}</Text>
-                  {group.places.map((place) => (
-                    <TouchableOpacity
-                      key={place.id}
-                      style={styles.recommendRow}
-                      activeOpacity={0.8}
-                      onPress={() => navigation.navigate('PlaceDetail', { placeId: place.id })}
-                    >
-                      <Ionicons name="heart" size={iconSize.xs} color={colors.accent} />
-                      <Text style={styles.recommendName}>{place.name}</Text>
-                    </TouchableOpacity>
-                  ))}
-                </View>
-              ))
-            )}
-
-            <View style={styles.sectionHeaderRow}>
-              <Text style={styles.sectionTitle}>وجهاتي المفضلة</Text>
-              <TouchableOpacity
-                style={styles.linkButton}
-hitSlop={12}
-                activeOpacity={0.85}
-                onPress={() => navigation.navigate('FavoriteDestinations')}
-              >
-                <Ionicons name="add" size={iconSize.xs} color={colors.primaryInk} />
-                <Text style={styles.linkButtonText}>أضف</Text>
-              </TouchableOpacity>
-            </View>
-            {favoriteDestinations.length === 0 ? (
-              <Text style={styles.emptyMuted}>
-                ما ضفت وجهات مفضلة بعد — اضغط على "أضف" أو على أيقونة القلب بصفحة أي وجهة
-              </Text>
-            ) : (
-              <View style={styles.favoriteDestRow}>
-                {favoriteDestinations.map((destination) => (
-                  <TouchableOpacity
-                    key={destination.id}
-                    style={styles.favoriteDestChip}
-                    activeOpacity={0.85}
-                    onPress={() => navigation.navigate('DestinationDetail', { destinationId: destination.id })}
-                  >
-                    <Ionicons name="heart" size={iconSize.xs} color={colors.accent} />
-                    <Text style={styles.favoriteDestText}>{destination.name}</Text>
-                  </TouchableOpacity>
-                ))}
-              </View>
-            )}
-
-            <View style={styles.sectionHeaderRow}>
-              <Text style={styles.sectionTitle}>قائمة أمنياتي</Text>
-              <TouchableOpacity
-                style={styles.linkButton}
-hitSlop={12}
-                activeOpacity={0.85}
-                onPress={() => requireAccount('wishlist', () => navigation.navigate('AddWishlistItem'))}
-              >
-                <Ionicons name="add" size={iconSize.xs} color={colors.primaryInk} />
-                <Text style={styles.linkButtonText}>أضف</Text>
-              </TouchableOpacity>
-            </View>
-            {wishlist.length === 0 ? (
-              <Text style={styles.emptyMuted}>
-                ما ضفت أي دولة أو مدينة تحلم فيها بعد — أضف أي وجهة بالعالم حتى لو مو موجودة بكتالوجنا
-              </Text>
-            ) : (
-              <View style={styles.favoriteDestRow}>
-                {wishlist.map((item) => (
-                  <View key={item.id} style={styles.favoriteDestChip}>
-                    <Text style={styles.favoriteDestText}>{item.name}</Text>
-                    <TouchableOpacity activeOpacity={0.7} onPress={() => removeWishlistItem(item.id)} accessibilityLabel="حذف" hitSlop={{ top: 14, bottom: 14, left: 12, right: 10 }}>
-                      <Ionicons name="close-circle-outline" size={iconSize.xs} color={colors.textFaint} />
-                    </TouchableOpacity>
-                  </View>
-                ))}
-              </View>
-            )}
-          </>
+          <View style={styles.savedWrap}>
+            <TouchableOpacity
+              style={styles.linkButton}
+              hitSlop={12}
+              activeOpacity={0.85}
+              onPress={() => requireAccount('favoriteDestination', () => navigation.navigate('FavoriteDestinations'))}
+            >
+              <Ionicons name="add" size={iconSize.xs} color={colors.primaryInk} />
+              <Text style={styles.linkButtonText}>أضف مدينة</Text>
+            </TouchableOpacity>
+            <SavedItems />
+          </View>
         )}
 
         <View style={styles.sectionHeaderRow}>
@@ -1055,19 +973,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     marginBottom: spacing.xs,
   },
   recommendName: { color: colors.text, fontSize: fontSize.body, fontWeight: '600', textAlign: 'right', flex: 1 },
-  favoriteDestRow: { flexDirection: 'row-reverse', flexWrap: 'wrap', gap: spacing.sm, paddingHorizontal: spacing.lg },
-  favoriteDestChip: {
-    flexDirection: 'row-reverse',
-    alignItems: 'center',
-    gap: spacing.xs,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.button,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-  },
-  favoriteDestText: { color: colors.text, fontSize: fontSize.body, fontWeight: '600' },
+  savedWrap: { paddingHorizontal: spacing.lg, marginTop: spacing.lg, gap: spacing.md },
   addFriendButton: {
     flexDirection: 'row-reverse',
     alignItems: 'center',

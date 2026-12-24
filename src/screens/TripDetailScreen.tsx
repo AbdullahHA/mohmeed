@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Image,
@@ -13,7 +13,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
-import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
+import { useFocusEffect, useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import Text from '../components/Text';
 import DangerButton from '../components/DangerButton';
@@ -35,13 +35,14 @@ import { useAuth } from '../context/AuthContext';
 import { useContent } from '../context/ContentContext';
 import { useTripMembers } from '../hooks/useTripMembers';
 import { Alert } from '../lib/alert';
-import { countOf, MEMBERS } from '../lib/arabicCount';
+import { countOf, MEMBERS, PEOPLE } from '../lib/arabicCount';
 import { formatHijriDate } from '../lib/hijri';
 import { getHijriDateEnabled } from '../lib/hijriSetting';
 import { uniqueTopic } from '../lib/realtimeTopic';
 import { scheduleTripReminders } from '../lib/smartReminders';
 import { supabase } from '../lib/supabase';
 import { findDestinationByName } from '../lib/tripDestination';
+import { needPreparations, needsPhrase, tripNeeds } from '../lib/tripPeople';
 import { tripDocumentsAnywhere } from '../lib/tripDocuments';
 import { formatTripDate, formatTripDateRange, formatTripMonth, parseIsoDate, tripCountdownLabel, tripPhase } from '../lib/tripDates';
 import type { ChecklistGroup } from '../types';
@@ -79,10 +80,11 @@ export default function TripDetailScreen() {
     confirmTripDates,
     moveTripDates,
     deleteTrip,
+    refreshTripPeople,
   } = useAppState();
 
   const trip = trips.find((t) => t.id === route.params.tripId);
-  const { members, personOf, nameOf, isViewer, isOwner } = useTripMembers(trip);
+  const { members, personOf, nameOf, isFormer, isViewer, isOwner } = useTripMembers(trip);
 
   const [activeTab, setActiveTab] = useState<Tab>('schedule');
   const [showDates, setShowDates] = useState(false);
@@ -187,10 +189,21 @@ export default function TripDetailScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [trip?.id, profile?.id]);
 
+  // People without an account have no realtime.
+  const hasPeople = trip?.webOpen !== undefined;
+  useFocusEffect(
+    useCallback(() => {
+      if (trip && hasPeople) refreshTripPeople(trip.id);
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [trip?.id, hasPeople])
+  );
+
   if (!trip) {
     return <TripNotFound />;
   }
 
+  const people = trip.people ?? [];
+  const suggested = isViewer ? [] : needPreparations(trip);
   const phase = tripPhase(trip);
   const hasRealDates = phase !== 'undated';
   const countdownLabel = tripCountdownLabel(trip);
@@ -209,6 +222,14 @@ export default function TripDetailScreen() {
     // What was typed stays when it didn't save.
     if (saved) setChecklistTitle('');
     else Alert.alert('ما انحفظت الإضافة', 'تأكد من الاتصال وحاول مرة ثانية.');
+  };
+
+  const handleAddSuggested = async (item: (typeof suggested)[number]) => {
+    if (adding) return;
+    setAdding(true);
+    const saved = await addChecklistItem(trip.id, { ...item, assigneeId: null, dueDate: null });
+    setAdding(false);
+    if (!saved) Alert.alert('ما انحفظت الإضافة', 'تأكد من الاتصال وحاول مرة ثانية.');
   };
 
   const handleDeleteTrip = () => {
@@ -291,7 +312,7 @@ export default function TripDetailScreen() {
                 </View>
               ))}
             </View>
-            <Text style={styles.membersText} numberOfLines={1} maxFontSizeMultiplier={1.4}>{members.length > 1 ? countOf(members.length, MEMBERS) : 'رحلتك لحالك'}</Text>
+            <Text style={styles.membersText} numberOfLines={1} maxFontSizeMultiplier={1.4}>{people.length > 0 ? countOf(members.length + people.length, PEOPLE) : members.length > 1 ? countOf(members.length, MEMBERS) : 'رحلتك لحالك'}</Text>
             <View style={styles.inviteButton}>
               <Ionicons name="person-add-outline" size={iconSize.sm} color={colors.textOnSoft} />
               <Text style={styles.inviteText}>دعوة</Text>
@@ -334,7 +355,7 @@ export default function TripDetailScreen() {
             <TripScheduleTab trip={trip} canEdit={!isViewer} isOwner={isOwner} nameOf={nameOf} onSetDates={() => setShowDates(true)} />
           ) : null}
           {activeTab === 'budget' ? (
-            <TripBudgetTab trip={trip} canEdit={!isViewer} isOwner={isOwner} members={members} personOf={personOf} nameOf={nameOf} />
+            <TripBudgetTab trip={trip} canEdit={!isViewer} isOwner={isOwner} members={members} personOf={personOf} nameOf={nameOf} isFormer={isFormer} />
           ) : null}
           {activeTab === 'checklist' ? (
             <View>
@@ -379,10 +400,9 @@ export default function TripDetailScreen() {
                 activeOpacity={0.85}
                 onPress={() => {
                   const month = formatTripMonth(trip.startDate);
-                  const prompt = month
-                    ? `اقترح لي قائمة تجهيز لرحلة ${trip.destination} في ${month}`
-                    : `اقترح لي قائمة تجهيز لرحلة ${trip.destination}`;
-                  sendGuideMessage(prompt);
+                  sendGuideMessage(
+                    `اقترح لي قائمة تجهيز لرحلة ${trip.destination}${month ? ` في ${month}` : ''}${needsPhrase(tripNeeds(trip))}`
+                  );
                   navigation.navigate('GuideChat');
                 }}
               >
@@ -397,6 +417,28 @@ export default function TripDetailScreen() {
                 </View>
               </TouchableOpacity>
 
+              {suggested.length > 0 ? (
+                <View style={styles.needs}>
+                  <Text style={styles.needsTitle}>يناسب عائلتك، اضغط وينضاف</Text>
+                  <View style={styles.needsRow}>
+                    {suggested.map((item) => (
+                      <TouchableOpacity
+                        key={item.title}
+                        style={styles.needChip}
+                        activeOpacity={0.8}
+                        accessibilityRole="button"
+                        accessibilityLabel={`أضف ${item.title} للتجهيز`}
+                        disabled={adding}
+                        onPress={() => handleAddSuggested(item)}
+                      >
+                        <Ionicons name="add" size={iconSize.sm} color={colors.primaryInk} />
+                        <Text style={styles.needText}>{item.title}</Text>
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+                </View>
+              ) : null}
+
               {CHECKLIST_GROUPS.map((group) => {
                 const items = trip.checklist.filter((c) => c.group === group);
                 if (items.length === 0) return null;
@@ -406,6 +448,7 @@ export default function TripDetailScreen() {
                     <Text style={styles.slotHeading}>{group} · {done}/{items.length}</Text>
                     {items.map((item) => {
                       const assignee = members.find((m) => m.id === item.assigneeId);
+                      const person = people.find((p) => p.id === item.personId);
                       return (
                         <TouchableOpacity
                           key={item.id}
@@ -421,9 +464,10 @@ export default function TripDetailScreen() {
                           />
                           <View style={styles.checklistTextWrap2}>
                             <Text style={[styles.checklistTitle, item.done && styles.checklistTitleDone]}>{item.title}</Text>
-                            {assignee || item.dueDate ? (
+                            {assignee || person || item.dueDate ? (
                               <Text style={styles.checklistMeta}>
                                 {[
+                                  person ? `يخص ${person.name}` : null,
                                   assignee ? (assignee.id === profile?.id ? 'عليك' : `على ${assignee.name}`) : null,
                                   item.dueDate ? `قبل ${formatTripDate(item.dueDate)}` : null,
                                 ]
@@ -665,6 +709,22 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   },
   suggestTitle: { color: colors.text, fontSize: fontSize.body, fontWeight: '700', textAlign: 'right' },
   suggestSubtitle: { color: colors.textMuted, fontSize: fontSize.small, textAlign: 'right', marginTop: 1 },
+  needs: { gap: spacing.sm, marginBottom: spacing.md },
+  needsTitle: { color: colors.textMuted, fontSize: fontSize.small, fontWeight: '600', textAlign: 'right' },
+  needsRow: { flexDirection: 'row-reverse', flexWrap: 'wrap', gap: spacing.sm },
+  needChip: {
+    flexDirection: 'row-reverse',
+    alignItems: 'center',
+    gap: spacing.xs,
+    minHeight: 44,
+    maxWidth: '100%',
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.button,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+  },
+  needText: { flexShrink: 1, color: colors.primaryInk, fontSize: fontSize.body, fontWeight: '700', textAlign: 'right' },
   checklistGroupWrap: { marginBottom: spacing.sm },
   checklistRow2: {
     flexDirection: 'row-reverse',

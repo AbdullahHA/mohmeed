@@ -8,6 +8,7 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import Text from '../components/Text';
+import { PersonName } from '../components/TeamBadge';
 import BackButton, { HeaderSpacer } from '../components/BackButton';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -77,7 +78,7 @@ export default function FollowListScreen() {
             >
               <PersonAvatar avatarUrl={item.avatarUrl} size={44} />
               <View style={styles.textWrap}>
-                <Text style={styles.name}>{item.name}</Text>
+                <PersonName userId={item.id} style={styles.name}>{item.name}</PersonName>
                 <Text style={styles.username}>@{item.username}</Text>
               </View>
             </TouchableOpacity>

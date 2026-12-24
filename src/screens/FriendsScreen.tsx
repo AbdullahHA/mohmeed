@@ -9,6 +9,7 @@ import {
   RefreshControl,
 } from 'react-native';
 import Text from '../components/Text';
+import { PersonName } from '../components/TeamBadge';
 import OfflineBar from '../components/OfflineBar';
 import BackButton, { HeaderButton } from '../components/BackButton';
 import StatusPill from '../components/StatusPill';
@@ -123,7 +124,7 @@ export default function FriendsScreen() {
                 <View key={req.id} style={styles.row}>
                   <PersonAvatar avatarUrl={req.avatarUrl} />
                   <View style={styles.textWrap}>
-                    <Text style={styles.name}>{req.name}</Text>
+                    <PersonName userId={req.id} style={styles.name}>{req.name}</PersonName>
                     <Text style={styles.username} numberOfLines={1}>@{req.username}</Text>
                   </View>
                   <View style={styles.requestActions}>
@@ -162,7 +163,7 @@ export default function FriendsScreen() {
                 <View key={req.id} style={styles.row}>
                   <PersonAvatar avatarUrl={req.avatarUrl} />
                   <View style={styles.textWrap}>
-                    <Text style={styles.name}>{req.name}</Text>
+                    <PersonName userId={req.id} style={styles.name}>{req.name}</PersonName>
                     <Text style={styles.username} numberOfLines={1}>@{req.username}</Text>
                   </View>
                   <StatusPill tone="waiting" label="بانتظار الموافقة" />
@@ -194,7 +195,7 @@ export default function FriendsScreen() {
                 >
                   <PersonAvatar avatarUrl={friend.avatarUrl} />
                   <View style={styles.textWrap}>
-                    <Text style={styles.name}>{friend.name}</Text>
+                    <PersonName userId={friend.id} style={styles.name}>{friend.name}</PersonName>
                     <Text style={styles.username} numberOfLines={1}>@{friend.username}</Text>
                   </View>
                 </TouchableOpacity>

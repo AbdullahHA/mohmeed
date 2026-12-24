@@ -104,12 +104,12 @@ export default function PlaceCard({ place, onPress }: Props) {
           onPress={() => requireAccount('recommend', () => toggleRecommended(place.id))}
           activeOpacity={0.7}
           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-          accessibilityLabel={isRecommended ? 'إزالة التوصية بهذا المكان' : 'التوصية بهذا المكان'}
+          accessibilityLabel={isRecommended ? 'إزالة من محفوظاتي' : 'احفظ في محفوظاتي'}
         >
           <Ionicons
             name={isRecommended ? 'heart' : 'heart-outline'}
             size={iconSize.md}
-            color={isRecommended ? colors.accent : '#FFFFFF'}
+            color={isRecommended ? colors.heart : '#FFFFFF'}
           />
         </TouchableOpacity>
       </View>

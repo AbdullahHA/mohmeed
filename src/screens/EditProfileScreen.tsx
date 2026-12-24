@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
   SafeAreaView,
   View,
@@ -24,6 +24,7 @@ import PersonAvatar from '../components/PersonAvatar';
 import type { RootStackParamList } from '../navigation/types';
 import { sanitizeUsernameInput, isValidUsername, USERNAME_RULE_MESSAGE } from '../lib/username';
 import { pickAndUploadAvatar } from '../lib/avatar';
+import { RESERVED_NAME_MESSAGE } from '../lib/authErrors';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 
@@ -33,10 +34,12 @@ export default function EditProfileScreen() {
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { profile, updateProfile } = useAuth();
 
+  const scrollRef = useRef<React.ElementRef<typeof ScrollView>>(null);
   const [name, setName] = useState(profile?.name ?? '');
   const [username, setUsername] = useState(profile?.username ?? '');
   const [bio, setBio] = useState(profile?.bio ?? '');
   const [error, setError] = useState<string | null>(null);
+  const [reserved, setReserved] = useState<'name' | 'username' | null>(null);
   const [loading, setLoading] = useState(false);
   const [avatarUrl, setAvatarUrl] = useState(profile?.avatarUrl ?? null);
   const [avatarUploading, setAvatarUploading] = useState(false);
@@ -76,14 +79,21 @@ export default function EditProfileScreen() {
       return;
     }
     setError(null);
+    setReserved(null);
     setLoading(true);
-    const { error: saveError } = await updateProfile({
+    const { error: saveError, reserved: reservedField } = await updateProfile({
       name: name.trim(),
       username: username.trim(),
       avatar_url: avatarUrl,
       bio: bio.trim() || null,
     });
     setLoading(false);
+    // Said under the field itself, which may be scrolled away.
+    if (reservedField) {
+      setReserved(reservedField);
+      scrollRef.current?.scrollTo({ y: 0 });
+      return;
+    }
     if (saveError) {
       setError(saveError === 'username taken' ? 'اسم المستخدم هذا مستخدم بالفعل' : 'صار خطأ، حاول مرة ثانية');
       return;
@@ -100,7 +110,7 @@ export default function EditProfileScreen() {
       </View>
 
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
+      <ScrollView ref={scrollRef} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
         <TouchableOpacity activeOpacity={0.85} onPress={handlePickAvatar} disabled={avatarUploading} accessibilityLabel="تغيير صورة الملف">
           <PersonAvatar avatarUrl={avatarUrl} size={84} style={styles.avatarMargin} />
           <View style={styles.avatarCameraBadge}>
@@ -119,24 +129,32 @@ export default function EditProfileScreen() {
 
         <Text style={styles.label}>الاسم</Text>
         <TextInput
-          style={styles.input}
+          style={[styles.input, reserved === 'name' && styles.inputWrong]}
           placeholder="اسمك"
           placeholderTextColor={colors.textFaint}
           value={name}
-          onChangeText={setName}
+          onChangeText={(v) => {
+            setName(v);
+            setReserved(null);
+          }}
           textAlign="right"
         />
+        {reserved === 'name' ? <Text style={styles.fieldError}>{RESERVED_NAME_MESSAGE}</Text> : null}
 
         <Text style={styles.label}>اسم المستخدم</Text>
         <TextInput
-          style={styles.input}
+          style={[styles.input, reserved === 'username' && styles.inputWrong]}
           placeholder="مثال: abdullah_s"
           placeholderTextColor={colors.textFaint}
           value={username}
-          onChangeText={(v) => setUsername(sanitizeUsernameInput(v))}
+          onChangeText={(v) => {
+            setUsername(sanitizeUsernameInput(v));
+            setReserved(null);
+          }}
           autoCapitalize="none"
           textAlign="left"
         />
+        {reserved === 'username' ? <Text style={styles.fieldError}>{RESERVED_NAME_MESSAGE}</Text> : null}
         <Text style={styles.usernameHint}>{USERNAME_RULE_MESSAGE}</Text>
 
         <Text style={styles.label}>نبذة عني</Text>
@@ -213,6 +231,8 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     fontSize: fontSize.bodyLg,
     textAlign: 'right',
   },
+  inputWrong: { borderWidth: 2, borderColor: colors.red },
+  fieldError: { color: colors.redDark, fontSize: fontSize.base, textAlign: 'right', marginTop: spacing.xs },
   usernameHint: { color: colors.textFaint, fontSize: fontSize.small, textAlign: 'right', marginTop: spacing.xs, lineHeight: 16 },
   bioInput: { minHeight: 70, textAlignVertical: 'top', paddingTop: spacing.md },
   error: { color: colors.redDark, fontSize: fontSize.base, textAlign: 'right', marginTop: spacing.lg },

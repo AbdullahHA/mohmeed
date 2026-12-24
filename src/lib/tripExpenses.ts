@@ -16,12 +16,21 @@ export function tripCurrency(trip: Pick<Trip, 'currency'> | undefined, phoneCurr
   return TRIP_CURRENCIES.find((c) => c.code === code) ?? { code, name: code, flag: '', symbol: code };
 }
 
-/** What one person's own part of the trip costs, whoever paid. */
+/** Who answers for a person's part. Family without an account counts on
+ * whoever added them: nobody collects from a child. Everyone else is their own. */
+function accountOf(trip: Trip): (id: string) => string {
+  const family = new Map((trip.people ?? []).flatMap((p) => (p.source === 'family' && p.addedBy ? [[p.id, p.addedBy]] : [])));
+  return (id) => family.get(id) ?? id;
+}
+
+/** What one person's own part of the trip costs, their family's included, whoever paid. */
 export function ownShare(trip: Trip, personId: string): number {
+  const account = accountOf(trip);
   return toHalalas(
     trip.budgetItems.reduce((sum, item) => {
-      if (item.splitBetween.length === 0) return item.paidBy === personId ? sum + item.amount : sum;
-      return item.splitBetween.includes(personId) ? sum + item.amount / item.splitBetween.length : sum;
+      if (item.splitBetween.length === 0) return item.paidBy && account(item.paidBy) === personId ? sum + item.amount : sum;
+      const parts = item.splitBetween.filter((id) => account(id) === personId).length;
+      return sum + (item.amount * parts) / item.splitBetween.length;
     }, 0),
   );
 }
@@ -29,20 +38,24 @@ export function ownShare(trip: Trip, personId: string): number {
 /** Everyone `meId` still has something to settle with, people who left the trip
  * included. `net` above zero is owed to me, below zero is owed by me. */
 export function openBalances(trip: Trip, meId: string): { personId: string; net: number }[] {
+  const account = accountOf(trip);
   const net = new Map<string, number>();
   const add = (personId: string, amount: number) => net.set(personId, (net.get(personId) ?? 0) + amount);
   for (const { amount, paidBy, splitBetween } of trip.budgetItems) {
     if (!paidBy || splitBetween.length === 0) continue;
     const share = amount / splitBetween.length;
-    if (paidBy === meId) {
-      for (const personId of splitBetween) if (personId !== meId) add(personId, share);
-    } else if (splitBetween.includes(meId)) {
-      add(paidBy, -share);
+    const payer = account(paidBy);
+    for (const person of splitBetween.map(account)) {
+      if (person === payer) continue;
+      if (payer === meId) add(person, share);
+      else if (person === meId) add(payer, -share);
     }
   }
   for (const { fromId, toId, amount } of trip.settlements ?? []) {
-    if (toId === meId) add(fromId, -amount);
-    else if (fromId === meId) add(toId, amount);
+    const [from, to] = [account(fromId), account(toId)];
+    if (from === to) continue;
+    if (to === meId) add(from, -amount);
+    else if (from === meId) add(to, amount);
   }
   return [...net]
     .map(([personId, amount]) => ({ personId, net: toHalalas(amount) }))

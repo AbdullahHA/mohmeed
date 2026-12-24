@@ -55,6 +55,8 @@ export type ChecklistItem = {
   group: ChecklistGroup;
   title: string;
   assigneeId: string | null;
+  /** The person without an account it's for (a `TripPerson`). */
+  personId?: string | null;
   dueDate: string | null;
   done: boolean;
 };
@@ -102,6 +104,20 @@ export const TRIP_NEED_LABELS: Record<TripNeed, string> = {
   wheelchair: 'كرسي متحرك',
 };
 
+export type TripPersonKind = 'adult' | 'senior' | 'child';
+
+/** Someone on a trip without an account: family a member added, or a friend
+ * who joined from the trip's page in the browser. */
+export type TripPerson = {
+  id: string;
+  name: string;
+  kind: TripPersonKind;
+  needs: TripNeed[];
+  /** Null for someone from the browser. */
+  addedBy: string | null;
+  source: 'family' | 'web';
+};
+
 export type TripDateVote = {
   id: string;
   tripId: string;
@@ -134,6 +150,12 @@ export type Trip = {
   flexibleMonth: string | null;
   flexibleDays: number | null;
   isPublished: boolean;
+  /** Whether the trip's page opens in the browser. Missing before the database
+   * has 0095, and then nothing that came with it is shown. */
+  webOpen?: boolean;
+  people?: TripPerson[];
+  /** Stand in the expenses for people whose account is gone. */
+  formerMemberIds?: string[];
 };
 
 export type TripPreview = {

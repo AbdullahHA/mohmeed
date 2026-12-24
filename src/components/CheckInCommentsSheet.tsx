@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Modal, Pressable, View, StyleSheet, TextInput, TouchableOpacity, FlatList, ActivityIndicator, KeyboardAvoidingView, Platform } from 'react-native';
 import Text from './Text';
+import { PersonName } from './TeamBadge';
 import { Ionicons } from '@expo/vector-icons';
 import { fontSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
@@ -124,7 +125,7 @@ export default function CheckInCommentsSheet({ visible, checkInId, meId, onClose
                 <View style={styles.commentRow}>
                   <PersonAvatar avatarUrl={item.user?.avatarUrl} size={32} />
                   <View style={styles.commentTextWrap}>
-                    <Text style={styles.commentName}>{item.user?.name ?? 'مستخدم'}</Text>
+                    <PersonName userId={item.user?.id} style={styles.commentName}>{item.user?.name ?? 'مستخدم'}</PersonName>
                     <Text style={styles.commentText}>{item.text}</Text>
                     <Text style={styles.commentTime}>{timeAgo(item.createdAt)}</Text>
                   </View>

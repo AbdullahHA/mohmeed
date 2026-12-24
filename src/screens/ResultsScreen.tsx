@@ -203,7 +203,7 @@ export default function ResultsScreen() {
                     hitSlop={8}
                     activeOpacity={0.7}
                     onPress={() => requireAccount('recommend', () => toggleRecommended(place.id))}
-                    accessibilityLabel={isRecommended ? 'إزالة التوصية بهذا المكان' : 'التوصية بهذا المكان'}
+                    accessibilityLabel={isRecommended ? 'إزالة من محفوظاتي' : 'احفظ في محفوظاتي'}
                   >
                     <Ionicons
                       name={isRecommended ? 'heart' : 'heart-outline'}

@@ -27,8 +27,9 @@ import { useRequireAccount } from '../hooks/useRequireAccount';
 import { consumeTripDraft, storeTripDraft } from '../lib/tripDraft';
 import PersonAvatar from '../components/PersonAvatar';
 import { countOf, MEMBERS } from '../lib/arabicCount';
-import { countDays, toIsoDate as formatDate } from '../lib/tripDates';
+import { countDays, parseIsoDate, toIsoDate as formatDate } from '../lib/tripDates';
 import { cleanCityName, findDestinationByName, MAX_CITY_LENGTH, NEUTRAL_COVER } from '../lib/tripDestination';
+import { needPreparations, needsPhrase } from '../lib/tripPeople';
 import { foldArabic } from '../lib/arabic';
 import type { RootStackParamList } from '../navigation/types';
 import {
@@ -57,7 +58,7 @@ export default function CreateTripScreen() {
   const route = useRoute<Route>();
   const { colors, scheme } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  const { friends, trips, createTrip, addSameGroup, sendGuideMessage } = useAppState();
+  const { friends, trips, createTrip, addSameGroup, addChecklistItem, sendGuideMessage } = useAppState();
   const { destinations } = useContent();
   const { isGuest, requireAccount } = useRequireAccount();
 
@@ -75,9 +76,9 @@ export default function CreateTripScreen() {
   const [step, setStep] = useState(destination ? 2 : 1);
 
   // Step 2: متى؟
-  const [datesMode, setDatesMode] = useState<TripDatesMode | null>(null);
-  const [startDate, setStartDate] = useState<Date | null>(null);
-  const [endDate, setEndDate] = useState<Date | null>(null);
+  const [datesMode, setDatesMode] = useState<TripDatesMode | null>(route.params?.startDate ? 'exact' : null);
+  const [startDate, setStartDate] = useState<Date | null>(() => parseIsoDate(route.params?.startDate));
+  const [endDate, setEndDate] = useState<Date | null>(() => parseIsoDate(route.params?.endDate));
   const [activePicker, setActivePicker] = useState<'start' | 'end' | null>(null);
   const [flexibleMonthIndex, setFlexibleMonthIndex] = useState<number | null>(null);
   const [flexibleDays, setFlexibleDays] = useState(5);
@@ -185,6 +186,8 @@ export default function CreateTripScreen() {
 
   const handleCreate = async () => {
     if (!canSubmit || !destination) return;
+    // Asked only of a family, and the answer stays when the choice changes.
+    const familyNeeds = travelerType === 'family' ? needs : [];
     setCreating(true);
     const trip = await createTrip({
       title: buildTitle(),
@@ -195,7 +198,7 @@ export default function CreateTripScreen() {
       memberIds: selectedFriendIds,
       budgetTotal: 0,
       travelerType,
-      needs,
+      needs: familyNeeds,
       datesMode,
       flexibleMonth: datesMode === 'flexible' && flexibleMonthIndex !== null ? MONTH_NAMES[flexibleMonthIndex] : null,
       flexibleDays: datesMode === 'exact' ? null : flexibleDays,
@@ -211,13 +214,18 @@ export default function CreateTripScreen() {
       if (missing > 0 && !added) Alert.alert('ما قدرنا نضيف الشلة', 'رحلتك جاهزة. أرسل لهم الدعوة من هذي الصفحة.');
       else if (added !== null && added < missing) Alert.alert('ما انضاف كل الشلة', `انضاف ${added} من ${missing}. أرسل للباقين الدعوة من هذي الصفحة.`);
     }
+    // One that doesn't save is still suggested on the checklist.
+    await Promise.all(
+      needPreparations(trip).map((item) => addChecklistItem(trip.id, { ...item, assigneeId: null, dueDate: null }))
+    );
     setCreating(false);
 
     if (suggestItinerary) {
       sendGuideMessage(
         `خطط لي جدول مبدئي لرحلة إلى ${destination.name}` +
           (dateSummary ? ` (${dateSummary})` : '') +
-          (travelerType ? `، ${TRAVELER_TYPE_LABELS[travelerType]}` : '')
+          (travelerType ? `، ${TRAVELER_TYPE_LABELS[travelerType]}` : '') +
+          needsPhrase(familyNeeds)
       );
     }
 
@@ -533,18 +541,21 @@ export default function CreateTripScreen() {
                 </View>
 
                 {travelerType === 'family' ? (
-                  <View style={styles.chipsWrap}>
-                    {NEEDS.map((n) => (
-                      <TouchableOpacity
-                        key={n}
-                        style={[styles.chip, needs.includes(n) && styles.chipActive]}
-                        activeOpacity={0.8}
-                        onPress={() => toggleNeed(n)}
-                      >
-                        <Text style={[styles.chipText, needs.includes(n) && styles.chipTextActive]}>{TRIP_NEED_LABELS[n]}</Text>
-                      </TouchableOpacity>
-                    ))}
-                  </View>
+                  <>
+                    <Text style={styles.subLabel}>فيه احتياج خاص؟</Text>
+                    <View style={styles.chipsWrap}>
+                      {NEEDS.map((n) => (
+                        <TouchableOpacity
+                          key={n}
+                          style={[styles.chip, needs.includes(n) && styles.chipActive]}
+                          activeOpacity={0.8}
+                          onPress={() => toggleNeed(n)}
+                        >
+                          <Text style={[styles.chipText, needs.includes(n) && styles.chipTextActive]}>{TRIP_NEED_LABELS[n]}</Text>
+                        </TouchableOpacity>
+                      ))}
+                    </View>
+                  </>
                 ) : null}
 
                 {travelerType === 'group' ? (
