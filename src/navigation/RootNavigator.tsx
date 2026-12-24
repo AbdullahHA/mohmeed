@@ -47,7 +47,6 @@ import FavoriteDestinationsScreen from '../screens/FavoriteDestinationsScreen';
 import PassportScreen from '../screens/PassportScreen';
 import PersonalInfoScreen from '../screens/PersonalInfoScreen';
 import ChangePasswordScreen from '../screens/ChangePasswordScreen';
-import TranslateScreen from '../screens/TranslateScreen';
 import YearWrappedScreen from '../screens/YearWrappedScreen';
 import OccasionScreen from '../screens/OccasionScreen';
 import NotificationDeliveryStatusScreen from '../screens/NotificationDeliveryStatusScreen';
@@ -177,7 +176,6 @@ export default function RootNavigator() {
       <Stack.Screen name="Passport" component={PassportScreen} />
       <Stack.Screen name="PersonalInfo" component={PersonalInfoScreen} />
       <Stack.Screen name="ChangePassword" component={ChangePasswordScreen} />
-      <Stack.Screen name="Translate" component={TranslateScreen} />
       <Stack.Screen name="YearWrapped" component={YearWrappedScreen} />
       <Stack.Screen name="Occasion" component={OccasionScreen} />
       <Stack.Screen name="NotificationDeliveryStatus" component={NotificationDeliveryStatusScreen} />

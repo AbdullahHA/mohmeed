@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Alert } from './alert';
 
-// سند and the translator send what the user writes to Anthropic. Nothing goes
+// سند sends what the user writes to Anthropic. Nothing goes
 // there before the account's owner agrees, once, on this phone. Raise the
 // version if what is sent changes, so people are asked again.
 const VERSION = 'v1';
@@ -24,7 +24,7 @@ export async function ensureAiConsent(userId: string): Promise<boolean> {
   asking ??= new Promise<boolean>((resolve) => {
     Alert.alert(
       'قبل ما تبدأ',
-      'سند والترجمة يستخدمون ذكاء اصطناعي من شركة خارجية اسمها Anthropic. نرسل لها اللي تكتبه لسند أو في الترجمة. ومع رسائل سند نرسل جنسك وجنسيتك وعمرك التقريبي لو عبّيتها، بدون اسمك.\n\nلا تكتب أرقام وثائقك أو معلومات خاصة. وتقدر توقف هذا من الإعدادات.',
+      'سند يستخدم ذكاء اصطناعي من شركة خارجية اسمها Anthropic. نرسل لها اللي تكتبه له، ومعه جنسك وجنسيتك وعمرك التقريبي لو عبّيتها، بدون اسمك.\n\nلا تكتب أرقام وثائقك أو معلومات خاصة. وتقدر توقف هذا من الإعدادات.',
       [
         { text: 'مو الحين', style: 'cancel', onPress: () => resolve(false) },
         {

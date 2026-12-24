@@ -446,10 +446,6 @@ export default function HomeScreen() {
             <View style={styles.qactIcon}><Ionicons name="people" size={iconSize.lg} color={colors.primaryInk} /></View>
             <Text style={styles.qactText}>المجتمعات</Text>
           </TouchableOpacity>
-          <TouchableOpacity style={styles.qactItem} activeOpacity={0.85} onPress={() => navigation.navigate('Translate')}>
-            <View style={styles.qactIcon}><Ionicons name="language" size={iconSize.lg} color={colors.primaryInk} /></View>
-            <Text style={styles.qactText}>ترجمة</Text>
-          </TouchableOpacity>
         </View>
 
         {highlights.length > 0 ? (

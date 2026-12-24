@@ -337,12 +337,6 @@ export default function SettingsScreen() {
             onPress={() => navigation.navigate('CurrencyConverter')}
           />
           <RowDivider />
-          <ListRow
-            icon="language-outline"
-            label="الترجمة الفورية"
-            onPress={() => navigation.navigate('Translate')}
-          />
-          <RowDivider />
           <View style={styles.switchRow}>
             <Ionicons name="moon-outline" size={iconSize.lg} color={colors.text} />
             <View style={styles.switchTextWrap}>
@@ -441,8 +435,8 @@ export default function SettingsScreen() {
               <View style={styles.switchRow}>
                 <Ionicons name="sparkles-outline" size={iconSize.lg} color={colors.text} />
                 <View style={styles.switchTextWrap}>
-                  <Text style={styles.switchLabel}>سند والترجمة بالذكاء الاصطناعي</Text>
-                  <Text style={styles.switchHint}>إرسال اللي تكتبه لهم إلى شركة Anthropic عشان يجاوبونك</Text>
+                  <Text style={styles.switchLabel}>سند بالذكاء الاصطناعي</Text>
+                  <Text style={styles.switchHint}>إرسال اللي تكتبه له إلى شركة Anthropic عشان يجاوبك</Text>
                 </View>
                 <Switch
                   value={aiConsent}
