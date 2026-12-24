@@ -8,7 +8,10 @@ const KEY = 'pending_trip_draft';
 const MAX_AGE_MS = 24 * 60 * 60 * 1000;
 
 export type TripDraft = {
-  destinationId: string;
+  /** Null for a city that isn't in our list. */
+  destinationId: string | null;
+  /** Its name as typed. Drafts saved by 1.0.2 don't have it. */
+  city?: string;
   datesMode: TripDatesMode;
   startDate: string | null;
   endDate: string | null;

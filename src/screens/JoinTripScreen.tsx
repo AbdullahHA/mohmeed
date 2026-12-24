@@ -22,7 +22,7 @@ import { useAppState } from '../context/AppState';
 import { useAuth } from '../context/AuthContext';
 import { useRequireAccount } from '../hooks/useRequireAccount';
 import { extractJoinCode, storePendingJoinCode } from '../lib/pendingDeepLink';
-import { heroDestination } from '../data/destinations';
+import { NEUTRAL_COVER } from '../lib/tripDestination';
 import { formatTripDateRange } from '../lib/tripDates';
 import { logEvent } from '../lib/analytics';
 import type { RootStackParamList } from '../navigation/types';
@@ -162,7 +162,7 @@ export default function JoinTripScreen() {
                 وصلتك دعوة رحلة من <Text style={styles.previewInviteName}>{preview.ownerName}</Text>
               </Text>
               <Image
-                source={preview.coverImageUrl ? { uri: preview.coverImageUrl } : heroDestination.image}
+                source={preview.coverImageUrl ? { uri: preview.coverImageUrl } : NEUTRAL_COVER}
                 style={styles.previewImage}
               />
               <View style={styles.previewInfo}>

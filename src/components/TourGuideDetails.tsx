@@ -15,7 +15,7 @@ type GuideReview = { id: string; rating: number; comment: string };
 export default function TourGuideDetails({ guide }: { guide: TourGuideRow }) {
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  const { destinations } = useContent();
+  const { cityOf } = useContent();
   const [reviews, setReviews] = useState<GuideReview[]>([]);
 
   useEffect(() => {
@@ -36,7 +36,7 @@ export default function TourGuideDetails({ guide }: { guide: TourGuideRow }) {
 
   const price = guide.price_label.trim();
   const rows: { icon: keyof typeof Ionicons.glyphMap; label: string; value: string }[] = [
-    { icon: 'location-outline', label: 'المدينة', value: destinations.find((d) => d.id === guide.destination_id)?.name ?? '' },
+    { icon: 'location-outline', label: 'المدينة', value: cityOf(guide.destination_id)?.name ?? '' },
     { icon: 'language-outline', label: 'اللغات', value: guide.languages.join('، ') },
     { icon: 'ribbon-outline', label: 'التخصصات', value: guide.specialties.join('، ') },
     { icon: 'pricetag-outline', label: 'السعر، والدفع خارج التطبيق', value: /^[\d٠-٩.,]+$/.test(price) ? `${price} ريال` : price },

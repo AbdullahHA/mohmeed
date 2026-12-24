@@ -33,7 +33,7 @@ export default function TourGuidesScreen() {
   const route = useRoute<RouteProp<RootStackParamList, 'TourGuides'>>();
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  const { destinations } = useContent();
+  const { cityOf } = useContent();
   const { session, exitGuestMode } = useAuth();
   const { requireAccount } = useRequireAccount();
   const userId = session?.user.id;
@@ -74,12 +74,12 @@ export default function TourGuidesScreen() {
     }, [userId])
   );
 
-  const destinationName = (id: string) => destinations.find((d) => d.id === id)?.name ?? id;
+  const destinationName = (id: string) => cityOf(id)?.name ?? id;
 
   const destinationOptions = useMemo(() => {
     const ids = Array.from(new Set((guides ?? []).map((g) => g.destination_id)));
     return ids.map((id) => ({ id, name: destinationName(id) })).sort((a, b) => a.name.localeCompare(b.name, 'ar'));
-  }, [guides, destinations]);
+  }, [guides, cityOf]);
 
   const languageOptions = useMemo(() => {
     const langs = new Set<string>();

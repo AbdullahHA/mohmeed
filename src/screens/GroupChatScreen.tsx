@@ -33,6 +33,7 @@ import PollMessageCard from '../components/PollMessageCard';
 import { BUDGET_CATEGORY_LABELS, type BudgetCategory, type ItinerarySlot, type TripMessage } from '../types';
 import type { RootStackParamList } from '../navigation/types';
 import { formatIsoDate } from '../components/DayPicker';
+import { formatAmount, tripCurrency } from '../lib/tripExpenses';
 import {
   encodeImageMessage,
   encodePollMessage,
@@ -82,11 +83,12 @@ export default function GroupChatScreen() {
   const { trips, addBudgetItem, markTripRead, loadNotifications, notifications, tripUnread } = useAppState();
   const isFocused = useIsFocused();
   const { profile } = useAuth();
-  const { currency } = useRegion();
+  const { currency: phoneCurrency } = useRegion();
   const meId = profile?.id;
   const tripId = route.params.tripId;
 
   const trip = trips.find((t) => t.id === tripId);
+  const currency = tripCurrency(trip, phoneCurrency);
   const [messages, setMessages] = useState<TripMessage[]>([]);
   const [memberNames, setMemberNames] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
@@ -324,7 +326,7 @@ export default function GroupChatScreen() {
     await supabase.from('trip_messages').insert({
       trip_id: tripId,
       from_id: meId,
-      text: `سجّل مصروف: ${label}، ${amount} ${currency.symbol} (${BUDGET_CATEGORY_LABELS[category]})`,
+      text: `سجّل مصروف: ${label}، ${formatAmount(amount)} ${currency.symbol} (${BUDGET_CATEGORY_LABELS[category]})`,
     });
   };
 
@@ -495,6 +497,7 @@ export default function GroupChatScreen() {
 
       <LogExpenseSheet
         visible={expenseSheetVisible}
+        currency={currency}
         onClose={() => setExpenseSheetVisible(false)}
         onSubmit={handleLogExpense}
       />

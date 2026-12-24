@@ -23,6 +23,7 @@ import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/
 import { useTheme } from '../context/ThemeContext';
 import { toName } from '../lib/toName';
 import { useAppState } from '../context/AppState';
+import type { Destination } from '../data/destinations';
 import { useContent } from '../context/ContentContext';
 import { useAuth } from '../context/AuthContext';
 import { useRequireAccount } from '../hooks/useRequireAccount';
@@ -110,7 +111,7 @@ export function UserProfile({ userId, postId }: { userId: string; postId?: strin
     loadFollowing,
     loadUserPosts,
   } = useAppState();
-  const { destinations } = useContent();
+  const { cityOf } = useContent();
   const { profile: me, exitGuestMode } = useAuth();
   const { isGuest, requireAccount } = useRequireAccount();
 
@@ -172,9 +173,9 @@ export function UserProfile({ userId, postId }: { userId: string; postId?: strin
       setFollowersCount(followers.length);
       setFollowingCount(following.length);
       const visitedDestinations = visited.stamps
-        .map((stamp) => destinations.find((d) => d.id === stamp.destinationId))
-        .filter((d): d is (typeof destinations)[number] => Boolean(d));
-      const countrySet = new Set<string>(visitedDestinations.map((d) => d.country));
+        .map((stamp) => cityOf(stamp.destinationId))
+        .filter((d): d is Destination => Boolean(d));
+      const countrySet = new Set<string>(visitedDestinations.map((d) => d.country).filter(Boolean));
       for (const place of visited.manual) {
         const country = place.kind === 'country' ? place.name : place.country;
         if (country) countrySet.add(country);

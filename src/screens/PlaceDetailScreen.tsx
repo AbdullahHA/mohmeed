@@ -60,7 +60,7 @@ export default function PlaceDetailScreen() {
   const { recommendedPlaceIds, toggleRecommended, trips, addItineraryItem, removeItineraryItem, followingIds, friends } = useAppState();
   const { profile } = useAuth();
   const { requireAccount } = useRequireAccount();
-  const { places, destinations, openSharedPlace } = useContent();
+  const { places, allPlaces, destinations, openSharedPlace } = useContent();
   const { placeId } = route.params;
   const place = places.find((p) => p.id === placeId);
   // Someone can share a place this phone doesn't have in its list yet.
@@ -161,7 +161,7 @@ export default function PlaceDetailScreen() {
   }
 
   if (!place) {
-    return <NotFound title="ما لقينا المكان" />;
+    return <NotFound title={allPlaces.some((p) => p.id === placeId) ? 'المكان غير معروض حاليًا' : 'ما لقينا المكان'} />;
   }
 
   const mapsUrl = getMapsUrl(place.coordinate);

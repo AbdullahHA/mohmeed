@@ -119,6 +119,9 @@ export type Trip = {
   endDate: string;
   memberIds: string[];
   budgetTotal: number;
+  /** ISO code all the trip's amounts are in. Null until someone picks it, and
+   * missing before the database has the column (0093). */
+  currency?: string | null;
   budgetItems: BudgetItem[];
   /** Missing when it couldn't be loaded. */
   settlements?: TripSettlement[];
@@ -243,6 +246,24 @@ export type TripTemplate = {
   isMine: boolean;
   days: number;
   items: TripTemplateItem[];
+};
+
+export type TripPackageStep = {
+  title: string;
+  description?: string | null;
+  time?: string | null;
+};
+
+/** A plan the team wrote in the dashboard. */
+export type TripPackageRow = {
+  id: string;
+  title: string;
+  description: string | null;
+  destination_id: string | null;
+  image_url: string | null;
+  itinerary: TripPackageStep[] | null;
+  category: string | null;
+  is_active: boolean;
 };
 
 export type LoyaltyMembership = {

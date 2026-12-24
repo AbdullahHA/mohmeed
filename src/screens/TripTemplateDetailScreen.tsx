@@ -17,7 +17,7 @@ import { useNavigation, useRoute, type RouteProp } from '@react-navigation/nativ
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
-import { heroDestination } from '../data/destinations';
+import { NEUTRAL_COVER } from '../lib/tripDestination';
 import { useAppState } from '../context/AppState';
 import { useContent } from '../context/ContentContext';
 import { useRequireAccount } from '../hooks/useRequireAccount';
@@ -44,7 +44,7 @@ export default function TripTemplateDetailScreen() {
   const styles = useMemo(() => createStyles(colors), [colors]);
   const topImage = useTopImage(220);
   const { tripTemplates, applyTripTemplate, removeTripTemplate } = useAppState();
-  const { destinations } = useContent();
+  const { cityOf } = useContent();
   const { requireAccount } = useRequireAccount();
   const [copying, setCopying] = useState(false);
   const template = tripTemplates.find((t) => t.id === route.params.templateId);
@@ -53,7 +53,7 @@ export default function TripTemplateDetailScreen() {
     return <NotFound title="ما لقينا القالب" />;
   }
 
-  const destination = destinations.find((d) => d.id === template.destinationId);
+  const destination = cityOf(template.destinationId);
 
   const handleUse = () => {
     requireAccount('trip', async () => {
@@ -78,14 +78,14 @@ export default function TripTemplateDetailScreen() {
     <SafeAreaView style={styles.container} edges={TOP_IMAGE_EDGES}>
       <ScrollView {...topImage.scrollProps} showsVerticalScrollIndicator={false}>
         <View style={[styles.imageWrap, topImage.imageStyle]}>
-          <Image source={destination?.image ?? heroDestination.image} style={styles.image} />
+          <Image source={destination?.image ?? NEUTRAL_COVER} style={styles.image} />
           <BackButton variant="overlay" style={[styles.backButton, topImage.buttonsStyle]} onPress={() => navigation.goBack()} />
         </View>
 
         <View style={styles.body}>
           <Text style={styles.title}>{template.title}</Text>
           <Text style={styles.subtitle}>
-            {destination?.name}، {countDays(template.days)}
+            {[destination?.name, countDays(template.days)].filter(Boolean).join('، ')}
           </Text>
           {template.isMine ? null : (
             <View style={styles.team}>

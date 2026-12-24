@@ -12,20 +12,21 @@ import Text from './Text';
 import { fontSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import { parseNumber } from '../lib/parseNumber';
-import { useRegion } from '../context/RegionContext';
+import type { Currency } from '../data/currencies';
 import { BUDGET_CATEGORY_LABELS, type BudgetCategory } from '../types';
 
 const CATEGORIES: BudgetCategory[] = ['hotels', 'food', 'transport', 'activities', 'other'];
 
 type Props = {
   visible: boolean;
+  /** The trip's. */
+  currency: Currency;
   onClose: () => void;
   onSubmit: (category: BudgetCategory, label: string, amount: number) => void;
 };
 
-export default function LogExpenseSheet({ visible, onClose, onSubmit }: Props) {
+export default function LogExpenseSheet({ visible, currency, onClose, onSubmit }: Props) {
   const { colors } = useTheme();
-  const { currency } = useRegion();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const [category, setCategory] = useState<BudgetCategory>('food');
   const [label, setLabel] = useState('');

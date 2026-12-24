@@ -89,7 +89,7 @@ export default function DestinationDetailScreen() {
     blockedUserIds,
     communities,
   } = useAppState();
-  const { destinations, places, refresh } = useContent();
+  const { destinations, places, refresh, isHiddenCity } = useContent();
   const { requireAccount } = useRequireAccount();
   const destination = destinations.find((d) => d.id === route.params.destinationId);
   const community = communities.find((c) => c.destinationId === route.params.destinationId);
@@ -187,7 +187,7 @@ export default function DestinationDetailScreen() {
   );
 
   if (!destination) {
-    return <NotFound title="ما لقينا الوجهة" />;
+    return <NotFound title={isHiddenCity(route.params.destinationId) ? 'المدينة غير معروضة حاليًا' : 'ما لقينا الوجهة'} />;
   }
 
   const isVisited = visitedStamps.some((s) => s.destinationId === destination.id);

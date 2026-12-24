@@ -23,6 +23,7 @@ import DesertHero from '../components/DesertHero';
 import { useTopImage } from '../components/useTopImage';
 import CircularProgress from '../components/CircularProgress';
 import FeedbackCard from '../components/FeedbackCard';
+import ReadyTripsCard from '../components/ReadyTripsCard';
 import PostViewer from '../components/PostViewer';
 import type { TravelPost } from '../types';
 import ProfileIdentity from '../components/ProfileIdentity';
@@ -34,6 +35,7 @@ import { fontSize, iconSize, radius, spacing, fixedColors, type ThemeColors } fr
 import { useTheme } from '../context/ThemeContext';
 import { useColumnWidth } from '../lib/columns';
 import { useAppState } from '../context/AppState';
+import type { Destination } from '../data/destinations';
 import { useContent } from '../context/ContentContext';
 import { useAuth } from '../context/AuthContext';
 import { useTabBarScroll } from '../context/TabBarScrollContext';
@@ -103,7 +105,7 @@ export default function ProfileScreen() {
     removeTravelPost,
     meetupMatches,
   } = useAppState();
-  const { destinations, places } = useContent();
+  const { allDestinations, allPlaces, cityOf } = useContent();
   const { profile, session, signOut, exitGuestMode, updateProfile } = useAuth();
   const topImage = useTopImage(130, profile?.coverUrl ? 'photo' : 'desert', onTabBarScroll);
   const { requireAccount } = useRequireAccount();
@@ -158,15 +160,17 @@ export default function ProfileScreen() {
 
   const visitedDestinations = visitedStamps
     .map((stamp) => {
-      const destination = destinations.find((d) => d.id === stamp.destinationId);
+      const destination = cityOf(stamp.destinationId);
       return destination ? { destination, visitedAt: stamp.visitedAt } : null;
     })
-    .filter((entry): entry is { destination: (typeof destinations)[number]; visitedAt: number } => Boolean(entry));
+    .filter((entry): entry is { destination: Destination; visitedAt: number } => Boolean(entry));
 
-  const favoriteDestinations = destinations.filter((d) => favoriteDestinationIds.includes(d.id));
+  const favoriteDestinations = favoriteDestinationIds
+    .map((id) => cityOf(id))
+    .filter((d): d is Destination => Boolean(d));
 
-  const recommendedPlaces = places.filter((p) => recommendedPlaceIds.includes(p.id));
-  const recommendedByCity = destinations
+  const recommendedPlaces = allPlaces.filter((p) => recommendedPlaceIds.includes(p.id));
+  const recommendedByCity = allDestinations
     .map((destination) => ({
       destination,
       places: recommendedPlaces.filter((p) => p.destinationId === destination.id),
@@ -208,12 +212,12 @@ export default function ProfileScreen() {
     });
     for (const [destId, count] of postCounts) {
       if (count >= 3) {
-        const d = destinations.find((x) => x.id === destId);
+        const d = cityOf(destId);
         if (d) return d.name;
       }
     }
     return null;
-  }, [recommendedByCity, myPosts, destinations]);
+  }, [recommendedByCity, myPosts, cityOf]);
 
   const memberSinceYear = session ? new Date(session.user.created_at).getFullYear() : null;
 
@@ -450,7 +454,7 @@ export default function ProfileScreen() {
               </View>
               <View style={styles.meetupTextWrap}>
                 <Text style={styles.meetupTitle}>
-                  رايح {destinations.find((d) => d.id === meetupMatches[0].destinationId)?.name ?? 'نفس الوجهة'}{' '}
+                  رايح {cityOf(meetupMatches[0].destinationId)?.name ?? 'نفس الوجهة'}{' '}
                   {meetupMatches[0].theirTrip.startDate ? formatTripDate(meetupMatches[0].theirTrip.startDate) : ''}
                 </Text>
                 <Text style={styles.meetupSubtitle}>
@@ -525,15 +529,6 @@ export default function ProfileScreen() {
 
             <View style={styles.sectionHeaderRow}>
               <Text style={styles.sectionTitle}>قوالب رحلاتي</Text>
-              <TouchableOpacity
-                style={styles.linkButton}
-hitSlop={12}
-                activeOpacity={0.85}
-                onPress={() => navigation.navigate('TripTemplates')}
-              >
-                <Text style={styles.linkButtonText}>تصفح كل القوالب</Text>
-                <Ionicons name="chevron-back" size={iconSize.xs} color={colors.primaryInk} />
-              </TouchableOpacity>
             </View>
             {myTemplates.length === 0 ? (
               <TouchableOpacity
@@ -546,7 +541,7 @@ hitSlop={12}
               </TouchableOpacity>
             ) : (
               myTemplates.map((template) => {
-                const destination = destinations.find((d) => d.id === template.destinationId);
+                const destination = cityOf(template.destinationId);
                 return (
                   <TouchableOpacity
                     key={template.id}
@@ -558,7 +553,7 @@ hitSlop={12}
                     <View style={styles.tripTextWrap}>
                       <Text style={styles.tripTitle}>{template.title}</Text>
                       <Text style={styles.tripSubtitle}>
-                        {destination?.name} · {countDays(template.days)}
+                        {[destination?.name, countDays(template.days)].filter(Boolean).join(' · ')}
                       </Text>
                     </View>
                     <Ionicons name="chevron-back" size={iconSize.md} color={colors.primaryInk} />
@@ -566,6 +561,9 @@ hitSlop={12}
                 );
               })
             )}
+            <View style={styles.readyTrips}>
+              <ReadyTripsCard />
+            </View>
           </>
         )}
 
@@ -631,7 +629,7 @@ hitSlop={12}
                     onPress={() => navigation.navigate('PlaceDetail', { placeId: rating.placeId })}
                   >
                     <Ionicons name="star" size={iconSize.xs} color={colors.accent} />
-                    <Text style={styles.recommendName}>{places.find((p) => p.id === rating.placeId)?.name ?? 'مكان'}</Text>
+                    <Text style={styles.recommendName}>{allPlaces.find((p) => p.id === rating.placeId)?.name ?? 'مكان'}</Text>
                     <Text style={styles.recommendCity}>{rating.stars} من 5</Text>
                   </TouchableOpacity>
                 ))}
@@ -766,17 +764,6 @@ hitSlop={12}
           <View style={styles.feedbackWrap}>
             <FeedbackCard feedback={feedback} onSubmit={sendFeedback} />
           </View>
-        ) : null}
-
-        {profile?.isAdmin ? (
-          <TouchableOpacity
-            style={styles.adminLink}
-            activeOpacity={0.7}
-            onPress={() => navigation.navigate('AdminDashboard')}
-          >
-            <Ionicons name="shield-outline" size={iconSize.xs} color={colors.textFaint} />
-            <Text style={styles.adminLinkText}>لوحة التحكم</Text>
-          </TouchableOpacity>
         ) : null}
 
         {profile ? (
@@ -971,6 +958,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     padding: spacing.md,
     marginHorizontal: spacing.lg,
   },
+  readyTrips: { marginHorizontal: spacing.lg, marginTop: spacing.sm },
   ctaCardText: { color: colors.textOnSoft, fontSize: fontSize.body, fontWeight: '600', flex: 1, textAlign: 'right' },
   ltabs: {
     flexDirection: 'row-reverse',
@@ -1097,13 +1085,4 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   friendsAvatarsRow: { flexDirection: 'row-reverse' },
   friendsAvatarOverlap: { marginRight: -10, borderWidth: 2, borderColor: colors.surface },
   friendsSummaryText: { flex: 1, color: colors.text, fontSize: fontSize.body, fontWeight: '600', textAlign: 'right' },
-  adminLink: {
-    flexDirection: 'row-reverse',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.xs,
-    marginTop: spacing.lg,
-    paddingVertical: spacing.sm,
-  },
-  adminLinkText: { color: colors.textFaint, fontSize: fontSize.base, fontWeight: '600' },
 });

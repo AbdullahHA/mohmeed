@@ -1,9 +1,10 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import {
   SafeAreaView,
   View,
   StyleSheet,
   ScrollView,
+  ActivityIndicator,
   TextInput,
   TouchableOpacity,
   Image,
@@ -22,7 +23,15 @@ import { useTheme } from '../context/ThemeContext';
 import { useAppState } from '../context/AppState';
 import { useAuth } from '../context/AuthContext';
 import { supabase } from '../lib/supabase';
-import { documentStartsAt, pickTripDocumentImage, uploadTripDocumentImage, toLocalDateTime } from '../lib/tripDocuments';
+import {
+  fetchTripDocuments,
+  mapDocumentRow,
+  pickTripDocumentImage,
+  toLocalDateTime,
+  uploadTripDocumentImage,
+} from '../lib/tripDocuments';
+import { readSavedDocuments, saveDocuments, savePoint } from '../lib/savedTripDocuments';
+import EmptyState from '../components/EmptyState';
 import { authenticateWithBiometrics } from '../lib/biometric';
 import { TRIP_DOCUMENT_KIND_LABELS, type TripDocument, type TripDocumentKind, type TripDocumentVisibility } from '../types';
 import { formatTripDate, parseIsoDate, toIsoDate } from '../lib/tripDates';
@@ -34,23 +43,9 @@ type Route = RouteProp<RootStackParamList, 'Documents'>;
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 
 const KINDS: TripDocumentKind[] = ['flight', 'stay', 'ticket', 'personal'];
+/** How long the server gets before the copy on the phone is called what it is. */
+const SLOW_MS = 3000;
 const WEEKDAY = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
-
-function mapRow(row: any): TripDocument {
-  return {
-    id: row.id,
-    tripId: row.trip_id,
-    ownerId: row.owner_id,
-    kind: row.kind,
-    visibility: row.visibility,
-    title: row.title,
-    data: row.data ?? {},
-    fileUrl: row.file_url,
-    startsAt: documentStartsAt(row),
-    endsAt: row.ends_at,
-    createdAt: new Date(row.created_at).getTime(),
-  };
-}
 
 function formatTime(date: Date): string {
   return date.toLocaleTimeString('ar-SA-u-ca-gregory-nu-latn', { hour: 'numeric', minute: '2-digit' });
@@ -65,7 +60,10 @@ export default function DocumentsScreen() {
   const { profile } = useAuth();
   const trip = trips.find((t) => t.id === route.params.tripId);
 
-  const [docs, setDocs] = useState<TripDocument[]>([]);
+  // Null until some answer arrives, so a list that didn't load never looks empty.
+  const [docs, setDocs] = useState<TripDocument[] | null>(null);
+  const [source, setSource] = useState<'server' | 'phone' | 'failed' | null>(null);
+  const latestLoad = useRef(0);
   const [addingKind, setAddingKind] = useState<TripDocumentKind | null>(null);
   const [title, setTitle] = useState('');
   const [visibility, setVisibility] = useState<TripDocumentVisibility>('shared');
@@ -76,21 +74,41 @@ export default function DocumentsScreen() {
   const [picker, setPicker] = useState<'date' | 'time' | null>(null);
 
   const loadDocs = async () => {
-    if (!trip) return;
-    const { data } = await supabase
-      .from('trip_documents')
-      .select('*')
-      .eq('trip_id', trip.id)
-      .order('created_at', { ascending: false });
-    setDocs((data ?? []).map(mapRow));
+    if (!trip || !profile) return;
+    const run = ++latestLoad.current;
+    const isLatest = () => run === latestLoad.current;
+    let answered = false;
+    const saved = readSavedDocuments(profile.id, trip.id).then((copy) => {
+      if (copy && !answered && isLatest()) setDocs(copy);
+      return copy;
+    });
+    const noAnswer = async () => {
+      const copy = await saved;
+      if (!answered && isLatest()) setSource(copy ? 'phone' : 'failed');
+    };
+    // Without a connection the request can take half a minute to give up.
+    const slow = setTimeout(noAnswer, SLOW_MS);
+    const fresh = await fetchTripDocuments(profile.id, trip.id);
+    clearTimeout(slow);
+    if (!fresh) {
+      await noAnswer();
+      return;
+    }
+    answered = true;
+    if (!isLatest()) return;
+    setDocs(fresh);
+    setSource('server');
   };
 
   // Again on the way back, since a document can be deleted on its own page.
   useFocusEffect(
     useCallback(() => {
       loadDocs();
+      return () => {
+        latestLoad.current += 1;
+      };
       // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [trip?.id])
+    }, [trip?.id, profile?.id])
   );
 
   if (!trip || !profile) {
@@ -158,7 +176,9 @@ export default function DocumentsScreen() {
       Alert.alert('تعذّر الحفظ', 'حاول مرة ثانية');
       return;
     }
-    setDocs((prev) => [mapRow(data), ...prev]);
+    const saved = [mapDocumentRow(data), ...(docs ?? [])];
+    setDocs(saved);
+    saveDocuments(profile.id, trip.id, saved, savePoint());
 
     if (bookingStart && (addingKind === 'flight' || addingKind === 'stay')) {
       const added = await addItineraryItem(trip.id, {
@@ -193,8 +213,27 @@ export default function DocumentsScreen() {
 
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
-        {KINDS.map((kind) => {
-          const kindDocs = docs.filter((d) => d.kind === kind && (d.visibility === 'shared' || d.ownerId === profile.id));
+        {docs && source === 'phone' ? (
+          <View style={styles.offlineNote} accessibilityLiveRegion="polite">
+            <Ionicons name="cloud-done-outline" size={iconSize.md} color={colors.textOnSoft} />
+            <Text style={styles.offlineText}>بدون نت، ومستنداتك محفوظة في جوالك</Text>
+          </View>
+        ) : null}
+        {!docs && source !== 'failed' ? <ActivityIndicator color={colors.primaryInk} style={styles.loading} /> : null}
+        {!docs && source === 'failed' ? (
+          <EmptyState
+            icon="cloud-offline-outline"
+            title="ما قدرنا نحمّل مستنداتك"
+            subtitle="تأكد من الاتصال وحاول مرة ثانية. مستنداتك ما راحت."
+            actionLabel="إعادة المحاولة"
+            onAction={() => {
+              setSource(null);
+              loadDocs();
+            }}
+          />
+        ) : null}
+        {!docs ? null : KINDS.map((kind) => {
+          const kindDocs = docs.filter((d) => d.kind === kind);
           return (
             <View key={kind} style={styles.kindSection}>
               <View style={styles.kindHeaderRow}>
@@ -224,6 +263,11 @@ export default function DocumentsScreen() {
                       <Text style={styles.docTitle}>{doc.title}</Text>
                       {doc.kind === 'flight' && doc.data.airportFrom ? (
                         <Text style={styles.docMeta}>{doc.data.airportFrom} ← {doc.data.airportTo}</Text>
+                      ) : null}
+                      {doc.kind === 'flight' && (doc.data.gate || doc.data.seat) ? (
+                        <Text style={styles.docMeta}>
+                          {[doc.data.gate && `بوابة ${doc.data.gate}`, doc.data.seat && `مقعد ${doc.data.seat}`].filter(Boolean).join('، ')}
+                        </Text>
                       ) : null}
                       {doc.kind === 'stay' && doc.data.address ? <Text style={styles.docMeta}>{doc.data.address}</Text> : null}
                     </View>
@@ -380,6 +424,16 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   },
   headerTitle: { color: colors.text, fontSize: fontSize.subtitle, fontWeight: '700' },
   body: { padding: spacing.lg, paddingBottom: spacing.xxl, gap: spacing.md },
+  loading: { paddingVertical: spacing.xxl },
+  offlineNote: {
+    flexDirection: 'row-reverse',
+    alignItems: 'center',
+    gap: spacing.sm,
+    padding: spacing.md,
+    borderRadius: radius.md,
+    backgroundColor: colors.primarySoft,
+  },
+  offlineText: { flex: 1, color: colors.textOnSoft, fontSize: fontSize.body, fontWeight: '600', textAlign: 'right' },
   kindSection: {
     backgroundColor: colors.surface,
     borderWidth: 1,

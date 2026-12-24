@@ -21,7 +21,8 @@ import { useAuth } from '../context/AuthContext';
 import { useRegion } from '../context/RegionContext';
 import { useRequireAccount } from '../hooks/useRequireAccount';
 import EmptyState from '../components/EmptyState';
-import { formatAmount, openBalances } from '../lib/tripExpenses';
+import { formatAmount, openBalances, tripCurrency } from '../lib/tripExpenses';
+import type { Currency } from '../data/currencies';
 import type { RootStackParamList } from '../navigation/types';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
@@ -32,7 +33,7 @@ export default function WalletScreen() {
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { trips, loyaltyMemberships, removeLoyaltyMembership } = useAppState();
   const { profile } = useAuth();
-  const { currency } = useRegion();
+  const { currency: phoneCurrency } = useRegion();
   const { requireAccount } = useRequireAccount();
   const [copiedMembershipId, setCopiedMembershipId] = useState<string | null>(null);
 
@@ -53,11 +54,18 @@ export default function WalletScreen() {
   const tripBalances = useMemo(() => {
     if (!profile) return [];
     return trips
-      .map((trip) => ({ trip, net: openBalances(trip, profile.id).reduce((sum, b) => sum + b.net, 0) }))
+      .map((trip) => ({ trip, currency: tripCurrency(trip, phoneCurrency), net: openBalances(trip, profile.id).reduce((sum, b) => sum + b.net, 0) }))
       .filter((b) => Math.abs(b.net) >= 0.05);
-  }, [trips, profile?.id]);
+  }, [trips, profile?.id, phoneCurrency]);
 
-  const totalNet = tripBalances.reduce((sum, b) => sum + b.net, 0);
+  // One total for each currency: riyals and liras don't add up.
+  const totals = useMemo(() => {
+    const byCode = new Map<string, { currency: Currency; net: number }>();
+    for (const { currency, net } of tripBalances) {
+      byCode.set(currency.code, { currency, net: (byCode.get(currency.code)?.net ?? 0) + net });
+    }
+    return [...byCode.values()].filter((total) => Math.abs(total.net) >= 0.05);
+  }, [tripBalances]);
 
   return (
     <SafeAreaView style={styles.container}>
@@ -74,15 +82,26 @@ export default function WalletScreen() {
         </View>
 
         <View style={styles.balanceCard}>
-          <Text style={styles.balanceLabel}>{totalNet === 0 ? 'كل شي متوازن' : totalNet > 0 ? 'لك عند الشلة' : 'عليك للشلة'}</Text>
-          <Text style={[styles.balanceValue, totalNet < 0 && styles.balanceValueNegative]}>
-            {Math.abs(totalNet).toLocaleString('en-US')} {currency.symbol}
-          </Text>
+          {totals.length === 0 ? (
+            <>
+              <Text style={styles.balanceLabel}>كل شي متوازن</Text>
+              <Text style={styles.balanceValue}>0 {phoneCurrency.symbol}</Text>
+            </>
+          ) : (
+            totals.map(({ currency, net }, index) => (
+              <View key={currency.code} style={[styles.total, index > 0 && styles.totalBorder]}>
+                <Text style={styles.balanceLabel}>{net > 0 ? 'لك عند الشلة' : 'عليك للشلة'}</Text>
+                <Text style={[styles.balanceValue, net < 0 && styles.balanceValueNegative]}>
+                  {formatAmount(Math.abs(net))} {currency.symbol}
+                </Text>
+              </View>
+            ))
+          )}
         </View>
 
         {tripBalances.length > 0 ? (
           <View style={{ gap: spacing.sm, marginTop: spacing.sm }}>
-            {tripBalances.map(({ trip, net }) => (
+            {tripBalances.map(({ trip, currency, net }) => (
               <TouchableOpacity
                 key={trip.id}
                 style={styles.row}
@@ -182,6 +201,8 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     alignItems: 'center',
     gap: spacing.xs,
   },
+  total: { alignSelf: 'stretch', alignItems: 'center', gap: spacing.xs },
+  totalBorder: { borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.18)', paddingTop: spacing.sm, marginTop: spacing.xs },
   balanceLabel: { color: 'rgba(255,255,255,0.8)', fontSize: fontSize.base, fontWeight: '600' },
   // The card is navy in both modes, so its numbers use the dark-mode shades.
   balanceValue: { color: darkColors.successDark, fontSize: fontSize.heading, fontWeight: '700' },

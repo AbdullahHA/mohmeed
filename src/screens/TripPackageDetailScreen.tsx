@@ -17,25 +17,17 @@ import { useNavigation, useRoute, type RouteProp } from '@react-navigation/nativ
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
-import { heroDestination } from '../data/destinations';
+import { NEUTRAL_COVER } from '../lib/tripDestination';
 import { useAppState } from '../context/AppState';
 import { useContent } from '../context/ContentContext';
 import { useRequireAccount } from '../hooks/useRequireAccount';
 import { supabase } from '../lib/supabase';
 import { logEvent } from '../lib/analytics';
-import type { TripPackageRow } from './TripPackagesScreen';
+import type { TripPackageRow } from '../types';
 import type { RootStackParamList } from '../navigation/types';
 
-// `TripPackageDetail` isn't in navigation/types.ts yet — the coordinating
-// session wires new routes into RootStackParamList itself (see this
-// screen's handoff note). Extending the param list locally keeps full
-// type-safety on navigation calls without editing that shared file.
-type ExtendedParamList = RootStackParamList & {
-  TripPackages: undefined;
-  TripPackageDetail: { packageId: string };
-};
-type Route = RouteProp<ExtendedParamList, 'TripPackageDetail'>;
-type Nav = NativeStackNavigationProp<ExtendedParamList>;
+type Route = RouteProp<RootStackParamList, 'TripPackageDetail'>;
+type Nav = NativeStackNavigationProp<RootStackParamList>;
 
 export default function TripPackageDetailScreen() {
   const navigation = useNavigation<Nav>();
@@ -44,7 +36,7 @@ export default function TripPackageDetailScreen() {
   const styles = useMemo(() => createStyles(colors), [colors]);
   const topImage = useTopImage(220);
   const { createTrip, addItineraryItem } = useAppState();
-  const { destinations } = useContent();
+  const { cityOf } = useContent();
   const { requireAccount } = useRequireAccount();
   const [pkg, setPkg] = useState<TripPackageRow | null>(null);
   const [loading, setLoading] = useState(true);
@@ -76,7 +68,7 @@ export default function TripPackageDetailScreen() {
     };
   }, [route.params.packageId, retryTick]);
 
-  const destination = pkg?.destination_id ? destinations.find((d) => d.id === pkg.destination_id) ?? null : null;
+  const destination = cityOf(pkg?.destination_id) ?? null;
   const steps = pkg?.itinerary ?? [];
 
   const handleSave = () => {
@@ -86,7 +78,7 @@ export default function TripPackageDetailScreen() {
       const trip = await createTrip({
         title: pkg.title,
         destination: destination?.name ?? pkg.title,
-        coverImage: pkg.image_url ? { uri: pkg.image_url } : destination?.image ?? heroDestination.image,
+        coverImage: pkg.image_url ? { uri: pkg.image_url } : destination?.image ?? NEUTRAL_COVER,
         startDate: '—',
         endDate: '—',
         memberIds: [],
@@ -143,7 +135,7 @@ export default function TripPackageDetailScreen() {
           <HeaderSpacer />
         </View>
         <View style={styles.centerState}>
-          <Text style={styles.emptyText}>تعذّر تحميل الباقة. تأكد من الاتصال وحاول مرة ثانية.</Text>
+          <Text style={styles.emptyText}>تعذّر تحميل الخطة. تأكد من الاتصال وحاول مرة ثانية.</Text>
           <TouchableOpacity style={styles.retryBtn} activeOpacity={0.8} onPress={() => setRetryTick((t) => t + 1)}>
             <Text style={styles.retryBtnText}>إعادة المحاولة</Text>
           </TouchableOpacity>
@@ -157,7 +149,7 @@ export default function TripPackageDetailScreen() {
       <ScrollView {...topImage.scrollProps} showsVerticalScrollIndicator={false}>
         <View style={[styles.imageWrap, topImage.imageStyle]}>
           <Image
-            source={pkg.image_url ? { uri: pkg.image_url } : destination?.image ?? heroDestination.image}
+            source={pkg.image_url ? { uri: pkg.image_url } : destination?.image ?? NEUTRAL_COVER}
             style={styles.image}
           />
           <View style={styles.imageOverlay} />
@@ -179,10 +171,10 @@ export default function TripPackageDetailScreen() {
           ) : null}
           {pkg.description ? <Text style={styles.description}>{pkg.description}</Text> : null}
 
-          <Text style={styles.sectionTitle}>خطة الباقة</Text>
+          <Text style={styles.sectionTitle}>الخطة</Text>
           {steps.length === 0 ? (
             <View style={styles.stepsCard}>
-              <Text style={styles.emptyStepsText}>ما فيه خطوات مفصّلة لهذي الباقة بعد.</Text>
+              <Text style={styles.emptyStepsText}>ما فيه خطوات مفصّلة لهذي الخطة بعد.</Text>
             </View>
           ) : (
             <View style={styles.stepsCard}>

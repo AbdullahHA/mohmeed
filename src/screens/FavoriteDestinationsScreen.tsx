@@ -20,18 +20,21 @@ export default function FavoriteDestinationsScreen() {
   const navigation = useNavigation<Nav>();
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  const { destinations } = useContent();
+  const { destinations, cityOf, isHiddenCity } = useContent();
   const { favoriteDestinationIds, toggleFavoriteDestination } = useAppState();
   const { requireAccount } = useRequireAccount();
   const [query, setQuery] = useState('');
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return destinations;
-    return destinations.filter(
+    // A favourite the dashboard hid stays on its owner's list.
+    const hidden = favoriteDestinationIds.filter(isHiddenCity).flatMap((id) => cityOf(id) ?? []);
+    const cities = [...destinations, ...hidden];
+    if (!q) return cities;
+    return cities.filter(
       (d) => d.name.toLowerCase().includes(q) || d.country.toLowerCase().includes(q)
     );
-  }, [destinations, query]);
+  }, [destinations, query, favoriteDestinationIds, isHiddenCity, cityOf]);
 
   return (
     <SafeAreaView style={styles.container}>

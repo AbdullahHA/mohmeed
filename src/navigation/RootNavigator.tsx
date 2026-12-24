@@ -51,7 +51,6 @@ import PersonalInfoScreen from '../screens/PersonalInfoScreen';
 import ChangePasswordScreen from '../screens/ChangePasswordScreen';
 import YearWrappedScreen from '../screens/YearWrappedScreen';
 import OccasionScreen from '../screens/OccasionScreen';
-import NotificationDeliveryStatusScreen from '../screens/NotificationDeliveryStatusScreen';
 import AddLoyaltyMembershipScreen from '../screens/AddLoyaltyMembershipScreen';
 import AddWishlistItemScreen from '../screens/AddWishlistItemScreen';
 import PersonalDocumentsScreen from '../screens/PersonalDocumentsScreen';
@@ -68,22 +67,15 @@ import SettingsScreen from '../screens/SettingsScreen';
 import OnboardingQuizScreen from '../screens/OnboardingQuizScreen';
 import CountrySettingScreen from '../screens/CountrySettingScreen';
 import CurrencySettingScreen from '../screens/CurrencySettingScreen';
-import CurrencyConverterScreen from '../screens/CurrencyConverterScreen';
 import AppearanceSettingScreen from '../screens/AppearanceSettingScreen';
 import AboutScreen from '../screens/AboutScreen';
 import ImageCreditsScreen from '../screens/ImageCreditsScreen';
 import TermsScreen from '../screens/TermsScreen';
 import PrivacyPolicyScreen from '../screens/PrivacyPolicyScreen';
-import TripTemplatesScreen from '../screens/TripTemplatesScreen';
+import ReadyTripsScreen from '../screens/ReadyTripsScreen';
 import TripTemplateDetailScreen from '../screens/TripTemplateDetailScreen';
-import DiscoverTripsScreen from '../screens/DiscoverTripsScreen';
-import TripPackagesScreen from '../screens/TripPackagesScreen';
 import TripPackageDetailScreen from '../screens/TripPackageDetailScreen';
 import CreateTripTemplateScreen from '../screens/CreateTripTemplateScreen';
-import AdminDashboardScreen from '../screens/AdminDashboardScreen';
-import AdminEditDestinationScreen from '../screens/AdminEditDestinationScreen';
-import AdminEditPlaceScreen from '../screens/AdminEditPlaceScreen';
-import AdminNotificationsScreen from '../screens/AdminNotificationsScreen';
 import TourGuidesScreen from '../screens/TourGuidesScreen';
 import TourGuideProfileScreen from '../screens/TourGuideProfileScreen';
 import TourGuideChatScreen from '../screens/TourGuideChatScreen';
@@ -182,7 +174,6 @@ export default function RootNavigator() {
       <Stack.Screen name="ChangePassword" component={ChangePasswordScreen} />
       <Stack.Screen name="YearWrapped" component={YearWrappedScreen} />
       <Stack.Screen name="Occasion" component={OccasionScreen} />
-      <Stack.Screen name="NotificationDeliveryStatus" component={NotificationDeliveryStatusScreen} />
       <Stack.Screen name="AddLoyaltyMembership" component={AddLoyaltyMembershipScreen} />
       <Stack.Screen name="AddWishlistItem" component={AddWishlistItemScreen} />
       <Stack.Screen name="AddVisitedPlace" component={AddVisitedPlaceScreen} />
@@ -199,22 +190,15 @@ export default function RootNavigator() {
       <Stack.Screen name="OnboardingQuiz" component={OnboardingQuizScreen} />
       <Stack.Screen name="CountrySetting" component={CountrySettingScreen} />
       <Stack.Screen name="CurrencySetting" component={CurrencySettingScreen} />
-      <Stack.Screen name="CurrencyConverter" component={CurrencyConverterScreen} />
       <Stack.Screen name="AppearanceSetting" component={AppearanceSettingScreen} />
       <Stack.Screen name="About" component={AboutScreen} />
       <Stack.Screen name="ImageCredits" component={ImageCreditsScreen} />
       <Stack.Screen name="Terms" component={TermsScreen} />
       <Stack.Screen name="PrivacyPolicy" component={PrivacyPolicyScreen} />
-      <Stack.Screen name="TripTemplates" component={TripTemplatesScreen} />
+      <Stack.Screen name="ReadyTrips" component={ReadyTripsScreen} />
       <Stack.Screen name="TripTemplateDetail" component={TripTemplateDetailScreen} />
-      <Stack.Screen name="DiscoverTrips" component={DiscoverTripsScreen} />
-      <Stack.Screen name="TripPackages" component={TripPackagesScreen} />
       <Stack.Screen name="TripPackageDetail" component={TripPackageDetailScreen} />
       <Stack.Screen name="CreateTripTemplate" component={CreateTripTemplateScreen} />
-      <Stack.Screen name="AdminDashboard" component={AdminDashboardScreen} />
-      <Stack.Screen name="AdminEditDestination" component={AdminEditDestinationScreen} />
-      <Stack.Screen name="AdminEditPlace" component={AdminEditPlaceScreen} />
-      <Stack.Screen name="AdminNotifications" component={AdminNotificationsScreen} />
       <Stack.Screen name="TourGuides" component={TourGuidesScreen} />
       <Stack.Screen name="TourGuideProfile" component={TourGuideProfileScreen} />
       <Stack.Screen name="TourGuideChat" component={TourGuideChatScreen} getId={({ params }) => params.conversationId} />

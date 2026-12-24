@@ -19,7 +19,8 @@ import { useAuth } from '../context/AuthContext';
 import { useRegion } from '../context/RegionContext';
 import { useContent } from '../context/ContentContext';
 import { supabase } from '../lib/supabase';
-import { formatAmount, ownShare } from '../lib/tripExpenses';
+import { formatAmount, ownShare, tripCurrency } from '../lib/tripExpenses';
+import { findDestinationByName } from '../lib/tripDestination';
 import { getTripStats } from '../lib/tripStats';
 import type { RootStackParamList } from '../navigation/types';
 import { TripNotFound } from '../components/NotFound';
@@ -34,8 +35,8 @@ export default function TripSummaryScreen() {
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { trips, publishTrip } = useAppState();
   const { profile } = useAuth();
-  const { currency } = useRegion();
-  const { places, destinations } = useContent();
+  const { currency: phoneCurrency } = useRegion();
+  const { allPlaces, allDestinations } = useContent();
 
   const trip = trips.find((t) => t.id === route.params.tripId);
   const [newStamps, setNewStamps] = useState<number | null>(null);
@@ -61,11 +62,12 @@ export default function TripSummaryScreen() {
     return <TripNotFound />;
   }
 
-  const { dayCount, placeCount, km: totalKm } = getTripStats(trip, places);
+  const { dayCount, placeCount, km: totalKm } = getTripStats(trip, allPlaces);
   const total = trip.budgetItems.reduce((sum, b) => sum + b.amount, 0);
+  const currency = tripCurrency(trip, phoneCurrency);
   const myShare = profile ? ownShare(trip, profile.id) : 0;
 
-  const destination = destinations.find((d) => d.name === trip.destination);
+  const destination = findDestinationByName(allDestinations, trip.destination);
 
   const isOwner = profile?.id === trip.ownerId;
 

@@ -1,24 +1,36 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   AppState as RNAppState,
   Image,
+  Keyboard,
+  Modal,
+  Platform,
   StyleSheet,
   TouchableOpacity,
   View,
 } from 'react-native';
+import { FullWindowOverlay } from 'react-native-screens';
 import Text from './Text';
 import { Ionicons } from '@expo/vector-icons';
 import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
+import { setAppLocked } from '../lib/appLock';
 import { hideSplash } from '../lib/splash';
 import { authenticateWithBiometrics, getBiometricLockEnabled, isBiometricAvailable } from '../lib/biometric';
 
+/**
+ * Asks for Face ID on opening the app and on coming back to it. The first time,
+ * nothing of the app exists until it's unlocked. After that the lock covers the
+ * app instead of removing it, so the open screen and what's being typed stay.
+ */
 export default function BiometricLockGate({ children }: { children: React.ReactNode }) {
   const { colors } = useTheme();
   const styles = React.useMemo(() => createStyles(colors), [colors]);
   const [lockEnabled, setLockEnabled] = useState<boolean | null>(null);
   const [unlocked, setUnlocked] = useState(false);
   const [authenticating, setAuthenticating] = useState(false);
+  // Set by the first unlock, and stays.
+  const [opened, setOpened] = useState(false);
   const appStateRef = useRef(RNAppState.currentState);
 
   const checkLockPreference = async () => {
@@ -55,11 +67,18 @@ export default function BiometricLockGate({ children }: { children: React.ReactN
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lockEnabled]);
 
-  if (lockEnabled === null) return null;
-  if (!lockEnabled || unlocked) return <>{children}</>;
+  const locked = lockEnabled === true && !unlocked;
+  const open = lockEnabled !== null && !locked;
+  if (open && !opened) setOpened(true);
 
-  return (
-    <View style={styles.container}>
+  // Before anything is drawn, so an alert never shows over the lock.
+  useLayoutEffect(() => {
+    setAppLocked(locked);
+    if (locked) Keyboard.dismiss();
+  }, [locked]);
+
+  const lock = (
+    <View style={styles.container} accessibilityViewIsModal>
       <View style={styles.logoBadge}>
         <Image source={require('../../assets/icon.png')} style={styles.logo} resizeMode="contain" />
       </View>
@@ -72,9 +91,39 @@ export default function BiometricLockGate({ children }: { children: React.ReactN
       </TouchableOpacity>
     </View>
   );
+
+  return (
+    <>
+      {opened || open ? (
+        <View
+          style={[styles.app, locked && styles.appHidden]}
+          pointerEvents={locked ? 'none' : 'auto'}
+          accessibilityElementsHidden={locked}
+          importantForAccessibility={locked ? 'no-hide-descendants' : 'auto'}
+          aria-hidden={locked}
+        >
+          {children}
+        </View>
+      ) : null}
+      {locked ? (opened ? <OverEverything>{lock}</OverEverything> : lock) : null}
+    </>
+  );
+}
+
+/** Above the app's own sheets and full-screen pages too, which are drawn
+ * outside its view. AlertHost explains why iPhone doesn't use a Modal. */
+function OverEverything({ children }: { children: React.ReactNode }) {
+  if (Platform.OS === 'ios') return <FullWindowOverlay>{children}</FullWindowOverlay>;
+  return (
+    <Modal visible animationType="none" statusBarTranslucent navigationBarTranslucent onRequestClose={() => {}}>
+      {children}
+    </Modal>
+  );
 }
 
 const createStyles = (colors: ThemeColors) => StyleSheet.create({
+  app: { flex: 1 },
+  appHidden: { opacity: 0 },
   container: {
     flex: 1,
     backgroundColor: colors.background,

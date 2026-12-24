@@ -86,7 +86,7 @@ export default function FriendChatScreen() {
     reportUser,
   } = useAppState();
   const { profile } = useAuth();
-  const { places } = useContent();
+  const { allPlaces } = useContent();
   const { requireAccount } = useRequireAccount();
   // Newest first, the order the inverted list wants.
   const [messages, setMessages] = useState<DirectMessage[]>([]);
@@ -104,7 +104,7 @@ export default function FriendChatScreen() {
   const isFocused = useIsFocused();
 
   const friend = friends.find((f) => f.id === friendId);
-  const sharePickerPlace = sharePickerPlaceId ? places.find((p) => p.id === sharePickerPlaceId) ?? null : null;
+  const sharePickerPlace = sharePickerPlaceId ? allPlaces.find((p) => p.id === sharePickerPlaceId) ?? null : null;
 
   useEffect(() => {
     if (!toast) return;
@@ -345,7 +345,7 @@ export default function FriendChatScreen() {
     const mine = item.senderId === meId;
     const placeShare = parsePlaceShareMessage(item.text);
     if (placeShare) {
-      const sharedPlace = places.find((p) => p.id === placeShare.placeId);
+      const sharedPlace = allPlaces.find((p) => p.id === placeShare.placeId);
       if (!sharedPlace) {
         return (
           <View style={[styles.bubble, mine ? styles.bubbleMe : styles.bubbleOther]}>

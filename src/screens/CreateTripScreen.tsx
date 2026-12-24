@@ -8,6 +8,7 @@ import {
   TouchableOpacity,
   Platform,
   KeyboardAvoidingView,
+  type ImageSourcePropType,
 } from 'react-native';
 import Text from '../components/Text';
 import BackButton, { HeaderSpacer } from '../components/BackButton';
@@ -27,6 +28,8 @@ import { consumeTripDraft, storeTripDraft } from '../lib/tripDraft';
 import PersonAvatar from '../components/PersonAvatar';
 import { countOf, MEMBERS } from '../lib/arabicCount';
 import { countDays, toIsoDate as formatDate } from '../lib/tripDates';
+import { cleanCityName, findDestinationByName, MAX_CITY_LENGTH, NEUTRAL_COVER } from '../lib/tripDestination';
+import { foldArabic } from '../lib/arabic';
 import type { RootStackParamList } from '../navigation/types';
 import {
   TRAVELER_TYPE_LABELS,
@@ -35,10 +38,11 @@ import {
   type TripNeed,
   type TripDatesMode,
 } from '../types';
-import type { Destination } from '../data/destinations';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 type Route = RouteProp<RootStackParamList, 'CreateTrip'>;
+/** A city from our list, or one that was typed: no id then. */
+type TripCity = { id: string | null; name: string; image: ImageSourcePropType };
 
 const MONTH_NAMES = [
   'يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو',
@@ -66,7 +70,7 @@ export default function CreateTripScreen() {
   // Step 1: وين؟
   const [step, setStep] = useState(1);
   const [query, setQuery] = useState('');
-  const [destination, setDestination] = useState<Destination | null>(
+  const [destination, setDestination] = useState<TripCity | null>(
     destinations.find((d) => d.id === preselectedDestinationId) ?? null
   );
 
@@ -97,6 +101,7 @@ export default function CreateTripScreen() {
     if (!resumeDraft) return;
     consumeTripDraft().then((draft) => {
       if (!draft) return;
+      if (draft.city) setDestination({ id: draft.destinationId, name: draft.city, image: NEUTRAL_COVER });
       setDraftDestinationId(draft.destinationId);
       setDatesMode(draft.datesMode);
       setStartDate(draft.startDate ? new Date(draft.startDate) : null);
@@ -119,11 +124,21 @@ export default function CreateTripScreen() {
 
   const currentMonth = new Date().getMonth() + 1;
   const seasonalSuggestions = destinations.filter((d) => d.bestMonths.includes(currentMonth)).slice(0, 6);
-  const searchResults = query.trim()
-    ? destinations.filter(
-        (d) => d.name.includes(query.trim()) || d.country.includes(query.trim())
-      )
+  const typedCity = cleanCityName(query);
+  const search = foldArabic(typedCity);
+  const searchResults = search
+    ? destinations.filter((d) => foldArabic(d.name).includes(search) || foldArabic(d.country).includes(search))
     : [];
+  // Anything else typed is a city of its own, once there's enough of it to be one.
+  const listedCity = findDestinationByName(destinations, typedCity);
+  const canUseTyped = typedCity.length >= 2 && /\p{L}/u.test(typedCity) && !listedCity;
+
+  const chooseCity = (city: TripCity) => {
+    setDestination(city);
+    setQuery('');
+    setStep(2);
+  };
+  const chooseTyped = () => chooseCity({ id: null, name: typedCity, image: NEUTRAL_COVER });
 
   const toggleNeed = (need: TripNeed) => {
     setNeeds((prev) => (prev.includes(need) ? prev.filter((n) => n !== need) : [...prev, need]));
@@ -155,6 +170,7 @@ export default function CreateTripScreen() {
     requireAccount('saveTrip', handleCreate, () =>
       storeTripDraft({
         destinationId: destination.id,
+        city: destination.name,
         datesMode,
         startDate: startDate?.toISOString() ?? null,
         endDate: endDate?.toISOString() ?? null,
@@ -274,23 +290,35 @@ export default function CreateTripScreen() {
                 onChangeText={setQuery}
                 textAlign="right"
                 clearButtonMode="while-editing"
+                maxLength={MAX_CITY_LENGTH + 10}
+                returnKeyType="done"
+                onSubmitEditing={() => {
+                  if (listedCity) chooseCity(listedCity);
+                  else if (canUseTyped && searchResults.length === 0) chooseTyped();
+                }}
               />
-              {searchResults.length > 0 ? (
+              {searchResults.length > 0 || canUseTyped ? (
                 <View style={styles.resultsList}>
                   {searchResults.map((d) => (
                     <TouchableOpacity
                       key={d.id}
                       style={styles.resultRow}
                       activeOpacity={0.8}
-                      onPress={() => {
-                        setDestination(d);
-                        setQuery('');
-                        setStep(2);
-                      }}
+                      onPress={() => chooseCity(d)}
                     >
                       <Text style={styles.resultRowText}>{d.name} · {d.country}</Text>
                     </TouchableOpacity>
                   ))}
+                  {canUseTyped ? (
+                    <TouchableOpacity style={styles.typedCity} activeOpacity={0.8} accessibilityRole="button" onPress={chooseTyped}>
+                      <Ionicons name="location" size={iconSize.md} color={colors.textOnSoft} />
+                      <View style={styles.flex}>
+                        <Text style={styles.typedCityName}>رحلة إلى «{typedCity}»</Text>
+                        <Text style={styles.typedCityNote}>مو في قائمتنا، وتقدر تخطط لها عادي</Text>
+                      </View>
+                      <Ionicons name="chevron-back" size={iconSize.sm} color={colors.textOnSoft} />
+                    </TouchableOpacity>
+                  ) : null}
                 </View>
               ) : (
                 <>
@@ -301,10 +329,7 @@ export default function CreateTripScreen() {
                         key={d.id}
                         style={styles.chip}
                         activeOpacity={0.8}
-                        onPress={() => {
-                          setDestination(d);
-                          setStep(2);
-                        }}
+                        onPress={() => chooseCity(d)}
                       >
                         <Text style={styles.chipText}>{d.name}</Text>
                       </TouchableOpacity>
@@ -653,6 +678,17 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   resultsList: { gap: spacing.xs },
   resultRow: { paddingVertical: spacing.sm, paddingHorizontal: spacing.sm, borderBottomWidth: 1, borderBottomColor: colors.border },
   resultRowText: { color: colors.text, fontSize: fontSize.body, fontWeight: '600', textAlign: 'right' },
+  typedCity: {
+    flexDirection: 'row-reverse',
+    alignItems: 'center',
+    gap: spacing.sm,
+    marginTop: spacing.xs,
+    padding: spacing.md,
+    borderRadius: radius.md,
+    backgroundColor: colors.primarySoft,
+  },
+  typedCityName: { color: colors.textOnSoft, fontSize: fontSize.body, fontWeight: '700', textAlign: 'right' },
+  typedCityNote: { color: colors.textMuted, fontSize: fontSize.small, textAlign: 'right', marginTop: 2 },
   subLabel: { color: colors.textMuted, fontSize: fontSize.base, fontWeight: '600', textAlign: 'right', marginTop: spacing.sm, marginBottom: spacing.xs },
   chipsWrap: { flexDirection: 'row-reverse', flexWrap: 'wrap', gap: spacing.sm },
   chipsRowScroll: { flexDirection: 'row-reverse', gap: spacing.sm },

@@ -12,6 +12,7 @@ import TripCard, { CARD_HEIGHT, CARD_WIDTH } from '../components/TripCard';
 import { Alert } from '../lib/alert';
 import { logEvent } from '../lib/analytics';
 import { formatTripDateRange } from '../lib/tripDates';
+import { findDestinationByName } from '../lib/tripDestination';
 import { getTripStats } from '../lib/tripStats';
 import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
@@ -25,7 +26,7 @@ export default function TripCardScreen() {
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { trips } = useAppState();
-  const { places, destinations } = useContent();
+  const { allPlaces, allDestinations } = useContent();
 
   const cardRef = useRef<ComponentRef<typeof View>>(null);
   const [ownPhoto, setOwnPhoto] = useState<string | null>(null);
@@ -101,9 +102,9 @@ export default function TripCardScreen() {
                     ref={cardRef}
                     destination={trip.destination}
                     dates={trip.startDate === '—' ? null : formatTripDateRange(trip.startDate, trip.endDate)}
-                    stats={getTripStats(trip, places)}
+                    stats={getTripStats(trip, allPlaces)}
                     photo={ownPhoto ? { uri: ownPhoto } : trip.coverImage}
-                    destinationId={destinations.find((d) => d.name === trip.destination)?.id}
+                    destinationId={findDestinationByName(allDestinations, trip.destination)?.id}
                     onPhotoLoad={() => setPhotoReady(true)}
                   />
                 </View>

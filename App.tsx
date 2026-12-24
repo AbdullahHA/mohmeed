@@ -34,6 +34,7 @@ import EmptyState from './src/components/EmptyState';
 import NotificationTapHandler from './src/components/NotificationTapHandler';
 import type { RootStackParamList } from './src/navigation/types';
 import { Alert } from './src/lib/alert';
+import { whenUnlocked } from './src/lib/appLock';
 import { hasTripDraft } from './src/lib/tripDraft';
 import {
   extractJoinCode,
@@ -116,12 +117,12 @@ const linking: LinkingOptions<RootStackParamList> = {
       const username = extractProfileUsername(url);
       if (username) {
         resolveUsernameToUserId(username).then((userId) => {
-          if (userId) listener(`yallansafer://user-id/${userId}`);
+          if (userId) whenUnlocked(() => listener(`yallansafer://user-id/${userId}`));
           else showInvalidProfileLinkAlert();
         });
         return;
       }
-      listener(url);
+      whenUnlocked(() => listener(url));
     });
     return () => sub.remove();
   },

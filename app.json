@@ -2,7 +2,7 @@
   "expo": {
     "name": "يلا نسافر",
     "slug": "yalla-nsafer",
-    "version": "1.0.2",
+    "version": "1.0.3",
     "orientation": "portrait",
     "scheme": "yallansafer",
     "icon": "./assets/icon.png",

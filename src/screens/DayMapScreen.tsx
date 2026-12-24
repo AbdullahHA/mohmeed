@@ -45,7 +45,7 @@ export default function DayMapScreen() {
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { trips, tripsOffline } = useAppState();
-  const { places } = useContent();
+  const { allPlaces } = useContent();
 
   const trip = trips.find((t) => t.id === route.params.tripId);
   const tripDays = trip ? tripDateRange(trip.startDate, trip.endDate) : [];
@@ -62,7 +62,7 @@ export default function DayMapScreen() {
 
   const stops = trip.itinerary
     .filter((i) => i.itemDate === selectedDay && i.placeId)
-    .map((i) => ({ item: i, place: places.find((p) => p.id === i.placeId) }))
+    .map((i) => ({ item: i, place: allPlaces.find((p) => p.id === i.placeId) }))
     .filter((s): s is { item: typeof trip.itinerary[number]; place: NonNullable<typeof s.place> } => !!s.place)
     // Stops must follow the day's actual schedule (breakfast → ... → evening),
     // same order TripDetailScreen already groups them by — not raw insertion

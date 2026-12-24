@@ -1,3 +1,4 @@
+import { TRIP_CURRENCIES, type Currency } from '../data/currencies';
 import type { Trip } from '../types';
 
 const toHalalas = (amount: number) => Math.round(amount * 100) / 100;
@@ -5,6 +6,14 @@ const toHalalas = (amount: number) => Math.round(amount * 100) / 100;
 /** 1,200 or 66.67: the exact amount, without a needless ".00". */
 export function formatAmount(amount: number): string {
   return toHalalas(amount).toLocaleString('en-US', { maximumFractionDigits: 2 });
+}
+
+/** The currency a trip's amounts are shown in. Before the trip has one, it's
+ * the one this phone is set to. */
+export function tripCurrency(trip: Pick<Trip, 'currency'> | undefined, phoneCurrency: Currency): Currency {
+  const code = trip?.currency;
+  if (!code) return phoneCurrency;
+  return TRIP_CURRENCIES.find((c) => c.code === code) ?? { code, name: code, flag: '', symbol: code };
 }
 
 /** What one person's own part of the trip costs, whoever paid. */

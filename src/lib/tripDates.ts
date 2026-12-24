@@ -51,6 +51,26 @@ export function parseIsoDate(isoDate: string | null | undefined): Date | null {
   return Number.isNaN(d.getTime()) ? null : d;
 }
 
+const WEEKDAYS_AR = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+
+/** Whole days from one ISO day to another; negative when the second is earlier. */
+export function daysBetween(fromIso: string, toIso: string): number {
+  return Math.round((Date.parse(toIso) - Date.parse(fromIso)) / 86400000);
+}
+
+/** A schedule item's day, moved. The written day follows the date only when it
+ * was that date's name. Same rule as shift_trip_schedule in 0093. */
+export function moveItemDay<T extends { itemDate: string | null; day: string }>(item: T, days: number): T {
+  const from = parseIsoDate(item.itemDate);
+  if (!from) return item;
+  const to = new Date(from.getFullYear(), from.getMonth(), from.getDate() + days);
+  const itemDate = toIsoDate(to);
+  let day = item.day;
+  if (day === item.itemDate) day = itemDate;
+  else if (day === WEEKDAYS_AR[from.getDay()]) day = WEEKDAYS_AR[to.getDay()];
+  return { ...item, itemDate, day };
+}
+
 export type TripPhase = 'undated' | 'upcoming' | 'ongoing' | 'ended';
 
 type Dated = { startDate: string; endDate: string };

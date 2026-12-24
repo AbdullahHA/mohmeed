@@ -22,13 +22,13 @@ export default function SavedPlacesScreen() {
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { recommendedPlaceIds, toggleRecommended } = useAppState();
-  const { places, destinations } = useContent();
+  const { allPlaces, cityOf } = useContent();
 
   const savedPlaces = useMemo(
-    () => places.filter((p) => recommendedPlaceIds.includes(p.id)),
-    [places, recommendedPlaceIds]
+    () => allPlaces.filter((p) => recommendedPlaceIds.includes(p.id)),
+    [allPlaces, recommendedPlaceIds]
   );
-  const destinationName = (id: string) => destinations.find((d) => d.id === id)?.name;
+  const destinationName = (id: string) => cityOf(id)?.name;
 
   return (
     <SafeAreaView style={styles.container}>

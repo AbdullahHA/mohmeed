@@ -5,25 +5,30 @@ import {
   StyleSheet,
   Image,
   ActivityIndicator,
+  TouchableOpacity,
 } from 'react-native';
 import Text from '../components/Text';
 import DangerButton from '../components/DangerButton';
+import { Ionicons } from '@expo/vector-icons';
 import BackButton, { HeaderSpacer } from '../components/BackButton';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { fontSize, radius, spacing, type ThemeColors } from '../theme/colors';
+import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import { useAppState } from '../context/AppState';
 import { useAuth } from '../context/AuthContext';
 import { useTripMembers } from '../hooks/useTripMembers';
 import { Alert } from '../lib/alert';
 import { supabase } from '../lib/supabase';
-import { documentStartsAt, getTripDocumentSignedUrl } from '../lib/tripDocuments';
+import { getTripDocumentSignedUrl, mapDocumentRow } from '../lib/tripDocuments';
+import { forgetDocument, readSavedDocuments, readSavedPhoto, savePhoto } from '../lib/savedTripDocuments';
 import { TRIP_DOCUMENT_KIND_LABELS, type TripDocument } from '../types';
 import type { RootStackParamList } from '../navigation/types';
 
 type Route = RouteProp<RootStackParamList, 'DocumentView'>;
 type Nav = NativeStackNavigationProp<RootStackParamList>;
+
+const SLOW_MS = 3000;
 
 export default function DocumentViewScreen() {
   const navigation = useNavigation<Nav>();
@@ -32,8 +37,10 @@ export default function DocumentViewScreen() {
   const styles = useMemo(() => createStyles(colors), [colors]);
 
   const [doc, setDoc] = useState<TripDocument | null>(null);
-  const [signedUrl, setSignedUrl] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
+  // Null while it's on its way.
+  const [image, setImage] = useState<{ uri: string } | 'failed' | null>(null);
+  const [status, setStatus] = useState<'loading' | 'ready' | 'missing' | 'failed'>('loading');
+  const [attempt, setAttempt] = useState(0);
   const [deleting, setDeleting] = useState(false);
   const { trips } = useAppState();
   const { profile } = useAuth();
@@ -61,6 +68,7 @@ export default function DocumentViewScreen() {
               Alert.alert('تعذّر حذف المستند', 'تأكد من الاتصال وحاول مرة ثانية.');
               return;
             }
+            if (profile) await forgetDocument(profile.id, doc.tripId, doc.id);
             if (doc.fileUrl) supabase.storage.from('trip-documents').remove([doc.fileUrl]).catch(() => {});
             navigation.goBack();
           },
@@ -69,31 +77,66 @@ export default function DocumentViewScreen() {
     );
   };
 
+  const { documentId, tripId } = route.params;
+  const userId = profile?.id;
   useEffect(() => {
+    if (!userId) return;
+    let active = true;
+    let shown: TripDocument | null = null;
+    let photo: string | null = null;
+    setStatus('loading');
+    setImage(null);
+    const noAnswer = () => {
+      if (!active) return;
+      setStatus(shown ? 'ready' : 'failed');
+      if (!photo) setImage('failed');
+    };
+    // Without a connection a request can take half a minute to give up.
+    const slow = setTimeout(noAnswer, SLOW_MS);
     (async () => {
-      const { data } = await supabase.from('trip_documents').select('*').eq('id', route.params.documentId).maybeSingle();
-      if (data) {
-        setDoc({
-          id: data.id,
-          tripId: data.trip_id,
-          ownerId: data.owner_id,
-          kind: data.kind,
-          visibility: data.visibility,
-          title: data.title,
-          data: data.data ?? {},
-          fileUrl: data.file_url,
-          startsAt: documentStartsAt(data),
-          endsAt: data.ends_at,
-          createdAt: new Date(data.created_at).getTime(),
-        });
-        if (data.file_url) {
-          const url = await getTripDocumentSignedUrl(data.file_url);
-          setSignedUrl(url);
-        }
+      // The copy on the phone first, then the server's.
+      const copy = (await readSavedDocuments(userId, tripId))?.find((d) => d.id === documentId) ?? null;
+      photo = copy?.fileUrl ? await readSavedPhoto(userId, tripId, documentId) : null;
+      if (!active) return;
+      if (copy) {
+        shown = copy;
+        setDoc(copy);
+        setStatus('ready');
+        if (photo) setImage({ uri: photo });
       }
-      setLoading(false);
-    })();
-  }, [route.params.documentId]);
+      const { data, error } = await supabase.from('trip_documents').select('*').eq('id', documentId).maybeSingle();
+      if (!active) return;
+      if (error) {
+        noAnswer();
+        return;
+      }
+      if (!data) {
+        // Deleted since, by its owner or an organizer.
+        forgetDocument(userId, tripId, documentId);
+        setDoc(null);
+        setStatus('missing');
+        return;
+      }
+      const fresh = mapDocumentRow(data);
+      shown = fresh;
+      setDoc(fresh);
+      setStatus('ready');
+      if (!fresh.fileUrl || photo) return;
+      const url = await getTripDocumentSignedUrl(fresh.fileUrl);
+      if (!active) return;
+      if (!url) {
+        setImage('failed');
+        return;
+      }
+      photo = url;
+      setImage({ uri: url });
+      savePhoto(userId, fresh, url);
+    })().finally(() => clearTimeout(slow));
+    return () => {
+      active = false;
+      clearTimeout(slow);
+    };
+  }, [documentId, tripId, userId, attempt]);
 
   return (
     <SafeAreaView style={styles.container}>
@@ -103,8 +146,16 @@ export default function DocumentViewScreen() {
         <HeaderSpacer />
       </View>
 
-      {loading ? (
+      {status === 'loading' ? (
         <ActivityIndicator color={colors.primaryInk} style={{ marginTop: spacing.xxl }} />
+      ) : status === 'failed' ? (
+        <View style={styles.failed}>
+          <Ionicons name="cloud-offline-outline" size={iconSize.xl} color="#fff" />
+          <Text style={styles.failedText}>ما قدرنا نحمّل المستند. تأكد من الاتصال وحاول مرة ثانية.</Text>
+          <TouchableOpacity hitSlop={12} activeOpacity={0.7} accessibilityRole="button" onPress={() => setAttempt((n) => n + 1)}>
+            <Text style={styles.retry}>إعادة المحاولة</Text>
+          </TouchableOpacity>
+        </View>
       ) : !doc ? (
         <Text style={styles.notFound}>تعذّر العثور على المستند</Text>
       ) : (
@@ -142,12 +193,20 @@ export default function DocumentViewScreen() {
             </Text>
           ) : null}
 
-          {signedUrl ? (
-            <Image source={{ uri: signedUrl }} style={styles.fullImage} resizeMode="contain" />
-          ) : doc.fileUrl ? (
-            <ActivityIndicator color={colors.primaryInk} />
-          ) : (
+          {!doc.fileUrl ? (
             <Text style={styles.noImageHint}>ما فيه صورة مرفقة</Text>
+          ) : image === 'failed' ? (
+            <View style={styles.failed}>
+              <Ionicons name="cloud-offline-outline" size={iconSize.xl} color="#fff" />
+              <Text style={styles.failedText}>الصورة تحتاج نت أول مرة، وبعدها تبقى محفوظة في جوالك.</Text>
+              <TouchableOpacity hitSlop={12} activeOpacity={0.7} accessibilityRole="button" onPress={() => setAttempt((n) => n + 1)}>
+                <Text style={styles.retry}>إعادة المحاولة</Text>
+              </TouchableOpacity>
+            </View>
+          ) : image ? (
+            <Image source={image} style={styles.fullImage} resizeMode="contain" />
+          ) : (
+            <ActivityIndicator color="#fff" />
           )}
 
           {canDelete ? (
@@ -162,6 +221,9 @@ export default function DocumentViewScreen() {
 const createStyles = (colors: ThemeColors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: '#000' },
   notFound: { color: '#fff', textAlign: 'center', marginTop: spacing.xxl },
+  failed: { alignItems: 'center', gap: spacing.md, padding: spacing.xl },
+  failedText: { color: '#fff', fontSize: fontSize.body, lineHeight: 22, textAlign: 'center' },
+  retry: { color: '#fff', fontSize: fontSize.body, fontWeight: '700', textDecorationLine: 'underline' },
   header: {
     flexDirection: 'row-reverse',
     alignItems: 'center',

@@ -5,6 +5,7 @@ import Text from '../Text';
 import DonutChart from '../DonutChart';
 import PersonAvatar from '../PersonAvatar';
 import RtlScrollRow from '../RtlScrollRow';
+import TripCurrencySheet from './TripCurrencySheet';
 import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../../theme/colors';
 import { useTheme } from '../../context/ThemeContext';
 import { useAppState } from '../../context/AppState';
@@ -14,7 +15,7 @@ import { Alert } from '../../lib/alert';
 import { parseNumber } from '../../lib/parseNumber';
 import { supabase } from '../../lib/supabase';
 import { uniqueTopic } from '../../lib/realtimeTopic';
-import { formatAmount, openBalances, ownShare } from '../../lib/tripExpenses';
+import { formatAmount, openBalances, ownShare, tripCurrency } from '../../lib/tripExpenses';
 import { BUDGET_CATEGORY_LABELS, type BudgetCategory, type Trip, type TripSettlement } from '../../types';
 import type { TripMember } from '../../hooks/useTripMembers';
 
@@ -50,7 +51,8 @@ export default function TripBudgetTab({ trip, canEdit, isOwner, members, personO
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { profile } = useAuth();
-  const { currency } = useRegion();
+  const { currency: phoneCurrency } = useRegion();
+  const currency = tripCurrency(trip, phoneCurrency);
   const {
     addBudgetItem,
     removeBudgetItem,
@@ -97,6 +99,7 @@ export default function TripBudgetTab({ trip, canEdit, isOwner, members, personO
   }, [trip.id, canSettle]);
 
   const [busy, setBusy] = useState(false);
+  const [choosingCurrency, setChoosingCurrency] = useState(false);
   const [totalText, setTotalText] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [category, setCategory] = useState<BudgetCategory>('hotels');
@@ -234,6 +237,22 @@ export default function TripBudgetTab({ trip, canEdit, isOwner, members, personO
             </DonutChart>
           </View>
         ) : null}
+        {trip.currency !== undefined && (isOwner || trip.currency) ? (
+          <TouchableOpacity
+            style={styles.currencyRow}
+            activeOpacity={0.7}
+            disabled={!isOwner}
+            accessibilityRole={isOwner ? 'button' : 'text'}
+            onPress={() => setChoosingCurrency(true)}
+          >
+            <Ionicons name="cash-outline" size={iconSize.md} color={colors.textMuted} />
+            <Text style={styles.currencyLabel}>عملة الرحلة</Text>
+            <Text style={[styles.currencyValue, !trip.currency && styles.currencyUnset]}>
+              {trip.currency ? `${currency.name} (${currency.symbol})` : 'اختر العملة'}
+            </Text>
+            {isOwner ? <Ionicons name="chevron-back" size={iconSize.sm} color={colors.textFaint} /> : null}
+          </TouchableOpacity>
+        ) : null}
         {!isOwner ? null : totalText === null ? (
           <TouchableOpacity
             style={styles.editTotal}
@@ -256,6 +275,18 @@ export default function TripBudgetTab({ trip, canEdit, isOwner, members, personO
               textAlign="right"
               autoFocus
             />
+            {trip.currency !== undefined ? (
+              <TouchableOpacity
+                style={styles.currencyButton}
+                activeOpacity={0.8}
+                accessibilityRole="button"
+                accessibilityLabel={`عملة الرحلة، ${currency.name}`}
+                onPress={() => setChoosingCurrency(true)}
+              >
+                <Text style={styles.currencyButtonText} maxFontSizeMultiplier={1.4}>{currency.symbol}</Text>
+                <Ionicons name="chevron-down" size={iconSize.xs} color={colors.textMuted} />
+              </TouchableOpacity>
+            ) : null}
             <TouchableOpacity style={styles.smallButton} activeOpacity={0.85} accessibilityRole="button" onPress={saveTotal}>
               <Text style={styles.smallButtonText}>حفظ</Text>
             </TouchableOpacity>
@@ -368,7 +399,7 @@ export default function TripBudgetTab({ trip, canEdit, isOwner, members, personO
             />
             <TextInput
               style={[styles.input, styles.amountInput]}
-              placeholder="المبلغ"
+              placeholder={trip.currency ? `المبلغ (${currency.symbol})` : 'المبلغ'}
               placeholderTextColor={colors.textFaint}
               value={amountText}
               onChangeText={setAmountText}
@@ -413,6 +444,7 @@ export default function TripBudgetTab({ trip, canEdit, isOwner, members, personO
           </View>
         </View>
       )}
+      {isOwner ? <TripCurrencySheet trip={trip} visible={choosingCurrency} onClose={() => setChoosingCurrency(false)} /> : null}
     </View>
   );
 }
@@ -471,6 +503,31 @@ const createStyles = (colors: ThemeColors) => {
     legendValue: { color: colors.textMuted, fontSize: fontSize.body, fontWeight: '700' },
     donutValue: { color: colors.text, fontSize: fontSize.subtitle, fontWeight: '700', textAlign: 'center' },
     donutLabel: { color: colors.textMuted, fontSize: fontSize.tiny, textAlign: 'center' },
+    currencyRow: {
+      flexDirection: 'row-reverse',
+      alignItems: 'center',
+      gap: spacing.sm,
+      minHeight: 48,
+      marginTop: spacing.md,
+      paddingTop: spacing.xs,
+      borderTopWidth: 1,
+      borderTopColor: colors.border,
+    },
+    currencyLabel: { flex: 1, color: colors.text, fontSize: fontSize.body, textAlign: 'right' },
+    currencyValue: { flexShrink: 1, color: colors.text, fontSize: fontSize.body, fontWeight: '700' },
+    currencyUnset: { color: colors.primaryInk },
+    currencyButton: {
+      flexDirection: 'row-reverse',
+      alignItems: 'center',
+      gap: spacing.xs,
+      minHeight: 48,
+      paddingHorizontal: spacing.md,
+      borderRadius: radius.button,
+      borderWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: colors.surface,
+    },
+    currencyButtonText: { color: colors.text, fontSize: fontSize.subtitle, fontWeight: '700' },
     editTotal: { flexDirection: 'row-reverse', alignItems: 'center', alignSelf: 'flex-end', gap: spacing.xs, minHeight: 44, marginTop: spacing.xs },
     editTotalText: { color: colors.primaryInk, fontSize: fontSize.body, fontWeight: '700' },
     inputRow: { flexDirection: 'row-reverse', alignItems: 'center', gap: spacing.sm, marginTop: spacing.xs },

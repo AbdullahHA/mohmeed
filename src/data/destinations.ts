@@ -112,8 +112,3 @@ export const destinations: Destination[] = [
     timezone: 'Asia/Riyadh',
   },
 ];
-
-export const heroDestination = {
-  name: 'الدرعية',
-  image: require('../assets/images/diriyah.png') as ImageSourcePropType,
-};

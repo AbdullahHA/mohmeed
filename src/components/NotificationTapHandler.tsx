@@ -3,6 +3,7 @@ import * as Notifications from 'expo-notifications';
 import type { NavigationContainerRefWithCurrent } from '@react-navigation/native';
 import { useAppState } from '../context/AppState';
 import { useAuth } from '../context/AuthContext';
+import { useAppLocked } from '../lib/appLock';
 import { openNotification } from '../navigation/openNotification';
 import type { RootStackParamList } from '../navigation/types';
 
@@ -17,10 +18,11 @@ export default function NotificationTapHandler({
 }) {
   const { session } = useAuth();
   const { markNotificationRead } = useAppState();
+  const locked = useAppLocked();
   const response = Notifications.useLastNotificationResponse();
 
   useEffect(() => {
-    if (!response || !session) return;
+    if (!response || !session || locked) return;
     if (response.actionIdentifier !== Notifications.DEFAULT_ACTION_IDENTIFIER) return;
     // Cleared so the same tap isn't replayed on the next launch.
     Notifications.clearLastNotificationResponse();
@@ -30,7 +32,7 @@ export default function NotificationTapHandler({
       openNotification((name, params) => (navigationRef.navigate as any)(name, params, { pop: true }), data.type, data);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [response, session]);
+  }, [response, session, locked]);
 
   return null;
 }

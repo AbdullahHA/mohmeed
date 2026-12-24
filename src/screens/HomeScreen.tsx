@@ -37,14 +37,15 @@ import { useAuth } from '../context/AuthContext';
 import { useRegion } from '../context/RegionContext';
 import { useTabBarScroll } from '../context/TabBarScrollContext';
 import { useRequireAccount } from '../hooks/useRequireAccount';
-import { daysUntilTrip, formatTripDateRange, toIsoDate, tripPhase } from '../lib/tripDates';
+import { daysBetween, daysUntilTrip, formatTripDateRange, toIsoDate, tripPhase } from '../lib/tripDates';
 import { nextOfDay } from '../lib/itineraryTime';
 import { openLink } from '../lib/openLink';
-import { formatAmount, ownShare } from '../lib/tripExpenses';
+import { formatAmount, ownShare, tripCurrency } from '../lib/tripExpenses';
 import { getMapsUrl } from '../utils/place';
 import { getUrgentPersonalDocuments } from '../lib/personalDocuments';
 import { getYearWrappedStats, isBirthdayToday, isWrappedSeason } from '../lib/yearWrapped';
 import { getActiveOccasion } from '../lib/occasions';
+import type { HomeCardKey } from '../lib/homeCards';
 import useHomeCards from '../hooks/useHomeCards';
 import useCurrentHour from '../hooks/useCurrentHour';
 import { getRecommendedDestinations, ageApproxFromBirthDate } from '../lib/recommendations';
@@ -82,7 +83,7 @@ export default function HomeScreen() {
     useAppState();
   const { requireAccount } = useRequireAccount();
   const { currency } = useRegion();
-  const { destinations, places } = useContent();
+  const { destinations, allPlaces, isHiddenCity } = useContent();
   const { profile } = useAuth();
   const currentHour = useCurrentHour();
   const cards = useHomeCards(currentHour);
@@ -130,7 +131,7 @@ export default function HomeScreen() {
   const unreadNotifications = notifications.filter((n) => !n.read).length;
 
   const currentMonth = new Date().getMonth() + 1;
-  const highlights = useSeasonalHighlights(currentMonth);
+  const highlights = useSeasonalHighlights(currentMonth).filter((h) => !isHiddenCity(h.destinationId));
   const monthlyDestinations = useMemo(() => {
     const matches = destinations.filter((d) => d.bestMonths.includes(currentMonth));
     return matches.length > 0 ? matches : destinations;
@@ -158,7 +159,7 @@ export default function HomeScreen() {
     // The hour moves it to the next one.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ongoingTrip, currentHour]);
-  const nextPlace = nextItem?.placeId ? places.find((p) => p.id === nextItem.placeId) : undefined;
+  const nextPlace = nextItem?.placeId ? allPlaces.find((p) => p.id === nextItem.placeId) : undefined;
   const checklistTotal = nextTrip?.checklist.length ?? 0;
   const checklistDone = nextTrip?.checklist.filter((c) => c.done).length ?? 0;
 
@@ -202,6 +203,67 @@ export default function HomeScreen() {
   const navigateToYearWrapped = () => {
     navigation.navigate('YearWrapped');
   };
+
+  // One card at most: what is on today first, then what comes soonest.
+  type SeasonCard = {
+    key: HomeCardKey;
+    instance: string;
+    daysUntil: number;
+    icon: React.ComponentProps<typeof HomeCard>['icon'];
+    title: string;
+    subtitle: string;
+    onPress: () => void;
+  };
+  const seasonCards: (SeasonCard | null)[] = [
+    isBirthday
+      ? {
+          key: 'birthday',
+          instance: thisYear,
+          daysUntil: 0,
+          icon: 'gift',
+          title: 'عيد ميلاد سعيد!',
+          subtitle: 'شوف سنتك في السفر',
+          onPress: navigateToYearWrapped,
+        }
+      : null,
+    recentlyEndedTrip
+      ? {
+          key: 'trip-return',
+          instance: recentlyEndedTrip.id,
+          daysUntil: 0,
+          icon: 'location',
+          title: `كيف كانت ${recentlyEndedTrip.destination}؟`,
+          subtitle: 'شوف ملخص رحلتك',
+          onPress: () => navigation.navigate('TripSummary', { tripId: recentlyEndedTrip.id }),
+        }
+      : null,
+    occasion
+      ? {
+          key: occasion.id,
+          instance: occasion.start,
+          daysUntil: occasion.daysUntil,
+          icon: occasion.icon,
+          title: occasion.title,
+          subtitle: occasion.subtitle,
+          onPress: () => navigation.navigate('Occasion'),
+        }
+      : null,
+    travelYear
+      ? {
+          key: 'year-wrapped',
+          instance: String(travelYear),
+          // About the year that ends with December.
+          daysUntil: Math.max(0, daysBetween(toIsoDate(new Date(currentHour)), `${travelYear + 1}-01-01`)),
+          icon: 'airplane',
+          title: `سنتك في السفر ${travelYear}`,
+          subtitle: 'شوف وين رحت وشاركها ربعك',
+          onPress: navigateToYearWrapped,
+        }
+      : null,
+  ];
+  const seasonCard = seasonCards
+    .filter((card): card is SeasonCard => !!card && cards.isVisible(card.key, card.instance))
+    .sort((a, b) => a.daysUntil - b.daysUntil)[0];
 
   // Rule-based "traveler type" recommendations (family / honeymoon-stage /
   // young solo / ...) from existing profile fields — see
@@ -259,59 +321,6 @@ export default function HomeScreen() {
           ) : null}
         </View>
 
-        {occasion && cards.isVisible(occasion.id, occasion.start) ? (
-          <HomeCard
-            icon={occasion.icon}
-            title={occasion.title}
-            subtitle={occasion.subtitle}
-            onPress={() => navigation.navigate('Occasion')}
-            onClose={() => cards.close(occasion.id, occasion.start)}
-          />
-        ) : null}
-        {isBirthday && cards.isVisible('birthday', thisYear) ? (
-          <HomeCard
-            icon="gift"
-            title="عيد ميلاد سعيد!"
-            subtitle="شوف سنتك في السفر"
-            onPress={navigateToYearWrapped}
-            onClose={() => cards.close('birthday', thisYear)}
-          />
-        ) : null}
-        {travelYear && cards.isVisible('year-wrapped', String(travelYear)) ? (
-          <HomeCard
-            icon="airplane"
-            title={`سنتك في السفر ${travelYear}`}
-            subtitle="شوف وين رحت وشاركها ربعك"
-            onPress={navigateToYearWrapped}
-            onClose={() => cards.close('year-wrapped', String(travelYear))}
-          />
-        ) : null}
-        {recentlyEndedTrip && cards.isVisible('trip-return', recentlyEndedTrip.id) ? (
-          <HomeCard
-            icon="location"
-            title={`كيف كانت ${recentlyEndedTrip.destination}؟`}
-            subtitle="شوف ملخص رحلتك"
-            onPress={() => navigation.navigate('TripSummary', { tripId: recentlyEndedTrip.id })}
-            onClose={() => cards.close('trip-return', recentlyEndedTrip.id)}
-          />
-        ) : null}
-
-        {urgentDocument ? (
-          <TouchableOpacity
-            style={styles.documentBanner}
-            activeOpacity={0.85}
-            onPress={() => navigation.navigate('PersonalDocuments')}
-          >
-            <Ionicons name="alert-circle-outline" size={iconSize.md} color={colors.red} />
-            <Text style={styles.documentBannerText}>
-              {new Date(`${urgentDocument.expiryDate}T00:00:00`).getTime() < Date.now()
-                ? `${urgentDocument.title} منتهية الصلاحية`
-                : `${urgentDocument.title} تنتهي صلاحيتها قريبًا`}
-            </Text>
-            <Ionicons name="chevron-back" size={iconSize.sm} color={colors.red} />
-          </TouchableOpacity>
-        ) : null}
-
         {nextTrip ? (
           <TouchableOpacity
             style={styles.nextTripWrap}
@@ -347,7 +356,7 @@ export default function HomeScreen() {
                     <View style={styles.glassChip}>
                       <Ionicons name="wallet-outline" size={iconSize.xs} color="#fff" />
                       <Text style={styles.glassChipText}>
-                        حصتك {formatAmount(myTripShare)} {currency.symbol}
+                        حصتك {formatAmount(myTripShare)} {tripCurrency(nextTrip, currency).symbol}
                       </Text>
                     </View>
                   ) : null}
@@ -378,6 +387,32 @@ export default function HomeScreen() {
             item={nextItem}
             onPress={() => navigation.navigate('TripDetail', { tripId: ongoingTrip.id }, { pop: true })}
             onDirections={nextPlace ? () => openLink(getMapsUrl(nextPlace.coordinate)) : undefined}
+          />
+        ) : null}
+
+        {urgentDocument ? (
+          <TouchableOpacity
+            style={styles.documentBanner}
+            activeOpacity={0.85}
+            onPress={() => navigation.navigate('PersonalDocuments')}
+          >
+            <Ionicons name="alert-circle-outline" size={iconSize.md} color={colors.red} />
+            <Text style={styles.documentBannerText}>
+              {new Date(`${urgentDocument.expiryDate}T00:00:00`).getTime() < Date.now()
+                ? `${urgentDocument.title} منتهية الصلاحية`
+                : `${urgentDocument.title} تنتهي صلاحيتها قريبًا`}
+            </Text>
+            <Ionicons name="chevron-back" size={iconSize.sm} color={colors.red} />
+          </TouchableOpacity>
+        ) : null}
+
+        {seasonCard ? (
+          <HomeCard
+            icon={seasonCard.icon}
+            title={seasonCard.title}
+            subtitle={seasonCard.subtitle}
+            onPress={seasonCard.onPress}
+            onClose={() => cards.close(seasonCard.key, seasonCard.instance)}
           />
         ) : null}
 

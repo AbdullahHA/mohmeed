@@ -58,7 +58,6 @@ export type RootStackParamList = {
   ChangePassword: undefined;
   YearWrapped: undefined;
   Occasion: undefined;
-  NotificationDeliveryStatus: undefined;
   AddLoyaltyMembership: undefined;
   AddWishlistItem: undefined;
   PersonalDocuments: undefined;
@@ -76,22 +75,16 @@ export type RootStackParamList = {
   OnboardingQuiz: undefined;
   CountrySetting: undefined;
   CurrencySetting: undefined;
-  CurrencyConverter: undefined;
   AppearanceSetting: undefined;
   About: undefined;
   ImageCredits: undefined;
   Terms: undefined;
   PrivacyPolicy: undefined;
-  TripTemplates: undefined;
+  /** Templates, the team's plans and trips other travellers published. */
+  ReadyTrips: undefined;
   TripTemplateDetail: { templateId: string };
-  DiscoverTrips: undefined;
-  TripPackages: undefined;
   TripPackageDetail: { packageId: string };
   CreateTripTemplate: undefined;
-  AdminDashboard: undefined;
-  AdminEditDestination: { destinationId: string };
-  AdminEditPlace: { placeId: string };
-  AdminNotifications: undefined;
   TourGuides: { destinationId?: string } | undefined;
   TourGuideProfile: { guideId: string };
   TourGuideChat: {

@@ -20,6 +20,7 @@ import DestinationsMapView from '../components/DestinationsMapView';
 import { fontSize, iconSize, radius, spacing, fixedColors, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import { useAppState } from '../context/AppState';
+import type { Destination } from '../data/destinations';
 import { useContent } from '../context/ContentContext';
 import { useRequireAccount } from '../hooks/useRequireAccount';
 import { flagForRegion } from '../data/countryFlags';
@@ -48,17 +49,17 @@ export default function PassportScreen() {
   const styles = useMemo(() => createStyles(colors), [colors]);
   const insets = useSafeAreaInsets();
   const { visitedStamps, manualVisitedPlaces, removeManualVisitedPlace, trips, myPosts } = useAppState();
-  const { destinations } = useContent();
+  const { cityOf } = useContent();
   const { profile } = useAuth();
   const points = useTravelerPoints(profile?.id);
   const { requireAccount } = useRequireAccount();
 
   const visitedDestinations = visitedStamps
     .map((stamp) => {
-      const destination = destinations.find((d) => d.id === stamp.destinationId);
+      const destination = cityOf(stamp.destinationId);
       return destination ? { destination, visitedAt: stamp.visitedAt } : null;
     })
-    .filter((entry): entry is { destination: (typeof destinations)[number]; visitedAt: number } => Boolean(entry));
+    .filter((entry): entry is { destination: Destination; visitedAt: number } => Boolean(entry));
 
   const visitedWithCoords = visitedDestinations
     .filter(

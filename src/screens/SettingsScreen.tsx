@@ -333,12 +333,6 @@ export default function SettingsScreen() {
             onPress={() => navigation.navigate('CurrencySetting')}
           />
           <RowDivider />
-          <ListRow
-            icon="swap-horizontal-outline"
-            label="تحويل العملة"
-            onPress={() => navigation.navigate('CurrencyConverter')}
-          />
-          <RowDivider />
           <View style={styles.switchRow}>
             <Ionicons name="moon-outline" size={iconSize.lg} color={colors.text} />
             <View style={styles.switchTextWrap}>
@@ -372,19 +366,6 @@ export default function SettingsScreen() {
                   {index < arr.length - 1 ? <RowDivider full /> : null}
                 </React.Fragment>
               ))}
-            </View>
-          </>
-        ) : null}
-
-        {profile ? (
-          <>
-            <Text style={styles.sectionTitle}>الإشعارات</Text>
-            <View style={styles.card}>
-              <ListRow
-                icon="checkmark-done-outline"
-                label="حالة تسليم الإشعارات"
-                onPress={() => navigation.navigate('NotificationDeliveryStatus')}
-              />
             </View>
           </>
         ) : null}

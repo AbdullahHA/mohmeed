@@ -41,7 +41,8 @@ import { getHijriDateEnabled } from '../lib/hijriSetting';
 import { uniqueTopic } from '../lib/realtimeTopic';
 import { scheduleTripReminders } from '../lib/smartReminders';
 import { supabase } from '../lib/supabase';
-import { documentStartsAt } from '../lib/tripDocuments';
+import { findDestinationByName } from '../lib/tripDestination';
+import { tripDocumentsAnywhere } from '../lib/tripDocuments';
 import { formatTripDate, formatTripDateRange, formatTripMonth, parseIsoDate, tripCountdownLabel, tripPhase } from '../lib/tripDates';
 import type { ChecklistGroup } from '../types';
 import type { RootStackParamList } from '../navigation/types';
@@ -65,7 +66,7 @@ export default function TripDetailScreen() {
   const styles = useMemo(() => createStyles(colors), [colors]);
   const topImage = useTopImage(170);
   const { profile } = useAuth();
-  const { destinations } = useContent();
+  const { allDestinations } = useContent();
   const {
     trips,
     tripsOffline,
@@ -76,6 +77,7 @@ export default function TripDetailScreen() {
     applyTripRealtimeChange,
     sendGuideMessage,
     confirmTripDates,
+    moveTripDates,
     deleteTrip,
   } = useAppState();
 
@@ -101,20 +103,17 @@ export default function TripDetailScreen() {
     if (!trip) return;
     let cancelled = false;
     (async () => {
-      const { data: flightDocs } = await supabase
-        .from('trip_documents')
-        .select('starts_at,data')
-        .eq('trip_id', trip.id)
-        .eq('kind', 'flight');
+      // Opening a trip also keeps its documents on the phone for when there's no connection.
+      const documents = profile ? await tripDocumentsAnywhere(profile.id, trip.id) : null;
       if (cancelled) return;
-      const destCoord = destinations.find((d) => d.name === trip.destination);
+      const destCoord = findDestinationByName(allDestinations, trip.destination);
       const coordinate =
         destCoord && destCoord.latitude != null && destCoord.longitude != null
           ? { latitude: destCoord.latitude, longitude: destCoord.longitude }
           : null;
       scheduleTripReminders(
         trip,
-        (flightDocs ?? []).map((d: any) => ({ startsAt: documentStartsAt(d) })),
+        documents?.filter((d) => d.kind === 'flight') ?? null,
         coordinate
       );
     })();
@@ -340,7 +339,7 @@ export default function TripDetailScreen() {
           {activeTab === 'checklist' ? (
             <View>
               <CountryInfoCard
-                country={destinations.find((d) => d.name === trip.destination)?.country ?? ''}
+                country={findDestinationByName(allDestinations, trip.destination)?.country ?? ''}
                 onInfoLoaded={(info) => {
                   if (
                     info.visaStatus === 'required' &&
@@ -514,7 +513,9 @@ export default function TripDetailScreen() {
         startDate={trip.startDate}
         endDate={trip.endDate}
         onClose={() => setShowDates(false)}
+        hasSchedule={trip.itinerary.some((i) => i.itemDate)}
         onSave={(startDate, endDate) => confirmTripDates(trip.id, startDate, endDate)}
+        onMove={(startDate, endDate, days) => moveTripDates(trip.id, startDate, endDate, days)}
       />
     </SafeAreaView>
   );

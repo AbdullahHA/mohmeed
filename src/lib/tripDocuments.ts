@@ -1,7 +1,8 @@
 import * as ImagePicker from 'expo-image-picker';
 import { supabase } from './supabase';
 import { toIsoDate } from './tripDates';
-import type { TripDocumentVisibility } from '../types';
+import { canSeeDocument, readSavedDocuments, saveDocuments, savePoint } from './savedTripDocuments';
+import type { TripDocument, TripDocumentVisibility } from '../types';
 
 export async function pickTripDocumentImage(): Promise<ImagePicker.ImagePickerAsset | null> {
   const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.85 });
@@ -62,4 +63,40 @@ export function documentStartsAt(row: { starts_at: string | null; data?: Record<
     if (!Number.isNaN(date.getTime())) return date.toISOString();
   }
   return row.starts_at;
+}
+
+export function mapDocumentRow(row: any): TripDocument {
+  return {
+    id: row.id,
+    tripId: row.trip_id,
+    ownerId: row.owner_id,
+    kind: row.kind,
+    visibility: row.visibility,
+    title: row.title,
+    data: row.data ?? {},
+    fileUrl: row.file_url,
+    startsAt: documentStartsAt(row),
+    endsAt: row.ends_at,
+    createdAt: new Date(row.created_at).getTime(),
+  };
+}
+
+/** The trip's documents this person may see, or null when they didn't arrive.
+ * What arrives is kept on the phone. */
+export async function fetchTripDocuments(userId: string, tripId: string): Promise<TripDocument[] | null> {
+  const point = savePoint();
+  const { data, error } = await supabase
+    .from('trip_documents')
+    .select('*')
+    .eq('trip_id', tripId)
+    .order('created_at', { ascending: false });
+  if (error || !data) return null;
+  const docs = data.map(mapDocumentRow).filter((doc) => canSeeDocument(doc, userId));
+  await saveDocuments(userId, tripId, docs, point);
+  return docs;
+}
+
+/** From the server, or the copy on the phone. Null when neither has them. */
+export async function tripDocumentsAnywhere(userId: string, tripId: string): Promise<TripDocument[] | null> {
+  return (await fetchTripDocuments(userId, tripId)) ?? readSavedDocuments(userId, tripId);
 }

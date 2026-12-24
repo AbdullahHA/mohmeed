@@ -18,6 +18,7 @@ import { FullWindowOverlay } from 'react-native-screens';
 import Text from './Text';
 import { colors as light, fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
+import { useAppLocked } from '../lib/appLock';
 import { setAlertHandler, type AlertButton, type AlertIcon } from '../lib/alert';
 
 type Payload = { id: number; title: string; message?: string; buttons: AlertButton[]; icon: AlertIcon | null };
@@ -28,6 +29,7 @@ export default function AlertHost() {
   // of replacing it.
   const [queue, setQueue] = useState<Payload[]>([]);
   const payload = queue[0];
+  const locked = useAppLocked();
 
   useEffect(() => {
     let nextId = 0;
@@ -41,7 +43,8 @@ export default function AlertHost() {
     return () => setAlertHandler(null);
   }, []);
 
-  if (!payload) return null;
+  // One raised or still open behind the Face ID lock shows after it.
+  if (!payload || locked) return null;
 
   const close = (button?: AlertButton) => {
     setQueue((prev) => prev.filter((p) => p.id !== payload.id));

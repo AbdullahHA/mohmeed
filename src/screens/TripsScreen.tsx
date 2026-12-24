@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   View,
   StyleSheet,
@@ -13,6 +13,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Text from '../components/Text';
 import OfflineBar from '../components/OfflineBar';
 import SegmentedTabs from '../components/SegmentedTabs';
+import ReadyTripsCard from '../components/ReadyTripsCard';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -22,7 +23,6 @@ import { useTheme } from '../context/ThemeContext';
 import { useAppState } from '../context/AppState';
 import { useTabBarScroll } from '../context/TabBarScrollContext';
 import { useRequireAccount } from '../hooks/useRequireAccount';
-import { supabase } from '../lib/supabase';
 import type { Trip } from '../types';
 import type { RootStackParamList } from '../navigation/types';
 import { formatTripDateRange, tripCountdownLabel, tripPhase } from '../lib/tripDates';
@@ -41,17 +41,6 @@ export default function TripsScreen() {
   const onTabBarScroll = useTabBarScroll();
   const [activeTab, setActiveTab] = useState<TripTab>('upcoming');
   const [refreshing, setRefreshing] = useState(false);
-  const [hasPackages, setHasPackages] = useState(false);
-
-  // The packages row only shows once the team has added one.
-  useEffect(() => {
-    supabase
-      .from('trip_packages')
-      .select('id')
-      .eq('is_active', true)
-      .limit(1)
-      .then(({ data }) => setHasPackages(Boolean(data?.length)));
-  }, []);
 
   const onRefresh = async () => {
     setRefreshing(true);
@@ -151,55 +140,6 @@ export default function TripsScreen() {
     );
   };
 
-  const startingPoints = (
-    <View style={{ gap: spacing.sm }}>
-      <TouchableOpacity
-        style={styles.templatesBanner}
-        activeOpacity={0.85}
-        onPress={() => navigation.navigate('TripTemplates')}
-      >
-        <View style={styles.templatesBannerIcon}>
-          <Ionicons name="book-outline" size={iconSize.md} color={colors.primaryInk} />
-        </View>
-        <View style={{ flex: 1 }}>
-          <Text style={styles.templatesBannerTitle}>قوالب رحلات جاهزة</Text>
-          <Text style={styles.templatesBannerSubtitle}>خطط من فريق يلا نسافر، انسخها وعدّل</Text>
-        </View>
-        <Ionicons name="chevron-back" size={iconSize.md} color={colors.primaryInk} />
-      </TouchableOpacity>
-      <TouchableOpacity
-        style={styles.templatesBanner}
-        activeOpacity={0.85}
-        onPress={() => navigation.navigate('DiscoverTrips')}
-      >
-        <View style={styles.templatesBannerIcon}>
-          <Ionicons name="compass-outline" size={iconSize.md} color={colors.primaryInk} />
-        </View>
-        <View style={{ flex: 1 }}>
-          <Text style={styles.templatesBannerTitle}>اكتشف رحلات الآخرين</Text>
-          <Text style={styles.templatesBannerSubtitle}>رحلات نشرها مسافرون ثانون، تصفّحها وانسخها كاملة</Text>
-        </View>
-        <Ionicons name="chevron-back" size={iconSize.md} color={colors.primaryInk} />
-      </TouchableOpacity>
-      {hasPackages ? (
-        <TouchableOpacity
-          style={styles.templatesBanner}
-          activeOpacity={0.85}
-          onPress={() => navigation.navigate('TripPackages')}
-        >
-          <View style={styles.templatesBannerIcon}>
-            <Ionicons name="bag-handle-outline" size={iconSize.md} color={colors.primaryInk} />
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.templatesBannerTitle}>باقات تجارب جاهزة</Text>
-            <Text style={styles.templatesBannerSubtitle}>خطط متكاملة (فندق، مطعم، مواصلات) لمناسبات ووجهات مختارة</Text>
-          </View>
-          <Ionicons name="chevron-back" size={iconSize.md} color={colors.primaryInk} />
-        </TouchableOpacity>
-      ) : null}
-    </View>
-  );
-
   return (
     <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
       <OfflineBar />
@@ -238,7 +178,7 @@ export default function TripsScreen() {
             title="لا توجد رحلات مخططة بعد"
             subtitle="ابدأ بتخطيط رحلتك القادمة مع أصدقائك وستظهر هنا مع الميزانية والجدول."
           />
-          <View style={{ paddingHorizontal: spacing.lg }}>{startingPoints}</View>
+          <View style={{ paddingHorizontal: spacing.lg }}><ReadyTripsCard /></View>
         </ScrollView>
       ) : (
         <>
@@ -273,7 +213,7 @@ export default function TripsScreen() {
               onScroll={onTabBarScroll}
               scrollEventThrottle={16}
               renderItem={({ item }) => renderCard(item)}
-              ListFooterComponent={startingPoints}
+              ListFooterComponent={ReadyTripsCard}
             />
           )}
         </>
@@ -376,24 +316,4 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   progFill: { height: '100%', borderRadius: radius.pill, backgroundColor: colors.primary },
   progFillGold: { backgroundColor: colors.accent },
   progFillWarn: { backgroundColor: colors.red },
-  templatesBanner: {
-    flexDirection: 'row-reverse',
-    alignItems: 'center',
-    gap: spacing.sm,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.lg,
-    padding: spacing.md,
-  },
-  templatesBannerIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: radius.md,
-    backgroundColor: colors.primarySoft,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  templatesBannerTitle: { color: colors.text, fontSize: fontSize.body, fontWeight: '700', textAlign: 'right' },
-  templatesBannerSubtitle: { color: colors.textMuted, fontSize: fontSize.small, textAlign: 'right', marginTop: 2 },
 });

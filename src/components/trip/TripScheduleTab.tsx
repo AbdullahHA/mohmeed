@@ -1,5 +1,5 @@
-import React, { useMemo, useState } from 'react';
-import { ActivityIndicator, Platform, StyleSheet, TextInput, TouchableOpacity, View } from 'react-native';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { ActivityIndicator, Platform, StyleSheet, TextInput, TouchableOpacity, View, type LayoutChangeEvent } from 'react-native';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
@@ -12,6 +12,7 @@ import { tripDateRange, WEEKDAY_SHORT } from '../DayPicker';
 import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../../theme/colors';
 import { useTheme } from '../../context/ThemeContext';
 import { useAppState } from '../../context/AppState';
+import { useAuth } from '../../context/AuthContext';
 import { Alert } from '../../lib/alert';
 import { formatClock, itemTimeLabel, parseClock, slotForTime, sortByTime } from '../../lib/itineraryTime';
 import { toIsoDate } from '../../lib/tripDates';
@@ -46,6 +47,7 @@ export default function TripScheduleTab({ trip, canEdit, isOwner, nameOf, onSetD
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { addItineraryItem, updateItineraryItem, removeItineraryItem } = useAppState();
+  const { profile } = useAuth();
 
   const today = toIsoDate(new Date());
   const days = useMemo(
@@ -98,19 +100,13 @@ export default function TripScheduleTab({ trip, canEdit, isOwner, nameOf, onSetD
       {days.length > 0 ? (
         <View style={styles.daysRow}>
           <View style={styles.flex}>
-            <RtlScrollRow contentContainerStyle={styles.days}>
-              {days.map(({ iso, date }) => (
-                <DayChip
-                  key={iso}
-                  label={dayLabel(iso, date, today)}
-                  active={selected === iso}
-                  onPress={() => setPicked(iso)}
-                />
-              ))}
-              {withoutDay.length > 0 ? (
-                <DayChip label={`بدون يوم (${withoutDay.length})`} active={selected === NO_DAY} onPress={() => setPicked(NO_DAY)} />
-              ) : null}
-            </RtlScrollRow>
+            <DayStrip
+              days={days}
+              today={today}
+              selected={selected}
+              noDayLabel={withoutDay.length > 0 ? `بدون يوم (${withoutDay.length})` : null}
+              onSelect={setPicked}
+            />
           </View>
           <TouchableOpacity
             style={styles.mapButton}
@@ -162,7 +158,7 @@ export default function TripScheduleTab({ trip, canEdit, isOwner, nameOf, onSetD
                   onPress={() => placeId && navigation.navigate('PlaceDetail', { placeId })}
                 >
                   <Text style={styles.itemTitle}>{item.title}</Text>
-                  {item.addedBy ? <Text style={styles.itemMeta}>أضافه {nameOf(item.addedBy)}</Text> : null}
+                  {item.addedBy ? <Text style={styles.itemMeta}>{item.addedBy === profile?.id ? 'أضفته أنت' : `أضافه ${nameOf(item.addedBy)}`}</Text> : null}
                 </TouchableOpacity>
                 {canEdit ? (
                   <TouchableOpacity
@@ -259,12 +255,13 @@ function ItemForm({ item, dayIso, days = [], today, onSave, onCancel, onRemove }
         autoFocus={!item}
       />
       {days.length > 0 ? (
-        <RtlScrollRow contentContainerStyle={styles.days}>
-          {days.map(({ iso, date }) => (
-            <DayChip key={iso} label={dayLabel(iso, date, today)} active={day === iso} onPress={() => setDay(iso)} />
-          ))}
-          <DayChip label="بدون يوم" active={day === null} onPress={() => setDay(null)} />
-        </RtlScrollRow>
+        <DayStrip
+          days={days}
+          today={today}
+          selected={day ?? NO_DAY}
+          noDayLabel="بدون يوم"
+          onSelect={(next) => setDay(next === NO_DAY ? null : next)}
+        />
       ) : null}
       <View style={styles.slotRow}>
         <SlotPicker
@@ -321,11 +318,54 @@ function ItemForm({ item, dayIso, days = [], today, onSave, onCancel, onRemove }
   );
 }
 
-function DayChip({ label, active, onPress }: { label: string; active: boolean; onPress: () => void }) {
+type DayStripProps = {
+  days: { iso: string; date: Date }[];
+  today?: string;
+  /** An ISO day, or NO_DAY. */
+  selected: string;
+  /** The last chip, for what has no day. None when null. */
+  noDayLabel: string | null;
+  onSelect: (day: string) => void;
+};
+
+/** The trip's days from right to left, opened with the chosen one in the middle. */
+function DayStrip({ days, today, selected, noDayLabel, onSelect }: DayStripProps) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
+  const places = useRef<Record<string, { x: number; width: number }>>({});
+  const [focus, setFocus] = useState<{ x: number; width: number } | null>(null);
+  useEffect(() => {
+    if (places.current[selected]) setFocus(places.current[selected]);
+  }, [selected]);
+
+  const chip = (key: string, label: string) => (
+    <DayChip
+      key={key}
+      label={label}
+      active={selected === key}
+      onPress={() => onSelect(key)}
+      onLayout={({ nativeEvent: { layout } }) => {
+        places.current[key] = { x: layout.x, width: layout.width };
+        if (key === selected) setFocus(places.current[key]);
+      }}
+    />
+  );
+  return (
+    <RtlScrollRow focus={focus} contentContainerStyle={styles.days}>
+      {days.map(({ iso, date }) => chip(iso, dayLabel(iso, date, today)))}
+      {noDayLabel ? chip(NO_DAY, noDayLabel) : null}
+    </RtlScrollRow>
+  );
+}
+
+type DayChipProps = { label: string; active: boolean; onPress: () => void; onLayout: (event: LayoutChangeEvent) => void };
+
+function DayChip({ label, active, onPress, onLayout }: DayChipProps) {
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   return (
     <TouchableOpacity
+      onLayout={onLayout}
       style={[styles.day, active && styles.dayActive]}
       activeOpacity={0.8}
       accessibilityRole="button"

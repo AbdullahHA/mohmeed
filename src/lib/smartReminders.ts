@@ -86,17 +86,29 @@ const PRIORITY: Record<ReminderType, number> = {
   prayer: 4,
 };
 
-export async function cancelTripReminders(tripId: string): Promise<void> {
+export async function cancelTripReminders(tripId: string, keep: string[] = []): Promise<void> {
   try {
     const raw = await AsyncStorage.getItem(SCHEDULED_KEY_PREFIX + tripId);
     if (raw) {
       const ids: string[] = JSON.parse(raw);
-      await Promise.all(ids.map((id) => Notifications.cancelScheduledNotificationAsync(id).catch(() => {})));
+      await Promise.all(
+        ids.filter((id) => !keep.includes(id)).map((id) => Notifications.cancelScheduledNotificationAsync(id).catch(() => {}))
+      );
     }
   } catch {
     // ignore
   }
-  await AsyncStorage.removeItem(SCHEDULED_KEY_PREFIX + tripId).catch(() => {});
+  const key = SCHEDULED_KEY_PREFIX + tripId;
+  await (keep.length > 0 ? AsyncStorage.setItem(key, JSON.stringify(keep)) : AsyncStorage.removeItem(key)).catch(() => {});
+}
+
+/** The flight reminders already waiting for a trip. */
+async function waitingFlightReminders(tripId: string): Promise<string[]> {
+  if (Platform.OS === 'web') return [];
+  const waiting = await Notifications.getAllScheduledNotificationsAsync().catch(() => []);
+  return waiting
+    .filter((n) => n.content.data?.tripId === tripId && n.content.data?.type === 'flightCheckin')
+    .map((n) => n.identifier);
 }
 
 /** For signing out: the next person on this phone shouldn't get these. */
@@ -105,12 +117,15 @@ export async function cancelAllTripReminders(): Promise<void> {
   await Promise.all(keys.map((k) => cancelTripReminders(k.slice(SCHEDULED_KEY_PREFIX.length))));
 }
 
+/** `flightDocuments` is null when they couldn't be read: the flight reminders
+ * already set stay as they are. */
 export async function scheduleTripReminders(
   trip: Trip,
-  flightDocuments: Pick<TripDocument, 'startsAt'>[],
+  flightDocuments: Pick<TripDocument, 'startsAt'>[] | null,
   coordinate: Coordinate | null
 ): Promise<void> {
-  await cancelTripReminders(trip.id);
+  const kept = flightDocuments ? [] : await waitingFlightReminders(trip.id);
+  await cancelTripReminders(trip.id, kept);
   if (Platform.OS === 'web') return;
 
   if (!(await isAllowed())) return;
@@ -170,7 +185,7 @@ export async function scheduleTripReminders(
   }
 
   if (settings.flightCheckin) {
-    flightDocuments.forEach((doc) => {
+    flightDocuments?.forEach((doc) => {
       if (!doc.startsAt) return;
       const departure = new Date(doc.startsAt);
       if (Number.isNaN(departure.getTime())) return;
@@ -197,7 +212,7 @@ export async function scheduleTripReminders(
     final.push(...list.slice(0, MAX_PER_DAY));
   });
 
-  const ids: string[] = [];
+  const ids = [...kept];
   for (const c of final) {
     const id = await Notifications.scheduleNotificationAsync({
       content: { title: c.title, body: c.body, data: { tripId: trip.id, type: c.type } },

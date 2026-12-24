@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Image, StyleSheet, View, type ImageSourcePropType, type ImageStyle, type StyleProp, type ViewStyle } from 'react-native';
-import { destinations as localDestinations, heroDestination } from '../data/destinations';
+import { destinations as localDestinations } from '../data/destinations';
+import { NEUTRAL_COVER } from '../lib/tripDestination';
 import type { PlaceType } from '../data/places';
 import { Glyph } from './IconTile';
 import { fixedColors, iconSize } from '../theme/colors';
@@ -44,7 +45,7 @@ export default function PlaceImage({ source, destinationId, placeType, style, on
     );
   }
 
-  const fallback = localDestinations.find((d) => d.id === destinationId)?.image ?? heroDestination.image;
+  const fallback = localDestinations.find((d) => d.id === destinationId)?.image ?? NEUTRAL_COVER;
   return (
     <Image
       source={noPhoto ? fallback : source}

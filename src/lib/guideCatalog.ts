@@ -207,11 +207,12 @@ const join = (...parts: (string | null | undefined | false)[]) => parts.filter(B
 export async function answerFromCatalog(
   asked: CatalogQuestion,
   destinations: Destination[],
-  userId: string | null
+  userId: string | null,
+  isHiddenCity: (id: string | null) => boolean
 ): Promise<CatalogAnswer | null> {
   try {
     return await Promise.race([
-      answer(asked, destinations, userId),
+      answer(asked, destinations, userId, isHiddenCity),
       new Promise<null>((resolve) => setTimeout(() => resolve(null), LOAD_WAIT_MS)),
     ]);
   } catch {
@@ -222,7 +223,8 @@ export async function answerFromCatalog(
 async function answer(
   { topic, city, period, filters, needsMatch }: CatalogQuestion,
   destinations: Destination[],
-  userId: string | null
+  userId: string | null,
+  isHiddenCity: (id: string | null) => boolean
 ): Promise<CatalogAnswer | null> {
   const inCity = city ? ` في ${city.name}` : '';
   const cityName = (id: string | null) => destinations.find((d) => d.id === id)?.name;
@@ -265,18 +267,18 @@ async function answer(
   if (topic === 'packages') {
     const rows = await cached<PackageRow>('packages', loadPackages);
     const wanted = rows.filter(
-      (r) => (!city || r.destination_id === city.id) && matchesFilters(filters, r.title, r.category)
+      (r) => !isHiddenCity(r.destination_id) && (!city || r.destination_id === city.id) && matchesFilters(filters, r.title, r.category)
     );
     if (wanted.length === 0) {
-      return filters.length > 0 ? null : { text: `ما عندنا باقات جاهزة${inCity} حاليًا. قل لي كم يوم وأرتب لك خطة.`, cards: [] };
+      return filters.length > 0 ? null : { text: `ما عندنا رحلات جاهزة${inCity} حاليًا. قل لي كم يوم وأرتب لك خطة.`, cards: [] };
     }
     return {
-      text: `هذي الباقات الجاهزة${inCity}، اضغط على أي وحدة وشوف برنامجها:`,
+      text: `هذي رحلات جاهزة${inCity}، اضغط على أي وحدة وشوف برنامجها:`,
       cards: wanted.slice(0, MAX_CARDS).map((r) => ({
         kind: 'package',
         id: r.id,
         title: r.title,
-        subtitle: join('باقة', cityName(r.destination_id), r.category),
+        subtitle: join('رحلة جاهزة', cityName(r.destination_id), r.category),
         imageUrl: r.image_url,
         destinationId: r.destination_id,
       })),

@@ -20,6 +20,7 @@ import DestinationsMapView from '../components/DestinationsMapView';
 import { fontSize, iconSize, radius, spacing, fixedColors, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import { useAppState } from '../context/AppState';
+import type { Destination } from '../data/destinations';
 import { useContent } from '../context/ContentContext';
 import { flagForRegion } from '../data/countryFlags';
 import { PASSPORT_BADGES } from '../data/passportBadges';
@@ -46,11 +47,11 @@ export default function UserPassportScreen() {
   const styles = useMemo(() => createStyles(colors), [colors]);
   const insets = useSafeAreaInsets();
   const { loadUserVisitedPlaces } = useAppState();
-  const { destinations } = useContent();
+  const { cityOf } = useContent();
 
   const [loading, setLoading] = useState(true);
   const [visitedDestinations, setVisitedDestinations] = useState<
-    { destination: (typeof destinations)[number]; visitedAt: number }[]
+    { destination: Destination; visitedAt: number }[]
   >([]);
   const [manualPlaces, setManualPlaces] = useState<
     { id: string; name: string; country: string | null; kind: 'country' | 'city'; visitedAt: number }[]
@@ -63,10 +64,10 @@ export default function UserPassportScreen() {
       if (!active) return;
       const mapped = visited.stamps
         .map((stamp) => {
-          const destination = destinations.find((d) => d.id === stamp.destinationId);
+          const destination = cityOf(stamp.destinationId);
           return destination ? { destination, visitedAt: stamp.visitedAt } : null;
         })
-        .filter((entry): entry is { destination: (typeof destinations)[number]; visitedAt: number } => Boolean(entry));
+        .filter((entry): entry is { destination: Destination; visitedAt: number } => Boolean(entry));
       setVisitedDestinations(mapped);
       setManualPlaces(visited.manual);
       setLoading(false);

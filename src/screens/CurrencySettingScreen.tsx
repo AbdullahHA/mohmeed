@@ -49,7 +49,7 @@ export default function CurrencySettingScreen() {
         <HeaderSpacer />
       </View>
 
-      <Text style={styles.hint}>يغيّر رمز العملة الظاهر بميزانيات رحلاتك فقط، بدون تحويل سعر صرف فعلي — تحويل بين عملتين له قائمة خاصة بالإعدادات</Text>
+      <Text style={styles.hint}>تظهر بها مبالغ أي رحلة ما اختير لها عملة. الأرقام نفسها ما تتحوّل.</Text>
 
       <FlatList
         data={CURRENCIES}

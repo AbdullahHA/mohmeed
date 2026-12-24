@@ -281,7 +281,7 @@ function Conversation({ community }: { community: Community }) {
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { notifications, markNotificationRead, loadNotifications, reportCommunityMessage } = useAppState();
-  const { destinations } = useContent();
+  const { cityOf } = useContent();
   const { profile } = useAuth();
   const report = useContentReport();
   const isFocused = useIsFocused();
@@ -303,7 +303,7 @@ function Conversation({ community }: { community: Community }) {
   const [openPhoto, setOpenPhoto] = useState<string | null>(null);
   const inputRef = useRef<React.ElementRef<typeof TextInput>>(null);
 
-  const city = destinations.find((d) => d.id === community.destinationId);
+  const city = cityOf(community.destinationId);
 
   const page = useCallback(
     (before?: number) => {

@@ -19,4 +19,17 @@ export const CURRENCIES: Currency[] = [
   { code: 'OMR', name: 'ريال عماني', flag: '🇴🇲', symbol: 'ر.ع' },
 ];
 
+/** What a trip's expenses can be in: the ones above and where people here travel most. */
+export const TRIP_CURRENCIES: Currency[] = [
+  ...CURRENCIES,
+  { code: 'TRY', name: 'ليرة تركية', flag: '🇹🇷', symbol: '₺' },
+  { code: 'MYR', name: 'رينغيت ماليزي', flag: '🇲🇾', symbol: 'RM' },
+  { code: 'THB', name: 'بات تايلندي', flag: '🇹🇭', symbol: '฿' },
+  { code: 'IDR', name: 'روبية إندونيسية', flag: '🇮🇩', symbol: 'Rp' },
+  { code: 'GEL', name: 'لاري جورجي', flag: '🇬🇪', symbol: '₾' },
+  { code: 'AZN', name: 'مانات أذربيجاني', flag: '🇦🇿', symbol: '₼' },
+  { code: 'CHF', name: 'فرنك سويسري', flag: '🇨🇭', symbol: 'CHF' },
+  { code: 'JPY', name: 'ين ياباني', flag: '🇯🇵', symbol: '¥' },
+];
+
 export const DEFAULT_CURRENCY_CODE = 'SAR';

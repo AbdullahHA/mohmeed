@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { Platform } from 'react-native';
 import type { Session } from '@supabase/supabase-js';
+import { forgetAllTripDocuments } from '../lib/savedTripDocuments';
 import { cancelAllTripReminders } from '../lib/smartReminders';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as WebBrowser from 'expo-web-browser';
@@ -22,7 +23,6 @@ export type Profile = {
   username: string;
   emoji: string;
   color: string;
-  isAdmin: boolean;
   interests: string[];
   email: string | null;
   avatarUrl: string | null;
@@ -94,7 +94,6 @@ function mapProfileRow(row: any, email: string | null): Profile {
     username: row.username,
     emoji: row.emoji,
     color: row.color,
-    isAdmin: row.is_admin,
     interests: row.interests ?? [],
     email,
     avatarUrl: row.avatar_url ?? null,
@@ -174,6 +173,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         loadProfile(newSession.user.id, newSession.user.email ?? null);
       } else {
         setProfile(null);
+        forgetAllTripDocuments();
       }
     });
 
