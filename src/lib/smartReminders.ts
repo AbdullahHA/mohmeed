@@ -12,7 +12,8 @@ Notifications.setNotificationHandler({
     const data = notification.request.content.data;
     const reading =
       (data?.type === 'direct_message' && isChatOpenWith(data.senderId)) ||
-      (data?.type === 'community_reply' && isChatOpenWith(data.communityId));
+      (data?.type === 'community_reply' && isChatOpenWith(data.communityId)) ||
+      (data?.type === 'trip_message' && isChatOpenWith(data.tripId));
     return {
       shouldShowBanner: !reading,
       shouldShowList: !reading,
@@ -130,7 +131,7 @@ export async function scheduleTripReminders(
         type: 'offline',
         at: new Date(start.getTime() - 24 * 3600 * 1000),
         title: 'حمّل رحلتك بدون نت',
-        body: `رحلتك إلى ${trip.destination} تبدأ بكرة — افتح جدولها الحين عشان يتحفظ على جهازك.`,
+        body: `رحلتك إلى ${trip.destination} تبدأ بكرة. افتح جدولها الحين عشان يتحفظ على جهازك.`,
       });
     }
 
@@ -149,7 +150,7 @@ export async function scheduleTripReminders(
     if (settings.quickRate) {
       candidates.push({
         type: 'quickRate',
-        at: new Date(start.getTime() + 2 * 3600 * 1000),
+        at: end,
         title: `كيف كانت ${trip.destination}؟`,
         body: 'قيّم تجربتك بأقل من 5 ثواني.',
       });
@@ -179,7 +180,7 @@ export async function scheduleTripReminders(
         type: 'flightCheckin',
         at: new Date(departure.getTime() - 24 * 3600 * 1000),
         title: 'سجّل دخول رحلتك',
-        body: 'رحلة طيرانك تقلع بعد 24 ساعة — ما تنسى تسجيل الدخول.',
+        body: 'رحلة طيرانك تقلع بعد 24 ساعة. لا تنسى تسجيل الدخول.',
       });
     });
   }

@@ -12,6 +12,7 @@ import {
   KeyboardAvoidingView,
 } from 'react-native';
 import Text from '../components/Text';
+import OfflineBar from '../components/OfflineBar';
 import BackButton, { HeaderButton, HeaderSpacer } from '../components/BackButton';
 import StatusPill, { type StatusTone } from '../components/StatusPill';
 import { Alert } from '../lib/alert';
@@ -132,6 +133,7 @@ export default function PersonalDocumentsScreen() {
         <Text style={styles.headerTitle}>وثائقي الشخصية</Text>
         <HeaderButton icon="add" label="إضافة وثيقة" onPress={() => requireAccount('personalDocument', openAddForm)} />
       </View>
+      <OfflineBar />
 
       {personalDocuments.length === 0 ? (
         <EmptyState
@@ -143,7 +145,7 @@ export default function PersonalDocumentsScreen() {
         />
       ) : (
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.list}>
-          <Text style={styles.privacyNote}>وثائقك الشخصية خاصة بك — محد يشوفها غيرك</Text>
+          <Text style={styles.privacyNote}>وثائقك الشخصية خاصة بك، محد يشوفها غيرك</Text>
           {personalDocuments.map((doc) => {
             const status = getDocumentExpiryStatus(doc.expiryDate);
             const meta = DOCUMENT_KIND_META[doc.kind];

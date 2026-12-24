@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
 import { SafeAreaView, View, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
 import Text from '../components/Text';
+import OfflineBar from '../components/OfflineBar';
 import BackButton, { HeaderSpacer } from '../components/BackButton';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
@@ -36,6 +37,7 @@ export default function SavedPlacesScreen() {
         <Text style={styles.headerTitle}>محفوظاتي</Text>
         <HeaderSpacer />
       </View>
+      <OfflineBar />
 
       {savedPlaces.length === 0 ? (
         <EmptyState

@@ -224,7 +224,7 @@ export default function MyCheckInsScreen() {
                 <ActivityIndicator color={colors.primaryInk} />
               </View>
             ) : !leaderboard || leaderboard.every((e) => e.count === 0) ? (
-              <Text style={styles.emptyMapText}>ما فيه تسجيلات وصول هالأسبوع — ابدأها إنت!</Text>
+              <Text style={styles.emptyMapText}>ما فيه تسجيلات وصول هالأسبوع. ابدأها أنت!</Text>
             ) : (
               <FlatList
                 data={leaderboard}

@@ -54,6 +54,11 @@ export function openNotification(navigate: Navigate, type: string, data: Record<
     });
     return true;
   }
+  if (type === 'trip_message') {
+    const chatTripId = text('tripId');
+    if (chatTripId) navigate('GroupChat', { tripId: chatTripId });
+    return Boolean(chatTripId);
+  }
   if (type === 'support_reply') {
     const ticketId = text('ticketId');
     if (ticketId) navigate('SupportTicket', { ticketId });

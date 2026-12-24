@@ -11,6 +11,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Text from '../components/Text';
+import OfflineBar from '../components/OfflineBar';
 import SegmentedTabs from '../components/SegmentedTabs';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
@@ -124,7 +125,7 @@ export default function TripsScreen() {
               <View style={styles.progRow}>
                 <View style={styles.progTop}>
                   <Text style={styles.progLabel}>التجهيز</Text>
-                  <Text style={styles.progValue}>{checklistTotal} / {checklistDone}</Text>
+                  <Text style={styles.progValue}>{checklistDone} من {checklistTotal}</Text>
                 </View>
                 <View style={styles.progTrack}>
                   <View style={[styles.progFill, { width: `${Math.round(checklistRatio * 100)}%` }]} />
@@ -136,7 +137,7 @@ export default function TripsScreen() {
                 <View style={styles.progTop}>
                   <Text style={styles.progLabel}>الميزانية</Text>
                   <Text style={[styles.progValue, budgetWarn && styles.progValueWarn]}>
-                    {item.budgetTotal.toLocaleString('en-US')} / {spent.toLocaleString('en-US')}
+                    {spent.toLocaleString('en-US')} من {item.budgetTotal.toLocaleString('en-US')}
                   </Text>
                 </View>
                 <View style={styles.progTrack}>
@@ -162,7 +163,7 @@ export default function TripsScreen() {
         </View>
         <View style={{ flex: 1 }}>
           <Text style={styles.templatesBannerTitle}>قوالب رحلات جاهزة</Text>
-          <Text style={styles.templatesBannerSubtitle}>خطط مجرّبة من مسافرين ثانين، انسخها وعدّل</Text>
+          <Text style={styles.templatesBannerSubtitle}>خطط من فريق يلا نسافر، انسخها وعدّل</Text>
         </View>
         <Ionicons name="chevron-back" size={iconSize.md} color={colors.primaryInk} />
       </TouchableOpacity>
@@ -201,6 +202,7 @@ export default function TripsScreen() {
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
+      <OfflineBar />
       <View style={styles.headerRow}>
         <Text style={styles.headerTitle}>رحلاتي</Text>
         <View style={styles.headerActions}>

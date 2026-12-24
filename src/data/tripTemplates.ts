@@ -1,11 +1,14 @@
 import type { TripTemplate } from '../types';
 
+/** Signs the plans that come with the app. */
+export const APP_TEAM = 'فريق يلا نسافر';
+
 export const seedTripTemplates: TripTemplate[] = [
   {
     id: 'tpl-alula-weekend',
     title: 'نهاية أسبوع بالعلا: مغامرة وتراث',
     destinationId: 'alula',
-    authorName: 'عبدالعزيز الشهري',
+    authorName: APP_TEAM,
     isMine: false,
     days: 3,
     items: [
@@ -19,7 +22,7 @@ export const seedTripTemplates: TripTemplate[] = [
     id: 'tpl-redsea-dive',
     title: 'غوص وفخامة بالبحر الأحمر',
     destinationId: 'redsea',
-    authorName: 'هيا القحطاني',
+    authorName: APP_TEAM,
     isMine: false,
     days: 4,
     items: [
@@ -33,7 +36,7 @@ export const seedTripTemplates: TripTemplate[] = [
     id: 'tpl-riyadh-family',
     title: 'عطلة عائلية بالرياض',
     destinationId: 'riyadh',
-    authorName: 'أم فهد',
+    authorName: APP_TEAM,
     isMine: false,
     days: 2,
     items: [
@@ -46,7 +49,7 @@ export const seedTripTemplates: TripTemplate[] = [
     id: 'tpl-jeddah-food',
     title: 'جولة مأكولات بحرية بجدة',
     destinationId: 'jeddah',
-    authorName: 'نواف القرني',
+    authorName: APP_TEAM,
     isMine: false,
     days: 2,
     items: [

@@ -8,6 +8,7 @@ import Text from './Text';
 import { Ionicons } from '@expo/vector-icons';
 import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
+import { toName } from '../lib/toName';
 import { supabase } from '../lib/supabase';
 import { VISA_STATUS_LABELS, type CountryInfo } from '../types';
 import { callNumber, openLink } from '../lib/openLink';
@@ -67,7 +68,7 @@ export default function CountryInfoCard({ country, onInfoLoaded }: Props) {
     <View style={styles.card}>
       <View style={styles.headerRow}>
         <Ionicons name="earth-outline" size={iconSize.sm} color={colors.primaryInk} />
-        <Text style={styles.headerTitle}>معلومات الدخول لـ{country}</Text>
+        <Text style={styles.headerTitle}>معلومات الدخول {toName(country)}</Text>
       </View>
 
       {rows.map((r) => (

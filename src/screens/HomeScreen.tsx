@@ -11,6 +11,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Text from '../components/Text';
+import OfflineBar from '../components/OfflineBar';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -76,7 +77,7 @@ export default function HomeScreen() {
     useAppState();
   const { requireAccount } = useRequireAccount();
   const { currency } = useRegion();
-  const { destinations, offline } = useContent();
+  const { destinations } = useContent();
   const { profile } = useAuth();
   const currentHour = useCurrentHour();
   const cards = useHomeCards(currentHour);
@@ -213,12 +214,7 @@ export default function HomeScreen() {
   return (
     <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      {offline ? (
-        <View style={styles.offlineBanner}>
-          <Ionicons name="cloud-offline-outline" size={iconSize.xs} color={colors.textMuted} />
-          <Text style={styles.offlineText}>وضع عدم الاتصال — تعرض آخر محتوى محفوظ</Text>
-        </View>
-      ) : null}
+      <OfflineBar />
       <ScrollView
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
@@ -593,15 +589,6 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
   flex: { flex: 1 },
   scrollContent: { paddingBottom: 140 },
-  offlineBanner: {
-    flexDirection: 'row-reverse',
-    alignItems: 'center',
-    gap: spacing.xs,
-    backgroundColor: colors.surfaceAlt,
-    paddingVertical: spacing.xs,
-    paddingHorizontal: spacing.lg,
-  },
-  offlineText: { color: colors.textMuted, fontSize: fontSize.small, fontWeight: '600' },
   documentBanner: {
     flexDirection: 'row-reverse',
     alignItems: 'center',

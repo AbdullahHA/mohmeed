@@ -29,6 +29,7 @@ import AuthGateScreen from './src/screens/AuthGateScreen';
 import { hideSplash } from './src/lib/splash';
 import BiometricLockGate from './src/components/BiometricLockGate';
 import AlertHost from './src/components/AlertHost';
+import UpdateNotice from './src/components/UpdateNotice';
 import EmptyState from './src/components/EmptyState';
 import NotificationTapHandler from './src/components/NotificationTapHandler';
 import type { RootStackParamList } from './src/navigation/types';
@@ -46,13 +47,18 @@ import {
   storePendingCommunityId,
   consumePendingProfileUsername,
   resolveUsernameToUserId,
+  consumePendingInvitePage,
+  consumePendingPlaceId,
+  extractPlaceId,
+  storePendingPlaceId,
 } from './src/lib/pendingDeepLink';
 
 function showInvalidProfileLinkAlert() {
   Alert.alert('الرابط غير صالح', 'هذا الحساب غير موجود، أو الرابط منتهي.');
 }
 
-// Three link shapes are wired up: a community link
+// The link shapes wired up: a place link (yallansafer://place/<id>), a
+// community link
 // (yallansafer://community/<id>) opens that group, a trip-invite link
 // (yallansafer://join/<code>) jumps straight to JoinTrip with the code
 // pre-filled, and a shared profile link (yallansafer://user/<username>)
@@ -68,7 +74,8 @@ const linking: LinkingOptions<RootStackParamList> = {
     // is what opened the app.
     initialRouteName: 'MainTabs',
     screens: {
-      JoinTrip: 'join/:code',
+      JoinTrip: 'join/:code?',
+      PlaceDetail: 'place/:placeId',
       UserProfile: 'user-id/:userId',
       CreateTrip: 'new-trip/:draft',
       CommunityChat: 'community/:communityId',
@@ -90,6 +97,9 @@ const linking: LinkingOptions<RootStackParamList> = {
     if (pendingUserId) return `yallansafer://user-id/${pendingUserId}`;
     const pendingCommunityId = await consumePendingCommunityId();
     if (pendingCommunityId) return `yallansafer://community/${encodeURIComponent(pendingCommunityId)}`;
+    const pendingPlaceId = await consumePendingPlaceId();
+    if (pendingPlaceId) return `yallansafer://place/${pendingPlaceId}`;
+    if (await consumePendingInvitePage()) return 'yallansafer://join';
     if (await hasTripDraft()) return 'yallansafer://new-trip/1';
     const url = await Linking.getInitialURL();
     if (!url) return undefined;
@@ -204,6 +214,11 @@ function Gate() {
         void storePendingCommunityId(communityId);
         return;
       }
+      const placeId = extractPlaceId(url);
+      if (placeId) {
+        void storePendingPlaceId(placeId);
+        return;
+      }
       const username = extractProfileUsername(url);
       if (username) void storePendingProfileUsername(username);
     };
@@ -255,6 +270,7 @@ function Gate() {
             <RootNavigator />
           </NavigationContainer>
           {navigationReady && Platform.OS !== 'web' ? <NotificationTapHandler navigationRef={navigationRef} /> : null}
+          {navigationReady ? <UpdateNotice /> : null}
         </AppStateProvider>
       </ContentProvider>
     </CrashBoundary>

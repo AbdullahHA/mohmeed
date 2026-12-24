@@ -12,6 +12,8 @@ type Props = {
   disabled?: boolean;
   /** As wide as its text, for use inside a form. */
   compact?: boolean;
+  /** Beside a person or a thing in a list. */
+  small?: boolean;
   style?: StyleProp<ViewStyle>;
 };
 
@@ -19,18 +21,18 @@ type Props = {
  * Every delete, remove, leave and sign-out button. Never red text on its own.
  * The dashboard's `btn-danger` looks the same: change both together.
  */
-export default function DangerButton({ label, icon, onPress, disabled, compact, style }: Props) {
+export default function DangerButton({ label, icon, onPress, disabled, compact, small, style }: Props) {
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   return (
     <TouchableOpacity
-      style={[styles.button, compact && styles.compact, disabled && styles.disabled, style]}
+      style={[styles.button, compact && styles.compact, small && styles.small, disabled && styles.disabled, style]}
       activeOpacity={0.8}
       accessibilityRole="button"
       disabled={disabled}
       onPress={onPress}
     >
-      <Ionicons name={icon} size={compact ? iconSize.sm : iconSize.md} color={colors.redDark} />
+      <Ionicons name={icon} size={compact || small ? iconSize.sm : iconSize.md} color={colors.redDark} />
       <Text style={styles.label}>{label}</Text>
     </TouchableOpacity>
   );
@@ -49,6 +51,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     backgroundColor: colors.redSoft,
   },
   compact: { alignSelf: 'center', minHeight: 44 },
+  small: { minHeight: 40, paddingHorizontal: spacing.md, gap: spacing.xs, borderRadius: radius.tag },
   disabled: { opacity: 0.5 },
   label: { color: colors.redDark, fontSize: fontSize.body, fontWeight: '700' },
 });

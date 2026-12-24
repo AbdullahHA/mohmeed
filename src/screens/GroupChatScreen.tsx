@@ -1,5 +1,6 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AppState as DeviceState,
   SafeAreaView,
   View,
   StyleSheet,
@@ -14,7 +15,7 @@ import {
 import Text from '../components/Text';
 import BackButton, { HeaderButton } from '../components/BackButton';
 import { Ionicons } from '@expo/vector-icons';
-import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
+import { useFocusEffect, useIsFocused, useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
@@ -39,12 +40,14 @@ import {
   pickAndUploadChatImage,
   signChatImagePaths,
 } from '../lib/tripChatMedia';
-import { countOf, MEMBERS } from '../lib/arabicCount';
+import { countOf, DAYS, MEMBERS } from '../lib/arabicCount';
 import SendIcon from '../components/SendIcon';
 import { TripNotFound } from '../components/NotFound';
 import ReportButton from '../components/ReportButton';
 import { useContentReport } from '../hooks/useContentReport';
 import { messagePreview } from '../lib/messagePreview';
+import { chatDay, clockTime } from '../lib/chatTime';
+import { setOpenChat } from '../lib/openChat';
 
 type Route = RouteProp<RootStackParamList, 'GroupChat'>;
 type Nav = NativeStackNavigationProp<RootStackParamList>;
@@ -56,6 +59,14 @@ function daysUntil(isoDate: string): number | null {
   const parsed = new Date(`${isoDate}T00:00:00`);
   if (Number.isNaN(parsed.getTime())) return null;
   return Math.ceil((parsed.getTime() - Date.now()) / 86400000);
+}
+
+const PAGE_SIZE = 50;
+
+// Newest first, the order the inverted list draws them in.
+function merge(a: TripMessage[], b: TripMessage[]): TripMessage[] {
+  const byId = new Map([...a, ...b].map((m) => [m.id, m]));
+  return Array.from(byId.values()).sort((x, y) => y.at - x.at);
 }
 
 function mapRow(row: any): TripMessage {
@@ -73,7 +84,8 @@ export default function GroupChatScreen() {
   const route = useRoute<Route>();
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  const { trips, addBudgetItem } = useAppState();
+  const { trips, addBudgetItem, markTripRead, loadNotifications } = useAppState();
+  const isFocused = useIsFocused();
   const { profile } = useAuth();
   const { currency } = useRegion();
   const meId = profile?.id;
@@ -90,45 +102,94 @@ export default function GroupChatScreen() {
   const [uploadingImage, setUploadingImage] = useState(false);
   const report = useContentReport();
   const [imageUrls, setImageUrls] = useState<Record<string, string>>({});
-  const listRef = useRef<FlatList<TripMessage>>(null);
+  const [failed, setFailed] = useState(false);
+  const [hasOlder, setHasOlder] = useState(false);
+  const loadingOlder = useRef(false);
+
+  const page = useCallback(
+    (before?: number) => {
+      let query = supabase.from('trip_messages').select('*').eq('trip_id', tripId);
+      if (before) query = query.lt('at', new Date(before).toISOString());
+      return query.order('at', { ascending: false }).limit(PAGE_SIZE);
+    },
+    [tripId]
+  );
+
+  const loadLatest = useCallback(async () => {
+    const { data, error } = await page();
+    setLoading(false);
+    setFailed(!!error);
+    if (!data) return;
+    setMessages((prev) => merge(prev, data.map(mapRow)));
+    setHasOlder((prev) => prev || data.length === PAGE_SIZE);
+  }, [page]);
+
+  const loadOlder = async () => {
+    if (!hasOlder || loadingOlder.current || messages.length === 0) return;
+    loadingOlder.current = true;
+    const { data } = await page(messages[messages.length - 1].at);
+    loadingOlder.current = false;
+    if (!data) return;
+    setHasOlder(data.length === PAGE_SIZE);
+    setMessages((prev) => merge(prev, data.map(mapRow)));
+  };
+
+  // Messages sent while the phone was locked never reach the live channel, so
+  // catch up on every return.
+  useFocusEffect(
+    useCallback(() => {
+      setOpenChat(tripId);
+      loadLatest();
+      const sub = DeviceState.addEventListener('change', (state) => {
+        setOpenChat(state === 'active' ? tripId : null);
+        if (state === 'active') {
+          loadLatest();
+          loadNotifications();
+        }
+      });
+      return () => {
+        setOpenChat(null);
+        sub.remove();
+      };
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [tripId, loadLatest])
+  );
+
+  // Having the chat open counts as reading it.
+  const newestId = messages[0]?.id;
+  useEffect(() => {
+    if (isFocused && !loading) markTripRead(tripId);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isFocused, loading, newestId, tripId]);
 
   useEffect(() => {
-    if (!trip) return;
-    let cancelled = false;
-
-    (async () => {
-      setLoading(true);
-      const [{ data: msgRows }, { data: memberRows }] = await Promise.all([
-        supabase.from('trip_messages').select('*').eq('trip_id', tripId).order('at', { ascending: true }),
-        supabase.from('profiles').select('id,name').in('id', trip.memberIds),
-      ]);
-      if (cancelled) return;
-      setMessages((msgRows ?? []).map(mapRow));
-      const names: Record<string, string> = {};
-      (memberRows ?? []).forEach((r: any) => {
-        names[r.id] = r.name;
-      });
-      setMemberNames(names);
-      setLoading(false);
-    })();
-
     const channel = supabase
       .channel(uniqueTopic(`trip-chat-${tripId}`))
       .on(
         'postgres_changes',
         { event: 'INSERT', schema: 'public', table: 'trip_messages', filter: `trip_id=eq.${tripId}` },
-        (payload) => {
-          const row = mapRow(payload.new);
-          setMessages((prev) => (prev.some((m) => m.id === row.id) ? prev : [...prev, row]));
-        }
+        (payload) => setMessages((prev) => merge(prev, [mapRow(payload.new)]))
       )
       .subscribe();
-
     return () => {
-      cancelled = true;
       supabase.removeChannel(channel);
     };
-  }, [tripId, trip?.memberIds.join(',')]);
+  }, [tripId]);
+
+  // Someone who left the trip still has messages here, so go by who wrote them.
+  const nameIds = [...new Set([...(trip?.memberIds ?? []), ...messages.map((m) => m.fromId)])].filter((id) => !(id in memberNames));
+  useEffect(() => {
+    if (nameIds.length === 0) return;
+    let cancelled = false;
+    supabase.from('profiles').select('id,name').in('id', nameIds).then(({ data }) => {
+      if (cancelled || !data) return;
+      setMemberNames((prev) => ({ ...prev, ...Object.fromEntries(data.map((p: any) => [p.id, p.name])) }));
+    });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [nameIds.join(',')]);
 
   useEffect(() => {
     const paths = messages
@@ -158,7 +219,7 @@ export default function GroupChatScreen() {
   const countdown = daysUntil(trip.startDate);
   const headerSubtitle = [
     ['أنت', ...otherMemberNames].join('، '),
-    countdown !== null ? (countdown > 0 ? `بعد ${countdown} ${countdown === 1 ? 'يوم' : 'أيام'}` : countdown === 0 ? 'تبدأ اليوم' : null) : null,
+    countdown !== null ? (countdown > 0 ? `بعد ${countOf(countdown, DAYS)}` : countdown === 0 ? 'تبدأ اليوم' : null) : null,
   ]
     .filter(Boolean)
     .join(' · ');
@@ -195,7 +256,7 @@ export default function GroupChatScreen() {
       .single();
     setSending(false);
     if (!error && data) {
-      setMessages((prev) => (prev.some((m) => m.id === data.id) ? prev : [...prev, mapRow(data)]));
+      setMessages((prev) => merge(prev, [mapRow(data)]));
     } else {
       setInput(text);
       Alert.alert('تعذّر إرسال الرسالة', 'حاول مرة ثانية.');
@@ -213,11 +274,10 @@ export default function GroupChatScreen() {
         .insert({ trip_id: tripId, from_id: meId, text: encodeImageMessage(path) })
         .select()
         .single();
-      if (!error && data) {
-        setMessages((prev) => (prev.some((m) => m.id === data.id) ? prev : [...prev, mapRow(data)]));
-      }
+      if (error || !data) throw new Error('not sent');
+      setMessages((prev) => merge(prev, [mapRow(data)]));
     } catch {
-      Alert.alert('تعذّر إرسال الصورة', 'حاول مرة ثانية.');
+      Alert.alert('تعذّر إرسال الصورة', 'تأكد من الاتصال وحاول مرة ثانية.');
     } finally {
       setUploadingImage(false);
     }
@@ -241,7 +301,7 @@ export default function GroupChatScreen() {
       .select()
       .single();
     if (!error && data) {
-      setMessages((prev) => (prev.some((m) => m.id === data.id) ? prev : [...prev, mapRow(data)]));
+      setMessages((prev) => merge(prev, [mapRow(data)]));
       logEvent('trip_poll_created', { tripId });
     } else {
       Alert.alert('تعذّر إرسال الاستطلاع', 'حاول مرة ثانية.');
@@ -265,8 +325,65 @@ export default function GroupChatScreen() {
     await supabase.from('trip_messages').insert({
       trip_id: tripId,
       from_id: meId,
-      text: `سجّل مصروف: ${label} — ${amount} ${currency.symbol} (${BUDGET_CATEGORY_LABELS[category]})`,
+      text: `سجّل مصروف: ${label}، ${amount} ${currency.symbol} (${BUDGET_CATEGORY_LABELS[category]})`,
     });
+  };
+
+  const renderMessage = (item: TripMessage) => {
+    const mine = item.fromId === meId;
+    if (report.isBlocked(item.fromId)) {
+      return <Text style={styles.blockedNote}>رسالة من شخص حظرته</Text>;
+    }
+    const time = <Text style={[styles.time, mine && styles.timeMine]}>{clockTime(item.at)}</Text>;
+    const sender = mine ? null : (
+      <View style={styles.senderRow}>
+        <Text style={styles.senderName}>{senderName(item.fromId)}</Text>
+        <ReportButton
+          onPress={() =>
+            report.open({
+              userId: item.fromId,
+              name: senderName(item.fromId),
+              label: 'الرسالة',
+              content: { kind: 'trip_message', id: item.id, text: messagePreview(item.text) },
+            })
+          }
+        />
+      </View>
+    );
+    const pollRef = parsePollMessage(item.text);
+    if (pollRef) {
+      return (
+        <View style={[styles.pollWrap, mine && styles.pollWrapMine]}>
+          {sender ?? <Text style={styles.senderName}>{senderName(item.fromId)}</Text>}
+          <PollMessageCard pollId={pollRef.pollId} meId={meId ?? ''} />
+          {time}
+        </View>
+      );
+    }
+    const imageRef = parseImageMessage(item.text);
+    if (imageRef) {
+      const url = imageUrls[imageRef.path];
+      return (
+        <View style={[styles.imageBubbleWrap, mine && styles.imageBubbleWrapMine]}>
+          {sender}
+          {url ? (
+            <Image source={{ uri: url }} style={styles.chatImage} resizeMode="cover" />
+          ) : (
+            <View style={styles.chatImagePlaceholder}>
+              <ActivityIndicator color={colors.primaryInk} />
+            </View>
+          )}
+          {time}
+        </View>
+      );
+    }
+    return (
+      <View style={[styles.bubble, mine ? styles.bubbleMe : styles.bubbleOther]}>
+        {sender}
+        <Text style={[styles.bubbleText, mine && styles.bubbleTextMe]}>{item.text}</Text>
+        <Text style={[styles.time, mine && styles.timeOnBlue]}>{clockTime(item.at)}</Text>
+      </View>
+    );
   };
 
   return (
@@ -300,71 +417,38 @@ export default function GroupChatScreen() {
       ) : null}
 
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        {loading ? (
+        {loading && messages.length === 0 ? (
           <View style={styles.loadingWrap}>
             <ActivityIndicator color={colors.primaryInk} />
+          </View>
+        ) : messages.length === 0 ? (
+          <View style={styles.loadingWrap}>
+            <Text style={styles.emptyText}>
+              {failed ? 'تعذّر تحميل الرسائل. تأكد من الاتصال.' : `ابدأ الكلام مع أعضاء رحلتكم`}
+            </Text>
+            {failed ? (
+              <TouchableOpacity hitSlop={12} onPress={loadLatest} accessibilityRole="button">
+                <Text style={styles.retry}>إعادة المحاولة</Text>
+              </TouchableOpacity>
+            ) : null}
           </View>
         ) : (
           <FlatList
             keyboardShouldPersistTaps="handled"
-            ref={listRef}
+            inverted
+            onEndReached={loadOlder}
+            onEndReachedThreshold={0.5}
             data={messages}
             keyExtractor={(item) => item.id}
             contentContainerStyle={styles.list}
-            onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: false })}
-            ListEmptyComponent={
-              <Text style={styles.emptyText}>ابدأ الحديث عن خطة رحلتكم مع {trip.destination}</Text>
-            }
-            renderItem={({ item }) => {
-              const mine = item.fromId === meId;
-              if (report.isBlocked(item.fromId)) {
-                return <Text style={styles.blockedNote}>رسالة من شخص حظرته</Text>;
-              }
-              const sender = mine ? null : (
-                <View style={styles.senderRow}>
-                  <Text style={styles.senderName}>{senderName(item.fromId)}</Text>
-                  <ReportButton
-                    onPress={() =>
-                      report.open({
-                        userId: item.fromId,
-                        name: senderName(item.fromId),
-                        label: 'الرسالة',
-                        content: { kind: 'trip_message', id: item.id, text: messagePreview(item.text) },
-                      })
-                    }
-                  />
-                </View>
-              );
-              const pollRef = parsePollMessage(item.text);
-              if (pollRef) {
-                return (
-                  <View style={[styles.pollWrap, mine && styles.pollWrapMine]}>
-                    {sender ?? <Text style={styles.senderName}>{senderName(item.fromId)}</Text>}
-                    <PollMessageCard pollId={pollRef.pollId} meId={meId ?? ''} />
-                  </View>
-                );
-              }
-              const imageRef = parseImageMessage(item.text);
-              if (imageRef) {
-                const url = imageUrls[imageRef.path];
-                return (
-                  <View style={[styles.imageBubbleWrap, mine && styles.imageBubbleWrapMine]}>
-                    {sender}
-                    {url ? (
-                      <Image source={{ uri: url }} style={styles.chatImage} resizeMode="cover" />
-                    ) : (
-                      <View style={styles.chatImagePlaceholder}>
-                        <ActivityIndicator color={colors.primaryInk} />
-                      </View>
-                    )}
-                  </View>
-                );
-              }
+            renderItem={({ item, index }) => {
+              const older = messages[index + 1];
+              const startsDay = older ? chatDay(older.at) !== chatDay(item.at) : !hasOlder;
               return (
-                <View style={[styles.bubble, mine ? styles.bubbleMe : styles.bubbleOther]}>
-                  {sender}
-                  <Text style={[styles.bubbleText, mine && styles.bubbleTextMe]}>{item.text}</Text>
-                </View>
+                <>
+                  {startsDay ? <Text style={styles.dayLabel}>{chatDay(item.at)}</Text> : null}
+                  {renderMessage(item)}
+                </>
               );
             }}
           />
@@ -377,7 +461,8 @@ export default function GroupChatScreen() {
             placeholderTextColor={colors.textFaint}
             value={input}
             onChangeText={setInput}
-            onSubmitEditing={send}
+            multiline
+            maxLength={2000}
             textAlign="right"
           />
           <TouchableOpacity
@@ -403,7 +488,7 @@ export default function GroupChatScreen() {
               <Ionicons name="image-outline" size={iconSize.md} color={colors.textMuted} />
             )}
           </TouchableOpacity>
-          <TouchableOpacity style={styles.sendButton} onPress={send} activeOpacity={0.8} disabled={sending} accessibilityLabel="إرسال" hitSlop={8}>
+          <TouchableOpacity style={[styles.sendButton, (!input.trim() || sending) && styles.sendButtonOff]} onPress={send} activeOpacity={0.8} disabled={!input.trim() || sending} accessibilityLabel="إرسال" hitSlop={8}>
             <SendIcon color={colors.textOnPrimary} />
           </TouchableOpacity>
         </View>
@@ -427,7 +512,12 @@ export default function GroupChatScreen() {
 const createStyles = (colors: ThemeColors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
   flex: { flex: 1 },
-  loadingWrap: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  loadingWrap: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.md, padding: spacing.xl },
+  retry: { color: colors.primaryInk, fontSize: fontSize.body, fontWeight: '700' },
+  dayLabel: { color: colors.textMuted, fontSize: fontSize.small, textAlign: 'center', marginVertical: spacing.sm },
+  time: { color: colors.textFaint, fontSize: fontSize.small, marginTop: 2, textAlign: 'left' },
+  timeMine: { textAlign: 'right' },
+  timeOnBlue: { color: colors.textOnPrimary, opacity: 0.8 },
   header: {
     flexDirection: 'row-reverse',
     alignItems: 'center',
@@ -451,7 +541,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   pinnedBarDay: { color: colors.text, fontWeight: '700' },
   pinnedBarText: { flex: 1, color: colors.textOnSoft, fontSize: fontSize.body, textAlign: 'right' },
   list: { padding: spacing.lg, gap: spacing.md },
-  emptyText: { color: colors.textMuted, textAlign: 'center', marginTop: spacing.xl },
+  emptyText: { color: colors.textMuted, textAlign: 'center' },
   bubble: { maxWidth: '80%', padding: spacing.md, borderRadius: radius.md, marginBottom: spacing.sm },
   bubbleOther: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, alignSelf: 'flex-start' },
   bubbleMe: { backgroundColor: colors.primary, alignSelf: 'flex-end' },
@@ -475,13 +565,13 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   },
   attachButton: {
     width: 36,
-    height: 36,
+    height: 44,
     alignItems: 'center',
     justifyContent: 'center',
   },
   inputRow: {
     flexDirection: 'row-reverse',
-    alignItems: 'center',
+    alignItems: 'flex-end',
     gap: spacing.sm,
     padding: spacing.lg,
     borderTopWidth: 1,
@@ -491,16 +581,21 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     flex: 1,
     minWidth: 0,
     backgroundColor: colors.surface,
+    minHeight: 44,
+    maxHeight: 120,
     borderRadius: radius.button,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.md,
+    paddingTop: 12,
+    paddingBottom: 12,
+    fontSize: fontSize.bodyLg,
     color: colors.text,
     borderWidth: 1,
     borderColor: colors.border,
   },
+  sendButtonOff: { opacity: 0.45 },
   sendButton: {
-    width: 40,
-    height: 40,
+    width: 44,
+    height: 44,
     borderRadius: radius.button,
     backgroundColor: colors.primary,
     alignItems: 'center',

@@ -186,8 +186,16 @@ export default function CreateTripScreen() {
       sendGuideMessage(
         `خطط لي جدول مبدئي لرحلة إلى ${destination.name}` +
           (dateSummary ? ` (${dateSummary})` : '') +
-          (travelerType ? ` — ${TRAVELER_TYPE_LABELS[travelerType]}` : '')
+          (travelerType ? `، ${TRAVELER_TYPE_LABELS[travelerType]}` : '')
       );
+    }
+
+    if (travelerType !== 'solo') {
+      navigation.replace('TripReady', { tripId: trip.id, askedGuide: suggestItinerary });
+      return;
+    }
+
+    if (suggestItinerary) {
       navigation.replace('GuideChat');
       return;
     }
@@ -499,7 +507,7 @@ export default function CreateTripScreen() {
                     {showInviteList ? (
                       <View style={styles.friendsList}>
                         {friends.length === 0 ? (
-                          <Text style={styles.emptyMuted}>ما عندك أصدقاء مضافين بعد</Text>
+                          <Text style={styles.emptyMuted}>ما عندك أصدقاء في التطبيق بعد. بعد ما تنشئ الرحلة نعطيك دعوة ترسلها لهم بالواتساب.</Text>
                         ) : (
                           friends.map((friend) => {
                             const selected = selectedFriendIds.includes(friend.id);

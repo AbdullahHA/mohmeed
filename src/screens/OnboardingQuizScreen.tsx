@@ -99,7 +99,7 @@ export default function OnboardingQuizScreen() {
       <View style={styles.body}>
         {step === 1 ? (
           <>
-            <Text style={styles.title}>أهلًا {profile?.name ?? ''} — وش يهمّك؟</Text>
+            <Text style={styles.title}>أهلًا {profile?.name ?? ''}، وش يهمّك؟</Text>
             <Text style={styles.subtitle}>اختر ما تحب، ونبني توصياتك عليه.</Text>
             <View style={styles.chipsWrap}>
               {INTEREST_TAGS.map((tag) => {
@@ -120,7 +120,7 @@ export default function OnboardingQuizScreen() {
         ) : step === 2 ? (
           <>
             <Text style={styles.title}>من أي وجهة نبدأ؟</Text>
-            <Text style={styles.subtitle}>خطوة أخيرة — تقدر تغيّرها لاحقًا.</Text>
+            <Text style={styles.subtitle}>خطوة أخيرة. تقدر تغيّرها لاحقًا.</Text>
             <View style={styles.chipsWrap}>
               {destinations.map((destination) => {
                 const active = startDestinationId === destination.id;

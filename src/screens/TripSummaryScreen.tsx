@@ -142,7 +142,7 @@ export default function TripSummaryScreen() {
               color={trip.isPublished ? colors.success : colors.text}
             />
             <Text style={[styles.secondaryButtonText, trip.isPublished && { color: colors.successDark }]}>
-              {trip.isPublished ? 'الجدول منشور — غيّر إلى خاص' : 'انشر الجدول عشان الناس تنسخ خطتك'}
+              {trip.isPublished ? 'الجدول منشور. ألغِ النشر' : 'انشر الجدول عشان الناس تنسخ خطتك'}
             </Text>
           </TouchableOpacity>
         ) : null}

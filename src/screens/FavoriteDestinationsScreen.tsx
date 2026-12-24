@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { SafeAreaView, View, StyleSheet, FlatList, TouchableOpacity, TextInput, KeyboardAvoidingView, Platform } from 'react-native';
 import Text from '../components/Text';
+import OfflineBar from '../components/OfflineBar';
 import BackButton, { HeaderSpacer } from '../components/BackButton';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
@@ -40,6 +41,7 @@ export default function FavoriteDestinationsScreen() {
         <Text style={styles.headerTitle}>الوجهات المفضلة</Text>
         <HeaderSpacer />
       </View>
+      <OfflineBar />
 
       <View style={styles.searchWrap}>
         <Ionicons name="search" size={iconSize.sm} color={colors.textFaint} />

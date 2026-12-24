@@ -20,6 +20,7 @@ import { useNavigation, useRoute, type RouteProp } from '@react-navigation/nativ
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
+import { toName } from '../lib/toName';
 import { useColumnWidth } from '../lib/columns';
 import { Alert } from '../lib/alert';
 import { PLACE_TYPE_LABELS, type PlaceType } from '../data/places';
@@ -239,7 +240,7 @@ export default function DestinationDetailScreen() {
   const currentMonth = new Date().getMonth() + 1;
 
   const handleShare = () => {
-    Share.share({ message: `${destination.name} — ${destination.tagline}` });
+    Share.share({ message: `${destination.name}: ${destination.tagline}\nشوفها في يلا نسافر: https://apps.apple.com/sa/app/id6828879673` });
   };
 
   const wishlistItem = wishlist.find((item) => item.name === destination.name);
@@ -577,7 +578,7 @@ export default function DestinationDetailScreen() {
           activeOpacity={0.85}
           onPress={() => navigation.navigate('CreateTrip', { destinationId: destination.id })}
         >
-          <Text style={styles.planTripButtonText}>خطط رحلة لـ{destination.name}</Text>
+          <Text style={styles.planTripButtonText}>خطط رحلة {toName(destination.name)}</Text>
         </TouchableOpacity>
       </View>
       </KeyboardAvoidingView>

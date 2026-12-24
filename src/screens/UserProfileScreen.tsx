@@ -21,6 +21,7 @@ import { useNavigation, useRoute, type RouteProp } from '@react-navigation/nativ
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
+import { toName } from '../lib/toName';
 import { useAppState } from '../context/AppState';
 import { useContent } from '../context/ContentContext';
 import { useAuth } from '../context/AuthContext';
@@ -252,7 +253,7 @@ export function UserProfile({ userId, postId }: { userId: string; postId?: strin
       } else if (friendState === 'none') {
         runFriendAction(() => addFriend(profile.username));
       } else {
-        Alert.alert('إلغاء طلب الصداقة؟', `طلبك لـ${profile.name} ينتظر الموافقة.`, [
+        Alert.alert('إلغاء طلب الصداقة؟', `طلبك ${toName(profile.name)} ينتظر الموافقة.`, [
           { text: 'رجوع', style: 'cancel' },
           { text: 'إلغاء الطلب', style: 'destructive', onPress: () => runFriendAction(() => cancelFriendRequest(profile.id)) },
         ]);

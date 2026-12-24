@@ -4,13 +4,10 @@ import { supabase } from './supabase';
 /**
  * Opens the device photo library, uploads the chosen image to the user's
  * own folder in the `check-in-photos` storage bucket, and returns its
- * public URL. Returns null if the user cancelled, denied permission, or
+ * public URL. Returns null if the user cancelled or
  * the upload failed. Mirrors lib/travelPosts.ts's upload helper.
  */
 export async function pickAndUploadCheckInPhoto(userId: string): Promise<string | null> {
-  const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-  if (!permission.granted) return null;
-
   const result = await ImagePicker.launchImageLibraryAsync({
     mediaTypes: ['images'],
     allowsEditing: true,

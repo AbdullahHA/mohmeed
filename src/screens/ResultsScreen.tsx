@@ -174,6 +174,18 @@ export default function ResultsScreen() {
           contentContainerStyle={styles.list}
           showsVerticalScrollIndicator={false}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primaryInk} />}
+          ListFooterComponent={
+            category && destinationId ? (
+              <TouchableOpacity
+                style={styles.otherCities}
+                activeOpacity={0.7}
+                accessibilityRole="button"
+                onPress={() => navigation.setParams({ destinationId: undefined, title: PLACE_TYPE_LABELS[category] })}
+              >
+                <Text style={styles.otherCitiesText}>شف {PLACE_TYPE_LABELS[category]} المدن الثانية</Text>
+              </TouchableOpacity>
+            ) : undefined
+          }
           renderItem={({ item: place }) => {
             const isRecommended = recommendedPlaceIds.includes(place.id);
             const distance = distanceFor(place);
@@ -265,6 +277,8 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   filterChipText: { color: colors.text, fontSize: fontSize.base, fontWeight: '700' },
   filterChipTextActive: { color: colors.primaryInk },
   list: { paddingHorizontal: spacing.lg, paddingBottom: spacing.xxl, gap: spacing.lg },
+  otherCities: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+  otherCitiesText: { color: colors.primaryInk, fontSize: fontSize.body, fontWeight: '700' },
   card: { borderRadius: radius.lg, overflow: 'hidden', backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
   cardImageWrap: { width: '100%', height: 170 },
   cardImage: { width: '100%', height: '100%' },

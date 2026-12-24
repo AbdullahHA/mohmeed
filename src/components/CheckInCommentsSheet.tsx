@@ -113,7 +113,7 @@ export default function CheckInCommentsSheet({ visible, checkInId, meId, onClose
           {loading ? (
             <ActivityIndicator color={colors.primaryInk} style={{ marginVertical: spacing.xl }} />
           ) : shown.length === 0 ? (
-            <Text style={styles.empty}>ولا تعليق بعد — كن أول وحد يعلّق</Text>
+            <Text style={styles.empty}>ولا تعليق بعد. كن أول من يعلّق</Text>
           ) : (
             <FlatList
               keyboardShouldPersistTaps="handled"

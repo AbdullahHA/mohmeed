@@ -421,7 +421,7 @@ export default function FriendChatScreen() {
         >
           <Ionicons name="location" size={iconSize.sm} color={mine ? colors.textOnPrimary : colors.primaryInk} />
           <Text style={[styles.bubbleText, mine && styles.bubbleTextMe]}>
-            {expired ? 'انتهت مشاركة الموقع' : mine ? 'تشارك موقعك' : 'شارك موقعه معك — اضغط للتتبع'}
+            {expired ? 'انتهت مشاركة الموقع' : mine ? 'تشارك موقعك' : 'شارك موقعه معك. اضغط للتتبع'}
           </Text>
         </TouchableOpacity>
       );

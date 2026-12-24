@@ -584,7 +584,7 @@ hitSlop={12}
               </TouchableOpacity>
             </View>
             {myPostsLoading ? null : myPosts.length === 0 ? (
-              <Text style={styles.emptyMuted}>شارك صور رحلاتك مع متابعينك — أول مدونة توصلك هنا</Text>
+              <Text style={styles.emptyMuted}>شارك صور رحلاتك مع متابعينك. أول مدونة تنشرها تطلع هنا</Text>
             ) : (
               <View style={styles.postsGrid}>
                 {myPosts.map((post) => (

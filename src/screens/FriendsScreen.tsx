@@ -9,6 +9,7 @@ import {
   RefreshControl,
 } from 'react-native';
 import Text from '../components/Text';
+import OfflineBar from '../components/OfflineBar';
 import BackButton, { HeaderButton } from '../components/BackButton';
 import StatusPill from '../components/StatusPill';
 import { Alert } from '../lib/alert';
@@ -88,6 +89,7 @@ export default function FriendsScreen() {
         <Text style={styles.headerTitle}>أصدقائي</Text>
         <HeaderButton icon="person-add-outline" label="إضافة صديق" color={colors.primaryInk} onPress={() => navigation.navigate('AddFriend')} />
       </View>
+      <OfflineBar />
 
       <View style={styles.statsRow}>
         <View style={styles.statItem}>
@@ -181,7 +183,7 @@ export default function FriendsScreen() {
 
           <Text style={styles.sectionTitle}>الأصدقاء</Text>
           {friends.length === 0 ? (
-            <Text style={styles.emptyText}>ما ضفت أصدقاء بعد — اضغط على أيقونة الإضافة فوق</Text>
+            <Text style={styles.emptyText}>ما ضفت أصدقاء بعد. اضغط على أيقونة الإضافة فوق</Text>
           ) : (
             friends.map((friend) => (
               <View key={friend.id} style={styles.row}>

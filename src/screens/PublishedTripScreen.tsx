@@ -9,7 +9,7 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import Text from '../components/Text';
-import BackButton, { HeaderSpacer } from '../components/BackButton';
+import BackButton, { HeaderButton, HeaderSpacer } from '../components/BackButton';
 import { Alert } from '../lib/alert';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -17,6 +17,7 @@ import { fontSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import { useAppState } from '../context/AppState';
 import { useAuth } from '../context/AuthContext';
+import { useContentReport } from '../hooks/useContentReport';
 import { useRequireAccount } from '../hooks/useRequireAccount';
 import { supabase } from '../lib/supabase';
 import { logEvent } from '../lib/analytics';
@@ -38,6 +39,7 @@ export default function PublishedTripScreen() {
   const { copyPublishedTrip } = useAppState();
   const { profile } = useAuth();
   const { requireAccount } = useRequireAccount();
+  const report = useContentReport();
   const tripId = route.params.tripId;
 
   const [loading, setLoading] = useState(true);
@@ -109,13 +111,28 @@ export default function PublishedTripScreen() {
       <View style={styles.header}>
         <BackButton onPress={() => navigation.goBack()} />
         <Text style={styles.headerTitle}>جدول رحلة منشور</Text>
-        <HeaderSpacer />
+        {header.ownerId === profile?.id ? (
+          <HeaderSpacer />
+        ) : (
+          <HeaderButton
+            icon="ellipsis-horizontal"
+            label="إبلاغ أو حظر"
+            onPress={() =>
+              report.open({
+                userId: header.ownerId,
+                name: header.ownerName,
+                label: 'الرحلة',
+                content: { kind: 'published_trip', id: tripId, text: header.title },
+              })
+            }
+          />
+        )}
       </View>
 
       <ScrollView contentContainerStyle={styles.body}>
         {header.coverUrl ? <Image source={{ uri: header.coverUrl }} style={styles.cover} /> : null}
         <Text style={styles.title}>{header.title}</Text>
-        <Text style={styles.subtitle}>{header.destination} · بواسطة {header.ownerName}</Text>
+        <Text style={styles.subtitle}>{header.destination}، بواسطة {header.ownerName}</Text>
 
         {days.length === 0 ? (
           <Text style={styles.emptyText}>ما فيه جدول مضاف لهذي الرحلة بعد</Text>
@@ -162,6 +179,7 @@ export default function PublishedTripScreen() {
           </TouchableOpacity>
         </View>
       ) : null}
+      {report.sheet}
     </SafeAreaView>
   );
 }

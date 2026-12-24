@@ -16,6 +16,8 @@ type ContentState = {
   synced: boolean;
   offline: boolean;
   refresh: () => Promise<void>;
+  /** Loads a place someone shared that isn't in the list, and adds it. */
+  openSharedPlace: (placeId: string) => Promise<boolean>;
 };
 
 const ContentContext = createContext<ContentState | undefined>(undefined);
@@ -125,6 +127,17 @@ export function ContentProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  const openSharedPlace = useCallback(async (placeId: string) => {
+    let { data, error } = await supabase.rpc('open_shared_place', { _id: placeId });
+    // A database without migration 0090.
+    if (error) ({ data, error } = await supabase.from('places').select('*').eq('id', placeId));
+    const row = error ? null : (data as any[] | null)?.[0];
+    if (!row) return false;
+    const place = mapPlaceRow(row);
+    setPlaces((prev) => (prev.some((p) => p.id === place.id) ? prev : [...prev, place]));
+    return true;
+  }, []);
+
   useEffect(() => {
     (async () => {
       try {
@@ -142,7 +155,7 @@ export function ContentProvider({ children }: { children: React.ReactNode }) {
   }, [refresh]);
 
   return (
-    <ContentContext.Provider value={{ destinations, places, loading, synced, offline, refresh }}>
+    <ContentContext.Provider value={{ destinations, places, loading, synced, offline, refresh, openSharedPlace }}>
       {children}
     </ContentContext.Provider>
   );

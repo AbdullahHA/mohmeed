@@ -159,7 +159,7 @@ export default function JoinTripScreen() {
           ) : preview ? (
             <View style={styles.previewCard}>
               <Text style={styles.previewInvite}>
-                <Text style={styles.previewInviteName}>{preview.ownerName}</Text> دعاك تنضم لرحلته
+                وصلتك دعوة رحلة من <Text style={styles.previewInviteName}>{preview.ownerName}</Text>
               </Text>
               <Image
                 source={preview.coverImageUrl ? { uri: preview.coverImageUrl } : heroDestination.image}
@@ -193,14 +193,13 @@ export default function JoinTripScreen() {
               </View>
             </View>
           ) : (
-            <Text style={styles.label}>رمز دعوة الرحلة</Text>
+            <Text style={styles.label}>اكتب رمز الدعوة، أو الصق الرابط اللي وصلك</Text>
           )}
 
           {error ? <Text style={styles.error}>{error}</Text> : null}
 
           {!preview ? (
             <>
-              <Text style={styles.hint}>أو اكتب رمز الدعوة</Text>
               <View style={styles.codeRow}>
                 {digits.map((d, i) => (
                   <TextInput
@@ -219,7 +218,7 @@ export default function JoinTripScreen() {
                   />
                 ))}
               </View>
-              <Text style={styles.note}>هذا الرمز تحصله من صديقك اللي شاركه معك من تفاصيل الرحلة.</Text>
+              <Text style={styles.note}>الرمز 8 أحرف وأرقام، وتلقاه في رسالة الدعوة.</Text>
             </>
           ) : null}
 
@@ -269,9 +268,9 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   },
   headerTitle: { color: colors.text, fontSize: fontSize.subtitle, fontWeight: '700' },
   body: { padding: spacing.lg },
-  label: { color: colors.textMuted, fontSize: fontSize.body, fontWeight: '600', textAlign: 'right', marginBottom: spacing.xs },
-  hint: { color: colors.textMuted, fontSize: fontSize.base, fontWeight: '600', textAlign: 'center', marginTop: spacing.lg, marginBottom: spacing.sm },
-  codeRow: { flexDirection: 'row-reverse', gap: spacing.xs, justifyContent: 'center', alignSelf: 'stretch' },
+  label: { color: colors.textMuted, fontSize: fontSize.body, fontWeight: '600', textAlign: 'center', marginTop: spacing.lg, marginBottom: spacing.md },
+  // The code is English letters and digits, so it fills from the left.
+  codeRow: { flexDirection: 'row', gap: spacing.xs, justifyContent: 'center', alignSelf: 'stretch' },
   codeBox: {
     flex: 1,
     minWidth: 0,

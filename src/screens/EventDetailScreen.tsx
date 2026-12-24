@@ -153,7 +153,7 @@ export default function EventDetailScreen() {
           <Ionicons name="calendar-outline" size={iconSize.xs} color={colors.textMuted} />
           <Text style={styles.metaText}>
             {fmtDate(event.starts_at)}
-            {event.starts_at !== event.ends_at ? ` — ${fmtDate(event.ends_at)}` : ''}
+            {event.starts_at !== event.ends_at ? ` إلى ${fmtDate(event.ends_at)}` : ''}
           </Text>
         </View>
         {price ? (

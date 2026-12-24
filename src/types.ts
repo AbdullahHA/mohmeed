@@ -20,6 +20,14 @@ export type BudgetItem = {
   splitBetween: string[];
 };
 
+/** One person paid another back for what they shared. */
+export type TripSettlement = {
+  id: string;
+  fromId: string;
+  toId: string;
+  amount: number;
+};
+
 export type ItinerarySlot = 'breakfast' | 'lunch' | 'dinner' | 'morning' | 'afternoon' | 'evening';
 export type ItineraryKind = 'place' | 'note' | 'flight' | 'stay';
 
@@ -109,6 +117,8 @@ export type Trip = {
   memberIds: string[];
   budgetTotal: number;
   budgetItems: BudgetItem[];
+  /** Missing when it couldn't be loaded. */
+  settlements?: TripSettlement[];
   itinerary: ItineraryItem[];
   checklist: ChecklistItem[];
   shareCode: string;
@@ -467,7 +477,7 @@ export type PlaceQuickRating = {
   user: { name: string; avatarUrl: string | null } | null;
 };
 
-export type NotificationType = 'friend_request' | 'friend_request_accepted' | 'trip_joined' | 'trip_added' | 'new_follower' | 'guide_application' | 'guide_message' | 'direct_message' | 'community_reply' | 'person_post' | 'person_trip' | 'person_visit';
+export type NotificationType = 'friend_request' | 'friend_request_accepted' | 'trip_joined' | 'trip_added' | 'new_follower' | 'guide_application' | 'guide_message' | 'direct_message' | 'community_reply' | 'person_post' | 'person_trip' | 'person_visit' | 'trip_message' | 'support_reply';
 
 export type AppNotification = {
   id: string;

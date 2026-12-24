@@ -75,7 +75,7 @@ export default function PlaceCard({ place, onPress }: Props) {
       await supabase.from('trip_messages').insert({
         trip_id: trip.id,
         from_id: profile.id,
-        text: `أضاف ${place.name} للجدول${day ? ` — ${dayLabel}` : ''}`,
+        text: `أضاف ${place.name} للجدول${day ? `، ${dayLabel}` : ''}`,
       });
     }
     setToast({ tripId: trip.id, tripTitle: trip.title, itemId: created.id });

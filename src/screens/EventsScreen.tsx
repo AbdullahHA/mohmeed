@@ -77,7 +77,7 @@ export default function EventsScreen() {
         <EmptyState
           icon="calendar-outline"
           title="لا توجد فعاليات قادمة حاليًا"
-          subtitle="تابعنا باستمرار — فعاليات جديدة تنضاف أول ما تتوفر."
+          subtitle="تابعنا باستمرار. فعاليات جديدة تنضاف أول ما تتوفر."
         />
       ) : (
       <ScrollView

@@ -34,9 +34,6 @@ export function parsePollMessage(text: string): { pollId: string } | null {
  * to be requested separately) or null if cancelled/denied/failed.
  */
 export async function pickAndUploadChatImage(tripId: string, userId: string): Promise<string | null> {
-  const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-  if (!permission.granted) return null;
-
   const result = await ImagePicker.launchImageLibraryAsync({
     mediaTypes: ['images'],
     quality: 0.8,

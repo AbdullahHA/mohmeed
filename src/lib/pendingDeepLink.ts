@@ -97,3 +97,36 @@ export async function consumePendingCommunityId(): Promise<string | null> {
   if (communityId) await AsyncStorage.removeItem(COMMUNITY_KEY);
   return communityId;
 }
+
+// A shared place (yallansafer://place/<id>), opened before signing in or
+// choosing to browse.
+const PLACE_KEY = 'pending_place_id';
+const PLACE_URL_RE = /yallansafer:\/\/place\/([A-Za-z0-9_-]+)/;
+
+export function extractPlaceId(url: string): string | null {
+  return url.match(PLACE_URL_RE)?.[1] ?? null;
+}
+
+export async function storePendingPlaceId(placeId: string) {
+  await AsyncStorage.setItem(PLACE_KEY, placeId);
+}
+
+export async function consumePendingPlaceId(): Promise<string | null> {
+  const placeId = await AsyncStorage.getItem(PLACE_KEY);
+  if (placeId) await AsyncStorage.removeItem(PLACE_KEY);
+  return placeId;
+}
+
+// "عندي دعوة لرحلة" on the first screen: the page for typing the code opens
+// as soon as the app itself does.
+const INVITE_KEY = 'pending_invite_page';
+
+export async function storePendingInvitePage() {
+  await AsyncStorage.setItem(INVITE_KEY, '1');
+}
+
+export async function consumePendingInvitePage(): Promise<boolean> {
+  const wanted = await AsyncStorage.getItem(INVITE_KEY);
+  if (wanted) await AsyncStorage.removeItem(INVITE_KEY);
+  return !!wanted;
+}

@@ -7,6 +7,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Text from '../components/Text';
+import OfflineBar from '../components/OfflineBar';
 import SegmentedTabs from '../components/SegmentedTabs';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
@@ -53,7 +54,7 @@ export default function ChatScreen() {
   const styles = React.useMemo(() => createStyles(colors), [colors]);
   const onTabBarScroll = useTabBarScroll();
   const { profile } = useAuth();
-  const { guideMessages, sendGuideMessage, trips, friends, communities, communityRequests, notifications, blockedUserIds } = useAppState();
+  const { guideMessages, sendGuideMessage, trips, friends, communities, communityRequests, notifications, tripUnread, blockedUserIds } = useAppState();
   const [lastTripMessages, setLastTripMessages] = useState<Record<string, { text: string; at: number }>>({});
   const [lastCommunityMessages, setLastCommunityMessages] = useState<Record<string, { text: string; at: number }>>({});
   const [lastDirectMessages, setLastDirectMessages] = useState<Record<string, { text: string; at: number; fromMe: boolean }>>({});
@@ -97,6 +98,7 @@ export default function ChatScreen() {
         trips.map((t) => t.id)
       )
       .order('at', { ascending: false })
+      .limit(1000)
       .then(({ data }) => {
         if (cancelled || !data) return;
         const latest: Record<string, { text: string; at: number }> = {};
@@ -189,6 +191,7 @@ export default function ChatScreen() {
       title: trip.title,
       subtitle: last ? messagePreview(last.text) : otherMembers > 0 ? `مع ${countOf(otherMembers, MEMBERS)}` : 'لسا محد انضم',
       at: last?.at ?? null,
+      unread: (tripUnread[trip.id] ?? 0) > 0,
       onPress: () => navigation.navigate('GroupChat', { tripId: trip.id }, { pop: true }),
     };
   });
@@ -235,6 +238,7 @@ export default function ChatScreen() {
   return (
     <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
       <TopBar />
+      <OfflineBar />
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}

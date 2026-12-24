@@ -23,7 +23,7 @@ export default function AddedToast({ tripTitle, onUndo, onViewSchedule }: Props)
     <View style={styles.wrap}>
       <View style={styles.row}>
         <Ionicons name="checkmark-circle" size={iconSize.md} color={colors.success} />
-        <Text style={styles.text} numberOfLines={1}>انضاف لـ{tripTitle}</Text>
+        <Text style={styles.text} numberOfLines={1}>انضاف إلى {tripTitle}</Text>
       </View>
       <View style={styles.actions}>
         <TouchableOpacity onPress={onUndo} activeOpacity={0.7}>

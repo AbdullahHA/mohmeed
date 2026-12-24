@@ -11,7 +11,8 @@ import Text from '../components/Text';
 import BackButton, { HeaderButton } from '../components/BackButton';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { fontSize, radius, spacing, type ThemeColors } from '../theme/colors';
+import { Ionicons } from '@expo/vector-icons';
+import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import { heroDestination } from '../data/destinations';
 import { useAppState } from '../context/AppState';
@@ -65,8 +66,14 @@ export default function TripTemplatesScreen() {
                 <View style={styles.cardTextWrap}>
                   <Text style={styles.cardTitle}>{item.title}</Text>
                   <Text style={styles.cardSubtitle}>
-                    {destination?.name} · {countDays(item.days)} · بواسطة {item.authorName}
+                    {destination?.name}، {countDays(item.days)}
                   </Text>
+                  {item.isMine ? null : (
+                    <View style={styles.team}>
+                      <Ionicons name="shield-checkmark" size={iconSize.xs} color="#fff" />
+                      <Text style={styles.cardSubtitle}>{item.authorName}</Text>
+                    </View>
+                  )}
                 </View>
               </ImageBackground>
             </TouchableOpacity>
@@ -120,5 +127,6 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   mineBadgeText: { color: colors.textOnPrimary, fontSize: fontSize.small, fontWeight: '700' },
   cardTextWrap: { padding: spacing.md },
   cardTitle: { color: colors.textOnPrimary, fontSize: fontSize.subtitle, fontWeight: '700', textAlign: 'right' },
+  team: { flexDirection: 'row-reverse', alignItems: 'center', gap: spacing.xs },
   cardSubtitle: { color: 'rgba(255,255,255,0.85)', fontSize: fontSize.small, textAlign: 'right', marginTop: 2 },
 });

@@ -3,7 +3,6 @@ import {
   View,
   StyleSheet,
   ScrollView,
-  FlatList,
   TextInput,
   TouchableOpacity,
   Modal,
@@ -36,11 +35,14 @@ import type { RootStackParamList } from '../navigation/types';
 import IconTile from '../components/IconTile';
 import PlaceImage, { isPhotoMissing } from '../components/PlaceImage';
 
+const CITY_LIMIT = 6;
 const CITY_STORAGE_KEY = 'yalla-nsafer:discover-city';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 type ViewMode = 'list' | 'map';
 
+// The city's own sights come first, then what to do and where to stay.
+const CITY_TYPES: PlaceType[] = ['landmarks', 'nature', 'experiences', 'shopping', 'events', 'food', 'cafe', 'hotels'];
 const TYPE_ORDER: PlaceType[] = ['food', 'cafe', 'events', 'experiences', 'hotels', 'landmarks', 'nature', 'shopping'];
 
 export default function DiscoverScreen() {
@@ -50,14 +52,14 @@ export default function DiscoverScreen() {
   const placeWidth = useColumnWidth(2, spacing.md, spacing.lg);
   const destinationWidth = useColumnWidth(3, spacing.sm, spacing.lg);
   const { places, destinations, refresh } = useContent();
-  const { recommendedPlaceIds, toggleRecommended, currentUser, sendGuideMessage } = useAppState();
-  const firstName = currentUser.name.trim().split(/\s+/)[0];
+  const { recommendedPlaceIds, toggleRecommended, sendGuideMessage } = useAppState();
   const { requireAccount } = useRequireAccount();
   const onTabBarScroll = useTabBarScroll();
   const [query, setQuery] = useState('');
+  const [pickedType, setPickedType] = useState<PlaceType | null>(null);
   const [refreshing, setRefreshing] = useState(false);
 
-  // The picks put places with a working photo first.
+  // Places with a working photo come first.
   const [brokenPhotoIds, setBrokenPhotoIds] = useState<string[]>([]);
   const onRefresh = async () => {
     setBrokenPhotoIds([]);
@@ -131,24 +133,70 @@ export default function DiscoverScreen() {
     [places, currentCityId]
   );
 
-  const filteredPlaces = useMemo(() => {
-    const wanted = query.trim().toLowerCase();
-    return cityPlaces.filter((place) => place.name.toLowerCase().includes(wanted));
-  }, [query, cityPlaces]);
-
-  const pickedForYou = useMemo(() => {
+  const cityTypes = useMemo(() => CITY_TYPES.filter((type) => cityPlaces.some((p) => p.type === type)), [cityPlaces]);
+  const shownType = pickedType && cityTypes.includes(pickedType) ? pickedType : (cityTypes[0] ?? null);
+  const shownPlaces = useMemo(() => {
     const hasPhoto = (place: Place) => !brokenPhotoIds.includes(place.id) && !isPhotoMissing(place.image);
-    const byRating = [...cityPlaces].sort((a, b) => b.rating - a.rating);
-    const scored = [...byRating.filter(hasPhoto), ...byRating.filter((place) => !hasPhoto(place))].slice(0, 6);
-    return scored.map((place) => ({
-      place,
-      why: recommendedPlaceIds.includes(place.id) ? 'من مفضلاتك' : place.rating > 0 ? 'الأعلى تقييمًا' : 'يستاهل الزيارة',
-    }));
-  }, [cityPlaces, recommendedPlaceIds, brokenPhotoIds]);
+    const byRating = cityPlaces.filter((p) => p.type === shownType).sort((a, b) => b.rating - a.rating);
+    return [...byRating.filter(hasPhoto), ...byRating.filter((place) => !hasPhoto(place))];
+  }, [cityPlaces, shownType, brokenPhotoIds]);
+  const isElsewhere = !!currentCityId && places.some((p) => p.type === (shownType ?? 'landmarks') && p.destinationId !== currentCityId);
 
-  const experiences = useMemo(() => cityPlaces.filter((p) => p.type === 'experiences').slice(0, 4), [cityPlaces]);
+  const search = query.trim().toLowerCase();
+  const foundCities = search
+    ? destinations.filter((d) => d.name.toLowerCase().includes(search) || d.country.toLowerCase().includes(search))
+    : [];
+  const foundPlaces = search ? places.filter((p) => p.name.toLowerCase().includes(search)) : [];
 
   const destinationName = (id: string) => destinations.find((d) => d.id === id)?.name;
+
+  const inCity = (type: PlaceType) => [PLACE_TYPE_LABELS[type], currentCity?.name].filter(Boolean).join(' ');
+
+  /** This city's places of a kind, or every city's when it has none. */
+  const openType = (type: PlaceType) => {
+    const here = currentCityId && cityTypes.includes(type) ? currentCityId : undefined;
+    navigation.navigate('Results', { title: here ? inCity(type) : PLACE_TYPE_LABELS[type], category: type, destinationId: here });
+  };
+
+  const renderPlaceCard = (place: Place) => {
+    const isRecommended = recommendedPlaceIds.includes(place.id);
+    const where = currentCityId ? undefined : destinationName(place.destinationId);
+    return (
+      <TouchableOpacity
+        key={place.id}
+        style={[styles.pcard, { width: placeWidth }]}
+        activeOpacity={0.9}
+        onPress={() => navigation.navigate('PlaceDetail', { placeId: place.id })}
+      >
+        <View style={styles.pcardImageWrap}>
+          <PlaceImage
+            source={place.image}
+            placeType={place.type}
+            onFail={() => setBrokenPhotoIds((ids) => (ids.includes(place.id) ? ids : [...ids, place.id]))}
+            style={styles.pcardImage}
+          />
+          <TouchableOpacity
+            style={styles.pcardHeart}
+            hitSlop={8}
+            activeOpacity={0.7}
+            onPress={() => requireAccount('recommend', () => toggleRecommended(place.id))}
+            accessibilityLabel={isRecommended ? 'إزالة من المفضلة' : 'إضافة للمفضلة'}
+          >
+            <Ionicons name={isRecommended ? 'heart' : 'heart-outline'} size={iconSize.sm} color={isRecommended ? colors.heart : '#fff'} />
+          </TouchableOpacity>
+        </View>
+        <Text style={styles.pcardName} numberOfLines={2}>{place.name}</Text>
+        {place.rating > 0 || where ? (
+          <View style={styles.pcardMeta}>
+            {place.rating > 0 ? <Ionicons name="star" size={iconSize.xs} color={colors.accent} /> : null}
+            <Text style={styles.pcardMetaText}>
+              {[place.rating > 0 ? place.rating.toFixed(1) : '', where].filter(Boolean).join('، ')}
+            </Text>
+          </View>
+        ) : null}
+      </TouchableOpacity>
+    );
+  };
 
   const askGuide = () => {
     const question = query.trim();
@@ -173,19 +221,22 @@ export default function DiscoverScreen() {
       >
         <View style={styles.top}>
           <View style={styles.topRow}>
-            <TouchableOpacity activeOpacity={0.8} onPress={() => setCityPickerVisible(true)}>
-              {currentCity ? (
-                <>
-                  <Text style={styles.cityKicker}>أنت في</Text>
-                  <View style={styles.cityRow}>
-                    <Ionicons name="chevron-down" size={iconSize.xs} color={colors.text} />
-                    <Text style={styles.topTitle}>{currentCity.name}</Text>
-                  </View>
-                </>
-              ) : (
-                <Text style={styles.topTitle}>اكتشف</Text>
-              )}
-            </TouchableOpacity>
+            <View style={styles.titleWrap}>
+              <Text style={styles.topTitle} maxFontSizeMultiplier={1.3}>اكتشف</Text>
+              <TouchableOpacity
+                style={[styles.chip, styles.chipOn, styles.cityChip]}
+                activeOpacity={0.8}
+                accessibilityRole="button"
+                accessibilityLabel={currentCity ? `المدينة: ${currentCity.name}. اضغط لتغييرها` : 'اختر مدينتك'}
+                onPress={() => setCityPickerVisible(true)}
+              >
+                <Ionicons name="location" size={iconSize.xs} color={colors.textOnSoft} />
+                <Text style={[styles.chipText, styles.chipTextOn, styles.cityChipText]} numberOfLines={1} maxFontSizeMultiplier={1.3}>
+                  {currentCity?.name ?? 'مدينتك'}
+                </Text>
+                <Ionicons name="chevron-down" size={iconSize.xs} color={colors.textOnSoft} />
+              </TouchableOpacity>
+            </View>
             <View style={styles.topIcons}>
               <TouchableOpacity
                 style={styles.iconBtn}
@@ -220,7 +271,7 @@ export default function DiscoverScreen() {
             <Ionicons name="search" size={iconSize.sm} color={colors.textMuted} />
             <TextInput
               style={styles.searchInput}
-              placeholder="مطعم، فعالية، مدينة…"
+              placeholder="اسم مكان أو مدينة"
               placeholderTextColor={colors.textFaint}
               value={query}
               onChangeText={setQuery}
@@ -244,20 +295,119 @@ export default function DiscoverScreen() {
           </View>
         </View>
 
-        {viewMode === 'map' ? (
+        {search ? (
+          <View style={[styles.sec, styles.firstSec]}>
+            {foundCities.length + foundPlaces.length === 0 ? (
+              <Text style={styles.emptyText}>ما لقينا «{query.trim()}». جرّب اسم أقصر، أو اسأل سند.</Text>
+            ) : (
+              <View style={styles.rows}>
+                {foundCities.map((d) => (
+                  <TouchableOpacity
+                    key={d.id}
+                    style={styles.row}
+                    activeOpacity={0.8}
+                    onPress={() => navigation.navigate('DestinationDetail', { destinationId: d.id })}
+                  >
+                    <PlaceImage source={d.image} destinationId={d.id} style={styles.rowImage} />
+                    <View style={styles.rowBody}>
+                      <Text style={styles.rowTitle} numberOfLines={1}>{d.name}</Text>
+                      <Text style={styles.rowSubtitle} numberOfLines={1}>{d.country ? `مدينة، ${d.country}` : 'مدينة'}</Text>
+                    </View>
+                  </TouchableOpacity>
+                ))}
+                {foundPlaces.slice(0, 40).map((place) => (
+                  <TouchableOpacity
+                    key={place.id}
+                    style={styles.row}
+                    activeOpacity={0.8}
+                    onPress={() => navigation.navigate('PlaceDetail', { placeId: place.id })}
+                  >
+                    <PlaceImage source={place.image} placeType={place.type} style={styles.rowImage} />
+                    <View style={styles.rowBody}>
+                      <Text style={styles.rowTitle} numberOfLines={1}>{place.name}</Text>
+                      <Text style={styles.rowSubtitle} numberOfLines={1}>
+                        {[PLACE_TYPE_LABELS[place.type], destinationName(place.destinationId)].filter(Boolean).join('، ')}
+                      </Text>
+                    </View>
+                    {place.rating > 0 ? (
+                      <View style={styles.rowRating}>
+                        <Ionicons name="star" size={iconSize.xs} color={colors.accent} />
+                        <Text style={styles.rowRatingText}>{place.rating.toFixed(1)}</Text>
+                      </View>
+                    ) : null}
+                  </TouchableOpacity>
+                ))}
+              </View>
+            )}
+          </View>
+        ) : viewMode === 'map' ? (
           <PlacesMapView
-            places={filteredPlaces}
+            places={cityPlaces}
             onMarkerPress={(place) => navigation.navigate('PlaceDetail', { placeId: place.id })}
           />
         ) : (
           <>
+            <View style={[styles.sec, styles.firstSec]}>
+              {cityTypes.length > 0 ? (
+                <RtlScrollRow style={styles.chips} contentContainerStyle={styles.chipsRow}>
+                  {cityTypes.map((type) => (
+                    <TouchableOpacity
+                      key={type}
+                      style={[styles.chip, type === shownType && styles.chipOn]}
+                      activeOpacity={0.8}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: type === shownType }}
+                      onPress={() => setPickedType(type)}
+                    >
+                      <Text style={[styles.chipText, type === shownType && styles.chipTextOn]}>{PLACE_TYPE_LABELS[type]}</Text>
+                    </TouchableOpacity>
+                  ))}
+                </RtlScrollRow>
+              ) : null}
+              {shownType ? (
+                <>
+                  <View style={styles.secTitle}>
+                    <Text style={styles.secTitleText}>{inCity(shownType)}</Text>
+                    {shownPlaces.length > CITY_LIMIT ? (
+                      <TouchableOpacity hitSlop={12} activeOpacity={0.7} accessibilityRole="button" onPress={() => openType(shownType)}>
+                        <Text style={styles.link}>الكل ({shownPlaces.length})</Text>
+                      </TouchableOpacity>
+                    ) : null}
+                  </View>
+                  <View style={styles.pgrid}>{shownPlaces.slice(0, CITY_LIMIT).map(renderPlaceCard)}</View>
+                </>
+              ) : (
+                <Text style={styles.emptyText}>
+                  {currentCity ? `ما فيه أماكن في ${currentCity.name} حاليًا، نضيفها قريب` : 'ما فيه أماكن حاليًا، نضيفها قريب'}
+                </Text>
+              )}
+              {isElsewhere ? (
+                <TouchableOpacity
+                  style={styles.elsewhere}
+                  activeOpacity={0.7}
+                  accessibilityRole="button"
+                  onPress={() =>
+                    navigation.navigate('Results', {
+                      title: PLACE_TYPE_LABELS[shownType ?? 'landmarks'],
+                      category: shownType ?? 'landmarks',
+                    })
+                  }
+                >
+                  <Text style={styles.link}>شف {PLACE_TYPE_LABELS[shownType ?? 'landmarks']} المدن الثانية</Text>
+                </TouchableOpacity>
+              ) : null}
+            </View>
+
+            <View style={[styles.sec, styles.secTitle, styles.catsTitle]}>
+              <Text style={styles.secTitleText}>وش تدوّر؟</Text>
+            </View>
             <View style={styles.cats}>
               {TYPE_ORDER.map((type) => (
                 <Pressable
                   key={type}
                   style={styles.cat}
                   accessibilityRole="button"
-                  onPress={() => navigation.navigate('Results', { title: PLACE_TYPE_LABELS[type], category: type })}
+                  onPress={() => openType(type)}
                 >
                   {({ pressed }) => (
                     <>
@@ -290,91 +440,6 @@ export default function DiscoverScreen() {
               </View>
             ) : null}
 
-            {pickedForYou.length > 0 ? (
-              <View style={styles.sec}>
-                <View style={styles.secTitle}>
-                  <Text style={styles.secTitleText}>مختارة لك يا {firstName}</Text>
-                </View>
-                <View style={styles.pgrid}>
-                  {pickedForYou.map(({ place, why }) => {
-                    const isRecommended = recommendedPlaceIds.includes(place.id);
-                    return (
-                      <TouchableOpacity
-                        key={place.id}
-                        style={[styles.pcard, { width: placeWidth }]}
-                        activeOpacity={0.9}
-                        onPress={() => navigation.navigate('PlaceDetail', { placeId: place.id })}
-                      >
-                        <View style={styles.pcardImageWrap}>
-                          <PlaceImage
-                            source={place.image}
-                            placeType={place.type}
-                            onFail={() => setBrokenPhotoIds((ids) => (ids.includes(place.id) ? ids : [...ids, place.id]))}
-                            style={styles.pcardImage}
-                          />
-                          <TouchableOpacity
-                            style={styles.pcardHeart}
-                            hitSlop={8}
-                            activeOpacity={0.7}
-                            onPress={() => requireAccount('recommend', () => toggleRecommended(place.id))}
-                            accessibilityLabel={isRecommended ? 'إزالة من المفضلة' : 'إضافة للمفضلة'}
-                          >
-                            <Ionicons
-                              name={isRecommended ? 'heart' : 'heart-outline'}
-                              size={iconSize.sm}
-                              color={isRecommended ? colors.heart : '#fff'}
-                            />
-                          </TouchableOpacity>
-                          <View style={styles.pcardWhy}>
-                            <Text style={styles.pcardWhyText}>{why}</Text>
-                          </View>
-                        </View>
-                        <Text style={styles.pcardName} numberOfLines={1}>{place.name}</Text>
-                        <View style={styles.pcardMeta}>
-                          {place.rating > 0 ? <Ionicons name="star" size={iconSize.xs} color={colors.accent} /> : null}
-                          <Text style={styles.pcardMetaText}>
-                            {place.rating > 0 ? `${place.rating.toFixed(1)} · ` : ''}{PLACE_TYPE_LABELS[place.type]}
-                          </Text>
-                        </View>
-                      </TouchableOpacity>
-                    );
-                  })}
-                </View>
-              </View>
-            ) : null}
-
-            {experiences.length > 0 ? (
-              <View style={styles.sec}>
-                <View style={styles.secTitle}>
-                  <Text style={styles.secTitleText}>تجارب تستاهل</Text>
-                </View>
-                <View style={styles.rows}>
-                  {experiences.map((place) => (
-                    <TouchableOpacity
-                      key={place.id}
-                      style={styles.row}
-                      activeOpacity={0.8}
-                      onPress={() => navigation.navigate('PlaceDetail', { placeId: place.id })}
-                    >
-                      <PlaceImage source={place.image} placeType={place.type} style={styles.rowImage} />
-                      <View style={styles.rowBody}>
-                        <Text style={styles.rowTitle} numberOfLines={1}>{place.name}</Text>
-                        <Text style={styles.rowSubtitle} numberOfLines={1}>
-                          {PLACE_TYPE_LABELS[place.type]} · {destinationName(place.destinationId) ?? ''}
-                        </Text>
-                      </View>
-                      {place.rating > 0 ? (
-                        <View style={styles.rowRating}>
-                          <Ionicons name="star" size={iconSize.xs} color={colors.accent} />
-                          <Text style={styles.rowRatingText}>{place.rating.toFixed(1)}</Text>
-                        </View>
-                      ) : null}
-                    </TouchableOpacity>
-                  ))}
-                </View>
-              </View>
-            ) : null}
-
             <View style={styles.sec}>
               <View style={styles.secTitle}>
                 <Text style={styles.secTitleText}>الوجهات</Text>
@@ -395,49 +460,6 @@ export default function DiscoverScreen() {
               </View>
             </View>
 
-            <View style={styles.sec}>
-              <View style={styles.secTitle}>
-                <Text style={styles.secTitleText}>كل الأماكن</Text>
-              </View>
-              {filteredPlaces.length === 0 ? (
-                <Text style={styles.emptyText}>
-                  {query.trim()
-                    ? `ما لقينا «${query.trim()}». جرّب اسم أقصر أو مدينة ثانية.`
-                    : currentCity
-                      ? `ما فيه أماكن في ${currentCity.name} حاليًا، نضيفها قريب`
-                      : 'ما فيه أماكن حاليًا، نضيفها قريب'}
-                </Text>
-              ) : (
-                <FlatList
-                  keyboardShouldPersistTaps="handled"
-                  data={filteredPlaces}
-                  keyExtractor={(item) => item.id}
-                  scrollEnabled={false}
-                  contentContainerStyle={styles.rows}
-                  renderItem={({ item: place }) => (
-                    <TouchableOpacity
-                      style={styles.row}
-                      activeOpacity={0.8}
-                      onPress={() => navigation.navigate('PlaceDetail', { placeId: place.id })}
-                    >
-                      <PlaceImage source={place.image} placeType={place.type} style={styles.rowImage} />
-                      <View style={styles.rowBody}>
-                        <Text style={styles.rowTitle} numberOfLines={1}>{place.name}</Text>
-                        <Text style={styles.rowSubtitle} numberOfLines={1}>
-                          {PLACE_TYPE_LABELS[place.type]} · {destinationName(place.destinationId) ?? ''}
-                        </Text>
-                      </View>
-                      {place.rating > 0 ? (
-                        <View style={styles.rowRating}>
-                          <Ionicons name="star" size={iconSize.xs} color={colors.accent} />
-                          <Text style={styles.rowRatingText}>{place.rating.toFixed(1)}</Text>
-                        </View>
-                      ) : null}
-                    </TouchableOpacity>
-                  )}
-                />
-              )}
-            </View>
           </>
         )}
       </ScrollView>
@@ -487,11 +509,31 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   },
   // The sticky header wrapper takes over `top`'s style, so a `gap` there never
   // reaches these rows on iOS.
-  topRow: { marginBottom: spacing.md, flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between' },
+  topRow: { marginBottom: spacing.md, gap: spacing.sm, flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between' },
   topTitle: { color: colors.text, fontSize: fontSize.title, fontWeight: '700' },
   topIcons: { flexDirection: 'row-reverse', gap: spacing.sm },
-  cityKicker: { color: colors.textMuted, fontSize: fontSize.small, textAlign: 'right' },
-  cityRow: { flexDirection: 'row-reverse', alignItems: 'center', gap: 4 },
+  titleWrap: { flex: 1, minWidth: 0, flexDirection: 'row-reverse', alignItems: 'center', gap: spacing.sm },
+  chips: { marginBottom: spacing.md, marginHorizontal: -spacing.lg },
+  chipsRow: { flexDirection: 'row-reverse', gap: spacing.sm, paddingHorizontal: spacing.lg },
+  chip: {
+    flexDirection: 'row-reverse',
+    alignItems: 'center',
+    gap: spacing.xs,
+    minHeight: 40,
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.button,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+  },
+  chipOn: { backgroundColor: colors.primarySoft, borderColor: colors.primary },
+  chipText: { color: colors.text, fontSize: fontSize.body, fontWeight: '600' },
+  chipTextOn: { color: colors.textOnSoft },
+  cityChip: { flexShrink: 1, minHeight: 36, paddingHorizontal: spacing.sm },
+  cityChipText: { flexShrink: 1 },
+  link: { color: colors.primaryInk, fontSize: fontSize.body, fontWeight: '700' },
+  elsewhere: { minHeight: 44, alignItems: 'center', justifyContent: 'center', marginTop: spacing.sm },
+  catsTitle: { marginBottom: 0 },
   cityBackdrop: { flex: 1, backgroundColor: colors.overlay, justifyContent: 'flex-end' },
   citySheet: {
     backgroundColor: colors.surface,
@@ -556,6 +598,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   cat: { width: '25%', alignItems: 'center', gap: spacing.xs },
   catLabel: { color: colors.text, fontSize: fontSize.small, fontWeight: '500' },
   sec: { marginTop: spacing.xl, paddingHorizontal: spacing.lg },
+  firstSec: { marginTop: spacing.xs },
   secTitle: { flexDirection: 'row-reverse', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: spacing.sm },
   secTitleText: { color: colors.text, fontSize: fontSize.subtitle, fontWeight: '700' },
   curatedRow: { flexDirection: 'row-reverse', gap: spacing.sm },
@@ -576,16 +619,6 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  pcardWhy: {
-    position: 'absolute',
-    bottom: spacing.sm,
-    right: spacing.sm,
-    backgroundColor: 'rgba(255,255,255,0.92)',
-    borderRadius: radius.tag,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 3,
-  },
-  pcardWhyText: { color: '#141a2b', fontSize: fontSize.small, fontWeight: '600' },
   pcardName: { color: colors.text, fontSize: fontSize.bodyLg, fontWeight: '700', textAlign: 'right' },
   pcardMeta: { flexDirection: 'row-reverse', alignItems: 'center', gap: 4 },
   pcardMetaText: { color: colors.textMuted, fontSize: fontSize.base },

@@ -102,7 +102,7 @@ export default function AddLoyaltyMembershipScreen() {
           onChangeText={setMemberNumber}
           textAlign="right"
         />
-        <Text style={styles.hint}>يُحفظ عندك كمرجع شخصي فقط — بدون أي ربط أو تحقق فعلي مع شركة الطيران</Text>
+        <Text style={styles.hint}>يُحفظ عندك كمرجع شخصي فقط، بدون أي ربط أو تحقق فعلي مع شركة الطيران</Text>
       </ScrollView>
 
       <FormFooter label="حفظ" disabled={!canSubmit} onPress={handleSubmit} />

@@ -4,9 +4,6 @@ import { toIsoDate } from './tripDates';
 import type { TripDocumentVisibility } from '../types';
 
 export async function pickTripDocumentImage(): Promise<ImagePicker.ImagePickerAsset | null> {
-  const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-  if (!permission.granted) return null;
-
   const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.85 });
   return result.canceled ? null : (result.assets?.[0] ?? null);
 }

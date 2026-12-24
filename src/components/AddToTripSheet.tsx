@@ -11,6 +11,7 @@ import Text from './Text';
 import { Ionicons } from '@expo/vector-icons';
 import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
+import { toName } from '../lib/toName';
 import { supabase } from '../lib/supabase';
 import PersonAvatar from './PersonAvatar';
 import DayPicker, { tripDateRange, formatIsoDate } from './DayPicker';
@@ -152,7 +153,7 @@ export default function AddToTripSheet({ visible, placeName, isRestaurant, trips
                 {tripDays.length > 0 ? (
                   <DayPicker days={tripDays} selected={selectedDay} onSelect={setSelectedDay} />
                 ) : (
-                  <Text style={styles.noDaysHint}>هذي الرحلة بدون تواريخ محددة — بينضاف بدون يوم</Text>
+                  <Text style={styles.noDaysHint}>هذي الرحلة بدون تواريخ محددة، فبينضاف بدون يوم</Text>
                 )}
 
                 <Text style={styles.sectionLabel}>الوقت</Text>
@@ -180,7 +181,7 @@ export default function AddToTripSheet({ visible, placeName, isRestaurant, trips
             disabled={!selectedTrip}
             onPress={handleSubmit}
           >
-            <Text style={styles.submitText}>{buttonLabel ? `أضف لـ${buttonLabel}` : 'أضف للرحلة'}</Text>
+            <Text style={styles.submitText}>{buttonLabel ? `أضف ${toName(buttonLabel)}` : 'أضف للرحلة'}</Text>
           </Pressable>
         </Pressable>
       </Pressable>

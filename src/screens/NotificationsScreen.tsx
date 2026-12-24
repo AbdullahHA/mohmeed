@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { SafeAreaView, View, StyleSheet, ScrollView, TouchableOpacity, RefreshControl } from 'react-native';
 import Text from '../components/Text';
+import OfflineBar from '../components/OfflineBar';
 import SegmentedTabs from '../components/SegmentedTabs';
 import BackButton from '../components/BackButton';
 import { Alert } from '../lib/alert';
@@ -32,6 +33,8 @@ const NOTIFICATION_ICONS: Record<NotificationType, keyof typeof Ionicons.glyphMa
   person_post: 'image-outline',
   person_trip: 'map-outline',
   person_visit: 'location-outline',
+  trip_message: 'chatbubbles-outline',
+  support_reply: 'help-buoy-outline',
 };
 
 const NOTIFICATION_COLORS: Record<NotificationType, string> = {
@@ -47,10 +50,12 @@ const NOTIFICATION_COLORS: Record<NotificationType, string> = {
   person_post: '#e07b24',
   person_trip: '#2a9bb0',
   person_visit: '#1f9d63',
+  trip_message: '#e07b24',
+  support_reply: '#2a55d8',
 };
 
 const FRIEND_TYPES: NotificationType[] = ['friend_request', 'friend_request_accepted', 'direct_message'];
-const TRIP_TYPES: NotificationType[] = ['trip_joined', 'trip_added'];
+const TRIP_TYPES: NotificationType[] = ['trip_joined', 'trip_added', 'trip_message'];
 
 function dayGroup(ts: number): string {
   const d = new Date(ts);
@@ -138,6 +143,7 @@ export default function NotificationsScreen() {
           <View style={{ width: 44 }} />
         )}
       </View>
+      <OfflineBar />
 
       <View style={styles.filterRow}>
         <SegmentedTabs

@@ -7,6 +7,7 @@ import {
   TouchableOpacity,
 } from 'react-native';
 import Text from '../components/Text';
+import OfflineBar from '../components/OfflineBar';
 import BackButton, { HeaderButton } from '../components/BackButton';
 import { Ionicons } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
@@ -20,6 +21,7 @@ import { useAuth } from '../context/AuthContext';
 import { useRegion } from '../context/RegionContext';
 import { useRequireAccount } from '../hooks/useRequireAccount';
 import EmptyState from '../components/EmptyState';
+import { formatAmount, openBalances } from '../lib/tripExpenses';
 import type { RootStackParamList } from '../navigation/types';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
@@ -47,28 +49,12 @@ export default function WalletScreen() {
     ]);
   };
 
-  // Real per-trip settlement balance — same math TripDetailScreen's budget
-  // tab already uses and shows live, just summed across every trip instead
-  // of one. No payment/transfer action yet (no real payment rail exists),
-  // so this is read-only: a correct balance, not a "pay now" feature.
+  // The same balances the trip's budget page shows, added up per trip.
   const tripBalances = useMemo(() => {
     if (!profile) return [];
     return trips
-      .map((trip) => {
-        let owedToMe = 0;
-        let iOwe = 0;
-        for (const item of trip.budgetItems) {
-          if (item.splitBetween.length === 0 || !item.paidBy) continue;
-          const share = item.amount / item.splitBetween.length;
-          if (item.paidBy === profile.id) {
-            owedToMe += share * item.splitBetween.filter((id) => id !== profile.id).length;
-          } else if (item.splitBetween.includes(profile.id)) {
-            iOwe += share;
-          }
-        }
-        return { trip, net: Math.round(owedToMe - iOwe) };
-      })
-      .filter((b) => b.net !== 0);
+      .map((trip) => ({ trip, net: openBalances(trip, profile.id).reduce((sum, b) => sum + b.net, 0) }))
+      .filter((b) => Math.abs(b.net) >= 0.05);
   }, [trips, profile?.id]);
 
   const totalNet = tripBalances.reduce((sum, b) => sum + b.net, 0);
@@ -80,6 +66,7 @@ export default function WalletScreen() {
         <Text style={styles.headerTitle}>محفظتي</Text>
         <HeaderButton icon="add" label="إضافة برنامج ولاء" onPress={() => requireAccount('loyalty', () => navigation.navigate('AddLoyaltyMembership'))} />
       </View>
+      <OfflineBar />
 
       <ScrollView contentContainerStyle={styles.list}>
         <View style={styles.sectionHeaderRow}>
@@ -107,7 +94,7 @@ export default function WalletScreen() {
                   <Text style={styles.number}>{trip.destination}</Text>
                 </View>
                 <Text style={[styles.tripNet, net < 0 && styles.tripNetNegative]}>
-                  {net > 0 ? 'لك' : 'عليك'} {Math.abs(net).toLocaleString('en-US')} {currency.symbol}
+                  {net > 0 ? 'لك' : 'عليك'} {formatAmount(Math.abs(net))} {currency.symbol}
                 </Text>
               </TouchableOpacity>
             ))}
@@ -119,7 +106,7 @@ export default function WalletScreen() {
         <View style={[styles.sectionHeaderRow, { marginTop: spacing.xl }]}>
           <Text style={styles.sectionTitle}>برامج الولاء</Text>
         </View>
-        <Text style={styles.privacyNote}>برامج الولاء خاصة بك — محد يشوفها غيرك</Text>
+        <Text style={styles.privacyNote}>برامج الولاء خاصة بك، محد يشوفها غيرك</Text>
 
         {loyaltyMemberships.length === 0 ? (
           <EmptyState

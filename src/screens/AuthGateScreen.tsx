@@ -23,6 +23,7 @@ import GoogleMark from '../components/GoogleMark';
 import WelcomePhotos from '../components/WelcomePhotos';
 import { colors as light, fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
+import { storePendingInvitePage } from '../lib/pendingDeepLink';
 import { useAuth } from '../context/AuthContext';
 import type { AuthResult } from '../context/AuthContext';
 import { sanitizeUsernameInput, isValidUsername, USERNAME_RULE_MESSAGE } from '../lib/username';
@@ -42,7 +43,7 @@ function friendlyAuthError(result: AuthResult, fallback: string) {
     return 'تعذّر الاتصال بالخادم. تأكد من اتصالك بالإنترنت وحاول مرة ثانية.';
   }
   if (isRateLimitError(rawMessage)) {
-    return 'طلبات كثيرة بوقت قصير — انتظر دقيقة وحاول مرة ثانية.';
+    return 'طلبات كثيرة بوقت قصير. انتظر دقيقة وحاول مرة ثانية.';
   }
   return fallback;
 }
@@ -117,7 +118,7 @@ export default function AuthGateScreen({ startAtEntry = false }: { startAtEntry?
             : result.error === 'username taken'
               ? 'اسم المستخدم هذا محجوز من قبل، جرّب اسمًا آخر.'
               : result.error.includes('already registered')
-                ? 'هذا البريد مسجّل من قبل — جرّب تسجيل الدخول.'
+                ? 'هذا البريد مسجّل من قبل. جرّب تسجيل الدخول.'
                 : 'تعذّر إنشاء الحساب، تأكد من البيانات وحاول مرة ثانية.'
         )
       );
@@ -134,7 +135,7 @@ export default function AuthGateScreen({ startAtEntry = false }: { startAtEntry?
       setError(friendlyAuthError(result, 'تعذّر إرسال رمز التحقق، تأكد من البريد وحاول مرة ثانية.'));
       return;
     }
-    setInfo('أرسلنا رمز تحقق لبريدك — افتح الإيميل واكتب الرمز هنا.');
+    setInfo('أرسلنا رمز تحقق لبريدك. افتح الإيميل واكتب الرمز هنا.');
     setResetStep('confirm');
   };
 
@@ -170,6 +171,12 @@ export default function AuthGateScreen({ startAtEntry = false }: { startAtEntry?
     if (result.error) {
       setError(friendlyAuthError(result, 'تعذّر تسجيل الدخول بآبل، حاول مرة ثانية.'));
     }
+  };
+
+  // Seeing the trip needs no account; joining it asks for one.
+  const openInvite = async () => {
+    await storePendingInvitePage().catch(() => {});
+    continueAsGuest();
   };
 
   const goToMode = (next: Mode) => {
@@ -213,10 +220,14 @@ export default function AuthGateScreen({ startAtEntry = false }: { startAtEntry?
               accessibilityRole="button"
               onPress={() => goToMode('entry')}
             >
-              <Text style={styles.wideTextLight}>دخول / تسجيل</Text>
+              <Text style={styles.wideTextLight}>ابدأ</Text>
             </TouchableOpacity>
-            <TouchableOpacity style={[styles.wide, styles.wideOutline]} activeOpacity={0.85} accessibilityRole="button" onPress={continueAsGuest}>
-              <Text style={styles.wideTextLight}>تصفح أول</Text>
+            <TouchableOpacity style={[styles.wide, styles.wideOutline]} activeOpacity={0.85} accessibilityRole="button" onPress={openInvite}>
+              <Ionicons name="mail-open-outline" size={iconSize.md} color="#fff" />
+              <Text style={styles.wideTextLight}>عندي دعوة لرحلة</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.entryLink} activeOpacity={0.7} accessibilityRole="button" onPress={continueAsGuest}>
+              <Text style={styles.entryLinkText}>تصفّح كضيف</Text>
             </TouchableOpacity>
           </View>
         </ScrollView>

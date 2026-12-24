@@ -175,7 +175,7 @@ export default function LocationShareScreen() {
       <View style={styles.body}>
         <Ionicons name="location" size={40} color={colors.primaryInk} />
         <Text style={styles.title}>شارك موقعك الحين مع {friend.name}</Text>
-        <Text style={styles.subtitle}>ما يُحفظ أي سجل لمواقعك — يوقف تلقائيًا بعد المدة اللي تحددها</Text>
+        <Text style={styles.subtitle}>ما يُحفظ أي سجل لمواقعك، ويوقف تلقائيًا بعد المدة اللي تحددها</Text>
 
         {status === 'sharing' && expiresAt ? (
           <View style={styles.activeBar}>

@@ -7,7 +7,7 @@ export const COUNTRIES: Forms = { one: 'دولة واحدة', two: 'دولتين
 export const CITIES: Forms = { one: 'مدينة واحدة', two: 'مدينتين', few: 'مدن', many: 'مدينة' };
 const MINUTES: Forms = { one: 'دقيقة', two: 'دقيقتين', few: 'دقائق', many: 'دقيقة' };
 const HOURS: Forms = { one: 'ساعة', two: 'ساعتين', few: 'ساعات', many: 'ساعة' };
-const DAYS: Forms = { one: 'يوم', two: 'يومين', few: 'أيام', many: 'يوم' };
+export const DAYS: Forms = { one: 'يوم', two: 'يومين', few: 'أيام', many: 'يوم' };
 
 /** Arabic counting: مكان واحد، مكانين، 5 أماكن، 12 مكان */
 export function countOf(n: number, forms: Forms): string {

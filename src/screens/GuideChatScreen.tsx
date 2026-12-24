@@ -448,7 +448,7 @@ function ConvertToTripSheet({
         failed === total ? 'تعذّرت إضافة الجدول' : 'إضافة جزئية',
         failed === total
           ? 'حاول مرة ثانية.'
-          : `انضافت ${total - failed} من ${total} نشاط فقط — حاول مرة ثانية للباقي.`
+          : `انضافت ${total - failed} من ${total} نشاط فقط. حاول مرة ثانية للباقي.`
       );
     }
     onConverted(trip.id);

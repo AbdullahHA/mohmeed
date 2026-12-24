@@ -85,8 +85,14 @@ export default function TripTemplateDetailScreen() {
         <View style={styles.body}>
           <Text style={styles.title}>{template.title}</Text>
           <Text style={styles.subtitle}>
-            {destination?.name} · {countDays(template.days)} · بواسطة {template.authorName}
+            {destination?.name}، {countDays(template.days)}
           </Text>
+          {template.isMine ? null : (
+            <View style={styles.team}>
+              <Ionicons name="shield-checkmark" size={iconSize.xs} color={colors.primaryInk} />
+              <Text style={styles.teamText}>{template.authorName}</Text>
+            </View>
+          )}
 
           <Text style={styles.sectionTitle}>محتوى الخطة</Text>
           <View style={styles.itemsCard}>
@@ -121,6 +127,8 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   backButton: { position: 'absolute', top: spacing.xl, right: spacing.lg },
   body: { padding: spacing.xl },
   title: { color: colors.text, fontSize: fontSize.heading, fontWeight: '700', textAlign: 'right' },
+  team: { flexDirection: 'row-reverse', alignItems: 'center', gap: spacing.xs, marginTop: spacing.xs, marginBottom: spacing.lg },
+  teamText: { color: colors.primaryInk, fontSize: fontSize.body, fontWeight: '600' },
   subtitle: { color: colors.textMuted, fontSize: fontSize.body, textAlign: 'right', marginTop: 4 },
   sectionTitle: { color: colors.text, fontSize: fontSize.subtitle, fontWeight: '700', textAlign: 'right', marginBottom: spacing.sm },
   itemsCard: {

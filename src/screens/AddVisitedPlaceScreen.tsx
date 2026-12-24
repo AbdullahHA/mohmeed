@@ -203,7 +203,7 @@ export default function AddVisitedPlaceScreen() {
           </>
         )}
 
-        <Text style={styles.hint}>يُضاف كختم بملفك الشخصي — جزء من جواز رحلاتك الخاص</Text>
+        <Text style={styles.hint}>ينضاف كختم في جواز رحلاتك بملفك الشخصي</Text>
 
         <TouchableOpacity
           style={[styles.submitButton, !canSubmit && styles.submitDisabled]}

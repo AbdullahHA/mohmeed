@@ -136,14 +136,14 @@ export default function CurrencyConverterScreen() {
         </View>
 
         {error ? (
-          <Text style={styles.errorText}>تعذّر جلب أسعار الصرف — تأكد من الاتصال بالإنترنت وحاول مرة ثانية</Text>
+          <Text style={styles.errorText}>تعذّر جلب أسعار الصرف. تأكد من الاتصال بالإنترنت وحاول مرة ثانية</Text>
         ) : rate != null ? (
           <View style={styles.footerInfo}>
             <Text style={styles.rateText}>
               1 {from.code} = {rate.toLocaleString('en-US', { maximumFractionDigits: 4 })} {to.code}
             </Text>
             <Text style={styles.updatedText}>
-              {stale ? 'غير متصل — ' : ''}
+              {stale ? 'غير متصل، ' : ''}
               آخر تحديث {fetchedAt ? timeAgo(fetchedAt) : ''}
             </Text>
           </View>

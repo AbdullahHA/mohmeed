@@ -12,6 +12,8 @@ import DestinationDetailScreen from '../screens/DestinationDetailScreen';
 import ResultsScreen from '../screens/ResultsScreen';
 import TripDetailScreen from '../screens/TripDetailScreen';
 import CreateTripScreen from '../screens/CreateTripScreen';
+import TripReadyScreen from '../screens/TripReadyScreen';
+import TripMembersScreen from '../screens/TripMembersScreen';
 import TripDatesVoteScreen from '../screens/TripDatesVoteScreen';
 import TripSummaryScreen from '../screens/TripSummaryScreen';
 import TripCardScreen from '../screens/TripCardScreen';
@@ -141,6 +143,8 @@ export default function RootNavigator() {
           going to it again returns to it, and another chat never takes over its draft. */}
       <Stack.Screen name="TripDetail" component={TripDetailScreen} getId={({ params }) => params.tripId} />
       <Stack.Screen name="CreateTrip" component={CreateTripScreen} />
+      <Stack.Screen name="TripReady" component={TripReadyScreen} />
+      <Stack.Screen name="TripMembers" component={TripMembersScreen} />
       <Stack.Screen name="TripDatesVote" component={TripDatesVoteScreen} />
       <Stack.Screen name="TripSummary" component={TripSummaryScreen} />
       <Stack.Screen name="TripCard" component={TripCardScreen} />

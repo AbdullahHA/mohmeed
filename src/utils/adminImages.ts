@@ -7,9 +7,6 @@ import { supabase } from '../lib/supabase';
  * the user cancelled or picking/uploading failed.
  */
 export async function pickAndUploadImage(folder: string, fileId: string): Promise<string | null> {
-  const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-  if (!permission.granted) return null;
-
   const result = await ImagePicker.launchImageLibraryAsync({
     mediaTypes: ['images'],
     allowsEditing: true,

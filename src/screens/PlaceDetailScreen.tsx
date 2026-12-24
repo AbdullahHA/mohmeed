@@ -4,7 +4,8 @@ import {
   StyleSheet,
   ScrollView,
   TouchableOpacity,
-    Share,
+  ActivityIndicator,
+  Share,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -26,6 +27,7 @@ import PlaceStatusBanner from '../components/PlaceStatusBanner';
 import { getMapsUrl } from '../utils/place';
 import { encodePlaceShareMessage } from '../lib/placeShare';
 import { fetchPlaceStatusFlag, type PlaceStatusFlag } from '../lib/placeStatus';
+import { placeShareText } from '../lib/shareLinks';
 import { logEvent } from '../lib/analytics';
 import { Alert } from '../lib/alert';
 import { useAppState } from '../context/AppState';
@@ -58,8 +60,24 @@ export default function PlaceDetailScreen() {
   const { recommendedPlaceIds, toggleRecommended, trips, addItineraryItem, removeItineraryItem, followingIds, friends } = useAppState();
   const { profile } = useAuth();
   const { requireAccount } = useRequireAccount();
-  const { places, destinations } = useContent();
-  const place = places.find((p) => p.id === route.params.placeId);
+  const { places, destinations, openSharedPlace } = useContent();
+  const { placeId } = route.params;
+  const place = places.find((p) => p.id === placeId);
+  // Someone can share a place this phone doesn't have in its list yet.
+  const [searching, setSearching] = useState(!place);
+  useEffect(() => {
+    if (place) return;
+    let cancelled = false;
+    setSearching(true);
+    openSharedPlace(placeId)
+      .catch(() => false)
+      .then(() => {
+        if (!cancelled) setSearching(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [placeId, !place, openSharedPlace]);
   const [pickerVisible, setPickerVisible] = useState(false);
   const [shareSheetVisible, setShareSheetVisible] = useState(false);
   const [toast, setToast] = useState<{ tripId: string; tripTitle: string; itemId: string } | null>(null);
@@ -134,6 +152,14 @@ export default function PlaceDetailScreen() {
     loadRatings();
   };
 
+  if (!place && searching) {
+    return (
+      <SafeAreaView style={[styles.container, styles.loading]}>
+        <ActivityIndicator color={colors.primaryInk} />
+      </SafeAreaView>
+    );
+  }
+
   if (!place) {
     return <NotFound title="ما لقينا المكان" />;
   }
@@ -174,7 +200,7 @@ export default function PlaceDetailScreen() {
       await supabase.from('trip_messages').insert({
         trip_id: trip.id,
         from_id: profile.id,
-        text: `أضاف ${place.name} للجدول${day ? ` — ${dayLabel}` : ''}`,
+        text: `أضاف ${place.name} للجدول${day ? `، ${dayLabel}` : ''}`,
       });
     }
     setToast({ tripId: trip.id, tripTitle: trip.title, itemId: created.id });
@@ -214,7 +240,9 @@ export default function PlaceDetailScreen() {
                 label="مشاركة"
                 onPress={() => {
                   logEvent('place_shared', { placeId: place.id });
-                  Share.share({ message: `${place.name} — يلا نسافر` });
+                  Share.share({
+                    message: placeShareText(place, [PLACE_TYPE_LABELS[place.type], destination?.name].filter(Boolean).join('، ')),
+                  });
                 }}
               />
               <HeaderButton
@@ -321,7 +349,7 @@ export default function PlaceDetailScreen() {
           </View>
 
           {shownRatings.length === 0 ? (
-            <Text style={styles.emptyRatings}>ما فيه تقييمات بعد — كن أول من يقيّم</Text>
+            <Text style={styles.emptyRatings}>ما فيه تقييمات بعد. كن أول من يقيّم</Text>
           ) : (
             <View style={styles.ratingsList}>
               {shownRatings.map((r) => (
@@ -425,6 +453,7 @@ export default function PlaceDetailScreen() {
 
 const createStyles = (colors: ThemeColors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
+  loading: { alignItems: 'center', justifyContent: 'center' },
   scrollContent: { paddingBottom: 110 },
   imageWrap: { width: '100%' },
   image: { width: '100%', height: '100%' },
