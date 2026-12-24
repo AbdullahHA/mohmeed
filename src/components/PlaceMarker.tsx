@@ -3,7 +3,6 @@ import {
   View,
   StyleSheet,
 } from 'react-native';
-import Text from './Text';
 import { Ionicons } from '@expo/vector-icons';
 import { iconSize, radius, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';

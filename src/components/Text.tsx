@@ -8,8 +8,7 @@ import { fonts } from '../theme/typography';
 // files — fontWeight alone does nothing for a custom font, especially on
 // Android (see yalla-handoff/theme/native/tokens.ts's own note on this).
 // This picks the matching font file from the style's fontWeight so every
-// existing screen gets the real typeface without rewriting each one to
-// use <AppText>.
+// existing screen gets the real typeface without rewriting each one.
 function familyFor(weight: TextStyle['fontWeight'] | undefined): string {
   switch (String(weight)) {
     case '500':

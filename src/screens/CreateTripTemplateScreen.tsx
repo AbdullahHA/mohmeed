@@ -207,8 +207,6 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   chipActive: { backgroundColor: colors.primarySoft, borderColor: colors.primary },
   chipText: { color: colors.text, fontSize: fontSize.base, fontWeight: '600' },
   chipTextActive: { color: colors.primaryInk },
-  row: { flexDirection: 'row-reverse', gap: spacing.md },
-  rowField: { flex: 1 },
   itemRow: {
     flexDirection: 'row-reverse',
     alignItems: 'center',

@@ -15,7 +15,7 @@ import {
   ScrollView,
 } from 'react-native';
 import Text from '../components/Text';
-import BackButton, { HEADER_BUTTON_SIZE, HeaderButton } from '../components/BackButton';
+import BackButton, { HeaderButton } from '../components/BackButton';
 import RtlScrollRow from '../components/RtlScrollRow';
 import PlaceImage from '../components/PlaceImage';
 import PersonAvatar from '../components/PersonAvatar';

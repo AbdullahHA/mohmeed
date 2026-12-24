@@ -20,7 +20,7 @@ import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/
 import { useTheme } from '../context/ThemeContext';
 import { useAppState } from '../context/AppState';
 import CountryPickerModal from '../components/CountryPickerModal';
-import { COUNTRY_OPTIONS, FLAG_BY_NAME, flagForRegion } from '../data/countryFlags';
+import { FLAG_BY_NAME, flagForRegion } from '../data/countryFlags';
 import { searchCities, type CitySuggestion } from '../lib/googlePlaces';
 import type { RootStackParamList } from '../navigation/types';
 

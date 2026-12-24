@@ -7,7 +7,6 @@ import {
   ActivityIndicator,
   TextInput,
   TouchableOpacity,
-  Image,
   KeyboardAvoidingView,
   Platform,
 } from 'react-native';

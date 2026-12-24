@@ -262,7 +262,6 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   chipText: { color: colors.text, fontSize: fontSize.base, fontWeight: '600' },
   chipTextActive: { color: colors.primaryInk },
   list: { paddingHorizontal: spacing.lg, paddingBottom: spacing.xxl },
-  emptyText: { color: colors.textMuted, textAlign: 'center', marginTop: spacing.xxl },
   row: {
     flexDirection: 'row-reverse',
     alignItems: 'center',

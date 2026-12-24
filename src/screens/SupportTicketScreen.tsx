@@ -8,7 +8,6 @@ import {
   TouchableOpacity,
   KeyboardAvoidingView,
   Platform,
-  ActivityIndicator,
 } from 'react-native';
 import Text from '../components/Text';
 import BackButton, { HeaderSpacer } from '../components/BackButton';

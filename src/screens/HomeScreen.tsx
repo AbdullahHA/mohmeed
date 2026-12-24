@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   View,
   StyleSheet,
@@ -17,7 +17,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { useNavigation } from '@react-navigation/native';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import DesertHero from '../components/DesertHero';
 import SectionHeader from '../components/SectionHeader';
 import DestinationCard from '../components/DestinationCard';
@@ -37,7 +37,6 @@ import { useContent } from '../context/ContentContext';
 import { useAuth } from '../context/AuthContext';
 import { useRegion } from '../context/RegionContext';
 import { useTabBarScroll } from '../context/TabBarScrollContext';
-import { useRequireAccount } from '../hooks/useRequireAccount';
 import { daysBetween, daysUntilTrip, formatTripDate, formatTripDateRange, toIsoDate, tripPhase } from '../lib/tripDates';
 import { nextOfDay } from '../lib/itineraryTime';
 import { openLink } from '../lib/openLink';
@@ -86,7 +85,6 @@ export default function HomeScreen() {
   const onTabBarScroll = useTabBarScroll();
   const { trips, tripsLoading, sendGuideMessage, currentUser, loadFollowingFeed, followingIds, notifications, personalDocuments } =
     useAppState();
-  const { requireAccount } = useRequireAccount();
   const { country, currency } = useRegion();
   const { destinations, allPlaces, isHiddenCity } = useContent();
   const { profile } = useAuth();
@@ -97,15 +95,20 @@ export default function HomeScreen() {
   const [activeInterest, setActiveInterest] = useState<string | null>(null);
   const [feed, setFeed] = useState<FeedPost[]>([]);
 
-  useEffect(() => {
-    if (!profile || profile.interests.length > 0) return;
-    const key = `${ONBOARDING_QUIZ_SEEN_PREFIX}${profile.id}`;
-    AsyncStorage.getItem(key).then((seen) => {
-      if (seen) return;
-      saveForAccount(profile.id, key, '1').catch(() => {});
-      navigation.navigate('OnboardingQuiz');
-    });
-  }, [profile?.id]);
+  // Waits for Home itself: someone who signed up from an invite sees the trip first.
+  const profileId = profile?.id;
+  const hasInterests = !!profile && profile.interests.length > 0;
+  useFocusEffect(
+    useCallback(() => {
+      if (!profileId || hasInterests) return;
+      const key = `${ONBOARDING_QUIZ_SEEN_PREFIX}${profileId}`;
+      AsyncStorage.getItem(key).then((seen) => {
+        if (seen || !navigation.isFocused()) return;
+        saveForAccount(profileId, key, '1').catch(() => {});
+        navigation.navigate('OnboardingQuiz');
+      });
+    }, [profileId, hasInterests, navigation])
+  );
 
   useEffect(() => {
     if (!profile || followingIds.length === 0) {
@@ -516,7 +519,7 @@ export default function HomeScreen() {
             <TouchableOpacity
               style={styles.qactItem}
               activeOpacity={0.85}
-              onPress={() => requireAccount('trip', () => navigation.navigate('JoinTrip'))}
+              onPress={() => navigation.navigate('JoinTrip')}
             >
               <View style={styles.qactIcon}><Ionicons name="ticket" size={iconSize.xl} color={colors.primaryInk} /></View>
               <Text style={styles.qactText}>رمز دعوة</Text>

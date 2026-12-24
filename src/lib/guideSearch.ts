@@ -13,8 +13,8 @@ const MAX_CARDS = 5;
 const ENOUGH_CARDS = 3;
 
 const TYPE_WORDS: Partial<Record<PlaceType, string[]>> = {
-  food: ['مطعم', 'مطاعم', 'اكل', 'غدا', 'غداء', 'عشا', 'عشاء', 'فطور'],
-  cafe: ['كافيه', 'كافيهات', 'كوفي', 'قهوه', 'مقهي', 'مقاهي'],
+  food: ['مطعم', 'مطاعم', 'اكل', 'غدا', 'غداء', 'عشا', 'عشاء', 'فطور', 'اتغدي', 'نتغدي', 'اتعشي', 'نتعشي'],
+  cafe: ['كافيه', 'كافيهات', 'كوفي', 'كوفيات', 'قهوه', 'قهاوي', 'مقهي', 'مقاهي', 'اتقهوي', 'نتقهوي'],
   hotels: ['فندق', 'فنادق', 'سكن', 'منتجع', 'منتجعات'],
   shopping: ['تسوق', 'مول', 'مولات', 'سوق', 'اسواق'],
   nature: ['طبيعه'],
@@ -23,12 +23,18 @@ const TYPE_WORDS: Partial<Record<PlaceType, string[]>> = {
 };
 
 const ANY_PLACE_WORDS = ['مكان', 'اماكن'];
+const TOURIST_WORDS = ['سياحي', 'سياحيه'];
+
+// "وش أسوي في العلا؟" and "وين نروح بجدة؟" ask for places to visit.
+const VISIT_WORDS = ['اسوي', 'نسوي', 'اشوف', 'نشوف', 'اروح', 'نروح', 'ازور', 'نزور'];
+const ASKING_WORDS = ['وش', 'ايش', 'شنو', 'وين', 'اين'];
+const SIGHT_TYPES: PlaceType[] = ['landmarks', 'nature', 'experiences'];
 
 // Words that don't change what is being asked for.
 export const FILLER_WORDS = new Set([
   'ابي', 'ابغي', 'ابغا', 'ابا', 'اريد', 'عطني', 'اعطني', 'وريني', 'ورني', 'دور', 'لي', 'لنا', 'اقترح', 'علي',
   'وش', 'ايش', 'شنو', 'ما', 'هي', 'هو', 'في', 'فيه', 'ب', 'من', 'عن', 'وين', 'اين', 'يا', 'سند', 'لو', 'سمحت',
-  'افضل', 'احسن', 'اشهر', 'اهم', 'ابرز', 'حلو', 'حلوه', 'زين', 'زينه', 'بس',
+  'افضل', 'احسن', 'اشهر', 'اهم', 'ابرز', 'حلو', 'حلوه', 'زين', 'زينه', 'بس', 'ودي', 'حاب', 'حابه', 'بغيت', 'هل',
 ]);
 
 export function tokenize(text: string): string[] {
@@ -141,13 +147,16 @@ export function searchAppPlaces(
   const found = findDestination(words, destinations);
   const rest = (found ? found.rest : words).filter((w) => !FILLER_WORDS.has(w));
 
-  const types = findTypes(rest);
-  const asksAny = asksForAnyPlace(rest);
-  if (types.length === 0 && !asksAny) return null;
+  const toVisit = rest.length === 1 && VISIT_WORDS.includes(rest[0]) && words.some((w) => ASKING_WORDS.includes(w));
+  const tourist = asksForAnyPlace(rest) && rest.some((w) => TOURIST_WORDS.some((t) => sameWord(w, t)));
+  const asksSights = toVisit || tourist;
+  const types = asksSights ? SIGHT_TYPES : findTypes(rest);
+  if (types.length === 0 && !asksForAnyPlace(rest)) return null;
 
   // "مطاعم رومانسية" or a city the app doesn't have: a list of every
   // restaurant would answer a different question.
-  if (!onlyPlaceWords(rest, types)) return null;
+  const placeWords = tourist ? rest.filter((w) => !TOURIST_WORDS.some((t) => sameWord(w, t))) : rest;
+  if (!toVisit && !onlyPlaceWords(placeWords, types)) return null;
 
   // "اقترح مطاعم بس" carries on from the city asked about before it.
   let destination = found?.destination;
@@ -168,7 +177,7 @@ export function searchAppPlaces(
     .sort(byRating);
   if (matches.length === 0) return null;
 
-  const what = types.length > 0 ? types.map((type) => PLACE_TYPE_LABELS[type]).join(' و') : 'أماكن';
+  const what = types.length > 0 && !asksSights ? types.map((type) => PLACE_TYPE_LABELS[type]).join(' و') : 'أماكن';
   return {
     complete: matches.length >= ENOUGH_CARDS,
     text: `هذي ${what} من عندنا في ${destinationName}، اضغط على أي واحد وشوف تفاصيله:`,
@@ -239,6 +248,12 @@ export function describeGuideQuestion(
   };
 }
 
+// "Habitas AlUla" and "Our Habitas AlUla" are one hotel, so the full name stays.
+function onePerPlace(names: string[]): string[] {
+  const all = [...new Set(names)];
+  return all.filter((name) => !all.some((other) => other !== name && other.includes(name)));
+}
+
 /** The destinations as guide-chat takes them, with the app's places added. */
 export function destinationsForGuide(destinations: Destination[], places: Place[]) {
   return destinations.map((d) => {
@@ -248,8 +263,8 @@ export function destinationsForGuide(destinations: Destination[], places: Place[
     return {
       name: d.name,
       whyVisit: sights ? `${d.whyVisit} من أماكنها: ${sights}.` : d.whyVisit,
-      topHotels: [...new Set([...named('hotels'), ...d.topHotels])],
-      topRestaurants: [...new Set([...named('food'), ...d.topRestaurants])],
+      topHotels: onePerPlace([...named('hotels'), ...d.topHotels]),
+      topRestaurants: onePerPlace([...named('food'), ...d.topRestaurants]),
       bestMonths: d.bestMonths,
     };
   });

@@ -2,7 +2,6 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Modal, Pressable, View, StyleSheet, TextInput, TouchableOpacity, FlatList, ActivityIndicator, KeyboardAvoidingView, Platform } from 'react-native';
 import Text from './Text';
 import { PersonName } from './TeamBadge';
-import { Ionicons } from '@expo/vector-icons';
 import { fontSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import { supabase } from '../lib/supabase';

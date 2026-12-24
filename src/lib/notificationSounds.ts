@@ -96,14 +96,6 @@ export function normalizeSoundCategory(value: unknown): SoundCategory {
   return DEFAULT_CATEGORY;
 }
 
-/** The value to put in a locally-scheduled/presented notification's
- *  `content.sound` for this category — iOS-flavored ('default' is a
- *  meaningful literal here, unlike on Android). */
-export function getIosContentSound(category: SoundCategory): NonNullable<Notifications.NotificationContentInput['sound']> {
-  const file = SOUND_CATEGORIES[category]?.soundFile;
-  return file ? `${file}.wav` : 'default';
-}
-
 /** The value to put in an Android channel's `sound` field for this
  *  category. Returns `undefined` for the placeholder case — Android treats
  *  an *omitted* key as "use the system default sound"; the literal string

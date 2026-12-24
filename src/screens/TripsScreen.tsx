@@ -22,7 +22,6 @@ import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/
 import { useTheme } from '../context/ThemeContext';
 import { useAppState } from '../context/AppState';
 import { useTabBarScroll } from '../context/TabBarScrollContext';
-import { useRequireAccount } from '../hooks/useRequireAccount';
 import type { Trip } from '../types';
 import type { RootStackParamList } from '../navigation/types';
 import { formatTripDateRange, tripCountdownLabel, tripPhase } from '../lib/tripDates';
@@ -37,7 +36,6 @@ export default function TripsScreen() {
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { trips, tripsLoading, loadTrips } = useAppState();
-  const { requireAccount } = useRequireAccount();
   const onTabBarScroll = useTabBarScroll();
   const [activeTab, setActiveTab] = useState<TripTab>('upcoming');
   const [refreshing, setRefreshing] = useState(false);
@@ -157,7 +155,7 @@ export default function TripsScreen() {
           <TouchableOpacity
             style={styles.iconButton}
             activeOpacity={0.8}
-            onPress={() => requireAccount('trip', () => navigation.navigate('JoinTrip'))}
+            onPress={() => navigation.navigate('JoinTrip')}
             accessibilityLabel="الانضمام لرحلة برمز"
             hitSlop={8}
           >

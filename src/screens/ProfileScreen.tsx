@@ -78,7 +78,6 @@ export default function ProfileScreen() {
   const postWidth = useColumnWidth(3, 2, spacing.lg);
   const scrollRef = useRef<React.ElementRef<typeof ScrollView>>(null);
   const onTabBarScroll = useTabBarScroll();
-  const [tabsSectionY, setTabsSectionY] = useState(0);
   const [activeTab, setActiveTab] = useState<ProfileTab>('trips');
   const [openPost, setOpenPost] = useState<TravelPost | null>(null);
 
@@ -255,7 +254,6 @@ export default function ProfileScreen() {
     })),
   ];
 
-  const now = Date.now();
 
   return (
     <SafeAreaView style={styles.container} edges={['left', 'right']}>
@@ -465,7 +463,7 @@ export default function ProfileScreen() {
           </TouchableOpacity>
         ) : null}
 
-        <View style={styles.ltabs} onLayout={(e) => setTabsSectionY(e.nativeEvent.layout.y)}>
+        <View style={styles.ltabs}>
           {PROFILE_TABS.map((tab) => {
             const active = activeTab === tab.key;
             return (

@@ -18,7 +18,7 @@ const LOAD_WAIT_MS = 6000;
 const TOPIC_WORDS: Record<GuideTopic, string[]> = {
   events: ['فعاليه', 'فعاليات', 'ايفنت', 'ايفنتات'],
   packages: ['باقه', 'باقات'],
-  tour_guides: ['مرشد', 'مرشده', 'مرشدين', 'مرشدون', 'مرشدات'],
+  tour_guides: ['مرشد', 'مرشده', 'مرشدين', 'مرشدون', 'مرشدات', 'دليل', 'دليله', 'ادلاء'],
 };
 
 // Kinds of events. They only count when an event of ours goes by that word:
@@ -85,7 +85,8 @@ export function readPeriod(words: string[], now = new Date()): { period: Period 
     }
     return { period: { from: now, to: dayStart(now, 7), label: 'خلال 7 أيام' }, rest };
   }
-  if (has('شهر')) {
+  // "شهر العسل" is a kind of trip, not a date.
+  if (has('شهر') && !has('عسل')) {
     const start = next ? new Date(now.getFullYear(), now.getMonth() + 1, 1) : now;
     return {
       period: { from: start, to: new Date(start.getFullYear(), start.getMonth() + 1, 1), label: next ? 'الشهر الجاي' : 'هالشهر' },

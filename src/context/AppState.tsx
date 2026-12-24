@@ -4,7 +4,6 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Crypto from 'expo-crypto';
 import { Alert } from '../lib/alert';
 import { seedTripTemplates } from '../data/tripTemplates';
-import type { Destination } from '../data/destinations';
 import { useContent } from './ContentContext';
 import { useAuth } from './AuthContext';
 import { supabase } from '../lib/supabase';
@@ -20,7 +19,7 @@ import { moveItemDay } from '../lib/tripDates';
 import { forgetTripDocuments, keepDocumentsOnlyOf } from '../lib/savedTripDocuments';
 import { cancelTripReminders } from '../lib/smartReminders';
 import { findDestinationByName, NEUTRAL_COVER } from '../lib/tripDestination';
-import { parseIsoDate, toIsoDate } from '../lib/tripDates';
+import { parseIsoDate } from '../lib/tripDates';
 import { colors } from '../theme/colors';
 import { useTheme } from './ThemeContext';
 import type {
@@ -55,7 +54,6 @@ import type {
   TravelerType,
   TripNeed,
   TripDatesMode,
-  TripDateVote,
   AppNotification,
 } from '../types';
 import { ensureAiConsent } from '../lib/aiConsent';
@@ -314,7 +312,7 @@ const GUEST_GUIDE_HINT = 'سجّل دخولك عشان أجاوبك على سؤ�
 // Used only when guide-chat couldn't answer: replies from the app's own data
 // when the question matches it, and otherwise says plainly that سند is
 // unreachable rather than sounding like a real (and repetitive) answer.
-function buildGuideReply(question: string, destinations: Destination[], failure: string | null): string {
+function buildGuideReply(question: string, destinations: ReturnType<typeof destinationsForGuide>, failure: string | null): string {
   const text = foldArabic(question.trim());
 
   const matchedDestination = destinations.find((d) => text.includes(foldArabic(d.name)));
@@ -325,9 +323,9 @@ function buildGuideReply(question: string, destinations: Destination[], failure:
     const hotels = matchedDestination.topHotels.slice(0, 4).join('، ');
     const restaurants = matchedDestination.topRestaurants.slice(0, 4).join('، ');
     const lines: string[] = [];
-    if (asksFood === asksHotels) lines.push(`${matchedDestination.name}: ${matchedDestination.whyVisit}`);
-    if (hotels && (asksHotels || !asksFood)) lines.push(`من الفنادق في ${matchedDestination.name}: ${hotels}.`);
-    if (restaurants && (asksFood || !asksHotels)) lines.push(`من المطاعم في ${matchedDestination.name}: ${restaurants}.`);
+    if (!asksFood && !asksHotels) lines.push(`${matchedDestination.name}: ${matchedDestination.whyVisit}`);
+    if (hotels && asksHotels) lines.push(`من الفنادق في ${matchedDestination.name}: ${hotels}.`);
+    if (restaurants && asksFood) lines.push(`من المطاعم في ${matchedDestination.name}: ${restaurants}.`);
     if (lines.length > 0 && failure === 'guest') lines.push(GUEST_GUIDE_HINT);
     if (lines.length > 0) return lines.join('\n');
   }
@@ -342,7 +340,7 @@ function buildGuideReply(question: string, destinations: Destination[], failure:
     const matches = destinations.filter((d) => d.bestMonths.includes(monthNumber));
     if (matches.length > 0) {
       const names = matches.map((d) => d.name).join('، ');
-      return `في ${monthNames[monthIndex]}، أفضل الوجهات هي: ${names}. أي وحدة منها تحب أعطيك تفاصيل أكثر عنها (فنادق ومطاعم)؟`;
+      return `في ${monthNames[monthIndex]}، أفضل الوجهات هي: ${names}. اكتب اسم وحدة منها وأعطيك تفاصيلها.`;
     }
   }
 
@@ -2071,7 +2069,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     if (error) return { tripId: null, error: 'تعذّر الانضمام، حاول مرة ثانية' };
     if (!data) return { tripId: null, error: 'ما لقينا رحلة بهذا الرمز. تأكد منه مع اللي أرسل لك الدعوة.' };
     await loadTrips();
-    logEvent('trip_joined', { tripId: data as string, code: trimmed });
+    logEvent('trip_joined', { tripId: data as string });
     maybeRequestPushPermission(profile.id, 'انضميت لرحلة. فعّل الإشعارات عشان نذكّرك بتحديثات رحلتك ورسائل أعضائها.');
     return { tripId: data as string, error: null };
   };
@@ -2559,7 +2557,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       const replyMessage: ChatMessage = {
         id: uid('gmsg'),
         fromId: 'guide',
-        text: replyText ?? fromApp?.text ?? buildGuideReply(trimmed, destinations, failure),
+        text: replyText ?? fromApp?.text ?? buildGuideReply(trimmed, destinationsForGuide(destinations, contentPlaces), failure),
         at: Date.now() + 1,
         planDays,
         placeIds: fromApp?.placeIds,

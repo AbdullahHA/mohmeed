@@ -72,7 +72,7 @@ export default function JoinTripScreen() {
 
   useEffect(() => {
     if (initialCode.length === CODE_LENGTH) {
-      logEvent('trip_invite_link_opened', { code: initialCode });
+      logEvent('trip_invite_link_opened');
       lookUp(initialCode);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -129,7 +129,7 @@ export default function JoinTripScreen() {
     }
     if (!session) {
       // Keep the code, so signing in comes back to this trip.
-      requireAccount('trip', () => {}, () => storePendingJoinCode(code));
+      requireAccount('joinTrip', () => {}, () => storePendingJoinCode(code));
       return;
     }
     setJoining(true);

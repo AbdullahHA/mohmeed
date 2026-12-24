@@ -18,7 +18,7 @@ import { useAppState } from '../context/AppState';
 import { useRequireAccount } from '../hooks/useRequireAccount';
 import { useUserLocation } from '../hooks/useUserLocation';
 import { haversineDistanceKm } from '../lib/geo';
-import { PLACE_TYPE_LABELS, type Place, type PlaceType } from '../data/places';
+import { PLACE_TYPE_LABELS, type Place } from '../data/places';
 import { useContent } from '../context/ContentContext';
 import { supabase } from '../lib/supabase';
 import PlacesMapView from '../components/PlacesMapView';

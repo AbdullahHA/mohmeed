@@ -28,7 +28,7 @@ export default function TripInviteButtons({ trip }: { trip: Trip }) {
   }, [copied]);
 
   const sendToWhatsApp = async () => {
-    logEvent('trip_shared', { tripId: trip.id, code: trip.shareCode, to: 'whatsapp' });
+    logEvent('trip_shared', { tripId: trip.id, to: 'whatsapp' });
     const message = inviteMessage(trip);
     try {
       await Linking.openURL(`whatsapp://send?text=${encodeURIComponent(message)}`);
@@ -39,7 +39,7 @@ export default function TripInviteButtons({ trip }: { trip: Trip }) {
   };
 
   const copyLink = async () => {
-    logEvent('trip_shared', { tripId: trip.id, code: trip.shareCode, to: 'copy' });
+    logEvent('trip_shared', { tripId: trip.id, to: 'copy' });
     await Clipboard.setStringAsync(tripInviteLink(trip.shareCode));
     setCopied(true);
   };

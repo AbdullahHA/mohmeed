@@ -354,13 +354,6 @@ export type TripPollVote = {
   optionIndex: number;
 };
 
-export type CheckInPeer = {
-  id: string;
-  name: string;
-  emoji: string;
-  color: string;
-};
-
 // Real venue search result from the places-search edge function (Google Places).
 export type VenueCategory = 'restaurant' | 'cafe' | 'hotel' | 'shopping' | 'attraction' | 'other';
 
@@ -477,22 +470,6 @@ export const TRIP_DOCUMENT_KIND_LABELS: Record<TripDocumentKind, string> = {
   stay: 'سكن',
   ticket: 'تذاكر',
   personal: 'خاص فيك',
-};
-
-export type FlightDocumentData = {
-  airportFrom: string;
-  airportTo: string;
-  flightNumber: string;
-  gate: string;
-  seat: string;
-  bookingRef: string;
-};
-
-export type StayDocumentData = {
-  address: string;
-  checkInTime: string;
-  bookingRef: string;
-  phone: string;
 };
 
 export type TripDocument = {

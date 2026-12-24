@@ -39,7 +39,6 @@ export default function LocationShareScreen() {
 
   const [status, setStatus] = useState<'idle' | 'requesting' | 'denied' | 'sharing' | 'error'>('idle');
   const [expiresAt, setExpiresAt] = useState<number | null>(null);
-  const [lastSentAt, setLastSentAt] = useState<number | null>(null);
   const channelRef = useRef<RealtimeChannel | null>(null);
   const watchRef = useRef<Location.LocationSubscription | null>(null);
   const lastPositionRef = useRef<{ latitude: number; longitude: number } | null>(null);
@@ -115,7 +114,6 @@ export default function LocationShareScreen() {
       const broadcastPosition = (latitude: number, longitude: number) => {
         lastPositionRef.current = { latitude, longitude };
         channel.send({ type: 'broadcast', event: 'position', payload: { latitude, longitude, at: Date.now() } });
-        setLastSentAt(Date.now());
       };
 
       watchRef.current = await Location.watchPositionAsync(
@@ -153,7 +151,6 @@ export default function LocationShareScreen() {
     }
     setStatus('idle');
     setExpiresAt(null);
-    setLastSentAt(null);
   };
 
   if (!friend) {

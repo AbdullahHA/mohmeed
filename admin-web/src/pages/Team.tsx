@@ -4,6 +4,7 @@ import { HANDLED_READ_HEADER, supabase } from '../lib/supabase';
 import { ROLE_LABELS, ALL_ROLES, effectiveRole, type AdminRole } from '../lib/roles';
 import { ShieldIcon } from '../components/icons';
 import Switch from '../components/Switch';
+import TeamBadge from '../components/TeamBadge';
 import DataTable, { type DataTableColumn } from '../components/DataTable';
 import { useAuth } from '../context/AuthContext';
 import { useConfirm } from '../context/ConfirmContext';
@@ -196,9 +197,10 @@ export default function Team() {
             {r.name.charAt(0)}
           </div>
           <div>
-            <div className="font-bold text-foreground">
+            <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 font-bold text-foreground">
               {r.name}
-              {r.id === profile?.id ? <span className="mr-1 text-xs font-normal text-muted-foreground">(أنت)</span> : null}
+              {r.id === profile?.id ? <span className="text-xs font-normal text-muted-foreground">(أنت)</span> : null}
+              {r.team_badge ? <TeamBadge /> : null}
             </div>
             <div className="text-xs text-muted-foreground" dir="ltr">@{r.username}</div>
           </div>
