@@ -62,7 +62,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
                     {pending.title}
                   </h2>
                   {pending.description ? (
-                    <p className="mb-5 text-xs leading-5 text-muted-foreground">{pending.description}</p>
+                    <p className="mb-5 text-xs leading-5 whitespace-pre-line text-muted-foreground">{pending.description}</p>
                   ) : (
                     <div className="mb-5" />
                   )}

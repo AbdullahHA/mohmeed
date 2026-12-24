@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { supabase } from '../lib/supabase';
+import { HANDLED_READ_HEADER, supabase } from '../lib/supabase';
 import { parseNumber } from '../lib/parseNumber';
 import { logAction } from '../lib/auditLog';
 import { useConfirm } from '../context/ConfirmContext';
 import ImageSearchPicker from '../components/ImageSearchPicker';
 import StatusFlagEditor from '../components/StatusFlagEditor';
+import Switch from '../components/Switch';
+import { countOf, PLACES, STAMPS } from '../lib/arabicCount';
 import { friendlyDbError } from '../lib/friendlyError';
 import { missingFields } from '../lib/missingFields';
 
@@ -20,6 +22,19 @@ type FormState = {
   latitude: string;
   longitude: string;
 };
+
+const COLUMNS = 'id,name,country,tagline,image_url,why_visit,trending,latitude,longitude';
+
+/** Rows of `table` that belong to this city, or null when they can't be counted. */
+async function countIn(table: 'places' | 'visited_stamps', destinationId: string): Promise<number | null> {
+  const { count, error } = await supabase
+    .from(table)
+    .select('destination_id', { count: 'exact', head: true })
+    .eq('destination_id', destinationId)
+    .setHeader(HANDLED_READ_HEADER, '1')
+    .abortSignal(AbortSignal.timeout(8000));
+  return error ? null : count;
+}
 
 const EMPTY: FormState = {
   id: '',
@@ -39,8 +54,12 @@ export default function DestinationEdit() {
   const navigate = useNavigate();
   const confirm = useConfirm();
   const [form, setForm] = useState<FormState>(EMPTY);
+  // As saved in the database. Null until 0093_release_103b.sql is run, and the switch is not shown.
+  const [savedHidden, setSavedHidden] = useState<boolean | null>(null);
+  const [hidden, setHidden] = useState(false);
   const [loading, setLoading] = useState(!isNew);
   const [saving, setSaving] = useState(false);
+  const [counting, setCounting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [imageNote, setImageNote] = useState<string | null>(null);
@@ -48,11 +67,19 @@ export default function DestinationEdit() {
   useEffect(() => {
     if (isNew) return;
     (async () => {
-      const { data } = await supabase
+      const withHidden = await supabase
         .from('destinations')
-        .select('id,name,country,tagline,image_url,why_visit,trending,latitude,longitude')
+        .select(`${COLUMNS},is_hidden`)
         .eq('id', id)
+        .setHeader(HANDLED_READ_HEADER, '1')
         .single();
+      if (withHidden.data) {
+        setSavedHidden(withHidden.data.is_hidden);
+        setHidden(withHidden.data.is_hidden);
+      }
+      const { data } = withHidden.error
+        ? await supabase.from('destinations').select(COLUMNS).eq('id', id).single()
+        : withHidden;
       if (data) {
         setForm({
           ...(data as any),
@@ -84,6 +111,7 @@ export default function DestinationEdit() {
       trending: form.trending,
       latitude,
       longitude,
+      ...(savedHidden === null ? {} : { is_hidden: hidden }),
     };
     const { error: saveError } = isNew
       ? await supabase.from('destinations').insert({ id: form.id.trim(), ...payload })
@@ -93,12 +121,30 @@ export default function DestinationEdit() {
       setError(friendlyDbError(saveError));
       return;
     }
-    logAction({ type: 'content', action: isNew ? 'إضافة وجهة' : 'تحديث وجهة', target: payload.name });
+    logAction({
+      type: 'content',
+      action: isNew ? 'إضافة وجهة' : 'تحديث وجهة',
+      target: payload.name,
+      ...(hidden === (savedHidden ?? false) ? {} : { diff: { is_hidden: { before: savedHidden, after: hidden } } }),
+    });
     navigate('/destinations');
   };
 
   const handleDelete = async () => {
-    if (!(await confirm({ title: `حذف "${form.name}" نهائيًا؟`, confirmLabel: 'حذف', destructive: true }))) return;
+    if (!id) return;
+    setCounting(true);
+    const [places, stamps] = await Promise.all([countIn('places', id), countIn('visited_stamps', id)]);
+    setCounting(false);
+    const description = [
+      savedHidden === false ? 'الأفضل تخفيها: أطفئ «ظاهرة في التطبيق» واحفظ، وترجعها متى ما بغيت.\n' : null,
+      savedHidden === true ? 'المدينة مخفية عن الناس الحين، وتقدر تتركها كذا بدون حذف.\n' : null,
+      'لو حذفتها، ينحذف معها كل المرتبط فيها وما يرجع:',
+      `• الأماكن: ${places === null ? 'ما قدرنا نعرف العدد' : places === 0 ? 'ما فيها أماكن' : countOf(places, PLACES)}`,
+      `• أختام المسافرين: ${stamps === null ? 'ما قدرنا نعرف العدد' : stamps === 0 ? 'ما فيها أختام' : countOf(stamps, STAMPS)}`,
+    ]
+      .filter((line) => line !== null)
+      .join('\n');
+    if (!(await confirm({ title: `حذف "${form.name}" نهائيًا؟`, description, confirmLabel: 'حذف نهائي', destructive: true }))) return;
     const { error: deleteError } = await supabase.from('destinations').delete().eq('id', id);
     if (deleteError) {
       setError(friendlyDbError(deleteError));
@@ -204,6 +250,21 @@ export default function DestinationEdit() {
           <input type="checkbox" checked={form.trending} onChange={(e) => setForm({ ...form, trending: e.target.checked })} />
           رائجة الآن
         </label>
+        {savedHidden !== null ? (
+          <div className="flex items-center justify-between gap-4 border-t border-border pt-4">
+            <div>
+              <div className="text-sm font-semibold text-foreground">ظاهرة في التطبيق</div>
+              <p className="mt-1 text-xs leading-5 text-muted-foreground">
+                {hidden !== savedHidden
+                  ? `بعد الحفظ ${hidden ? 'تختفي المدينة وأماكنها عن الناس، وما ينحذف شي' : 'ترجع المدينة وأماكنها للناس'}.`
+                  : hidden
+                    ? 'المدينة وأماكنها مخفية عن الناس الحين، وما انحذف منها شي.'
+                    : 'أطفئها وتختفي المدينة وأماكنها عن الناس، وما ينحذف شي. ترجعها متى ما بغيت.'}
+              </p>
+            </div>
+            <Switch checked={!hidden} onChange={(shown) => setHidden(!shown)} label="ظاهرة في التطبيق" />
+          </div>
+        ) : null}
 
         {error ? <p className="text-sm text-destructive">{error}</p> : null}
 
@@ -216,8 +277,8 @@ export default function DestinationEdit() {
             {saving ? 'جاري الحفظ...' : 'حفظ'}
           </button>
           {!isNew ? (
-            <button onClick={handleDelete} className="btn-danger">
-              حذف الوجهة
+            <button onClick={handleDelete} disabled={counting} className="btn-danger">
+              {counting ? 'لحظة...' : 'حذف الوجهة'}
             </button>
           ) : null}
         </div>

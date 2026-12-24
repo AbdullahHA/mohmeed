@@ -3,6 +3,7 @@ import { useLocation } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { fetchAll } from '../lib/fetchAll';
 import { fetchTripStats } from '../lib/tripStats';
+import { fetchCheckInActivity } from '../lib/adminActivity';
 import { fetchSuspended, setSuspended, SUSPEND_DESCRIPTION } from '../lib/suspension';
 import { logAction } from '../lib/auditLog';
 import { useToast } from '../context/ToastContext';
@@ -14,7 +15,8 @@ import DataTable, { type DataTableColumn } from '../components/DataTable';
 
 type Row = { id: string; name: string; username: string; emoji: string; is_admin: boolean; created_at: string };
 
-type UserStats = { trips: number; checkIns: number };
+/** A number is null when it could not be loaded. */
+type UserStats = { userId: string; trips: number | null; checkIns: number | null };
 
 export default function Users() {
   const [rows, setRows] = useState<Row[] | null>(null);
@@ -35,10 +37,14 @@ export default function Users() {
     setReason('');
     setStats(null);
     const [trips, checkIns] = await Promise.all([
-      fetchTripStats(),
-      supabase.from('check_ins').select('id', { count: 'exact', head: true }).eq('user_id', u.id),
+      fetchTripStats().catch(() => null),
+      fetchCheckInActivity().catch(() => null),
     ]);
-    setStats({ trips: trips.filter((t) => t.owner_id === u.id).length, checkIns: checkIns.count ?? 0 });
+    setStats({
+      userId: u.id,
+      trips: trips && trips.filter((t) => t.owner_id === u.id).length,
+      checkIns: checkIns && checkIns.filter((c) => c.user_id === u.id).length,
+    });
   };
 
   const changeSuspension = async (u: Row, suspend: boolean) => {
@@ -73,6 +79,9 @@ export default function Users() {
       }
     })();
   }, []);
+
+  // Not the numbers of whoever was opened before.
+  const shownStats = stats?.userId === selected?.id ? stats : null;
 
   const filtered = (rows ?? []).filter((r) => {
     const q = query.trim().toLowerCase();
@@ -176,12 +185,12 @@ export default function Users() {
             <h3 className="mb-2 text-xs font-bold text-muted-foreground">النشاط</h3>
             <div className="grid grid-cols-2 gap-3">
               <div className="surface-card p-3 text-center">
-                <div className="num text-lg font-bold text-foreground">{stats?.trips ?? '—'}</div>
+                <div className="num text-lg font-bold text-foreground">{shownStats?.trips ?? '—'}</div>
                 <div className="mt-0.5 text-xs text-muted-foreground">رحلة أنشأها</div>
               </div>
               <div className="surface-card p-3 text-center">
-                <div className="num text-lg font-bold text-foreground">{stats?.checkIns ?? '—'}</div>
-                <div className="mt-0.5 text-xs text-muted-foreground">تسجيل حضور</div>
+                <div className="num text-lg font-bold text-foreground">{shownStats?.checkIns ?? '—'}</div>
+                <div className="mt-0.5 text-xs text-muted-foreground">تسجيل حضور، مع الخاص</div>
               </div>
             </div>
 

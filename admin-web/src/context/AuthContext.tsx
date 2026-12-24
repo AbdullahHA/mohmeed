@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
+import { isWaitingForCode } from '../lib/twoStep';
 
 export type AdminProfile = {
   id: string;
@@ -14,6 +15,8 @@ type AuthState = {
   session: Session | null;
   profile: AdminProfile | null;
   loading: boolean;
+  /** Signed in with two-step login on, and the code is not entered yet. */
+  needsCode: boolean;
   /** Signed in, but the account's role could not be loaded. */
   profileError: boolean;
   retryProfile: () => void;
@@ -42,6 +45,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [profileError, setProfileError] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const userId = session?.user.id ?? null;
+  const needsCode = isWaitingForCode(session);
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
@@ -55,7 +59,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // Keyed on the user, not the session: the library signals a sign-in every
   // time the tab regains focus, and reloading then would drop open forms.
   useEffect(() => {
-    if (!userId) return;
+    if (!userId || needsCode) return;
     let active = true;
     setProfileError(false);
     loadProfile().then(
@@ -65,11 +69,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => {
       active = false;
     };
-  }, [userId, attempt]);
+  }, [userId, needsCode, attempt]);
 
   const profileReady = userId !== null && loaded?.userId === userId;
   const profile = profileReady ? loaded.profile : null;
-  const loading = sessionLoading || (userId !== null && !profileReady && !profileError);
+  const loading = sessionLoading || (userId !== null && !needsCode && !profileReady && !profileError);
   const retryProfile = () => setAttempt((n) => n + 1);
 
   const signIn: AuthState['signIn'] = async (email, password) => {
@@ -92,7 +96,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <AuthContext.Provider value={{ session, profile, loading, profileError, retryProfile, signIn, signInWithGoogle, signOut }}>
+    <AuthContext.Provider value={{ session, profile, loading, needsCode, profileError, retryProfile, signIn, signInWithGoogle, signOut }}>
       {children}
     </AuthContext.Provider>
   );

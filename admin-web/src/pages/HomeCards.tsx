@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import Switch from '../components/Switch';
 import { HANDLED_READ_HEADER, supabase } from '../lib/supabase';
 import { useToast } from '../context/ToastContext';
 import { logAction } from '../lib/auditLog';
@@ -159,19 +160,12 @@ export default function HomeCards() {
                     </div>
                     <p className="mt-1 text-xs text-muted-foreground">{desc}</p>
                   </div>
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={card.enabled}
-                    aria-label={`إظهار ${title}`}
+                  <Switch
+                    checked={card.enabled}
+                    onChange={(enabled) => save(card, { enabled }, title)}
+                    label={`إظهار ${title}`}
                     disabled={saving === key}
-                    onClick={() => save(card, { enabled: !card.enabled }, title)}
-                    className={`flex h-7 w-12 shrink-0 items-center rounded-full p-1 transition-colors disabled:opacity-50 ${
-                      card.enabled ? 'justify-end bg-primary' : 'justify-start bg-border'
-                    }`}
-                  >
-                    <span className="h-5 w-5 rounded-full bg-white" />
-                  </button>
+                  />
                 </div>
                 {card.enabled && key !== 'birthday' ? (
                   <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">

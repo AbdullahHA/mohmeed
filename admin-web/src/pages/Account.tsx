@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { supabase } from '../lib/supabase';
+import TwoStepCard from '../components/TwoStepCard';
 
 export default function Account() {
   const { session, profile } = useAuth();
@@ -42,6 +43,8 @@ export default function Account() {
         <InfoRow label="البريد الإلكتروني" value={session?.user.email ?? '—'} dir="ltr" />
         <InfoRow label="طريقة الدخول" value={signInMethod} />
       </div>
+
+      <TwoStepCard />
 
       <div className="surface-card flex flex-col gap-4 p-5">
         <h2 className="text-sm font-bold text-foreground">تغيير كلمة المرور</h2>

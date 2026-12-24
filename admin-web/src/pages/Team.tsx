@@ -1,10 +1,14 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { ROLE_LABELS, ALL_ROLES, effectiveRole, type AdminRole } from '../lib/roles';
+import { ShieldIcon } from '../components/icons';
 import DataTable, { type DataTableColumn } from '../components/DataTable';
 import { useAuth } from '../context/AuthContext';
 import { useConfirm } from '../context/ConfirmContext';
+import { useToast } from '../context/ToastContext';
 import { logAction } from '../lib/auditLog';
+import { friendlyDbError } from '../lib/friendlyError';
 
 type Row = { id: string; name: string; username: string; admin_role: string | null };
 
@@ -25,6 +29,10 @@ const FN_ERROR_LABELS: Record<string, string> = {
   profile_update_failed: 'تم إنشاء الحساب لكن تعذّر منحه صلاحية إداري — راجع الدعم الفني',
   target_not_found: 'العضو غير موجود',
   cannot_change_own_role: 'ما تقدر تغيّر دورك أنت بنفسك — اطلب من مالك ثاني',
+  // The next three come from remove_staff_member (0093_release_103b.sql).
+  not_allowed: 'هذا الإجراء لمالك النظام فقط',
+  cannot_remove_yourself: 'ما تقدر تزيل نفسك. اطلبها من مالك ثاني',
+  not_staff: 'هذا الحساب خارج الفريق من قبل. أعد تحميل الصفحة',
   cannot_remove_last_owner: 'ما ينفع — لازم يبقى مالك نظام واحد على الأقل',
 };
 
@@ -44,6 +52,7 @@ async function describeFnError(fnError: unknown): Promise<string> {
 export default function Team() {
   const { profile } = useAuth();
   const confirm = useConfirm();
+  const { showToast } = useToast();
   const [rows, setRows] = useState<Row[] | null>(null);
   const [inviteEmail, setInviteEmail] = useState('');
   const [inviteRole, setInviteRole] = useState<AdminRole>('mod');
@@ -51,7 +60,7 @@ export default function Team() {
   const [inviteError, setInviteError] = useState<string | null>(null);
   const [inviteSuccess, setInviteSuccess] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [roleError, setRoleError] = useState<string | null>(null);
+  const [memberError, setMemberError] = useState<string | null>(null);
 
   const load = async () => {
     const { data } = await supabase.rpc('admin_list_profiles');
@@ -97,7 +106,7 @@ export default function Team() {
   const changeRole = async (row: Row, role: AdminRole) => {
     const currentRole = effectiveRole(row.admin_role) as AdminRole;
     if (role === currentRole) return;
-    setRoleError(null);
+    setMemberError(null);
     if (
       !(await confirm({
         title: `تغيير دور "${row.name}" من «${ROLE_LABELS[currentRole]}» إلى «${ROLE_LABELS[role]}»؟`,
@@ -112,7 +121,7 @@ export default function Team() {
     });
     setBusyId(null);
     if (fnError) {
-      setRoleError(await describeFnError(fnError));
+      setMemberError(await describeFnError(fnError));
       return;
     }
     logAction({
@@ -121,6 +130,30 @@ export default function Team() {
       target: row.name,
       diff: { admin_role: { before: currentRole, after: role } },
     });
+    load();
+  };
+
+  const removeMember = async (row: Row) => {
+    setMemberError(null);
+    if (
+      !(await confirm({
+        title: `إزالة "${row.name}" من الفريق؟`,
+        description:
+          'يتوقف دخول لوحة التحكم مباشرة، ويبقى الحساب والرحلات في التطبيق مثل ما هي.\nلو احتجت ترجّع الحساب للفريق لاحقًا، تلزم دعوة لبريد ثاني.',
+        confirmLabel: 'إزالة من الفريق',
+        destructive: true,
+      }))
+    )
+      return;
+    setBusyId(row.id);
+    // The database writes this one to the audit log itself.
+    const { error } = await supabase.rpc('remove_staff_member', { _user_id: row.id });
+    setBusyId(null);
+    if (error) {
+      setMemberError(`ما تمت إزالة "${row.name}" من الفريق. ${FN_ERROR_LABELS[error.message] ?? friendlyDbError(error)}`);
+      return;
+    }
+    showToast(`خرج "${row.name}" من الفريق`);
     load();
   };
 
@@ -165,6 +198,16 @@ export default function Team() {
           </select>
         );
       },
+    },
+    {
+      key: 'remove',
+      label: '',
+      render: (r) =>
+        r.id === profile?.id ? null : (
+          <button onClick={() => removeMember(r)} disabled={busyId === r.id} className="btn-danger-sm">
+            إزالة من الفريق
+          </button>
+        ),
     },
   ];
 
@@ -211,7 +254,7 @@ export default function Team() {
         {inviteSuccess ? <p className="text-sm text-success-ink">{inviteSuccess}</p> : null}
       </div>
 
-      {roleError ? <p className="mb-4 text-sm text-destructive">{roleError}</p> : null}
+      {memberError ? <p role="alert" className="mb-4 text-sm text-destructive">{memberError}</p> : null}
 
       <div className="mb-6 flex items-start gap-2 text-xs leading-5 text-muted-foreground">
         <span aria-hidden className="mt-0.5">ⓘ</span>
@@ -219,6 +262,22 @@ export default function Team() {
           الدعوة وتغيير الأدوار مقصورة على صاحب المشروع عمدًا، لمنع تصعيد الصلاحيات لو انخُرق حساب إداري — ويُتحقق من ذلك
           من جهة الخادم أيضًا، مو بس هذي الواجهة. ما تقدر تغيّر دورك أنت، وما ينسمح ببقاء صفر مالكين.
         </span>
+      </div>
+
+      <div className="surface-card mb-6 flex items-start gap-3 p-4">
+        <span className="mt-0.5 shrink-0 text-primary-ink">
+          <ShieldIcon size={24} />
+        </span>
+        <div>
+          <h2 className="text-sm font-bold text-foreground">الدخول بخطوتين</h2>
+          <p className="mt-1 text-xs leading-5 text-muted-foreground">
+            رمز من الجوال بعد كلمة المرور. اختياري حاليًا، وكل عضو يفعّله لحسابه من{' '}
+            <Link to="/account" className="font-bold text-primary-ink underline underline-offset-2">
+              إعدادات الحساب
+            </Link>
+            . ما تظهر لنا هنا قائمة باللي فعّلوه، فاسألهم مباشرة.
+          </p>
+        </div>
       </div>
 
       <DataTable

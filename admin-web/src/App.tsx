@@ -5,6 +5,7 @@ import { ToastProvider } from './context/ToastContext';
 import { ConfirmProvider } from './context/ConfirmContext';
 import Layout from './components/Layout';
 import Login from './pages/Login';
+import TwoStepLogin from './pages/TwoStepLogin';
 import Dashboard from './pages/Dashboard';
 import Destinations from './pages/Destinations';
 import CountryInfo from './pages/CountryInfo';
@@ -41,12 +42,13 @@ import SystemHealth from './pages/SystemHealth';
 import RequireRole from './components/RequireRole';
 
 function Gate({ children }: { children: React.ReactNode }) {
-  const { session, profile, loading, profileError, retryProfile } = useAuth();
+  const { session, profile, loading, needsCode, profileError, retryProfile } = useAuth();
 
   if (loading) {
     return <div className="flex min-h-screen items-center justify-center text-sm text-muted-foreground">جاري التحميل...</div>;
   }
   if (!session) return <Navigate to="/login" replace />;
+  if (needsCode) return <TwoStepLogin />;
   if (profileError && !profile) {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center gap-3 bg-background p-6 text-center">
