@@ -56,6 +56,7 @@ export default function TripBudgetTab({ trip, canEdit, isOwner, members, personO
     removeBudgetItem,
     updateTripBudget,
     addSettlement,
+    refreshSettlements,
     removeSettlement,
     applyTripRealtimeChange,
   } = useAppState();
@@ -80,6 +81,7 @@ export default function TripBudgetTab({ trip, canEdit, isOwner, members, personO
   const canSettle = trip.settlements !== undefined;
   useEffect(() => {
     if (!canSettle) return;
+    refreshSettlements(trip.id);
     const channel = supabase
       .channel(uniqueTopic(`trip-settlements-${trip.id}`))
       .on(
@@ -157,7 +159,15 @@ export default function TripBudgetTab({ trip, canEdit, isOwner, members, personO
         text: 'تم السداد',
         onPress: async () => {
           setBusy(true);
-          const saved = await addSettlement(
+          // The other person may have marked it already.
+          const latest = await refreshSettlements(trip.id);
+          const open = latest && openBalances({ ...trip, settlements: latest }, meId).find((b) => b.personId === personId);
+          if (latest && Math.abs((open?.net ?? 0) - net) >= 0.01) {
+            setBusy(false);
+            Alert.alert('الحساب تغيّر', open ? `الباقي بينكم الآن ${money(Math.abs(open.net))}.` : `تم تسجيل السداد مع ${name} من قبل.`);
+            return;
+          }
+          const saved = !!latest && await addSettlement(
             trip.id,
             net > 0 ? { fromId: personId, toId: meId, amount } : { fromId: meId, toId: personId, amount },
           );

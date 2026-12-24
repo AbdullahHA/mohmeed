@@ -175,6 +175,8 @@ type AppStateValue = {
   removeBudgetItem: (tripId: string, itemId: string) => Promise<void>;
   /** Records that one person paid another back. */
   addSettlement: (tripId: string, settlement: Omit<TripSettlement, 'id'>) => Promise<boolean>;
+  /** What the trip's members paid each other so far, straight from the server. */
+  refreshSettlements: (tripId: string) => Promise<TripSettlement[] | null>;
   removeSettlement: (tripId: string, settlementId: string) => Promise<boolean>;
   /** Takes someone out of a trip and gives the trip a new invite code. */
   removeMember: (tripId: string, memberId: string) => Promise<{ error: string | null }>;
@@ -228,7 +230,7 @@ type AppStateValue = {
   loadDestinationCheckIns: (destinationId: string) => Promise<CheckInRecord[]>;
   loadFriendsCheckInFeed: () => Promise<CheckInRecord[]>;
   loadWeeklyCheckIns: () => Promise<CheckInRecord[]>;
-  loadTrips: () => Promise<void>;
+  loadTrips: (options?: { quiet?: boolean }) => Promise<void>;
   loadFriends: () => Promise<void>;
   loadFriendRequests: () => Promise<void>;
   loadNotifications: () => Promise<void>;
@@ -1115,7 +1117,9 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   // otherwise overwrite the real offline cache with an empty array.
   const tripsLoadedForRef = useRef<string | null>(null);
 
-  const loadTrips = async () => {
+  // `quiet` refreshes what is already on screen: no spinner, and without a
+  // connection everything stays as it was.
+  const loadTrips = async ({ quiet = false }: { quiet?: boolean } = {}) => {
     if (!profile) {
       tripsLoadedForRef.current = null;
       setTrips([]);
@@ -1123,7 +1127,8 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       setTripsOffline(false);
       return;
     }
-    setTripsLoading(true);
+    if (quiet && tripsLoadedForRef.current !== profile.id) return;
+    if (!quiet) setTripsLoading(true);
     const showSavedCopy = async () => {
       try {
         const raw = await AsyncStorage.getItem(tripsCacheKey(profile.id));
@@ -1154,6 +1159,8 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         settlements = paid.error ? null : paid.data;
       } while (writesSeen !== syncedWritesRef.current);
       answered = true;
+      // Signed out, or into another account, while this was loading.
+      if (currentUserRef.current !== profile.id) return;
       const mapped = (data ?? []).map((row) => ({
         ...mapTripRow(row),
         settlements: settlements?.filter((s) => s.trip_id === row.id).map(mapSettlementRow),
@@ -1165,11 +1172,12 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     } catch {
       // Network/Supabase unavailable — fall back to the last offline-saved copy
       // (SPEC §22.2: the trip schedule stays viewable without internet).
+      if (quiet) return;
       await showSavedCopy();
       tripsLoadedForRef.current = profile.id;
     } finally {
       if (slow) clearTimeout(slow);
-      setTripsLoading(false);
+      if (!quiet) setTripsLoading(false);
     }
   };
 
@@ -1324,6 +1332,22 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     return () => subscription.remove();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // What others changed while the app was away: members, codes, dates, unread
+  // messages. Only after leaving it, not after a glance at the lock screen.
+  useEffect(() => {
+    if (!profile) return;
+    let away = false;
+    const subscription = RNAppState.addEventListener('change', (nextState) => {
+      if (nextState === 'background') away = true;
+      if (nextState !== 'active' || !away) return;
+      away = false;
+      loadTrips({ quiet: true });
+      loadNotifications();
+    });
+    return () => subscription.remove();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [profile?.id]);
 
   const mirrorTripWindow = (trip: Trip) => {
     if (!profile) return;
@@ -1481,6 +1505,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
           const row = mapNotificationRow(payload.new);
           setNotifications((prev) => (prev.some((n) => n.id === row.id) ? prev : [row, ...prev]));
           if (row.type === 'trip_message') loadTripUnread();
+          if (row.type === 'trip_joined' || row.type === 'trip_added') loadTrips({ quiet: true });
         }
       )
       .subscribe();
@@ -1621,6 +1646,8 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   };
 
   const updateTripLocal = (tripId: string, updater: (trip: Trip) => Trip) => {
+    // A list being loaded right now was read before this change.
+    syncedWritesRef.current += 1;
     setTrips((prev) => prev.map((trip) => (trip.id === tripId ? updater(trip) : trip)));
   };
 
@@ -1893,6 +1920,18 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       if (removed) updateTripLocal(tripId, (t) => ({ ...t, budgetItems: withItem(t.budgetItems, removed) }));
       alertNotSaved();
     }
+  };
+
+  const refreshSettlements = async (tripId: string): Promise<TripSettlement[] | null> => {
+    const { data, error } = await supabase
+      .from('trip_settlements')
+      .select('id,trip_id,from_id,to_id,amount')
+      .eq('trip_id', tripId)
+      .order('created_at');
+    if (error || !data) return null;
+    const settlements = data.map(mapSettlementRow);
+    updateTripLocal(tripId, (t) => ({ ...t, settlements }));
+    return settlements;
   };
 
   const addSettlement = async (tripId: string, settlement: Omit<TripSettlement, 'id'>): Promise<boolean> => {
@@ -2844,6 +2883,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       addBudgetItem,
       removeBudgetItem,
       addSettlement,
+      refreshSettlements,
       removeSettlement,
       removeMember,
       resetTripCode,

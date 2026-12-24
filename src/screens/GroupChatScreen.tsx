@@ -22,6 +22,7 @@ import { useTheme } from '../context/ThemeContext';
 import { useAppState } from '../context/AppState';
 import { useAuth } from '../context/AuthContext';
 import { useRegion } from '../context/RegionContext';
+import { mergeLatest, mergeMessages } from '../lib/chatMessages';
 import { supabase } from '../lib/supabase';
 import { uniqueTopic } from '../lib/realtimeTopic';
 import { Alert } from '../lib/alert';
@@ -63,12 +64,6 @@ function daysUntil(isoDate: string): number | null {
 
 const PAGE_SIZE = 50;
 
-// Newest first, the order the inverted list draws them in.
-function merge(a: TripMessage[], b: TripMessage[]): TripMessage[] {
-  const byId = new Map([...a, ...b].map((m) => [m.id, m]));
-  return Array.from(byId.values()).sort((x, y) => y.at - x.at);
-}
-
 function mapRow(row: any): TripMessage {
   return {
     id: row.id,
@@ -84,7 +79,7 @@ export default function GroupChatScreen() {
   const route = useRoute<Route>();
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  const { trips, addBudgetItem, markTripRead, loadNotifications } = useAppState();
+  const { trips, addBudgetItem, markTripRead, loadNotifications, notifications, tripUnread } = useAppState();
   const isFocused = useIsFocused();
   const { profile } = useAuth();
   const { currency } = useRegion();
@@ -120,7 +115,7 @@ export default function GroupChatScreen() {
     setLoading(false);
     setFailed(!!error);
     if (!data) return;
-    setMessages((prev) => merge(prev, data.map(mapRow)));
+    setMessages((prev) => mergeLatest(prev, data.map(mapRow), PAGE_SIZE));
     setHasOlder((prev) => prev || data.length === PAGE_SIZE);
   }, [page]);
 
@@ -131,7 +126,7 @@ export default function GroupChatScreen() {
     loadingOlder.current = false;
     if (!data) return;
     setHasOlder(data.length === PAGE_SIZE);
-    setMessages((prev) => merge(prev, data.map(mapRow)));
+    setMessages((prev) => mergeMessages(prev, data.map(mapRow)));
   };
 
   // Messages sent while the phone was locked never reach the live channel, so
@@ -155,12 +150,16 @@ export default function GroupChatScreen() {
     }, [tripId, loadLatest])
   );
 
-  // Having the chat open counts as reading it.
+  // Having the chat open counts as reading it. The alert for a message can
+  // arrive after the message itself, so an unread one counts again.
   const newestId = messages[0]?.id;
+  const stillUnread =
+    (tripUnread[tripId] ?? 0) > 0 ||
+    notifications.some((n) => n.type === 'trip_message' && !n.read && n.data?.tripId === tripId);
   useEffect(() => {
     if (isFocused && !loading) markTripRead(tripId);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isFocused, loading, newestId, tripId]);
+  }, [isFocused, loading, newestId, tripId, stillUnread]);
 
   useEffect(() => {
     const channel = supabase
@@ -168,7 +167,7 @@ export default function GroupChatScreen() {
       .on(
         'postgres_changes',
         { event: 'INSERT', schema: 'public', table: 'trip_messages', filter: `trip_id=eq.${tripId}` },
-        (payload) => setMessages((prev) => merge(prev, [mapRow(payload.new)]))
+        (payload) => setMessages((prev) => mergeMessages(prev, [mapRow(payload.new)]))
       )
       .subscribe();
     return () => {
@@ -256,7 +255,7 @@ export default function GroupChatScreen() {
       .single();
     setSending(false);
     if (!error && data) {
-      setMessages((prev) => merge(prev, [mapRow(data)]));
+      setMessages((prev) => mergeMessages(prev, [mapRow(data)]));
     } else {
       setInput(text);
       Alert.alert('تعذّر إرسال الرسالة', 'حاول مرة ثانية.');
@@ -275,7 +274,7 @@ export default function GroupChatScreen() {
         .select()
         .single();
       if (error || !data) throw new Error('not sent');
-      setMessages((prev) => merge(prev, [mapRow(data)]));
+      setMessages((prev) => mergeMessages(prev, [mapRow(data)]));
     } catch {
       Alert.alert('تعذّر إرسال الصورة', 'تأكد من الاتصال وحاول مرة ثانية.');
     } finally {
@@ -301,7 +300,7 @@ export default function GroupChatScreen() {
       .select()
       .single();
     if (!error && data) {
-      setMessages((prev) => merge(prev, [mapRow(data)]));
+      setMessages((prev) => mergeMessages(prev, [mapRow(data)]));
       logEvent('trip_poll_created', { tripId });
     } else {
       Alert.alert('تعذّر إرسال الاستطلاع', 'حاول مرة ثانية.');

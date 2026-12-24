@@ -42,6 +42,7 @@ import { setOpenChat } from '../lib/openChat';
 import { storePendingCommunityId } from '../lib/pendingDeepLink';
 import { maybeRequestPushPermission } from '../lib/pushNotifications';
 import { uniqueTopic } from '../lib/realtimeTopic';
+import { mergeLatest, mergeMessages } from '../lib/chatMessages';
 import { supabase } from '../lib/supabase';
 import type { Community, CommunityMessage } from '../types';
 import type { RootStackParamList } from '../navigation/types';
@@ -61,12 +62,6 @@ function mapRow(row: any): CommunityMessage {
     imagePath: row.image_path ?? null,
     replyTo: row.reply_to ?? null,
   };
-}
-
-/** Newest first, without repeats: a message can arrive live and from a reload. */
-function merge(a: CommunityMessage[], b: CommunityMessage[]): CommunityMessage[] {
-  const byId = new Map([...a, ...b].map((m) => [m.id, m]));
-  return Array.from(byId.values()).sort((x, y) => y.at - x.at);
 }
 
 export default function CommunityChatScreen() {
@@ -324,7 +319,7 @@ function Conversation({ community }: { community: Community }) {
     setLoading(false);
     setFailed(!!error);
     if (!data) return;
-    setMessages((prev) => merge(prev, data.map(mapRow)));
+    setMessages((prev) => mergeLatest(prev, data.map(mapRow), PAGE_SIZE));
     setHasOlder((prev) => prev || data.length === PAGE_SIZE);
   }, [page]);
 
@@ -335,7 +330,7 @@ function Conversation({ community }: { community: Community }) {
     loadingOlder.current = false;
     if (!data) return;
     setHasOlder(data.length === PAGE_SIZE);
-    setMessages((prev) => merge(prev, data.map(mapRow)));
+    setMessages((prev) => mergeMessages(prev, data.map(mapRow)));
   };
 
   // Messages sent while the phone was locked never reach the live channel, so
@@ -365,7 +360,7 @@ function Conversation({ community }: { community: Community }) {
       .on(
         'postgres_changes',
         { event: 'INSERT', schema: 'public', table: 'community_messages', filter: `community_id=eq.${community.id}` },
-        (payload) => setMessages((prev) => merge(prev, [mapRow(payload.new)]))
+        (payload) => setMessages((prev) => mergeMessages(prev, [mapRow(payload.new)]))
       )
       .subscribe();
     return () => {
@@ -420,7 +415,7 @@ function Conversation({ community }: { community: Community }) {
       .select()
       .single();
     if (error || !data) return false;
-    setMessages((prev) => merge(prev, [mapRow(data)]));
+    setMessages((prev) => mergeMessages(prev, [mapRow(data)]));
     setReplyTo(null);
     if (meId) void maybeRequestPushPermission(meId, 'انرسلت رسالتك. فعّل الإشعارات عشان يوصلك خبر إذا أحد رد عليك.');
     return true;
