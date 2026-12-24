@@ -14,11 +14,21 @@ const SOURCES: { to: PageKey; label: string; table: string; column: string; valu
   { to: '/support', label: 'تذاكر دعم مفتوحة', table: 'support_tickets', column: 'status', value: ['open', 'in_progress'] },
 ];
 
-// Real counts pulled from the same tables each page already queries — not
-// a cosmetic badge. Polls every 60s so the number stays roughly live
-// without hammering the DB on every render.
-export function useAlertSources(role: AdminRole) {
-  const [sources, setSources] = useState<AlertSource[]>([]);
+export type Alerts = {
+  /** What is waiting. Null until the first counts arrive. */
+  sources: AlertSource[] | null;
+  /** Some counts could not be read, so `sources` may be missing work. */
+  incomplete: boolean;
+};
+
+const LOADING: Alerts = { sources: null, incomplete: false };
+
+/**
+ * Counts what is waiting for staff, for the bell and the home page. Repeats
+ * every minute, and whenever `refreshKey` changes.
+ */
+export function useAlertSources(role: AdminRole, refreshKey: string): Alerts {
+  const [loaded, setLoaded] = useState<{ role: AdminRole; alerts: Alerts } | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -28,10 +38,18 @@ export function useAlertSources(role: AdminRole) {
         applicable.map(async (s) => {
           const query = supabase.from(s.table).select('id', { count: 'exact', head: true });
           const { count } = Array.isArray(s.value) ? await query.in(s.column, s.value) : await query.eq(s.column, s.value);
-          return { to: s.to, label: s.label, count: count ?? 0 };
+          return { to: s.to, label: s.label, count };
         })
       );
-      if (!cancelled) setSources(results.filter((r) => r.count > 0));
+      if (cancelled) return;
+      setLoaded({
+        role,
+        alerts: {
+          sources: results.flatMap((r) => (r.count ? [{ ...r, count: r.count }] : [])),
+          // A failed read gives no count, which is not the same as zero.
+          incomplete: results.some((r) => r.count === null),
+        },
+      });
     };
     load();
     const t = setInterval(load, 60_000);
@@ -39,13 +57,13 @@ export function useAlertSources(role: AdminRole) {
       cancelled = true;
       clearInterval(t);
     };
-  }, [role]);
+  }, [role, refreshKey]);
 
-  return sources;
+  return loaded?.role === role ? loaded.alerts : LOADING;
 }
 
-export default function AlertsBell({ role }: { role: AdminRole }) {
-  const sources = useAlertSources(role);
+export default function AlertsBell({ alerts }: { alerts: Alerts }) {
+  const sources = alerts.sources ?? [];
   const total = sources.reduce((sum, s) => sum + s.count, 0);
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -78,7 +96,9 @@ export default function AlertsBell({ role }: { role: AdminRole }) {
         <div className="absolute left-0 z-50 mt-2 w-72 rounded-md border border-border bg-card shadow-lg">
           <div className="border-b border-border px-4 py-2 text-xs font-bold text-foreground">تنبيهات تحتاج إجراء</div>
           {sources.length === 0 ? (
-            <div className="px-4 py-6 text-center text-xs text-muted-foreground">ما فيه شي يحتاج إجراء الحين</div>
+            <div className="px-4 py-6 text-center text-xs text-muted-foreground">
+              {alerts.sources === null ? 'جاري التحميل...' : alerts.incomplete ? 'ما قدرنا نعرف وش ينتظرك' : 'ما فيه شي ينتظرك الحين'}
+            </div>
           ) : (
             <div className="divide-y divide-border">
               {sources.map((s) => (

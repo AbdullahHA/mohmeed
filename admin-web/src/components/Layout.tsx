@@ -4,7 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { LOAD_FAILED_EVENT } from '../lib/supabase';
 import CommandPalette from './CommandPalette';
-import AlertsBell from './AlertsBell';
+import AlertsBell, { useAlertSources } from './AlertsBell';
 import logo from '../assets/logo.png';
 import { PreviewRoleProvider, usePreviewRole } from '../context/PreviewRoleContext';
 import { canAccess, effectiveRole, ALL_ROLES, ROLE_LABELS, type PageKey } from '../lib/roles';
@@ -107,6 +107,9 @@ function LayoutInner() {
   useEffect(() => setLoadFailed(false), [location.pathname]);
 
   const { realRole, displayRole: role, isPreviewing, canPreview, previewRole, setPreviewRole } = usePreviewRole();
+
+  // Counted again on the way to the home page, so it never shows work that was just finished.
+  const alerts = useAlertSources(role, `${reloadKey}:${location.pathname === '/'}`);
 
   const visibleGroups = NAV_GROUPS.map((g) => ({
     ...g,
@@ -249,7 +252,7 @@ function LayoutInner() {
           <div className="max-w-xl flex-1">
             <CommandPalette items={allVisibleItems} />
           </div>
-          <AlertsBell key={reloadKey} role={role} />
+          <AlertsBell alerts={alerts} />
         </div>
         {loadFailed ? (
           <div role="alert" className="mb-4 flex items-center justify-between gap-3 rounded-md bg-destructive/10 px-4 py-2.5 text-sm font-semibold text-destructive">
@@ -265,7 +268,7 @@ function LayoutInner() {
             </button>
           </div>
         ) : null}
-        <Outlet key={reloadKey} />
+        <Outlet key={reloadKey} context={alerts} />
       </main>
     </div>
   );

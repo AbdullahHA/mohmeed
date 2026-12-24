@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
-import { supabase } from '../lib/supabase';
+import { HANDLED_READ_HEADER, supabase } from '../lib/supabase';
 import { useToast } from '../context/ToastContext';
 import { logAction } from '../lib/auditLog';
 import { friendlyDbError } from '../lib/friendlyError';
+import HomeCardTexts from '../components/HomeCardTexts';
 import {
   addDays,
   CARDS,
@@ -10,14 +11,18 @@ import {
   HIDE_CHOICES,
   MAX_LASTS_DAYS,
   MAX_LEAD_DAYS,
+  MAX_START_SHIFT_DAYS,
   nextShowing,
+  OCCASIONS,
+  TEXT_GROUPS,
   type HomeCard,
   type HomeCardKey,
 } from '../lib/homeCards';
 
 type Saved = Partial<Record<HomeCardKey, HomeCard>>;
 
-const COLUMNS = 'key,enabled,lead_days,lasts_days,hide_days';
+const OLD_COLUMNS = 'key,enabled,lead_days,lasts_days,hide_days';
+const COLUMNS = `${OLD_COLUMNS},start_on,texts`;
 
 function todayIso(): string {
   const now = new Date();
@@ -29,52 +34,84 @@ const longDate = (iso: string) =>
     new Date(iso)
   );
 
+const OWN = 'الأصلي';
+
+/** What changed, for the audit log. Each text gets a line of its own there. */
+function diffOf(card: HomeCard, { texts, ...change }: Partial<HomeCard>) {
+  const diff: Record<string, { before: unknown; after: unknown }> = {};
+  for (const [key, after] of Object.entries(change)) {
+    const before = card[key as keyof HomeCard];
+    diff[key] = key === 'start_on' ? { before: before ?? OWN, after: after ?? OWN } : { before, after };
+  }
+  if (texts) {
+    for (const group of TEXT_GROUPS) {
+      for (const { key, label } of group.fields) {
+        const before = card.texts?.[key];
+        if (before !== texts[key]) diff[`${group.title}: ${label}`] = { before: before ?? OWN, after: texts[key] ?? OWN };
+      }
+    }
+  }
+  return diff;
+}
+
 export default function HomeCards() {
   const { showToast } = useToast();
   const [cards, setCards] = useState<Saved | null>(null);
+  // The older columns until 0092_release_103.sql is run.
+  const [columns, setColumns] = useState(COLUMNS);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState<HomeCardKey | null>(null);
   const today = todayIso();
+  const canEditOccasions = columns === COLUMNS;
 
   const load = async () => {
     setError(null);
-    const { data, error: loadError } = await supabase.from('home_cards').select(COLUMNS);
-    if (loadError) {
-      setError(friendlyDbError(loadError));
+    const read = (wanted: string) =>
+      supabase.from('home_cards').select(wanted).setHeader(HANDLED_READ_HEADER, '1').overrideTypes<HomeCard[], { merge: false }>();
+    let wanted = COLUMNS;
+    let result = await read(wanted);
+    if (result.error?.code === '42703') {
+      wanted = OLD_COLUMNS;
+      result = await read(wanted);
+    }
+    if (result.error) {
+      setError(friendlyDbError(result.error));
       return;
     }
-    setCards(Object.fromEntries((data ?? []).map((row) => [row.key, row])) as Saved);
+    setColumns(wanted);
+    setCards(Object.fromEntries(result.data.map((row) => [row.key, row])) as Saved);
   };
 
   useEffect(() => {
     load();
   }, []);
 
-  const save = async (card: HomeCard, change: Partial<HomeCard>, title: string) => {
-    if (saving) return;
+  /** Returns whether it was saved. */
+  const save = async (card: HomeCard, change: Partial<HomeCard>, title: string): Promise<boolean> => {
+    if (saving) return false;
     setError(null);
     setSaving(card.key);
     const { data, error: saveError } = await supabase
       .from('home_cards')
       .update({ ...change, updated_at: new Date().toISOString() })
       .eq('key', card.key)
-      .select(COLUMNS);
+      .select(columns)
+      .overrideTypes<HomeCard[], { merge: false }>();
     setSaving(null);
     if (saveError || !data?.length) {
       // No row back means the role may look but not change.
       setError(friendlyDbError(saveError ?? { code: '42501' }));
-      return;
+      return false;
     }
-    setCards((prev) => ({ ...prev, [card.key]: data[0] as HomeCard }));
+    setCards((prev) => ({ ...prev, [card.key]: data[0] }));
     showToast(change.enabled === undefined ? `انحفظ «${title}»` : `${change.enabled ? 'تفعيل' : 'إيقاف'} «${title}»`);
     logAction({
       type: 'settings',
       action: 'تعديل بطاقة الرئيسية',
       target: title,
-      diff: Object.fromEntries(
-        Object.entries(change).map(([key, after]) => [key, { before: card[key as keyof HomeCard], after }])
-      ),
+      diff: diffOf(card, change),
     });
+    return true;
   };
 
   return (
@@ -82,7 +119,7 @@ export default function HomeCards() {
       <h1 className="mb-1 text-xl font-bold text-foreground">بطاقات الرئيسية</h1>
       <p className="mb-6 text-sm text-muted-foreground">
         البطاقات اللي تطلع فوق في الصفحة الرئيسية بالتطبيق. اختر أي بطاقة تظهر، ومن متى لمتى، ومتى ترجع للي يقفلها. كل تغيير ينحفظ على
-        طول. المدة تتكرر كل سنة مع موعد المناسبة.
+        طول{canEditOccasions ? '، إلا النصوص لها زر حفظ' : ''}. المدة تتكرر كل سنة مع موعد المناسبة.
       </p>
       {error ? (
         <div role="alert" className="mb-4 flex items-center justify-between gap-3 text-sm text-destructive">
@@ -100,6 +137,7 @@ export default function HomeCards() {
             const card = cards[key];
             if (!card) return null;
             const showing = starts ? nextShowing(starts, card, today) : null;
+            const occasion = canEditOccasions ? OCCASIONS[key] : undefined;
             const visibleNow = card.enabled && showing !== null && showing.from <= today;
             const status = !card.enabled ? 'مطفية' : visibleNow ? 'ظاهرة الحين' : showing ? `تبدأ ${longDate(showing.from)}` : 'مفعّلة';
             const choices = HIDE_CHOICES.some((c) => c.value === card.hide_days)
@@ -137,6 +175,35 @@ export default function HomeCards() {
                 </div>
                 {card.enabled && key !== 'birthday' ? (
                   <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
+                    {showing && occasion?.sighting ? (
+                      <div className="col-span-2 text-xs text-muted-foreground sm:col-span-3">
+                        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                          <label className="block font-semibold">
+                            <span className="mb-1 block">يبدأ يوم</span>
+                            <DateField
+                              value={showing.start}
+                              min={earliestStart(showing.calendarStart, card.lasts_days, today)}
+                              max={addDays(showing.calendarStart, MAX_START_SHIFT_DAYS)}
+                              onSave={(iso) => save(card, { start_on: iso === showing.calendarStart ? null : iso }, title)}
+                            />
+                          </label>
+                          {showing.start !== showing.calendarStart ? (
+                            <button
+                              type="button"
+                              disabled={saving !== null}
+                              onClick={() => save(card, { start_on: null }, title)}
+                              className="self-end rounded-lg whitespace-nowrap border border-border bg-card px-3 py-2 text-xs font-bold text-foreground transition-colors hover:bg-muted disabled:opacity-50"
+                            >
+                              رجّع التاريخ الأصلي
+                            </button>
+                          ) : null}
+                        </div>
+                        <p className="mt-1.5">
+                          التاريخ يتأكد برؤية الهلال، فعدّله إذا اختلف. التعديل لهالمرة بس، وأيام ظهور البطاقة تتحرك معه.
+                          {showing.start !== showing.calendarStart ? ` التاريخ الأصلي ${longDate(showing.calendarStart)}.` : ''}
+                        </p>
+                      </div>
+                    ) : null}
                     {showing ? (
                       <>
                         <label className="block text-xs font-semibold text-muted-foreground">
@@ -189,6 +256,15 @@ export default function HomeCards() {
                     </label>
                   </div>
                 ) : null}
+                {occasion && showing ? (
+                  <HomeCardTexts
+                    occasion={occasion}
+                    start={showing.start}
+                    saved={card.texts ?? {}}
+                    busy={saving !== null}
+                    onSave={(texts) => save(card, { texts }, title)}
+                  />
+                ) : null}
               </section>
             );
           })}
@@ -196,6 +272,13 @@ export default function HomeCards() {
       )}
     </div>
   );
+}
+
+/** A start so early that the card is already over would jump the page to next year. */
+function earliestStart(calendarStart: string, lastsDays: number, today: string): string {
+  const furthest = addDays(calendarStart, -MAX_START_SHIFT_DAYS);
+  const stillOn = addDays(today, 1 - lastsDays);
+  return furthest > stillOn ? furthest : stillOn;
 }
 
 /** Saves on leaving the field: a date being typed passes through dates nobody meant. */

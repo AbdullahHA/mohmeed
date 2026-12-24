@@ -4,6 +4,9 @@ import { useToast } from '../context/ToastContext';
 import { useConfirm } from '../context/ConfirmContext';
 import { usePreviewRole } from '../context/PreviewRoleContext';
 import { logAction } from '../lib/auditLog';
+import { fetchAll } from '../lib/fetchAll';
+import { countReports, type ReportCounts, type ReportTab } from '../lib/reports';
+import ReviewedReports, { ReportTabs } from '../components/ReviewedReports';
 
 type ReportRow = {
   id: string;
@@ -73,9 +76,13 @@ function slaBadge(deadline: Date, now: number): { text: string; className: strin
 }
 
 export default function CommunityReports() {
-  const [rows, setRows] = useState<ReportRow[] | null>(null);
+  const [loaded, setLoaded] = useState(false);
   const [groups, setGroups] = useState<Group[]>([]);
-  const [reviewedRows, setReviewedRows] = useState<(ReportRow & { community_name?: string })[]>([]);
+  const [tab, setTab] = useState<ReportTab>('open');
+  const [counts, setCounts] = useState<ReportCounts | null>(null);
+  const [failed, setFailed] = useState(false);
+  // Changes on every load, so an open list of reviewed reports starts again.
+  const [version, setVersion] = useState(0);
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
   const { showToast } = useToast();
@@ -90,17 +97,24 @@ export default function CommunityReports() {
   }, []);
 
   const load = async () => {
-    const { data } = await supabase
-      .from('community_reports')
-      .select('id,community_id,reporter_id,reported_message_id,reported_user_id,reason,status,created_at')
-      .order('created_at', { ascending: true });
-    const rowsData = data ?? [];
+    setVersion((v) => v + 1);
+    countReports('community_reports').then(setCounts);
+    let open: ReportRow[];
+    try {
+      open = await fetchAll<ReportRow>((from, to) =>
+        supabase.from('community_reports').select('id,community_id,reporter_id,reported_message_id,reported_user_id,reason,status,created_at').eq('status', 'open').order('created_at').order('id').range(from, to)
+      );
+    } catch {
+      setFailed(true);
+      return;
+    }
+    setFailed(false);
 
     const profileIds = Array.from(
-      new Set(rowsData.flatMap((r) => [r.reporter_id, r.reported_user_id].filter(Boolean) as string[]))
+      new Set(open.flatMap((r) => [r.reporter_id, r.reported_user_id].filter(Boolean) as string[]))
     );
-    const communityIds = Array.from(new Set(rowsData.map((r) => r.community_id)));
-    const messageIds = Array.from(new Set(rowsData.map((r) => r.reported_message_id).filter(Boolean) as string[]));
+    const communityIds = Array.from(new Set(open.map((r) => r.community_id)));
+    const messageIds = Array.from(new Set(open.map((r) => r.reported_message_id).filter(Boolean) as string[]));
 
     const [{ data: profiles }, { data: communitiesData }, { data: messages }] = await Promise.all([
       profileIds.length ? supabase.from('profiles').select('id,name').in('id', profileIds) : Promise.resolve({ data: [] }),
@@ -130,7 +144,6 @@ export default function CommunityReports() {
       });
     }
 
-    const open = rowsData.filter((r) => r.status === 'open');
     const byTarget = new Map<string, Group>();
     for (const r of open) {
       const key = r.reported_message_id ? `msg:${r.reported_message_id}` : r.reported_user_id ? `user:${r.reported_user_id}` : `report:${r.id}`;
@@ -163,14 +176,8 @@ export default function CommunityReports() {
       }
     }
     // Set together with the groups, so the page never says «no reports» while it still loads.
-    setRows(rowsData);
+    setLoaded(true);
     setGroups(Array.from(byTarget.values()).sort((a, b) => a.earliestCreatedAt.localeCompare(b.earliestCreatedAt)));
-    setReviewedRows(
-      rowsData
-        .filter((r) => r.status === 'reviewed')
-        .map((r) => ({ ...r, community_name: communityNames[r.community_id] ?? r.community_id }))
-        .reverse()
-    );
   };
 
   useEffect(() => {
@@ -289,90 +296,89 @@ export default function CommunityReports() {
         </p>
       </div>
 
-      <div className="surface-card mb-6 divide-y divide-border">
-        {rows === null ? (
-          <div className="p-4 text-sm text-muted-foreground">جاري التحميل...</div>
-        ) : groupsWithMeta.length === 0 ? (
-          <div className="p-4 text-sm text-muted-foreground">ما فيه بلاغات مفتوحة</div>
-        ) : (
-          groupsWithMeta.map(({ group: g, severity, sla }) => (
-            <div key={g.targetKey} className="flex items-start gap-3 p-4">
-              <div className="flex-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-sm font-bold text-foreground">
-                    {g.community_name} — {g.reported_message_id ? 'بلاغ عن رسالة' : 'بلاغ عن عضو'}
-                    {g.reported_user_name ? `: ${g.reported_user_name}` : ''}
-                  </span>
-                  <span className="badge bg-muted text-muted-foreground">
-                    {g.reportIds.length} بلاغ
-                  </span>
-                  <span className={`badge ${SEVERITY_CLASS[severity]}`}>
-                    شدة {SEVERITY_LABEL[severity]}
-                  </span>
-                  <span className={`num badge ${sla.className}`}>{sla.text}</span>
-                </div>
-                {g.message_text ? (
-                  <div className="mt-1.5 rounded-md bg-secondary p-2 text-xs text-foreground">
-                    «{g.message_text}» — {g.message_from_name}
-                  </div>
-                ) : null}
-                {g.photo_url ? (
-                  <a href={g.photo_url} target="_blank" rel="noreferrer" className="mt-1.5 inline-block">
-                    <img src={g.photo_url} alt="الصورة المبلّغ عنها" className="h-32 w-32 rounded-md object-cover" />
-                  </a>
-                ) : null}
-                <div className="mt-1.5 flex flex-col gap-0.5">
-                  {g.reasons.map((r, i) => (
-                    <div key={i} className="text-xs text-muted-foreground">
-                      {r.reporter_name}: {r.reason} · {new Date(r.created_at).toLocaleDateString('ar-SA-u-ca-gregory-nu-latn')}
-                    </div>
-                  ))}
-                </div>
-              </div>
-              <div className="flex shrink-0 flex-col items-stretch gap-2">
-                {g.reported_message_id ? (
-                  <button
-                    onClick={() => deleteMessage(g)}
-                    disabled={busyKey === g.targetKey}
-                    className="btn-danger-sm"
-                  >
-                    حذف الرسالة
-                  </button>
-                ) : null}
-                {canRemoveMembers && g.member_id ? (
-                  <button
-                    onClick={() => removeMember(g)}
-                    disabled={busyKey === g.targetKey}
-                    className="btn-danger-sm"
-                  >
-                    إزالة العضو
-                  </button>
-                ) : null}
-                <button
-                  onClick={() => markGroupReviewed(g)}
-                  disabled={busyKey === g.targetKey}
-                  className="rounded-lg whitespace-nowrap bg-primary px-4 py-1.5 text-xs font-bold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
-                >
-                  تمت المراجعة
-                </button>
-              </div>
-            </div>
-          ))
-        )}
-      </div>
+      <ReportTabs tab={tab} counts={counts} onChange={setTab} />
 
-      {reviewedRows.length > 0 ? (
-        <>
-          <h2 className="mb-3 text-sm font-bold text-foreground">بلاغات مراجَعة</h2>
-          <div className="surface-card divide-y divide-border">
-            {reviewedRows.map((r) => (
-              <div key={r.id} className="p-3 text-xs text-muted-foreground">
-                {r.community_name} — {r.reason}
+      {tab === 'open' ? (
+        <div className="surface-card divide-y divide-border">
+          {failed ? (
+            <div role="alert" className="flex items-center justify-between gap-3 p-4 text-sm text-destructive">
+              <span>ما انحمّلت البلاغات المفتوحة.</span>
+              <button type="button" onClick={load} className="shrink-0 font-bold underline">إعادة التحميل</button>
+            </div>
+          ) : null}
+          {!loaded ? (
+            failed ? null : <div className="p-4 text-sm text-muted-foreground">جاري التحميل...</div>
+          ) : groupsWithMeta.length === 0 ? (
+            failed ? null : <div className="p-4 text-sm text-muted-foreground">ما فيه بلاغات مفتوحة</div>
+          ) : (
+            groupsWithMeta.map(({ group: g, severity, sla }) => (
+              <div key={g.targetKey} className="flex items-start gap-3 p-4">
+                <div className="flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-sm font-bold text-foreground">
+                      {g.community_name} — {g.reported_message_id ? 'بلاغ عن رسالة' : 'بلاغ عن عضو'}
+                      {g.reported_user_name ? `: ${g.reported_user_name}` : ''}
+                    </span>
+                    <span className="badge bg-muted text-muted-foreground">
+                      {g.reportIds.length} بلاغ
+                    </span>
+                    <span className={`badge ${SEVERITY_CLASS[severity]}`}>
+                      شدة {SEVERITY_LABEL[severity]}
+                    </span>
+                    <span className={`num badge ${sla.className}`}>{sla.text}</span>
+                  </div>
+                  {g.message_text ? (
+                    <div className="mt-1.5 rounded-md bg-secondary p-2 text-xs text-foreground">
+                      «{g.message_text}» — {g.message_from_name}
+                    </div>
+                  ) : null}
+                  {g.photo_url ? (
+                    <a href={g.photo_url} target="_blank" rel="noreferrer" className="mt-1.5 inline-block">
+                      <img src={g.photo_url} alt="الصورة المبلّغ عنها" className="h-32 w-32 rounded-md object-cover" />
+                    </a>
+                  ) : null}
+                  <div className="mt-1.5 flex flex-col gap-0.5">
+                    {g.reasons.map((r, i) => (
+                      <div key={i} className="text-xs text-muted-foreground">
+                        {r.reporter_name}: {r.reason} · {new Date(r.created_at).toLocaleDateString('ar-SA-u-ca-gregory-nu-latn')}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+                <div className="flex shrink-0 flex-col items-stretch gap-2">
+                  {g.reported_message_id ? (
+                    <button
+                      onClick={() => deleteMessage(g)}
+                      disabled={busyKey === g.targetKey}
+                      className="btn-danger-sm"
+                    >
+                      حذف الرسالة
+                    </button>
+                  ) : null}
+                  {canRemoveMembers && g.member_id ? (
+                    <button
+                      onClick={() => removeMember(g)}
+                      disabled={busyKey === g.targetKey}
+                      className="btn-danger-sm"
+                    >
+                      إزالة العضو
+                    </button>
+                  ) : null}
+                  <button
+                    onClick={() => markGroupReviewed(g)}
+                    disabled={busyKey === g.targetKey}
+                    className="rounded-lg whitespace-nowrap bg-primary px-4 py-1.5 text-xs font-bold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
+                  >
+                    تمت المراجعة
+                  </button>
+                </div>
               </div>
-            ))}
-          </div>
-        </>
-      ) : null}
+            ))
+          )}
+        </div>
+      ) : (
+        <ReviewedReports key={version} table="community_reports" about={{ table: 'communities', column: 'community_id' }} />
+      )}
     </div>
   );
 }

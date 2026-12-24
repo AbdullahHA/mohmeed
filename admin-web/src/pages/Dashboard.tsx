@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useOutletContext } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { fetchTripStats } from '../lib/tripStats';
 import { fetchAll } from '../lib/fetchAll';
@@ -10,6 +10,8 @@ import WeekdayBarChart from '../components/WeekdayBarChart';
 import KpiTile from '../components/KpiTile';
 import RankedBarList from '../components/RankedBarList';
 import SystemStatusStrip from '../components/SystemStatusStrip';
+import GrowthCard from '../components/GrowthCard';
+import type { Alerts } from '../components/AlertsBell';
 import { UsersIcon, RouteIcon, PinIcon, BellIcon } from '../components/icons';
 
 const TREND_DAYS = 30;
@@ -49,11 +51,6 @@ type Counts = {
   pushTokens: number;
 };
 
-type PendingCounts = {
-  communityRequests: number;
-  openReports: number;
-};
-
 type Kpis = {
   users: { curr: number; prev: number; trend: number[] };
   trips: { curr: number; prev: number; trend: number[] };
@@ -62,8 +59,8 @@ type Kpis = {
 };
 
 export default function Dashboard() {
+  const alerts = useOutletContext<Alerts>();
   const [counts, setCounts] = useState<Counts | null>(null);
-  const [pending, setPending] = useState<PendingCounts | null>(null);
   const [userTrend, setUserTrend] = useState<{ date: string; value: number }[] | null>(null);
   const [tripTrend, setTripTrend] = useState<{ date: string; value: number }[] | null>(null);
   const [kpis, setKpis] = useState<Kpis | null>(null);
@@ -100,17 +97,6 @@ export default function Dashboard() {
         trips: trips.length,
         communities: communities.count ?? 0,
         pushTokens: pushTokens.length,
-      });
-    })();
-
-    (async () => {
-      const [communityRequests, openReports] = await Promise.all([
-        supabase.from('community_requests').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
-        supabase.from('community_reports').select('id', { count: 'exact', head: true }).eq('status', 'open'),
-      ]);
-      setPending({
-        communityRequests: communityRequests.count ?? 0,
-        openReports: openReports.count ?? 0,
       });
     })();
 
@@ -164,11 +150,6 @@ export default function Dashboard() {
     })();
   }, []);
 
-  const alerts = [
-    { label: 'طلبات إنشاء مجتمعات قيد المراجعة', value: pending?.communityRequests, to: '/community-requests' },
-    { label: 'بلاغات مجتمعات مفتوحة', value: pending?.openReports, to: '/community-reports' },
-  ].filter((a) => (a.value ?? 0) > 0);
-
   const cards = [
     { label: 'المستخدمون', value: counts?.users, to: '/users' },
     { label: 'الوجهات', value: counts?.destinations, to: '/destinations' },
@@ -181,20 +162,8 @@ export default function Dashboard() {
   return (
     <div>
       <h1 className="mb-6 text-xl font-bold text-foreground">نظرة عامة</h1>
-      {alerts.length > 0 ? (
-        <div className="mb-6 flex flex-col gap-2">
-          {alerts.map((a) => (
-            <Link
-              key={a.label}
-              to={a.to}
-              className="flex items-center justify-between rounded-md border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm font-semibold text-destructive transition-colors hover:bg-destructive/15"
-            >
-              <span>{a.label}</span>
-              <span className="num badge bg-destructive text-destructive-foreground">{a.value}</span>
-            </Link>
-          ))}
-        </div>
-      ) : null}
+      <WaitingForStaff alerts={alerts} />
+      <GrowthCard />
 
       {/* مؤشرات سلوك المستخدم — آخر 7 أيام مقابل الأسبوع اللي قبله */}
       <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
@@ -281,5 +250,34 @@ export default function Dashboard() {
         .
       </div>
     </div>
+  );
+}
+
+function WaitingForStaff({ alerts: { sources, incomplete } }: { alerts: Alerts }) {
+  if (sources?.length === 0 && !incomplete) {
+    return <p className="surface-card mb-6 px-4 py-3 text-sm text-muted-foreground">ما فيه شي ينتظرك الحين</p>;
+  }
+  return (
+    <section aria-label="ينتظرك الحين" className="surface-card mb-6 overflow-hidden">
+      <h2 className="border-b border-border px-4 py-3 text-sm font-bold text-foreground">ينتظرك الحين</h2>
+      <div className="divide-y divide-border">
+        {sources === null ? <p className="px-4 py-3 text-sm text-muted-foreground">جاري التحميل...</p> : null}
+        {sources?.map((s) => (
+          <Link
+            key={s.to}
+            to={s.to}
+            className="flex items-center justify-between gap-3 px-4 py-3 text-sm font-semibold text-foreground transition-colors hover:bg-muted"
+          >
+            <span>{s.label}</span>
+            <span className="num badge bg-warning-soft text-warning-ink">{s.count}</span>
+          </Link>
+        ))}
+        {incomplete ? (
+          <p role="alert" className="px-4 py-3 text-sm text-destructive">
+            {sources?.length ? 'فيه أعداد ثانية ما انحمّلت، فالقائمة ناقصة.' : 'ما قدرنا نعرف وش ينتظرك. جرّب إعادة التحميل.'}
+          </p>
+        ) : null}
+      </div>
+    </section>
   );
 }

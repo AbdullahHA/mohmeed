@@ -5,6 +5,9 @@ import { useConfirm } from '../context/ConfirmContext';
 import { usePreviewRole } from '../context/PreviewRoleContext';
 import { fetchSuspended, setSuspended, SUSPEND_DESCRIPTION } from '../lib/suspension';
 import { logAction } from '../lib/auditLog';
+import { fetchAll } from '../lib/fetchAll';
+import { countReports, type ReportCounts, type ReportTab } from '../lib/reports';
+import ReviewedReports, { ReportTabs } from '../components/ReviewedReports';
 import {
   contentAction,
   contentKey,
@@ -108,9 +111,13 @@ function ReportedContent({
 }
 
 export default function UserReports() {
-  const [rows, setRows] = useState<ReportRow[] | null>(null);
+  const [loaded, setLoaded] = useState(false);
   const [groups, setGroups] = useState<Group[]>([]);
-  const [reviewedRows, setReviewedRows] = useState<(ReportRow & { reported_user_name?: string })[]>([]);
+  const [tab, setTab] = useState<ReportTab>('open');
+  const [counts, setCounts] = useState<ReportCounts | null>(null);
+  const [failed, setFailed] = useState(false);
+  // Changes on every load, so an open list of reviewed reports starts again.
+  const [version, setVersion] = useState(0);
   const [suspended, setSuspendedIds] = useState<Map<string, string>>(new Map());
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [stored, setStored] = useState<{ found: Map<string, StoredContent>; checked: Set<string> }>({
@@ -122,16 +129,23 @@ export default function UserReports() {
   const { displayRole } = usePreviewRole();
 
   const load = async () => {
-    const { data } = await supabase
-      .from('user_reports')
-      .select('*')
-      .order('created_at', { ascending: true });
-    const rowsData: ReportRow[] = data ?? [];
+    setVersion((v) => v + 1);
+    countReports('user_reports').then(setCounts);
+    let open: ReportRow[];
+    try {
+      open = await fetchAll<ReportRow>((from, to) =>
+        supabase.from('user_reports').select('*').eq('status', 'open').order('created_at').order('id').range(from, to)
+      );
+    } catch {
+      setFailed(true);
+      return;
+    }
+    setFailed(false);
 
-    const profileIds = Array.from(new Set(rowsData.flatMap((r) => [r.reporter_id, r.reported_user_id])));
+    const profileIds = Array.from(new Set(open.flatMap((r) => [r.reporter_id, r.reported_user_id])));
     const [{ data: profiles }, storedContent, suspendedNow] = await Promise.all([
       profileIds.length ? supabase.from('profiles').select('id,name').in('id', profileIds) : Promise.resolve({ data: [] }),
-      loadStoredContent(rowsData.filter((r) => r.status === 'open')),
+      loadStoredContent(open),
       fetchSuspended(),
     ]);
     setSuspendedIds(suspendedNow);
@@ -139,7 +153,6 @@ export default function UserReports() {
     const names: Record<string, string> = {};
     (profiles ?? []).forEach((p: any) => (names[p.id] = p.name));
 
-    const open = rowsData.filter((r) => r.status === 'open');
     const byUser = new Map<string, Group>();
     for (const r of open) {
       const report = { row: r, reporter_name: names[r.reporter_id] ?? r.reporter_id };
@@ -160,13 +173,7 @@ export default function UserReports() {
     }
     setGroups(Array.from(byUser.values()).sort((a, b) => a.earliestCreatedAt.localeCompare(b.earliestCreatedAt)));
     // Last, so the page never says «no open reports» while it still loads.
-    setRows(rowsData);
-    setReviewedRows(
-      rowsData
-        .filter((r) => r.status === 'reviewed')
-        .map((r) => ({ ...r, reported_user_name: names[r.reported_user_id] ?? r.reported_user_id }))
-        .reverse()
-    );
+    setLoaded(true);
   };
 
   useEffect(() => {
@@ -256,75 +263,78 @@ export default function UserReports() {
         </p>
       </div>
 
-      <div className="surface-card mb-6 divide-y divide-border">
-        {rows === null ? (
-          <div className="p-4 text-sm text-muted-foreground">جاري التحميل...</div>
-        ) : groupsWithSeverity.length === 0 ? (
-          <div className="p-4 text-sm text-muted-foreground">ما فيه بلاغات مفتوحة</div>
-        ) : (
-          groupsWithSeverity.map(({ group: g, severity }) => (
-            <div key={g.reported_user_id} className="flex items-start gap-3 p-4">
-              <div className="flex-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-sm font-bold text-foreground">{g.reported_user_name}</span>
-                  <span className="badge bg-muted text-muted-foreground">
-                    {g.reportIds.length} بلاغ
-                  </span>
-                  <span className={`badge ${SEVERITY_CLASS[severity]}`}>
-                    شدة {SEVERITY_LABEL[severity]}
-                  </span>
-                  {suspended.has(g.reported_user_id) ? <span className="badge bg-destructive-soft text-destructive-ink">موقوف</span> : null}
-                </div>
-                <div className="mt-1.5 flex flex-col gap-1.5">
-                  {g.reports.map(({ row: r, reporter_name }) => (
-                    <div key={r.id} className="text-xs text-muted-foreground">
-                      {reporter_name}: {r.reason} · {new Date(r.created_at).toLocaleDateString('ar-SA-u-ca-gregory-nu-latn')}
-                      {r.content_kind ? (
-                        <ReportedContent
-                          report={r}
-                          content={stored.found.get(contentKey(r))}
-                          checked={stored.checked.has(r.content_kind)}
-                          action={contentAction(r.content_kind, displayRole)}
-                          busy={busyKey === r.id}
-                          onChange={(change) => changeContent(r, g.reported_user_name, change)}
-                        />
-                      ) : null}
-                    </div>
-                  ))}
-                </div>
-              </div>
-              <div className="flex shrink-0 flex-col items-stretch gap-2">
-                <button
-                  onClick={() => markGroupReviewed(g)}
-                  disabled={busyKey === g.reported_user_id}
-                  className="rounded-lg whitespace-nowrap bg-primary px-4 py-1.5 text-xs font-bold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
-                >
-                  تمت المراجعة
-                </button>
-                {['owner', 'mod'].includes(displayRole) && !suspended.has(g.reported_user_id) ? (
-                  <button onClick={() => suspend(g)} disabled={busyKey === g.reported_user_id} className="btn-danger-sm">
-                    إيقاف الحساب
-                  </button>
-                ) : null}
-              </div>
-            </div>
-          ))
-        )}
-      </div>
+      <ReportTabs tab={tab} counts={counts} onChange={setTab} />
 
-      {reviewedRows.length > 0 ? (
-        <>
-          <h2 className="mb-3 text-sm font-bold text-foreground">بلاغات مراجَعة</h2>
-          <div className="surface-card divide-y divide-border">
-            {reviewedRows.map((r) => (
-              <div key={r.id} className="p-3 text-xs text-muted-foreground">
-                {r.reported_user_name} — {r.reason}
-                {r.content_kind ? ` · ${contentLabel(r.content_kind)}` : ''}
+      {tab === 'open' ? (
+        <div className="surface-card divide-y divide-border">
+          {failed ? (
+            <div role="alert" className="flex items-center justify-between gap-3 p-4 text-sm text-destructive">
+              <span>ما انحمّلت البلاغات المفتوحة.</span>
+              <button type="button" onClick={load} className="shrink-0 font-bold underline">إعادة التحميل</button>
+            </div>
+          ) : null}
+          {!loaded ? (
+            failed ? null : <div className="p-4 text-sm text-muted-foreground">جاري التحميل...</div>
+          ) : groupsWithSeverity.length === 0 ? (
+            failed ? null : <div className="p-4 text-sm text-muted-foreground">ما فيه بلاغات مفتوحة</div>
+          ) : (
+            groupsWithSeverity.map(({ group: g, severity }) => (
+              <div key={g.reported_user_id} className="flex items-start gap-3 p-4">
+                <div className="flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-sm font-bold text-foreground">{g.reported_user_name}</span>
+                    <span className="badge bg-muted text-muted-foreground">
+                      {g.reportIds.length} بلاغ
+                    </span>
+                    <span className={`badge ${SEVERITY_CLASS[severity]}`}>
+                      شدة {SEVERITY_LABEL[severity]}
+                    </span>
+                    {suspended.has(g.reported_user_id) ? <span className="badge bg-destructive-soft text-destructive-ink">موقوف</span> : null}
+                  </div>
+                  <div className="mt-1.5 flex flex-col gap-1.5">
+                    {g.reports.map(({ row: r, reporter_name }) => (
+                      <div key={r.id} className="text-xs text-muted-foreground">
+                        {reporter_name}: {r.reason} · {new Date(r.created_at).toLocaleDateString('ar-SA-u-ca-gregory-nu-latn')}
+                        {r.content_kind ? (
+                          <ReportedContent
+                            report={r}
+                            content={stored.found.get(contentKey(r))}
+                            checked={stored.checked.has(r.content_kind)}
+                            action={contentAction(r.content_kind, displayRole)}
+                            busy={busyKey === r.id}
+                            onChange={(change) => changeContent(r, g.reported_user_name, change)}
+                          />
+                        ) : null}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+                <div className="flex shrink-0 flex-col items-stretch gap-2">
+                  <button
+                    onClick={() => markGroupReviewed(g)}
+                    disabled={busyKey === g.reported_user_id}
+                    className="rounded-lg whitespace-nowrap bg-primary px-4 py-1.5 text-xs font-bold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
+                  >
+                    تمت المراجعة
+                  </button>
+                  {['owner', 'mod'].includes(displayRole) && !suspended.has(g.reported_user_id) ? (
+                    <button onClick={() => suspend(g)} disabled={busyKey === g.reported_user_id} className="btn-danger-sm">
+                      إيقاف الحساب
+                    </button>
+                  ) : null}
+                </div>
               </div>
-            ))}
-          </div>
-        </>
-      ) : null}
+            ))
+          )}
+        </div>
+      ) : (
+        <ReviewedReports
+          key={version}
+          table="user_reports"
+          about={{ table: 'profiles', column: 'reported_user_id' }}
+          describe={(r) => (r.content_kind ? contentLabel(r.content_kind) : null)}
+        />
+      )}
     </div>
   );
 }
