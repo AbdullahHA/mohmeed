@@ -2,7 +2,7 @@
  * يلا نسافر — Design tokens (Tailwind v4 + shadcn/ui)
  * ------------------------------------------------------------
  * استبدل به ملف الثيم الحالي (مثل src/styles.css) أو انسخ منه:
- *   1) @import للخط في أعلى الملف
+ *   1) استيراد الخط في main.tsx
  *   2) @custom-variant dark
  *   3) @theme inline
  *   4) :root  (الوضع الفاتح)
@@ -15,10 +15,7 @@
 
 @import "tailwindcss";
 @import "tw-animate-css";
-/* الخط: IBM Plex Sans Arabic. في التطبيق (Capacitor) الأفضل تثبيته محلياً:
-   npm i @fontsource/ibm-plex-sans-arabic  ثم استورد الأوزان 400/500/600/700 في main.tsx
-   وإذا تبي Google Fonts بدلاً منه، احذف التعليق عن السطر التالي: */
-@import url("https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap");
+/* الخط IBM Plex Sans Arabic، نفس التطبيق، ويجي مع اللوحة نفسها (main.tsx). */
 
 @custom-variant dark (&:is(.dark *));
 
@@ -304,11 +301,11 @@
 @utility input {
   width: 100%;
   border-radius: var(--radius-md);
-  border: 1px solid var(--color-input);
-  background-color: var(--color-card);
+  border: 1px solid var(--input);
+  background-color: var(--card);
   padding: 0.5rem 0.75rem;
   font-size: 0.875rem;
-  color: var(--color-foreground);
+  color: var(--foreground);
   outline: none;
   /* iOS zooms the page into any field under 16px. */
   @media (width < 48rem) {
