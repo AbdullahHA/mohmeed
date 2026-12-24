@@ -116,7 +116,7 @@ export default function YearWrappedScreen() {
         <View style={styles.stats}>
           <Stat value={stats.tripsCount} label={stats.tripsCount === 1 ? 'رحلة' : 'رحلات'} />
           <Stat value={destinations.length} label={destinations.length === 1 ? 'وجهة' : 'وجهات'} />
-          <Stat value={stats.totalDays} label="يوم سفر" />
+          <Stat value={stats.totalDays} label={stats.totalDays >= 3 && stats.totalDays <= 10 ? 'أيام سفر' : 'يوم سفر'} />
         </View>
       ) : (
         <Text style={styles.text}>ما عندك رحلات بتواريخ في هالسنة. خطط أول وحدة، وسنتك الجاية تصير أحلى.</Text>
