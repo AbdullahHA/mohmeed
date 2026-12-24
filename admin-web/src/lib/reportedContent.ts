@@ -1,6 +1,8 @@
 import { supabase } from './supabase';
 import type { AdminRole } from './roles';
 
+export type ContentAction = 'hide' | 'delete' | 'unpublish';
+
 type Rule = {
   label: string;
   table: string;
@@ -9,7 +11,7 @@ type Rule = {
   text: string;
   image?: string;
   /** Hiding can be undone, so it is used wherever the table supports it. */
-  action?: 'hide' | 'delete';
+  action?: ContentAction;
   roles?: AdminRole[];
 };
 
@@ -23,6 +25,8 @@ const RULES: Record<string, Rule> = {
   community_message: { label: 'رسالة في مجتمع', table: 'community_messages', author: 'from_id', text: 'text', action: 'delete', roles: ['owner', 'mod', 'support'] },
   check_in_comment: { label: 'تعليق على تسجيل حضور', table: 'check_in_comments', author: 'user_id', text: 'text', action: 'delete', roles: ['owner', 'mod'] },
   trip_message: { label: 'رسالة في محادثة رحلة', table: 'trip_messages', author: 'from_id', text: 'text', action: 'delete', roles: ['owner', 'mod'] },
+  // Staff can't open trips, so a published one is read the way the app reads it.
+  published_trip: { label: 'رحلة منشورة', table: 'trips', author: 'owner_id', text: 'title', action: 'unpublish', roles: ['owner', 'mod'] },
 };
 
 export function contentLabel(kind: string): string {
@@ -51,6 +55,20 @@ export async function loadStoredContent(reports: Reported[]) {
         ...new Set(reports.filter((r) => r.content_kind === kind && UUID.test(r.content_id ?? '')).map((r) => r.content_id as string)),
       ];
       if (ids.length === 0) return;
+      if (kind === 'published_trip') {
+        const trips = await Promise.all(ids.map((id) => supabase.rpc('get_published_trip', { _trip_id: id })));
+        if (trips.some((t) => t.error)) return;
+        checked.add(kind);
+        trips.forEach(({ data: trip }, i) => {
+          if (!trip) return;
+          found.set(contentKey({ content_kind: kind, content_id: ids[i], reported_user_id: trip.owner_id }), {
+            text: [trip.title, ...(trip.items ?? []).map((item: { title: string }) => item.title)].join('، ').slice(0, 300),
+            imageUrl: /^https:/.test(trip.cover_image_url ?? '') ? trip.cover_image_url : null,
+            hidden: false,
+          });
+        });
+        return;
+      }
       const { data, error } = await supabase.from(rule.table).select('*').in('id', ids);
       if (error) return;
       checked.add(kind);
@@ -68,15 +86,19 @@ export async function loadStoredContent(reports: Reported[]) {
   return { found, checked };
 }
 
-export function contentAction(kind: string | null | undefined, role: AdminRole): 'hide' | 'delete' | null {
+export function contentAction(kind: string | null | undefined, role: AdminRole): ContentAction | null {
   const rule = kind ? RULES[kind] : undefined;
   return rule?.action && rule.roles?.includes(role) ? rule.action : null;
 }
 
 /** Hides, shows again or deletes. Returns an error message, or null when done. */
-export async function moderateContent(report: Reported, change: 'hide' | 'show' | 'delete'): Promise<string | null> {
+export async function moderateContent(report: Reported, change: ContentAction | 'show'): Promise<string | null> {
   const rule = RULES[report.content_kind ?? ''];
   if (!rule || !report.content_id) return 'هذا المحتوى ما ينشال من هنا';
+  if (change === 'unpublish') {
+    const { error } = await supabase.rpc('admin_unpublish_trip', { _trip_id: report.content_id });
+    return error?.message ?? null;
+  }
   const table = supabase.from(rule.table);
   const query = change === 'delete' ? table.delete() : table.update({ hidden: change === 'hide' });
   const { data, error } = await query.eq('id', report.content_id).eq(rule.author, report.reported_user_id).select('id');

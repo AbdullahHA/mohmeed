@@ -3,6 +3,7 @@ import { supabase } from '../lib/supabase';
 import { useToast } from '../context/ToastContext';
 import { useConfirm } from '../context/ConfirmContext';
 import { usePreviewRole } from '../context/PreviewRoleContext';
+import { fetchSuspended, setSuspended, SUSPEND_DESCRIPTION } from '../lib/suspension';
 import { logAction } from '../lib/auditLog';
 import {
   contentAction,
@@ -10,6 +11,7 @@ import {
   contentLabel,
   loadStoredContent,
   moderateContent,
+  type ContentAction,
   type StoredContent,
 } from '../lib/reportedContent';
 
@@ -58,9 +60,9 @@ function ReportedContent({
   report: ReportRow;
   content: StoredContent | undefined;
   checked: boolean;
-  action: 'hide' | 'delete' | null;
+  action: ContentAction | null;
   busy: boolean;
-  onChange: (change: 'hide' | 'show' | 'delete') => void;
+  onChange: (change: ContentAction | 'show') => void;
 }) {
   // The report's own text comes from the reporter's phone and can be edited
   // there, so it is shown only when the stored content isn't available.
@@ -92,13 +94,13 @@ function ReportedContent({
           {content.hidden ? 'إظهار' : 'إخفاء'}
         </button>
       ) : null}
-      {content && action === 'delete' ? (
+      {content && (action === 'delete' || action === 'unpublish') ? (
         <button
-          onClick={() => onChange('delete')}
+          onClick={() => onChange(action)}
           disabled={busy}
           className="btn-danger-sm"
         >
-          حذف
+          {action === 'delete' ? 'حذف' : 'إلغاء النشر'}
         </button>
       ) : null}
     </div>
@@ -109,6 +111,7 @@ export default function UserReports() {
   const [rows, setRows] = useState<ReportRow[] | null>(null);
   const [groups, setGroups] = useState<Group[]>([]);
   const [reviewedRows, setReviewedRows] = useState<(ReportRow & { reported_user_name?: string })[]>([]);
+  const [suspended, setSuspendedIds] = useState<Map<string, string>>(new Map());
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [stored, setStored] = useState<{ found: Map<string, StoredContent>; checked: Set<string> }>({
     found: new Map(),
@@ -124,13 +127,14 @@ export default function UserReports() {
       .select('*')
       .order('created_at', { ascending: true });
     const rowsData: ReportRow[] = data ?? [];
-    setRows(rowsData);
 
     const profileIds = Array.from(new Set(rowsData.flatMap((r) => [r.reporter_id, r.reported_user_id])));
-    const [{ data: profiles }, storedContent] = await Promise.all([
+    const [{ data: profiles }, storedContent, suspendedNow] = await Promise.all([
       profileIds.length ? supabase.from('profiles').select('id,name').in('id', profileIds) : Promise.resolve({ data: [] }),
       loadStoredContent(rowsData.filter((r) => r.status === 'open')),
+      fetchSuspended(),
     ]);
+    setSuspendedIds(suspendedNow);
     setStored(storedContent);
     const names: Record<string, string> = {};
     (profiles ?? []).forEach((p: any) => (names[p.id] = p.name));
@@ -155,6 +159,8 @@ export default function UserReports() {
       }
     }
     setGroups(Array.from(byUser.values()).sort((a, b) => a.earliestCreatedAt.localeCompare(b.earliestCreatedAt)));
+    // Last, so the page never says «no open reports» while it still loads.
+    setRows(rowsData);
     setReviewedRows(
       rowsData
         .filter((r) => r.status === 'reviewed')
@@ -188,7 +194,28 @@ export default function UserReports() {
     load();
   };
 
-  const changeContent = async (report: ReportRow, userName: string, change: 'hide' | 'show' | 'delete') => {
+  const suspend = async (group: Group) => {
+    const ok = await confirm({
+      title: `إيقاف حساب ${group.reported_user_name}؟`,
+      description: SUSPEND_DESCRIPTION,
+      confirmLabel: 'إيقاف الحساب',
+      destructive: true,
+    });
+    if (!ok) return;
+    const reason = `بلاغ: ${group.reports[0].row.reason}`;
+    setBusyKey(group.reported_user_id);
+    const { error, warning } = await setSuspended(group.reported_user_id, true, reason);
+    setBusyKey(null);
+    if (error) {
+      showToast(error);
+      return;
+    }
+    showToast(warning ?? `توقف حساب ${group.reported_user_name}`);
+    logAction({ type: 'security', action: 'إيقاف حساب', target: group.reported_user_name, note: reason });
+    load();
+  };
+
+  const changeContent = async (report: ReportRow, userName: string, change: ContentAction | 'show') => {
     const label = contentLabel(report.content_kind ?? '');
     const text = stored.found.get(contentKey(report))?.text;
     if (
@@ -208,8 +235,8 @@ export default function UserReports() {
       showToast(`تعذّر تنفيذ الإجراء: ${error}`);
       return;
     }
-    const done = { hide: 'إخفاء', show: 'إظهار', delete: 'حذف' }[change];
-    showToast(`تم ${done} المحتوى`);
+    const done = { hide: 'إخفاء', show: 'إظهار', delete: 'حذف', unpublish: 'إلغاء نشر' }[change];
+    showToast(change === 'unpublish' ? 'انشالت الرحلة من المنشورات' : `تم ${done} المحتوى`);
     logAction({ type: 'mod', action: `${done} محتوى مُبلَّغ عنه`, target: `${label} — ${userName}`, note: text });
     load();
   };
@@ -224,8 +251,8 @@ export default function UserReports() {
       <div className="mb-6">
         <h1 className="text-xl font-bold text-foreground">بلاغات المستخدمين</h1>
         <p className="mt-1 text-xs text-muted-foreground">
-          بلاغات حظر/إبلاغ من ملفات المستخدمين الشخصية بالتطبيق (مستقلة عن بلاغات المجتمعات). تُجمَّع هنا حسب المستخدم المُبلَّغ
-          عنه — شدة عالية من 3 بلاغات فأكثر على نفس الشخص.
+          البلاغات على الأشخاص ومنشوراتهم ورحلاتهم المنشورة، مجموعة حسب الشخص. راجعها خلال 24 ساعة من وصولها، والشدة عالية من 3
+          بلاغات فأكثر على نفس الشخص.
         </p>
       </div>
 
@@ -246,6 +273,7 @@ export default function UserReports() {
                   <span className={`badge ${SEVERITY_CLASS[severity]}`}>
                     شدة {SEVERITY_LABEL[severity]}
                   </span>
+                  {suspended.has(g.reported_user_id) ? <span className="badge bg-destructive-soft text-destructive-ink">موقوف</span> : null}
                 </div>
                 <div className="mt-1.5 flex flex-col gap-1.5">
                   {g.reports.map(({ row: r, reporter_name }) => (
@@ -273,6 +301,11 @@ export default function UserReports() {
                 >
                   تمت المراجعة
                 </button>
+                {['owner', 'mod'].includes(displayRole) && !suspended.has(g.reported_user_id) ? (
+                  <button onClick={() => suspend(g)} disabled={busyKey === g.reported_user_id} className="btn-danger-sm">
+                    إيقاف الحساب
+                  </button>
+                ) : null}
               </div>
             </div>
           ))

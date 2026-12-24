@@ -24,6 +24,8 @@ type FormState = {
   website: string;
   latitude: string;
   longitude: string;
+  /** Null when the database doesn't have the column yet (0090_release_102.sql). */
+  visible_to_all: boolean | null;
 };
 
 const EMPTY: FormState = {
@@ -39,6 +41,7 @@ const EMPTY: FormState = {
   website: '',
   latitude: '',
   longitude: '',
+  visible_to_all: null,
 };
 
 export default function PlaceEdit() {
@@ -69,7 +72,7 @@ export default function PlaceEdit() {
     (async () => {
       const { data } = await supabase
         .from('places')
-        .select('id,destination_id,name,description,image_url,type,category,rating,price_level,website,latitude,longitude')
+        .select('*')
         .eq('id', id)
         .single();
       if (data) {
@@ -86,6 +89,7 @@ export default function PlaceEdit() {
           website: data.website ?? '',
           latitude: String(data.latitude),
           longitude: String(data.longitude),
+          visible_to_all: data.visible_to_all ?? null,
         });
       }
       setLoading(false);
@@ -115,6 +119,7 @@ export default function PlaceEdit() {
       website: form.website.trim() || null,
       latitude,
       longitude,
+      ...(form.visible_to_all === null ? {} : { visible_to_all: form.visible_to_all }),
     };
     const { error: saveError } = isNew
       ? await supabase.from('places').insert({ id: form.id.trim(), ...payload })
@@ -248,6 +253,21 @@ export default function PlaceEdit() {
         <Field label="الموقع الإلكتروني (اختياري)">
           <input value={form.website} onChange={(e) => setForm({ ...form, website: e.target.value })} dir="ltr" className="input" />
         </Field>
+
+        {form.visible_to_all !== null ? (
+          <label className="flex items-start gap-2 text-sm text-foreground">
+            <input
+              type="checkbox"
+              checked={form.visible_to_all}
+              onChange={(e) => setForm({ ...form, visible_to_all: e.target.checked })}
+              className="mt-1 h-4 w-4 accent-primary-ink"
+            />
+            <span>
+              يظهر لكل المستخدمين
+              <span className="block text-xs text-muted-foreground">الأماكن اللي فتحها الناس من بحث Google تظهر لهم وحدهم إلى أن تعتمدها هنا.</span>
+            </span>
+          </label>
+        ) : null}
 
         {error ? <p className="text-sm text-destructive">{error}</p> : null}
 

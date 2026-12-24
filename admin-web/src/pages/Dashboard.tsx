@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
+import { fetchTripStats } from '../lib/tripStats';
 import { fetchAll } from '../lib/fetchAll';
 import { fetchCheckInActivity, fetchPushDevices } from '../lib/adminActivity';
 import { bucketByDay, lastNDays, startOfLastNDays } from '../lib/riyadhDays';
@@ -14,9 +15,9 @@ import { UsersIcon, RouteIcon, PinIcon, BellIcon } from '../components/icons';
 const TREND_DAYS = 30;
 const WEEKDAY_LABELS = ['أحد', 'اثنين', 'ثلاثاء', 'أربعاء', 'خميس', 'جمعة', 'سبت'];
 
-async function createdSince(table: 'profiles' | 'trips', since: Date): Promise<string[]> {
+async function usersSince(since: Date): Promise<string[]> {
   const rows = await fetchAll<{ created_at: string }>((from, to) =>
-    supabase.from(table).select('created_at').gte('created_at', since.toISOString()).order('created_at').order('id').range(from, to)
+    supabase.from('profiles').select('created_at').gte('created_at', since.toISOString()).order('created_at').order('id').range(from, to)
   );
   return rows.map((r) => r.created_at);
 }
@@ -70,10 +71,15 @@ export default function Dashboard() {
   const [topDestinations, setTopDestinations] = useState<{ label: string; value: number }[] | null>(null);
 
   useEffect(() => {
+    // One request serves every number about trips on this page.
+    const allTrips = fetchTripStats();
+    const tripsSince = async (since: Date) =>
+      (await allTrips).map((t) => t.created_at).filter((at) => new Date(at).getTime() >= since.getTime());
+
     (async () => {
       const days = lastNDays(TREND_DAYS);
       const since = startOfLastNDays(TREND_DAYS);
-      const [userTimes, tripTimes] = await Promise.all([createdSince('profiles', since), createdSince('trips', since)]);
+      const [userTimes, tripTimes] = await Promise.all([usersSince(since), tripsSince(since)]);
       setUserTrend(bucketByDay(userTimes, days));
       setTripTrend(bucketByDay(tripTimes, days));
     })();
@@ -83,7 +89,7 @@ export default function Dashboard() {
         supabase.from('destinations').select('id', { count: 'exact', head: true }),
         supabase.from('places').select('id', { count: 'exact', head: true }),
         supabase.from('profiles').select('id', { count: 'exact', head: true }),
-        supabase.from('trips').select('id', { count: 'exact', head: true }),
+        allTrips,
         supabase.from('communities').select('id', { count: 'exact', head: true }),
         fetchPushDevices(),
       ]);
@@ -91,7 +97,7 @@ export default function Dashboard() {
         destinations: destinations.count ?? 0,
         places: places.count ?? 0,
         users: users.count ?? 0,
-        trips: trips.count ?? 0,
+        trips: trips.length,
         communities: communities.count ?? 0,
         pushTokens: pushTokens.length,
       });
@@ -116,8 +122,8 @@ export default function Dashboard() {
       start7.setDate(start7.getDate() - 7);
 
       const [userTimes, tripTimes, checkIns, devices] = await Promise.all([
-        createdSince('profiles', start14),
-        createdSince('trips', start14),
+        usersSince(start14),
+        tripsSince(start14),
         fetchCheckInActivity(),
         fetchPushDevices(),
       ]);
@@ -142,13 +148,11 @@ export default function Dashboard() {
     (async () => {
       const since90 = new Date();
       since90.setDate(since90.getDate() - 90);
-      setWeekdayActivity(bucketByWeekday(await createdSince('trips', since90)));
+      setWeekdayActivity(bucketByWeekday(await tripsSince(since90)));
     })();
 
     (async () => {
-      const data = await fetchAll<{ destination: string }>((from, to) =>
-        supabase.from('trips').select('destination').order('id').range(from, to)
-      );
+      const data = await allTrips;
       const tally: Record<string, number> = {};
       for (const r of data) tally[r.destination] = (tally[r.destination] ?? 0) + 1;
       setTopDestinations(

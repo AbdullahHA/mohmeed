@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { supabase } from '../lib/supabase';
+import { supabase, HANDLED_READ_HEADER } from '../lib/supabase';
 import { logAction } from '../lib/auditLog';
 import Drawer from '../components/Drawer';
 import DataTable, { type DataTableColumn } from '../components/DataTable';
@@ -143,18 +143,19 @@ export default function Support() {
       showToast(`تعذّر إرسال الرد: ${insertError.message}`);
       return;
     }
-    // The ticket owner only finds out about this reply if the app happens
-    // to be open (the mobile side's realtime subscription) — send a real
-    // push too, same Edge Function + token table the broadcast tool
-    // (Notifications.tsx) already uses, just targeted at this one user.
-    const { error: pushError } = await supabase.functions.invoke('smart-api', {
-      body: {
-        title: 'رد جديد من الدعم',
-        body: reply.trim(),
-        profileIds: [selected.user_id],
-        data: { type: 'support_reply', ticketId: selected.id },
-      },
-    });
+    // The database writes the notification itself, phone alert included, once
+    // 0090_release_102.sql is run. That table came with it.
+    const { error: noDatabaseAlert } = await supabase.from('app_update_notice').select('id').limit(1).setHeader(HANDLED_READ_HEADER, '1');
+    const { error: pushError } = noDatabaseAlert
+      ? await supabase.functions.invoke('smart-api', {
+          body: {
+            title: 'رد جديد من الدعم',
+            body: reply.trim(),
+            profileIds: [selected.user_id],
+            data: { type: 'support_reply', ticketId: selected.id },
+          },
+        })
+      : { error: null };
     if (pushError) {
       showToast(`أُرسل الرد لكن تعذّر إرسال إشعار الدفع: ${pushError.message}`);
     }

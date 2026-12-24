@@ -8,10 +8,11 @@
     <meta property="og:title" content="يلا نسافر" />
     <meta property="og:description" content="رفيقك في كل رحلة" />
     <title>يلا نسافر</title>
-    <link rel="icon" href="icon.png" />
+    <link rel="icon" href="/go/icon.png" />
     <!-- Opened from links shared out of the app (src/lib/shareLinks.ts):
          #u=<username> opens a profile, #j=<code> opens a trip invite,
-         #c=<id> opens a community. -->
+         #c=<id> opens a community, #p=<id> opens a place. Built by Vite so the
+         place's name and photo can be read from the database. -->
     <style>
       * { box-sizing: border-box; }
       body {
@@ -29,23 +30,31 @@
       .main { background: #fff; color: #16245c; }
       .second { border: 1px solid rgba(255, 255, 255, 0.5); color: #fff; }
       small { color: #cfd8f5; font-size: 14px; }
-      [hidden] { display: none; }
+      #photo { width: min(340px, 100%); height: 200px; border-radius: 18px; object-fit: cover; background: #0f1a45; }
+      #code { direction: ltr; font: 700 28px/1.4 ui-monospace, Menlo, monospace; letter-spacing: 5px; color: #fff; }
+      button { padding: 14px 20px; border-radius: 12px; border: 1px solid rgba(255, 255, 255, 0.5); background: none; color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
+      button:focus-visible { outline: 3px solid #eab05a; outline-offset: 3px; }
+      [hidden] { display: none !important; }
     </style>
   </head>
   <body>
-    <img src="icon.png" alt="" />
+    <img id="logo" src="/go/icon.png" alt="" />
+    <img id="photo" alt="" hidden />
     <h1 id="title">يلا نسافر</h1>
     <p id="text">رفيقك في كل رحلة</p>
+    <div id="code" hidden></div>
     <div class="actions">
       <a class="main" id="open" hidden>افتح في التطبيق</a>
+      <button id="copy" type="button" hidden>انسخ الكود</button>
       <a class="second" href="https://apps.apple.com/sa/app/id6828879673">حمّل التطبيق</a>
     </div>
-    <small id="hint" hidden>ما عندك التطبيق؟ حمّله أول، وبعدها ارجع لهذي الصفحة واضغط «افتح في التطبيق».</small>
+    <small id="hint" hidden>ما عندك التطبيق؟ حمّله أول، وبعدها ارجع لهذي الصفحة واضغط «<span id="again">افتح في التطبيق</span>».</small>
     <script>
       const link = new URLSearchParams(location.hash.slice(1));
       const username = (link.get('u') || '').toLowerCase();
       const code = link.get('j') || '';
       const community = link.get('c') || '';
+      const place = link.get('p') || '';
       const $ = (id) => document.getElementById(id);
       const show = (title, text, url) => {
         $('title').replaceChildren(...title);
@@ -59,9 +68,39 @@
         who.textContent = '@' + username;
         show([who], 'شوف ملفه وتابعه على يلا نسافر', 'yallansafer://user/' + username);
       } else if (/^[A-Za-z0-9]{4,20}$/.test(code)) {
-        show(['وصلتك دعوة رحلة'], 'رمز الدعوة: ' + code, 'yallansafer://join/' + code);
+        show(['وصلتك دعوة رحلة'], 'كود الدعوة', 'yallansafer://join/' + code);
+        $('code').textContent = code;
+        $('code').hidden = $('copy').hidden = false;
+        $('hint').textContent = 'ما عندك التطبيق؟ انسخ الكود وحمّله، وبعدها اضغط «عندي دعوة لرحلة» في أول شاشة والصق الكود.';
+        $('copy').onclick = async () => {
+          try {
+            await navigator.clipboard.writeText(code);
+            $('copy').textContent = 'انتسخ الكود';
+          } catch {
+            // Copying is blocked in some in-app browsers: select it, ready to copy by hand.
+            getSelection().selectAllChildren($('code'));
+          }
+        };
       } else if (community && community.length <= 80) {
         show(['انضم لمجتمع السفر'], 'سوالف المسافرين وتجاربهم على يلا نسافر', 'yallansafer://community/' + encodeURIComponent(community));
+      } else if (/^[A-Za-z0-9_-]{1,255}$/.test(place)) {
+        show(['وصلك مكان حلو'], 'شفه في يلا نسافر', 'yallansafer://place/' + place);
+        $('open').textContent = $('again').textContent = 'افتح المكان';
+        const api = '%VITE_SUPABASE_URL%/rest/v1/places?select=name,image_url,destinations(name)&id=eq.' + place;
+        fetch(api, { headers: { apikey: '%VITE_SUPABASE_ANON_KEY%' } })
+          .then((r) => (r.ok ? r.json() : []))
+          .then(([row]) => {
+            if (!row) return;
+            $('title').textContent = row.name;
+            if (row.destinations?.name) $('text').textContent = row.destinations.name + '، شفه في يلا نسافر';
+            if (!/^https:\/\//.test(row.image_url || '')) return;
+            $('photo').onload = () => {
+              $('photo').hidden = false;
+              $('logo').hidden = true;
+            };
+            $('photo').src = row.image_url;
+          })
+          .catch(() => {});
       }
       // A second link tapped while this page is open only changes the hash.
       addEventListener('hashchange', () => location.reload());

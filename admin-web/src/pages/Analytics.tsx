@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { supabase } from '../lib/supabase';
+import { fetchTripStats } from '../lib/tripStats';
 import { fetchAll } from '../lib/fetchAll';
 import { fetchCheckInActivity } from '../lib/adminActivity';
 import { bucketByDay, lastNDays, startOfLastNDays } from '../lib/riyadhDays';
@@ -70,7 +71,7 @@ export default function Analytics() {
     (async () => {
       const [profiles, trips, checkIns] = await Promise.all([
         fetchAll<any>((from, to) => supabase.from('profiles').select('id,created_at').order('id').range(from, to)),
-        fetchAll<any>((from, to) => supabase.from('trips').select('owner_id,created_at').order('id').range(from, to)),
+        fetchTripStats(),
         fetchCheckInActivity(),
       ]);
 

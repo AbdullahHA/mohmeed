@@ -37,7 +37,8 @@ type Group = {
   earliestCreatedAt: string;
 };
 
-const SLA_HOURS: Record<Severity, number> = { high: 24, medium: 72, low: 72 };
+// The terms people accept promise an answer within a day.
+const SLA_HOURS = 24;
 const SEVERITY_LABEL: Record<Severity, string> = { high: 'عالية', medium: 'متوسطة', low: 'منخفضة' };
 const SEVERITY_CLASS: Record<Severity, string> = {
   high: 'bg-destructive-soft text-destructive-ink',
@@ -51,9 +52,9 @@ function severityOf(reportCount: number): Severity {
   return 'low';
 }
 
-function slaDeadline(group: Group, severity: Severity): Date {
+function slaDeadline(group: Group): Date {
   const created = new Date(group.earliestCreatedAt).getTime();
-  return new Date(created + SLA_HOURS[severity] * 60 * 60 * 1000);
+  return new Date(created + SLA_HOURS * 60 * 60 * 1000);
 }
 
 function slaBadge(deadline: Date, now: number): { text: string; className: string } {
@@ -94,7 +95,6 @@ export default function CommunityReports() {
       .select('id,community_id,reporter_id,reported_message_id,reported_user_id,reason,status,created_at')
       .order('created_at', { ascending: true });
     const rowsData = data ?? [];
-    setRows(rowsData);
 
     const profileIds = Array.from(
       new Set(rowsData.flatMap((r) => [r.reporter_id, r.reported_user_id].filter(Boolean) as string[]))
@@ -162,6 +162,8 @@ export default function CommunityReports() {
         });
       }
     }
+    // Set together with the groups, so the page never says «no reports» while it still loads.
+    setRows(rowsData);
     setGroups(Array.from(byTarget.values()).sort((a, b) => a.earliestCreatedAt.localeCompare(b.earliestCreatedAt)));
     setReviewedRows(
       rowsData
@@ -271,7 +273,7 @@ export default function CommunityReports() {
     () =>
       groups.map((g) => {
         const severity = severityOf(g.reportIds.length);
-        const deadline = slaDeadline(g, severity);
+        const deadline = slaDeadline(g);
         return { group: g, severity, sla: slaBadge(deadline, now) };
       }),
     [groups, now]
@@ -282,9 +284,8 @@ export default function CommunityReports() {
       <div className="mb-6">
         <h1 className="text-xl font-bold text-foreground">بلاغات المجتمعات</h1>
         <p className="mt-1 text-xs text-muted-foreground">
-          البلاغات على نفس الرسالة أو العضو تُجمَّع هنا ببطاقة واحدة. الشدة والموعد النهائي (SLA) محسوبة فعليًا: شدة عالية من 3
-          بلاغات فأكثر على نفس الهدف (موعدها 24 ساعة من أول بلاغ)، غير ذلك 72 ساعة. لون الموعد: أحمر أقل من ساعة (أو متأخر)، ذهبي
-          أقل من 3 ساعات.
+          البلاغات على نفس الرسالة أو العضو تُجمَّع هنا ببطاقة واحدة. كل بلاغ له 24 ساعة من وقت وصوله. الشدة عالية من 3 بلاغات فأكثر
+          على نفس الهدف. لون الموعد: أحمر أقل من ساعة (أو متأخر)، ذهبي أقل من 3 ساعات.
         </p>
       </div>
 

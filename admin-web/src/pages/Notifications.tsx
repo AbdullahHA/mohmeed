@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { supabase } from '../lib/supabase';
 import { logAction } from '../lib/auditLog';
+import { fetchTripStats } from '../lib/tripStats';
 import { fetchAll } from '../lib/fetchAll';
 import { fetchPushDevices } from '../lib/adminActivity';
 import { useConfirm } from '../context/ConfirmContext';
@@ -54,9 +55,7 @@ export default function Notifications() {
       );
       members = new Set(rows.map((r) => r.id));
     } else {
-      const rows = await fetchAll<{ owner_id: string }>((from, to) =>
-        supabase.from('trips').select('owner_id').order('id').range(from, to)
-      );
+      const rows = await fetchTripStats();
       members = new Set(rows.map((r) => r.owner_id));
     }
     const reachable = tokens.filter((t) => members.has(t.profile_id));

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { useToast } from '../context/ToastContext';
 import { logAction } from '../lib/auditLog';
+import UpdateNoticeCard from '../components/UpdateNoticeCard';
 import { friendlyDbError } from '../lib/friendlyError';
 
 type Flag = { key: string; enabled: boolean; updated_at: string; rollout_pct: number };
@@ -66,7 +67,9 @@ export default function FeatureFlags() {
 
   return (
     <div>
-      <h1 className="mb-1 text-xl font-bold text-foreground">مفاتيح الميزات</h1>
+      <h1 className="mb-4 text-xl font-bold text-foreground">إعدادات التطبيق</h1>
+      <UpdateNoticeCard />
+      <h2 className="mb-1 text-sm font-bold text-foreground">مفاتيح الميزات</h2>
       <p className="mb-6 text-sm text-muted-foreground">
         التطبيق ينطلق مجانياً. هذي المفاتيح جاهزة في التصميم بس مطفية افتراضياً — شغّلها فقط إذا قررت تفعيل طريقة دخل.
       </p>

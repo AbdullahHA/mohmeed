@@ -22,6 +22,8 @@ type Row = {
   updated_at: string;
   latitude: number;
   longitude: number;
+  /** Missing until 0090_release_102.sql is run. */
+  visible_to_all?: boolean;
   status?: FlagStatus;
 };
 
@@ -51,7 +53,7 @@ export default function Places() {
       fetchAll((from, to) =>
         supabase
           .from('places')
-          .select('id,name,image_url,destination_id,type,rating,updated_at,latitude,longitude')
+          .select('*')
           .order('updated_at', { ascending: false })
           .order('id')
           .range(from, to)
@@ -99,6 +101,7 @@ export default function Places() {
         <div className="flex items-center gap-3">
           <PlacePhoto src={p.image_url} type={p.type} />
           <span className="font-bold text-foreground">{p.name}</span>
+          {p.visible_to_all === false ? <span className="badge bg-muted text-muted-foreground">خاص باللي فتحه</span> : null}
         </div>
       ),
     },
