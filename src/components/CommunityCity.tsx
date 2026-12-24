@@ -68,8 +68,10 @@ export default function CommunityCity({ destinationId }: { destinationId: string
                 <PlaceImage source={place.image} placeType={place.type} style={styles.placeImage} />
                 <Text style={styles.name} numberOfLines={1}>{place.name}</Text>
                 <View style={styles.meta}>
-                  <Ionicons name="star" size={iconSize.xs} color={colors.accent} />
-                  <Text style={styles.metaText} numberOfLines={1}>{place.rating.toFixed(1)} · {PLACE_TYPE_LABELS[place.type]}</Text>
+                  {place.rating > 0 ? <Ionicons name="star" size={iconSize.xs} color={colors.accent} /> : null}
+                  <Text style={styles.metaText} numberOfLines={1}>
+                    {place.rating > 0 ? `${place.rating.toFixed(1)} · ` : ''}{PLACE_TYPE_LABELS[place.type]}
+                  </Text>
                 </View>
               </TouchableOpacity>
             ))}

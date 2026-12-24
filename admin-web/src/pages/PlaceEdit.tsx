@@ -34,7 +34,7 @@ const EMPTY: FormState = {
   image_url: '',
   type: 'experiences',
   category: 'الافتراضي',
-  rating: '4.5',
+  rating: '0',
   price_level: '2',
   website: '',
   latitude: '',
@@ -230,7 +230,7 @@ export default function PlaceEdit() {
           </Field>
         </div>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <Field label="التقييم (من 5)">
+          <Field label="التقييم (من 5، و0 يعني بدون تقييم)">
             <input value={form.rating} onChange={(e) => setForm({ ...form, rating: e.target.value })} dir="ltr" className="input" />
           </Field>
           <Field label="التصنيف">

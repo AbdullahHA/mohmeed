@@ -60,10 +60,12 @@ export default function SavedPlacesScreen() {
                 <Text style={styles.rowSubtitle} numberOfLines={1}>
                   {PLACE_TYPE_LABELS[place.type]} · {destinationName(place.destinationId) ?? ''}
                 </Text>
-                <View style={styles.rowMeta}>
-                  <Ionicons name="star" size={iconSize.xs} color={colors.accent} />
-                  <Text style={styles.rowMetaText}>{place.rating.toFixed(1)}</Text>
-                </View>
+                {place.rating > 0 ? (
+                  <View style={styles.rowMeta}>
+                    <Ionicons name="star" size={iconSize.xs} color={colors.accent} />
+                    <Text style={styles.rowMetaText}>{place.rating.toFixed(1)}</Text>
+                  </View>
+                ) : null}
               </View>
               <TouchableOpacity
                 activeOpacity={0.7}

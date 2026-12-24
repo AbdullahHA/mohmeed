@@ -18,6 +18,7 @@ export type Place = {
   name: string;
   description: string;
   image: ImageSourcePropType;
+  /** 0 means nobody has rated it yet, and no stars are shown. */
   rating: number;
   priceLevel: 1 | 2 | 3;
   category: string;

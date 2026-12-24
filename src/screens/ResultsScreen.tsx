@@ -202,10 +202,12 @@ export default function ResultsScreen() {
                 </View>
                 <View style={styles.cardBody}>
                   <View style={styles.cardMetaRow}>
-                    <View style={styles.ratingRow}>
-                      <Ionicons name="star" size={iconSize.xs} color={colors.accent} />
-                      <Text style={styles.ratingText}>{place.rating.toFixed(1)}</Text>
-                    </View>
+                    {place.rating > 0 ? (
+                      <View style={styles.ratingRow}>
+                        <Ionicons name="star" size={iconSize.xs} color={colors.accent} />
+                        <Text style={styles.ratingText}>{place.rating.toFixed(1)}</Text>
+                      </View>
+                    ) : null}
                     <Text style={styles.cardMetaText}>
                       {PLACE_TYPE_LABELS[place.type]}
                       {distance !== null ? ` · ${distance < 1 ? Math.round(distance * 1000) + ' م' : distance.toFixed(1) + ' كم'}` : ''}

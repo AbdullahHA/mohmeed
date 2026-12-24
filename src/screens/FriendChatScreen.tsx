@@ -373,12 +373,14 @@ export default function FriendChatScreen() {
               >
                 {sharedPlace.name}
               </Text>
-              <View style={styles.placeCardRateRow}>
-                <Ionicons name="star" size={iconSize.xs} color={mine ? '#fff' : colors.accentDark} />
-                <Text style={[styles.placeCardRateText, mine && styles.bubbleTextMe]}>
-                  {sharedPlace.rating.toFixed(1)}
-                </Text>
-              </View>
+              {sharedPlace.rating > 0 ? (
+                <View style={styles.placeCardRateRow}>
+                  <Ionicons name="star" size={iconSize.xs} color={mine ? '#fff' : colors.accentDark} />
+                  <Text style={[styles.placeCardRateText, mine && styles.bubbleTextMe]}>
+                    {sharedPlace.rating.toFixed(1)}
+                  </Text>
+                </View>
+              ) : null}
             </View>
           </TouchableOpacity>
           <TouchableOpacity

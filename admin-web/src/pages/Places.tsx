@@ -109,12 +109,15 @@ export default function Places() {
       label: 'التقييم',
       className: 'num',
       sortValue: (p) => p.rating,
-      render: (p) => (
-        <span className="inline-flex items-center gap-1">
-          <span>{p.rating}</span>
-          <span className="text-gold-ink">★</span>
-        </span>
-      ),
+      render: (p) =>
+        p.rating > 0 ? (
+          <span className="inline-flex items-center gap-1">
+            <span>{p.rating}</span>
+            <span className="text-gold-ink">★</span>
+          </span>
+        ) : (
+          <span className="text-muted-foreground">بدون</span>
+        ),
     },
     {
       key: 'status',

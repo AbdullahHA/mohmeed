@@ -142,7 +142,7 @@ export default function DiscoverScreen() {
     const scored = [...byRating.filter(hasPhoto), ...byRating.filter((place) => !hasPhoto(place))].slice(0, 6);
     return scored.map((place) => ({
       place,
-      why: recommendedPlaceIds.includes(place.id) ? 'من مفضلاتك' : 'الأعلى تقييمًا',
+      why: recommendedPlaceIds.includes(place.id) ? 'من مفضلاتك' : place.rating > 0 ? 'الأعلى تقييمًا' : 'يستاهل الزيارة',
     }));
   }, [cityPlaces, recommendedPlaceIds, brokenPhotoIds]);
 
@@ -331,9 +331,10 @@ export default function DiscoverScreen() {
                         </View>
                         <Text style={styles.pcardName} numberOfLines={1}>{place.name}</Text>
                         <View style={styles.pcardMeta}>
-                          <Ionicons name="star" size={iconSize.xs} color={colors.accent} />
-                          <Text style={styles.pcardMetaText}>{place.rating.toFixed(1)}</Text>
-                          <Text style={styles.pcardMetaText}>· {PLACE_TYPE_LABELS[place.type]}</Text>
+                          {place.rating > 0 ? <Ionicons name="star" size={iconSize.xs} color={colors.accent} /> : null}
+                          <Text style={styles.pcardMetaText}>
+                            {place.rating > 0 ? `${place.rating.toFixed(1)} · ` : ''}{PLACE_TYPE_LABELS[place.type]}
+                          </Text>
                         </View>
                       </TouchableOpacity>
                     );
@@ -362,10 +363,12 @@ export default function DiscoverScreen() {
                           {PLACE_TYPE_LABELS[place.type]} · {destinationName(place.destinationId) ?? ''}
                         </Text>
                       </View>
-                      <View style={styles.rowRating}>
-                        <Ionicons name="star" size={iconSize.xs} color={colors.accent} />
-                        <Text style={styles.rowRatingText}>{place.rating.toFixed(1)}</Text>
-                      </View>
+                      {place.rating > 0 ? (
+                        <View style={styles.rowRating}>
+                          <Ionicons name="star" size={iconSize.xs} color={colors.accent} />
+                          <Text style={styles.rowRatingText}>{place.rating.toFixed(1)}</Text>
+                        </View>
+                      ) : null}
                     </TouchableOpacity>
                   ))}
                 </View>
@@ -424,10 +427,12 @@ export default function DiscoverScreen() {
                           {PLACE_TYPE_LABELS[place.type]} · {destinationName(place.destinationId) ?? ''}
                         </Text>
                       </View>
-                      <View style={styles.rowRating}>
-                        <Ionicons name="star" size={iconSize.xs} color={colors.accent} />
-                        <Text style={styles.rowRatingText}>{place.rating.toFixed(1)}</Text>
-                      </View>
+                      {place.rating > 0 ? (
+                        <View style={styles.rowRating}>
+                          <Ionicons name="star" size={iconSize.xs} color={colors.accent} />
+                          <Text style={styles.rowRatingText}>{place.rating.toFixed(1)}</Text>
+                        </View>
+                      ) : null}
                     </TouchableOpacity>
                   )}
                 />

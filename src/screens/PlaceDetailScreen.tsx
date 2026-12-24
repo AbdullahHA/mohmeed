@@ -248,12 +248,14 @@ export default function PlaceDetailScreen() {
 
           <Text style={styles.name}>{place.name}</Text>
 
-          <View style={styles.subRow}>
-            <View style={styles.subRate}>
-              <Ionicons name="star" size={iconSize.xs} color={colors.accentDark} />
-              <Text style={styles.subRateText}>{place.rating.toFixed(1)}</Text>
+          {place.rating > 0 ? (
+            <View style={styles.subRow}>
+              <View style={styles.subRate}>
+                <Ionicons name="star" size={iconSize.xs} color={colors.accentDark} />
+                <Text style={styles.subRateText}>{place.rating.toFixed(1)}</Text>
+              </View>
             </View>
-          </View>
+          ) : null}
 
           <PlaceStatusBanner flag={statusFlag} />
 

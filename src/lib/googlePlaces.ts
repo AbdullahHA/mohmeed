@@ -231,7 +231,7 @@ export async function cacheGooglePlace(
     _name: result.name,
     _description: result.address,
     _image_url: result.photoName ? getPlacePhotoUrl(result.photoName) ?? '' : '',
-    _rating: result.rating ?? 4.5,
+    _rating: result.rating ?? 0,
     _price_level: result.priceLevel,
     _type: result.type,
     _latitude: result.coordinate.latitude,

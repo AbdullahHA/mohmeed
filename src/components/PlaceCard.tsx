@@ -117,10 +117,12 @@ export default function PlaceCard({ place, onPress }: Props) {
       <View style={styles.body}>
         <View style={styles.metaRow}>
           <Text style={styles.category}>{place.category}</Text>
-          <View style={styles.ratingGroup}>
-            <Ionicons name="star" size={iconSize.xs} color={colors.accent} />
-            <Text style={styles.rating}>{place.rating.toFixed(1)}</Text>
-          </View>
+          {place.rating > 0 ? (
+            <View style={styles.ratingGroup}>
+              <Ionicons name="star" size={iconSize.xs} color={colors.accent} />
+              <Text style={styles.rating}>{place.rating.toFixed(1)}</Text>
+            </View>
+          ) : null}
         </View>
 
         <Text style={styles.name}>{place.name}</Text>
