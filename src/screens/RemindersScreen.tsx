@@ -23,8 +23,10 @@ export default function RemindersScreen() {
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { refreshReminders } = useAppState();
-  const { profile } = useAuth();
+  const { profile, updateProfile } = useAuth();
   const [allowed, setAllowed] = useState<Awaited<ReturnType<typeof getNotificationPermissionStatus>> | null>(null);
+  // What was chosen just now, until it's saved.
+  const [hiding, setHiding] = useState<boolean | null>(null);
   const [settings, setSettings] = useState<Record<ReminderType, boolean> | null>(null);
 
   const check = useCallback(async () => {
@@ -68,6 +70,13 @@ export default function RemindersScreen() {
     if (value) await refreshReminders();
   };
 
+  const hideText = async (value: boolean) => {
+    setHiding(value);
+    const { error } = await updateProfile({ hide_message_text: value });
+    setHiding(null);
+    if (error) alertNotSaved();
+  };
+
   const blocked = allowed === 'denied' || allowed === 'undetermined';
 
   return (
@@ -100,6 +109,21 @@ export default function RemindersScreen() {
               <Text style={styles.buttonText}>{allowed === 'denied' ? 'افتح إعدادات الجوال' : 'فعّل الإشعارات'}</Text>
             </TouchableOpacity>
           </View>
+        ) : null}
+
+        {profile ? (
+          <>
+            <Text style={styles.sectionTitle}>الرسائل</Text>
+            <View style={styles.card}>
+              <SwitchRow
+                label="أخفِ نص الرسالة"
+                hint="الإشعار يقول مين أرسل بس، بدون الكلام"
+                value={!!(hiding ?? profile.hideMessageText)}
+                busy={hiding !== null}
+                onChange={hideText}
+              />
+            </View>
+          </>
         ) : null}
 
         <Text style={styles.sectionTitle}>ذكّرني بـ</Text>
