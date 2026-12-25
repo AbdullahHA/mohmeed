@@ -388,7 +388,7 @@ export default function HomeScreen() {
                     <View style={styles.glassChip}>
                       <Ionicons name="wallet-outline" size={iconSize.xs} color="#fff" />
                       <Text style={styles.glassChipText}>
-                        حصتك {formatAmount(myTripShare)} {tripCurrency(nextTrip, currency).symbol}
+                        نصيبك {formatAmount(myTripShare)} {tripCurrency(nextTrip, currency).symbol}
                       </Text>
                     </View>
                   ) : null}

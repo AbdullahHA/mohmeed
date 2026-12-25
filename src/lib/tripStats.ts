@@ -6,7 +6,8 @@ import type { ItineraryItem, Trip } from '../types';
 export type TripStats = {
   /** 0 when the trip has no dates. */
   dayCount: number;
-  placeCount: number;
+  /** Everything on the schedule but flights and stays, written by hand or not. */
+  activityCount: number;
   /** In itinerary order, no repeats. */
   placeNames: string[];
   /** Straight-line distance between each day's places, in itinerary order. */
@@ -36,7 +37,7 @@ export function getTripStats(trip: Trip, places: Place[]): TripStats {
 
   return {
     dayCount: tripDateRange(trip.startDate, trip.endDate).length,
-    placeCount: nameById.size,
+    activityCount: trip.itinerary.filter((i) => i.kind !== 'flight' && i.kind !== 'stay').length,
     placeNames: [...nameById.values()],
     km,
   };

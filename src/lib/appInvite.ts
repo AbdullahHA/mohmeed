@@ -1,5 +1,5 @@
-import { Linking, Share } from 'react-native';
 import { logEvent } from './analytics';
+import { sendMessage } from './sendMessage';
 import { profileLink, STORE_URL } from './shareLinks';
 
 // The link opens the sender's profile on a phone that has the app, and offers
@@ -10,11 +10,5 @@ const message = (username: string) =>
 /** Calls friends to the app, whether or not they have an account. */
 export async function sendAppInvite(username: string, from: 'profile' | 'friends'): Promise<void> {
   logEvent('app_invite', { from });
-  const text = message(username);
-  try {
-    await Linking.openURL(`whatsapp://send?text=${encodeURIComponent(text)}`);
-  } catch {
-    // No WhatsApp on this phone: any other app will do.
-    await Share.share({ message: text }).catch(() => {});
-  }
+  await sendMessage(message(username));
 }

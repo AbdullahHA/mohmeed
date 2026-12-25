@@ -1,11 +1,12 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Linking, Share, StyleSheet, TouchableOpacity, View } from 'react-native';
+import { StyleSheet, TouchableOpacity, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { Ionicons } from '@expo/vector-icons';
 import Text from '../Text';
 import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../../theme/colors';
 import { useTheme } from '../../context/ThemeContext';
 import { logEvent } from '../../lib/analytics';
+import { sendMessage } from '../../lib/sendMessage';
 import { tripInviteLink } from '../../lib/shareLinks';
 import { formatTripDateRange, tripPhase } from '../../lib/tripDates';
 import type { Trip } from '../../types';
@@ -29,13 +30,7 @@ export default function TripInviteButtons({ trip }: { trip: Trip }) {
 
   const sendToWhatsApp = async () => {
     logEvent('trip_shared', { tripId: trip.id, to: 'whatsapp' });
-    const message = inviteMessage(trip);
-    try {
-      await Linking.openURL(`whatsapp://send?text=${encodeURIComponent(message)}`);
-    } catch {
-      // No WhatsApp on this phone: any other app will do.
-      await Share.share({ message }).catch(() => {});
-    }
+    await sendMessage(inviteMessage(trip));
   };
 
   const copyLink = async () => {

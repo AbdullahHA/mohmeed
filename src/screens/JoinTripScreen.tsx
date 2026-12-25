@@ -27,12 +27,24 @@ import { formatTripDateRange } from '../lib/tripDates';
 import { countGuest, logEvent } from '../lib/analytics';
 import type { RootStackParamList } from '../navigation/types';
 import type { TripPreview } from '../types';
-import { countOf, MEMBERS, PLACES } from '../lib/arabicCount';
+import { shortName } from '../lib/tripPeople';
+import { countOf, MEMBERS, PEOPLE, PLACES } from '../lib/arabicCount';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 type Route = RouteProp<RootStackParamList, 'JoinTrip'>;
 
 const CODE_LENGTH = 8;
+
+/** نورة بانتظارك · نورة وفهد بانتظارك · نورة، فهد، و3 أشخاص بانتظارك */
+function waitingFor({ memberNames, memberCount, alreadyMember }: TripPreview): string {
+  const names = memberNames.map(shortName);
+  const more = Math.max(memberCount, names.length) - 2;
+  if (names.length === 0) return '';
+  if (alreadyMember) return names.join('، ');
+  if (names.length === 1) return `${names[0]} بانتظارك`;
+  if (names.length === 2 && more <= 0) return `${names[0]} و${names[1]} بانتظارك`;
+  return `${names[0]}، ${names[1]}، و${more === 1 && names[2] ? names[2] : countOf(more, PEOPLE)} بانتظارك`;
+}
 
 export default function JoinTripScreen() {
   const navigation = useNavigation<Nav>();
@@ -201,10 +213,12 @@ export default function JoinTripScreen() {
                       </Text>
                     </View>
                   ) : null}
-                  <View style={styles.previewMetaChip}>
-                    <Ionicons name="people-outline" size={iconSize.xs} color={colors.textMuted} />
-                    <Text style={styles.previewMetaText}>{countOf(preview.memberCount, MEMBERS)}</Text>
-                  </View>
+                  {preview.memberCount > 0 ? (
+                    <View style={styles.previewMetaChip}>
+                      <Ionicons name="people-outline" size={iconSize.xs} color={colors.textMuted} />
+                      <Text style={styles.previewMetaText}>{countOf(preview.memberCount, MEMBERS)}</Text>
+                    </View>
+                  ) : null}
                   {preview.itineraryCount > 0 ? (
                     <View style={styles.previewMetaChip}>
                       <Ionicons name="location-outline" size={iconSize.xs} color={colors.textMuted} />
@@ -213,7 +227,7 @@ export default function JoinTripScreen() {
                   ) : null}
                 </View>
                 {preview.memberNames.length > 0 ? (
-                  <Text style={styles.previewMembers}>{preview.memberNames.join('، ')}</Text>
+                  <Text style={styles.previewMembers}>{waitingFor(preview)}</Text>
                 ) : null}
               </View>
             </View>

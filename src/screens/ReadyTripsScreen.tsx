@@ -166,7 +166,7 @@ export default function ReadyTripsScreen() {
         ) : (
           <EmptyState
             icon="airplane-outline"
-            title={tab === 'travelers' ? 'ما فيه رحلات من المسافرين بعد' : 'ما فيه رحلات جاهزة بعد'}
+            title={tab === 'travelers' ? 'ما فيه رحلات من المسافرين للحين' : 'ما فيه رحلات جاهزة للحين'}
             subtitle={tab === 'travelers' ? 'أول ما ينشر أحد رحلته، تطلع لك هنا.' : 'أول ما نجهز رحلة، تطلع لك هنا.'}
           />
         )

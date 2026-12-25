@@ -4,6 +4,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import PlaceImage from './PlaceImage';
 import AppText from './Text';
 import { radius, spacing } from '../theme/colors';
+import { ACTIVITIES, DAYS, wordFor } from '../lib/arabicCount';
 import type { TripStats } from '../lib/tripStats';
 
 /** Story size: 360×640 points is 1080×1920 pixels on a 3x phone. The card is
@@ -33,8 +34,8 @@ const TripCard = forwardRef<ComponentRef<typeof View>, Props>(function TripCard(
   ref
 ) {
   const figures = [
-    { value: stats.dayCount, label: stats.dayCount >= 3 && stats.dayCount <= 10 ? 'أيام' : 'يوم' },
-    { value: stats.placeCount, label: stats.placeCount >= 3 && stats.placeCount <= 10 ? 'أماكن' : 'مكان' },
+    { value: stats.dayCount, label: wordFor(stats.dayCount, DAYS) },
+    { value: stats.activityCount, label: wordFor(stats.activityCount, ACTIVITIES) },
     { value: Math.round(stats.km), label: 'كم' },
   ].filter((f) => f.value > 0);
 

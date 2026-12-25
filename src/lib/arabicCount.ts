@@ -10,17 +10,26 @@ export const CITIES: Forms = { one: 'مدينة واحدة', two: 'مدينتي�
 export const CHANGES: Forms = { one: 'تغيير واحد', two: 'تغييرين', few: 'تغييرات', many: 'تغيير' };
 export const SAVED: Forms = { one: 'محفوظ واحد', two: 'محفوظين', few: 'محفوظات', many: 'محفوظ' };
 export const DOCUMENTS: Forms = { one: 'وثيقة واحدة', two: 'وثيقتين', few: 'وثائق', many: 'وثيقة' };
+export const TRIP_DOCUMENTS: Forms = { one: 'مستند واحد', two: 'مستندين', few: 'مستندات', many: 'مستند' };
+export const ACTIVITIES: Forms = { one: 'نشاط واحد', two: 'نشاطين', few: 'أنشطة', many: 'نشاط' };
+export const TASKS: Forms = { one: 'مهمة واحدة', two: 'مهمتين', few: 'مهام', many: 'مهمة' };
+export const STAMPS: Forms = { one: 'ختم واحد', two: 'ختمين', few: 'أختام', many: 'ختم' };
 export const REQUESTS: Forms = { one: 'طلب جديد', two: 'طلبين جديدين', few: 'طلبات جديدة', many: 'طلب جديد' };
 const MINUTES: Forms = { one: 'دقيقة', two: 'دقيقتين', few: 'دقائق', many: 'دقيقة' };
 const HOURS: Forms = { one: 'ساعة', two: 'ساعتين', few: 'ساعات', many: 'ساعة' };
 export const DAYS: Forms = { one: 'يوم', two: 'يومين', few: 'أيام', many: 'يوم' };
 
+/** The word under a number written on its own: 5 أماكن، 12 مكان */
+export function wordFor(n: number, forms: Forms): string {
+  const lastTwo = n % 100;
+  return lastTwo >= 3 && lastTwo <= 10 ? forms.few : forms.many;
+}
+
 /** Arabic counting: مكان واحد، مكانين، 5 أماكن، 12 مكان */
 export function countOf(n: number, forms: Forms): string {
   if (n === 1) return forms.one;
   if (n === 2) return forms.two;
-  const lastTwo = n % 100;
-  return `${n.toLocaleString('en-US')} ${lastTwo >= 3 && lastTwo <= 10 ? forms.few : forms.many}`;
+  return `${n.toLocaleString('en-US')} ${wordFor(n, forms)}`;
 }
 
 /** الآن، قبل دقيقتين، قبل 5 ساعات، قبل يوم */
