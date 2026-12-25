@@ -12,7 +12,7 @@ import Text from './Text';
 import { fontSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import { COUNTRIES } from '../data/countries';
-import { foldArabic } from '../lib/arabic';
+import { matchesSearch } from '../lib/search';
 import { COUNTRY_OPTIONS } from '../data/countryFlags';
 
 const FLAG_BY_NAME: Record<string, string> = Object.fromEntries(
@@ -32,7 +32,7 @@ export default function CountryPickerModal({ visible, title, onSelect, onClose }
   const [query, setQuery] = useState('');
 
   const filtered = useMemo(
-    () => COUNTRIES.filter((c) => foldArabic(c).includes(foldArabic(query.trim()))),
+    () => COUNTRIES.filter((c) => matchesSearch(query, c)),
     [query]
   );
 

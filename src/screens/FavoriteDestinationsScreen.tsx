@@ -12,7 +12,7 @@ import { useAppState } from '../context/AppState';
 import { useContent } from '../context/ContentContext';
 import { useSavedCities } from '../hooks/useSavedItems';
 import { Alert } from '../lib/alert';
-import { foldArabic } from '../lib/arabic';
+import { matchesSearch } from '../lib/search';
 import { useRequireAccount } from '../hooks/useRequireAccount';
 import type { RootStackParamList } from '../navigation/types';
 import PlaceImage from '../components/PlaceImage';
@@ -31,14 +31,10 @@ export default function FavoriteDestinationsScreen() {
   const [saving, setSaving] = useState(false);
 
   const filtered = useMemo(() => {
-    const q = foldArabic(query.trim());
     // A favourite the dashboard hid stays on its owner's list.
     const hidden = favoriteDestinationIds.filter(isHiddenCity).flatMap((id) => cityOf(id) ?? []);
     const cities = [...destinations, ...hidden];
-    if (!q) return cities;
-    return cities.filter(
-      (d) => foldArabic(d.name).includes(q) || foldArabic(d.country).includes(q)
-    );
+    return cities.filter((d) => matchesSearch(query, d.name, d.country));
   }, [destinations, query, favoriteDestinationIds, isHiddenCity, cityOf]);
 
   // Anywhere in the world can be saved, even where the app has no page for it.
