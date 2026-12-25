@@ -38,6 +38,8 @@ export type ItineraryItem = {
   title: string;
   note?: string;
   itemDate: string | null;
+  /** Its day in a plan without dates, from 1. Cleared once it has a date. */
+  dayNumber?: number | null;
   slot: ItinerarySlot | null;
   addedBy: string | null;
   placeId: string | null;
@@ -260,6 +262,10 @@ export type TripTemplateItem = {
   id: string;
   category: BudgetCategory;
   label: string;
+  /** Which day of the trip it's on, from 1. The ones people write have none. */
+  day?: number;
+  slot?: ItinerarySlot;
+  placeId?: string;
 };
 
 export type TripTemplate = {
@@ -269,13 +275,26 @@ export type TripTemplate = {
   authorName: string;
   isMine: boolean;
   days: number;
+  /** Shown first, with this label, until its last day passes. */
+  season?: { label: string; until: string };
   items: TripTemplateItem[];
+};
+
+/** A whole plan about to become a trip. */
+export type TripPlan = {
+  title: string;
+  destination: string;
+  coverImage: ImageSourcePropType;
+  days: number;
+  items: Pick<ItineraryItem, 'title' | 'time' | 'slot' | 'placeId' | 'kind' | 'dayNumber'>[];
 };
 
 export type TripPackageStep = {
   title: string;
   description?: string | null;
   time?: string | null;
+  /** From 1. Missing in plans written without days. */
+  day?: number | null;
 };
 
 /** A plan the team wrote in the dashboard. */

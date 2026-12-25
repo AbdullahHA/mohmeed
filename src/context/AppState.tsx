@@ -7,6 +7,7 @@ import { alertNotSaved } from '../lib/notSaved';
 import { seedTripTemplates } from '../data/tripTemplates';
 import { useContent } from './ContentContext';
 import { useAuth } from './AuthContext';
+import { useRegion } from './RegionContext';
 import { supabase } from '../lib/supabase';
 import { saveForAccount, STATE_KEY } from '../lib/accountData';
 import { uniqueTopic } from '../lib/realtimeTopic';
@@ -23,7 +24,9 @@ import { forgetTripDocuments, keepDocumentsOnlyOf } from '../lib/savedTripDocume
 import { cancelTripReminders, refreshDocumentReminders, refreshTripReminders } from '../lib/smartReminders';
 import { answerForGuest } from '../lib/guestGuide';
 import { findDestinationByName, NEUTRAL_COVER } from '../lib/tripDestination';
-import { parseIsoDate, toIsoDate } from '../lib/tripDates';
+import { dateAfter, itemDayName, parseIsoDate, planLength, toIsoDate } from '../lib/tripDates';
+import { writtenTime } from '../lib/itineraryTime';
+import { insertOnce } from '../lib/insertOnce';
 import { canonicalCountry } from '../data/countryFlags';
 import { smallCopy } from '../lib/photoUpload';
 import { colors } from '../theme/colors';
@@ -43,6 +46,7 @@ import type {
   PersonalDocument,
   Trip,
   TripPerson,
+  TripPlan,
   TripPreview,
   TripSettlement,
   TripTemplate,
@@ -180,11 +184,14 @@ type AppStateValue = {
   declineFriendRequest: (requesterId: string) => Promise<{ error: string | null }>;
   cancelFriendRequest: (recipientId: string) => Promise<{ error: string | null }>;
   createTrip: (input: NewTripInput) => Promise<Trip | null>;
+  /** A ready plan as a new trip, with its whole schedule. */
+  createPlannedTrip: (plan: TripPlan, startDate: string | null) => Promise<Trip | null>;
   confirmTripDates: (tripId: string, startDate: string, endDate: string) => Promise<{ error: string | null }>;
   /** New dates, and everything dated in the schedule moves by as many days. */
   moveTripDates: (tripId: string, startDate: string, endDate: string, days: number) => Promise<{ error: string | null }>;
   publishTrip: (tripId: string, published: boolean) => Promise<{ error: string | null }>;
-  copyPublishedTrip: (tripId: string) => Promise<{ tripId: string | null; error: string | null }>;
+  /** The start day puts the plan's days on dates. Null leaves them numbered. */
+  copyPublishedTrip: (tripId: string, startDate: string | null) => Promise<{ tripId: string | null; error: string | null }>;
   joinTripByCode: (code: string) => Promise<{ tripId: string | null; error: string | null }>;
   previewTripByCode: (code: string) => Promise<{ preview: TripPreview | null; error: string | null }>;
   updateTripBudget: (tripId: string, budgetTotal: number) => Promise<{ error: string | null }>;
@@ -256,7 +263,7 @@ type AppStateValue = {
   removeManualVisitedPlace: (id: string) => Promise<void>;
   addTripTemplate: (input: NewTripTemplateInput) => TripTemplate;
   removeTripTemplate: (id: string) => void;
-  applyTripTemplate: (templateId: string) => Promise<Trip | null>;
+  applyTripTemplate: (templateId: string, startDate: string | null) => Promise<Trip | null>;
   myCheckIns: CheckInRecord[];
   myCheckInsLoading: boolean;
   searchVenues: (query: string) => Promise<PlaceSearchResult[]>;
@@ -449,6 +456,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   const { colors: themeColors } = useTheme();
   const { destinations, allDestinations, places: contentPlaces, isHiddenCity, cityOf } = useContent();
   const { profile, session, loading: authLoading } = useAuth();
+  const { currency: phoneCurrency } = useRegion();
   const currentUser: Friend = profile
     ? {
         id: 'me',
@@ -1256,6 +1264,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     title: row.title,
     note: row.note ?? undefined,
     itemDate: row.item_date ?? null,
+    dayNumber: row.day_number ?? null,
     slot: row.slot ?? null,
     addedBy: row.added_by ?? null,
     placeId: row.place_id ?? null,
@@ -1318,7 +1327,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     'traveler_type,needs,dates_mode,flexible_month,flexible_days,' +
     'trip_members(profile_id),' +
     'budget_items(id,category,label,amount,paid_by,split_between),' +
-    'itinerary_items(id,day,time,title,note,item_date,slot,added_by,place_id,kind,done),' +
+    'itinerary_items(id,day,time,title,note,item_date,day_number,slot,added_by,place_id,kind,done),' +
     'trip_checklist(id,group_name,title,assignee_id,due_date,done)';
 
   // Off when the database doesn't have trips.currency yet (0093), or the
@@ -2001,9 +2010,9 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     const uri = (input.coverImage as { uri?: string } | undefined)?.uri;
     // Pictures that come with the app are found again by the city's name.
     const coverUri = uri?.startsWith('http') ? uri : null;
-    const { data, error } = await supabase
-      .from('trips')
-      .insert({
+    const { data, error } = await insertOnce(
+      'trips',
+      {
         owner_id: profile.id,
         title: input.title,
         destination: input.destination,
@@ -2011,16 +2020,15 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         start_date: input.startDate,
         end_date: input.endDate,
         budget_total: input.budgetTotal,
+        currency: phoneCurrency.code,
         traveler_type: input.travelerType,
         needs: input.needs,
         dates_mode: input.datesMode,
         flexible_month: input.flexibleMonth,
         flexible_days: input.flexibleDays,
-      })
-      .select(
-        'id,owner_id,title,destination,cover_image_url,start_date,end_date,budget_total,share_code,traveler_type,needs,dates_mode,flexible_month,flexible_days'
-      )
-      .single();
+      },
+      'id,owner_id,title,destination,cover_image_url,start_date,end_date,budget_total,currency,share_code,traveler_type,needs,dates_mode,flexible_month,flexible_days'
+    );
     if (error || !data) return null;
 
     let memberIds = input.memberIds.filter((id) => id !== profile.id);
@@ -2038,7 +2046,6 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     const trip: Trip = {
       ...mapTripRow({
         ...data,
-        ...(tripCurrencyRef.current ? { currency: null } : null),
         ...(tripPeopleRef.current ? { web_open: false } : null),
         trip_members: memberIds.map((id) => ({ profile_id: id })),
         budget_items: [],
@@ -2053,6 +2060,57 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     mirrorTripWindow(trip);
     logEvent('trip_created', { tripId: trip.id });
     maybeRequestPushPermission(profile.id, 'أنشأت رحلة جديدة. فعّل الإشعارات عشان نذكّرك بتحديثات رحلتك ورسائل أعضائها.');
+    return trip;
+  };
+
+  const createPlannedTrip = async (plan: TripPlan, startDate: string | null): Promise<Trip | null> => {
+    const trip = await createTrip({
+      title: plan.title,
+      destination: plan.destination,
+      coverImage: plan.coverImage,
+      startDate: startDate ?? '—',
+      endDate: startDate ? dateAfter(startDate, Math.max(plan.days, 1) - 1) : '—',
+      memberIds: [],
+      budgetTotal: 0,
+      travelerType: null,
+      needs: [],
+      datesMode: 'exact',
+      flexibleMonth: null,
+      flexibleDays: null,
+    });
+    if (!trip || !profile || plan.items.length === 0) return trip;
+    const rows = plan.items.map((item) => {
+      const itemDate = startDate && item.dayNumber ? dateAfter(startDate, item.dayNumber - 1) : null;
+      const dayNumber = itemDate ? null : item.dayNumber ?? null;
+      return {
+        id: Crypto.randomUUID() as string,
+        trip_id: trip.id,
+        day: itemDayName(itemDate, dayNumber),
+        item_date: itemDate,
+        day_number: dayNumber,
+        time: writtenTime(item.time, item.slot),
+        title: item.title,
+        slot: item.slot,
+        added_by: profile.id,
+        place_id: item.placeId,
+        kind: item.kind,
+      };
+    });
+    // All of them at once, so the schedule is either whole or not there.
+    const addSchedule = async () => {
+      let { error } = await supabase.from('itinerary_items').insert(rows);
+      // A place this phone knows and the server doesn't.
+      if (error?.code === '23503') ({ error } = await supabase.from('itinerary_items').insert(rows.map((row) => ({ ...row, place_id: null }))));
+      if (error && error.code !== '23505') {
+        Alert.alert('انحفظت الرحلة بدون جدولها', 'تأكد من الاتصال ونضيفه لك.', [
+          { text: 'بعدين', style: 'cancel' },
+          { text: 'أضف الجدول', onPress: () => void addSchedule() },
+        ]);
+        return;
+      }
+      updateTripLocal(trip.id, (t) => ({ ...t, itinerary: rows.reduce((list, row) => withItem(list, mapItineraryRow(row)), t.itinerary) }));
+    };
+    await addSchedule();
     return trip;
   };
 
@@ -2183,50 +2241,31 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     return { error: null };
   };
 
-  const alertMissingItems = (missing: number, total: number) => {
-    if (missing === 0) return;
-    Alert.alert('انحفظت الرحلة ناقصة', `${missing} من ${total} ما انضافت للجدول. تقدر تضيفها من صفحة الرحلة.`);
-  };
-
-  const copyPublishedTrip = async (tripId: string): Promise<{ tripId: string | null; error: string | null }> => {
-    if (!profile) return { tripId: null, error: 'سجّل دخولك أولاً' };
-    const { data: tripRow, error: tripError } = await supabase.rpc('get_published_trip', { _trip_id: tripId });
-    if (tripError || !tripRow) return { tripId: null, error: 'تعذّر العثور على الرحلة' };
-
-    const newTrip = await createTrip({
-      title: `نسخة من ${tripRow.title}`,
-      destination: tripRow.destination,
-      coverImage: tripRow.cover_image_url
-        ? { uri: tripRow.cover_image_url }
-        : findDestinationByName(allDestinations, tripRow.destination)?.image ?? NEUTRAL_COVER,
-      startDate: '—',
-      endDate: '—',
-      memberIds: [],
-      budgetTotal: 0,
-      travelerType: null,
-      needs: [],
-      datesMode: 'exact',
-      flexibleMonth: null,
-      flexibleDays: null,
-    });
-    if (!newTrip) return { tripId: null, error: 'تعذّر إنشاء مسودة الرحلة' };
-
-    let missing = 0;
-    for (const row of tripRow.items as any[]) {
-      const added = await addItineraryItem(newTrip.id, {
-        day: row.day,
-        time: row.time,
-        title: row.title,
-        note: row.note ?? undefined,
-        itemDate: null,
-        slot: row.slot,
-        placeId: row.place_id,
-        kind: row.kind,
-      });
-      if (!added) missing += 1;
-    }
-    alertMissingItems(missing, tripRow.items.length);
-
+  const copyPublishedTrip = async (tripId: string, startDate: string | null): Promise<{ tripId: string | null; error: string | null }> => {
+    const { data: plan, error } = await supabase.rpc('get_published_trip', { _trip_id: tripId });
+    if (error) return { tripId: null, error: 'تأكد من الاتصال وحاول مرة ثانية.' };
+    if (!plan) return { tripId: null, error: 'يمكن صاحبها ألغى نشرها.' };
+    const items = (plan.items as any[]).map((row) => ({
+      title: row.title as string,
+      time: row.time as string,
+      slot: row.slot as ItineraryItem['slot'],
+      placeId: row.place_id as string | null,
+      kind: row.kind as ItineraryItem['kind'],
+      dayNumber: row.day_number as number | null,
+    }));
+    const newTrip = await createPlannedTrip(
+      {
+        title: plan.title,
+        destination: plan.destination,
+        coverImage: plan.cover_image_url
+          ? { uri: plan.cover_image_url }
+          : findDestinationByName(allDestinations, plan.destination)?.image ?? NEUTRAL_COVER,
+        days: planLength(items),
+        items,
+      },
+      startDate
+    );
+    if (!newTrip) return { tripId: null, error: 'تأكد من الاتصال وحاول مرة ثانية.' };
     logEvent('trip_copied_from_published', { sourceTripId: tripId, tripId: newTrip.id });
     return { tripId: newTrip.id, error: null };
   };
@@ -3168,40 +3207,27 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     setTripTemplates((prev) => prev.filter((t) => t.id !== id));
   };
 
-  const applyTripTemplate = async (templateId: string): Promise<Trip | null> => {
+  const applyTripTemplate = async (templateId: string, startDate: string | null): Promise<Trip | null> => {
     const template = tripTemplates.find((t) => t.id === templateId);
     if (!template) return null;
     const destination = cityOf(template.destinationId);
-    const trip = await createTrip({
-      title: template.title,
-      destination: destination?.name ?? template.destinationId,
-      coverImage: destination?.image ?? NEUTRAL_COVER,
-      startDate: '—',
-      endDate: '—',
-      memberIds: [],
-      budgetTotal: 0,
-      travelerType: null,
-      needs: [],
-      datesMode: 'exact',
-      flexibleMonth: null,
-      flexibleDays: null,
-    });
-    if (!trip) return null;
-    let missing = 0;
-    for (const item of template.items) {
-      const added = await addItineraryItem(trip.id, {
-        day: 'غير محدد',
-        time: '—',
-        title: item.label,
-        itemDate: null,
-        slot: null,
-        placeId: null,
-        kind: 'place',
-      });
-      if (!added) missing += 1;
-    }
-    alertMissingItems(missing, template.items.length);
-    return trip;
+    return createPlannedTrip(
+      {
+        title: template.title,
+        destination: destination?.name ?? template.destinationId,
+        coverImage: destination?.image ?? NEUTRAL_COVER,
+        days: template.days,
+        items: template.items.map((item) => ({
+          title: item.label,
+          time: '',
+          slot: item.slot ?? null,
+          placeId: item.placeId ?? null,
+          kind: 'place',
+          dayNumber: item.day ?? null,
+        })),
+      },
+      startDate
+    );
   };
 
   const searchVenues = async (query: string): Promise<PlaceSearchResult[]> => {
@@ -3382,6 +3408,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       declineFriendRequest,
       cancelFriendRequest,
       createTrip,
+      createPlannedTrip,
       confirmTripDates,
       moveTripDates,
       publishTrip,

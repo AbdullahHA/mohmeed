@@ -13,9 +13,9 @@ export const SLOT_LABELS: Record<ItinerarySlot, string> = {
   morning: 'الصباح',
   afternoon: 'الظهر',
   evening: 'المساء',
-  breakfast: 'فطور',
-  lunch: 'غداء',
-  dinner: 'عشاء',
+  breakfast: 'الفطور',
+  lunch: 'الغداء',
+  dinner: 'العشاء',
 };
 
 const TIME_SLOTS: ItinerarySlot[] = ['morning', 'afternoon', 'evening'];

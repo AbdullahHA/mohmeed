@@ -4,12 +4,13 @@ import {
   Image,
   StyleSheet,
   ScrollView,
-  TouchableOpacity,
-  ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Text from '../components/Text';
-import BackButton, { HeaderSpacer } from '../components/BackButton';
+import BackButton from '../components/BackButton';
+import NotFound from '../components/NotFound';
+import PlanDays from '../components/PlanDays';
+import { PlanStartCard } from '../components/PlanStartSheet';
 import { TOP_IMAGE_EDGES, useTopImage } from '../components/useTopImage';
 import { Alert } from '../lib/alert';
 import { Ionicons } from '@expo/vector-icons';
@@ -17,10 +18,10 @@ import { useNavigation, useRoute, type RouteProp } from '@react-navigation/nativ
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
+import { planLength } from '../lib/tripDates';
 import { NEUTRAL_COVER } from '../lib/tripDestination';
 import { useAppState } from '../context/AppState';
 import { useContent } from '../context/ContentContext';
-import { useRequireAccount } from '../hooks/useRequireAccount';
 import { supabase } from '../lib/supabase';
 import { logEvent } from '../lib/analytics';
 import type { TripPackageRow } from '../types';
@@ -35,20 +36,16 @@ export default function TripPackageDetailScreen() {
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const topImage = useTopImage(220);
-  const { createTrip, addItineraryItem } = useAppState();
+  const { createPlannedTrip } = useAppState();
   const { cityOf } = useContent();
-  const { requireAccount } = useRequireAccount();
   const [pkg, setPkg] = useState<TripPackageRow | null>(null);
   const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState(false);
   const [retryTick, setRetryTick] = useState(0);
-  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
     (async () => {
       setLoading(true);
-      setLoadError(false);
       const { data, error } = await supabase
         .from('trip_packages')
         .select('id,title,description,destination_id,image_url,itinerary,category,is_active')
@@ -56,7 +53,6 @@ export default function TripPackageDetailScreen() {
         .single();
       if (cancelled) return;
       if (error || !data) {
-        setLoadError(true);
         setLoading(false);
         return;
       }
@@ -70,77 +66,37 @@ export default function TripPackageDetailScreen() {
 
   const destination = cityOf(pkg?.destination_id) ?? null;
   const steps = pkg?.itinerary ?? [];
+  const days = planLength(steps.map((step) => ({ dayNumber: step.day })));
 
-  const handleSave = () => {
+  const handleSave = async (startDate: string | null) => {
     if (!pkg) return;
-    requireAccount('trip', async () => {
-      setSaving(true);
-      const trip = await createTrip({
+    const trip = await createPlannedTrip(
+      {
         title: pkg.title,
         destination: destination?.name ?? pkg.title,
         coverImage: pkg.image_url ? { uri: pkg.image_url } : destination?.image ?? NEUTRAL_COVER,
-        startDate: '—',
-        endDate: '—',
-        memberIds: [],
-        budgetTotal: 0,
-        travelerType: null,
-        needs: [],
-        datesMode: 'exact',
-        flexibleMonth: null,
-        flexibleDays: null,
-      });
-      if (!trip) {
-        setSaving(false);
-        Alert.alert('تعذّر حفظ الخطة', 'حاول مرة ثانية.');
-        return;
-      }
-      logEvent('trip_created_from_package', { tripId: trip.id, packageId: pkg.id });
-      let failed = 0;
-      for (const step of steps) {
-        const added = await addItineraryItem(trip.id, {
-          day: 'غير محدد',
-          time: step.time ?? '—',
-          title: step.title,
-          note: step.description ?? undefined,
-          itemDate: null,
-          slot: null,
-          placeId: null,
-          kind: 'note',
-        });
-        if (!added) failed++;
-      }
-      setSaving(false);
-      if (failed > 0) {
-        Alert.alert('انحفظت الرحلة ناقصة', `${failed} من ${steps.length} خطوات ما انضافت للجدول. تقدر تضيفها من صفحة الرحلة.`);
-      }
-      navigation.replace('TripDetail', { tripId: trip.id });
-    });
+        days,
+        items: steps.map((step) => ({ title: step.title, time: step.time ?? '', slot: null, placeId: null, kind: 'note', dayNumber: step.day ?? null })),
+      },
+      startDate
+    );
+    if (!trip) {
+      Alert.alert('ما قدرنا ننشئ الرحلة', 'تأكد من الاتصال وحاول مرة ثانية.');
+      return;
+    }
+    logEvent('trip_created_from_package', { tripId: trip.id, packageId: pkg.id });
+    navigation.replace('TripDetail', { tripId: trip.id });
   };
 
-  if (loading) {
+  if (!pkg) {
     return (
-      <SafeAreaView style={styles.container}>
-        <View style={styles.centerState}>
-          <ActivityIndicator color={colors.primaryInk} />
-        </View>
-      </SafeAreaView>
-    );
-  }
-
-  if (loadError || !pkg) {
-    return (
-      <SafeAreaView style={styles.container}>
-        <View style={styles.header}>
-          <BackButton onPress={() => navigation.goBack()} />
-          <HeaderSpacer />
-        </View>
-        <View style={styles.centerState}>
-          <Text style={styles.emptyText}>تعذّر تحميل الخطة. تأكد من الاتصال وحاول مرة ثانية.</Text>
-          <TouchableOpacity style={styles.retryBtn} activeOpacity={0.8} onPress={() => setRetryTick((t) => t + 1)}>
-            <Text style={styles.retryBtnText}>إعادة المحاولة</Text>
-          </TouchableOpacity>
-        </View>
-      </SafeAreaView>
+      <NotFound
+        icon="cloud-offline-outline"
+        title="ما قدرنا نحمّل الخطة"
+        subtitle="تأكد من الاتصال وحاول مرة ثانية."
+        loading={loading}
+        onRetry={() => setRetryTick((t) => t + 1)}
+      />
     );
   }
 
@@ -171,43 +127,18 @@ export default function TripPackageDetailScreen() {
           ) : null}
           {pkg.description ? <Text style={styles.description}>{pkg.description}</Text> : null}
 
+          <View style={styles.start}>
+            <PlanStartCard title={pkg.title} days={days} onStart={handleSave} />
+          </View>
+
           <Text style={styles.sectionTitle}>الخطة</Text>
           {steps.length === 0 ? (
-            <View style={styles.stepsCard}>
-              <Text style={styles.emptyStepsText}>ما فيه خطوات مفصّلة لهذي الخطة بعد.</Text>
-            </View>
+            <Text style={styles.emptyStepsText}>ما فيه خطوات مفصّلة لهذي الخطة بعد.</Text>
           ) : (
-            <View style={styles.stepsCard}>
-              {steps.map((step, index) => (
-                <View key={`${step.title}-${index}`} style={styles.stepRow}>
-                  <View style={styles.stepBadge}>
-                    <Text style={styles.stepBadgeText}>{index + 1}</Text>
-                  </View>
-                  <View style={styles.stepBody}>
-                    <Text style={styles.stepTitle}>{step.title}</Text>
-                    {step.time ? <Text style={styles.stepTime}>{step.time}</Text> : null}
-                    {step.description ? <Text style={styles.stepDescription}>{step.description}</Text> : null}
-                  </View>
-                </View>
-              ))}
-            </View>
+            <PlanDays
+              items={steps.map((step, index) => ({ key: String(index), title: step.title, note: step.description, time: step.time ?? '', slot: null, dayNumber: step.day }))}
+            />
           )}
-
-          <TouchableOpacity
-            style={[styles.saveButton, saving && styles.saveButtonDisabled]}
-            activeOpacity={0.85}
-            onPress={handleSave}
-            disabled={saving}
-          >
-            {saving ? (
-              <ActivityIndicator color={colors.textOnPrimary} />
-            ) : (
-              <>
-                <Ionicons name="bookmark-outline" size={iconSize.sm} color={colors.textOnPrimary} />
-                <Text style={styles.saveButtonText}>احفظ هالخطة</Text>
-              </>
-            )}
-          </TouchableOpacity>
         </View>
       </ScrollView>
       {topImage.statusBar}
@@ -217,22 +148,6 @@ export default function TripPackageDetailScreen() {
 
 const createStyles = (colors: ThemeColors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
-  centerState: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.md },
-  emptyText: { color: colors.textMuted, textAlign: 'center', paddingHorizontal: spacing.xl },
-  retryBtn: {
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.sm,
-    borderRadius: radius.button,
-    backgroundColor: colors.primary,
-  },
-  retryBtnText: { color: colors.textOnPrimary, fontSize: fontSize.body, fontWeight: '700' },
-  header: {
-    flexDirection: 'row-reverse',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.sm,
-  },
   imageWrap: { width: '100%' },
   image: { width: '100%', height: '100%' },
   imageOverlay: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: colors.overlay },
@@ -247,7 +162,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     paddingVertical: 4,
   },
   imageBadgeText: { color: '#141a2b', fontSize: fontSize.small, fontWeight: '700' },
-  body: { padding: spacing.xl },
+  body: { padding: spacing.lg, paddingBottom: spacing.xxl },
   title: { color: colors.text, fontSize: fontSize.heading, fontWeight: '700', textAlign: 'right' },
   destRow: { flexDirection: 'row-reverse', alignItems: 'center', gap: 4, marginTop: spacing.xs },
   subtitle: { color: colors.textMuted, fontSize: fontSize.body, textAlign: 'right' },
@@ -260,39 +175,6 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     marginTop: spacing.xl,
     marginBottom: spacing.sm,
   },
-  stepsCard: {
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.md,
-    padding: spacing.md,
-    gap: spacing.md,
-    marginBottom: spacing.xl,
-  },
+  start: { marginTop: spacing.lg },
   emptyStepsText: { color: colors.textMuted, fontSize: fontSize.body, textAlign: 'center' },
-  stepRow: { flexDirection: 'row-reverse', gap: spacing.md },
-  stepBadge: {
-    width: 26,
-    height: 26,
-    borderRadius: radius.pill,
-    backgroundColor: colors.primarySoft,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  stepBadgeText: { color: colors.primaryInk, fontSize: fontSize.small, fontWeight: '700' },
-  stepBody: { flex: 1, gap: 2 },
-  stepTitle: { color: colors.text, fontSize: fontSize.bodyLg, fontWeight: '700', textAlign: 'right' },
-  stepTime: { color: colors.accentDark, fontSize: fontSize.small, fontWeight: '600', textAlign: 'right' },
-  stepDescription: { color: colors.textMuted, fontSize: fontSize.base, textAlign: 'right', lineHeight: 19 },
-  saveButton: {
-    flexDirection: 'row-reverse',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.xs,
-    backgroundColor: colors.primary,
-    borderRadius: radius.button,
-    paddingVertical: spacing.md,
-  },
-  saveButtonDisabled: { opacity: 0.7 },
-  saveButtonText: { color: colors.textOnPrimary, fontWeight: '700', fontSize: fontSize.bodyLg },
 });
