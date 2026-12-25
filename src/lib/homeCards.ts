@@ -14,6 +14,7 @@ export type HomeCardKey =
   | 'year-wrapped'
   | 'birthday'
   | 'trip-return'
+  | 'trip-invite'
   | 'school-holiday';
 
 export type HomeCardSetting = {
@@ -49,7 +50,7 @@ const card = (leadDays: number, lastsDays: number, hideDays: number | null = 3):
 });
 
 /** Used until the dashboard's choices arrive. Same numbers as the migration,
- * which has no row for the school holidays: turning them off is per holiday. */
+ * which has no row for the last two. */
 export const DEFAULT_HOME_CARDS: HomeCardSettings = {
   'new-year': card(12, 1),
   ramadan: card(14, 3),
@@ -60,6 +61,8 @@ export const DEFAULT_HOME_CARDS: HomeCardSettings = {
   'year-wrapped': card(12, 14),
   birthday: card(0, 1, null),
   'trip-return': card(0, 7, null),
+  // Once per trip. The trip's page keeps its invite.
+  'trip-invite': card(0, 1, null),
   // Families book early. The holidays themselves are a list in the dashboard.
   'school-holiday': card(90, 1, 14),
 };

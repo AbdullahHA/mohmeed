@@ -134,7 +134,11 @@ export default function HomeScreen() {
     today: () => trip && <HomeToday trip={trip} />,
     dates: datesSection,
     tasks: tasksSection,
-    invite: () => trip && alone && trip.travelerType !== 'solo' && <HomeInvite trip={trip} />,
+    invite: () =>
+      trip &&
+      alone &&
+      trip.travelerType !== 'solo' &&
+      cards.isVisible('trip-invite', trip.id) && <HomeInvite trip={trip} onClose={() => cards.close('trip-invite', trip.id)} />,
     actions: () => trip && <HomeTripActions trip={trip} during={phase === 'during'} />,
     readyTrips: () => (
       <View style={styles.readyTrips}>
