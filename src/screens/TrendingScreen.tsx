@@ -10,7 +10,11 @@ import { useTheme } from '../context/ThemeContext';
 import { useContent } from '../context/ContentContext';
 import { useRequireAccount } from '../hooks/useRequireAccount';
 import { useUserLocation } from '../hooks/useUserLocation';
-import { haversineDistanceKm } from '../lib/geo';
+import { inName } from '../lib/toName';
+import { nearestCity } from '../lib/geo';
+import { currentTripCity } from '../lib/tripDestination';
+import { useAppState } from '../context/AppState';
+import { Alert } from '../lib/alert';
 import { searchNearbyPlaces, cacheGooglePlace, type GooglePlaceResult } from '../lib/googlePlaces';
 import { PLACE_TYPE_LABELS } from '../data/places';
 import RtlScrollRow from '../components/RtlScrollRow';
@@ -24,7 +28,7 @@ type CategoryFilter = 'all' | 'restaurant' | 'cafe' | 'tourist_attraction';
 const CATEGORY_TABS: { value: CategoryFilter; label: string }[] = [
   { value: 'all', label: 'الكل' },
   { value: 'restaurant', label: 'مطاعم' },
-  { value: 'cafe', label: 'مقاهي' },
+  { value: 'cafe', label: 'كافيهات' },
   { value: 'tourist_attraction', label: 'تجارب' },
 ];
 
@@ -34,12 +38,16 @@ export default function TrendingScreen() {
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { destinations } = useContent();
   const { requireAccount } = useRequireAccount();
-  const { coords, requestLocation } = useUserLocation();
+  const { trips } = useAppState();
+  const { coords, locating, requestLocation } = useUserLocation();
   const [manualCityId, setManualCityId] = useState<string | null>(null);
+  const [useNearest, setUseNearest] = useState(false);
   const [cityPickerVisible, setCityPickerVisible] = useState(false);
   const [category, setCategory] = useState<CategoryFilter>('all');
   const [results, setResults] = useState<GooglePlaceResult[]>([]);
   const [loading, setLoading] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [openingId, setOpeningId] = useState<string | null>(null);
 
   const citiesWithCoords = useMemo(
@@ -47,21 +55,10 @@ export default function TrendingScreen() {
     [destinations]
   );
 
-  const nearestDestinationId = useMemo(() => {
-    if (!coords || citiesWithCoords.length === 0) return null;
-    let best = citiesWithCoords[0];
-    let bestDist = haversineDistanceKm(coords, { latitude: best.latitude!, longitude: best.longitude! });
-    for (const d of citiesWithCoords.slice(1)) {
-      const dist = haversineDistanceKm(coords, { latitude: d.latitude!, longitude: d.longitude! });
-      if (dist < bestDist) {
-        best = d;
-        bestDist = dist;
-      }
-    }
-    return best.id;
-  }, [coords, citiesWithCoords]);
-
-  const currentCityId = manualCityId ?? nearestDestinationId ?? citiesWithCoords[0]?.id ?? null;
+  const tripCity = useMemo(() => currentTripCity(trips, citiesWithCoords), [trips, citiesWithCoords]);
+  const nearest = useMemo(() => (coords ? nearestCity(coords, citiesWithCoords) : null), [coords, citiesWithCoords]);
+  const currentCityId =
+    manualCityId ?? (useNearest ? nearest?.id : undefined) ?? tripCity?.id ?? nearest?.id ?? citiesWithCoords[0]?.id ?? null;
   const currentCity = currentCityId ? destinations.find((d) => d.id === currentCityId) ?? null : null;
 
   useEffect(() => {
@@ -74,7 +71,9 @@ export default function TrendingScreen() {
       category === 'all' ? ['restaurant', 'cafe', 'tourist_attraction'] : [category];
     let cancelled = false;
     setLoading(true);
-    Promise.all(types.map((t) => searchNearbyPlaces(t, center))).then((lists) => {
+    setFailed(false);
+    const load = async () => {
+      const lists = await Promise.all(types.map((t) => searchNearbyPlaces(t, center)));
       if (cancelled) return;
       const merged = new Map<string, GooglePlaceResult>();
       for (const list of lists) {
@@ -85,12 +84,18 @@ export default function TrendingScreen() {
         .sort((a, b) => (b.ratingCount ?? 0) - (a.ratingCount ?? 0))
         .slice(0, 20);
       setResults(sorted);
-      setLoading(false);
-    });
+    };
+    load()
+      .catch(() => {
+        if (cancelled) return;
+        setResults([]);
+        setFailed(true);
+      })
+      .finally(() => !cancelled && setLoading(false));
     return () => {
       cancelled = true;
     };
-  }, [currentCity?.id, category]);
+  }, [currentCity?.id, category, attempt]);
 
   const handleOpen = (result: GooglePlaceResult) => {
     if (!currentCity) return;
@@ -99,6 +104,7 @@ export default function TrendingScreen() {
       const placeId = await cacheGooglePlace(result, currentCity.id);
       setOpeningId(null);
       if (placeId) navigation.navigate('PlaceDetail', { placeId });
+      else Alert.alert('ما قدرنا نفتح المكان', 'تأكد من الاتصال وحاول مرة ثانية.');
     });
   };
 
@@ -107,13 +113,13 @@ export default function TrendingScreen() {
       <View style={styles.header}>
         <BackButton onPress={() => navigation.goBack()} />
         <View style={styles.headerTitleRow}>
-          <Text style={styles.headerTitle}>الأكثر طلبًا الآن</Text>
+          <Text style={styles.headerTitle}>الأكثر طلبًا</Text>
           <Ionicons name="flame" size={iconSize.sm} color={colors.red} />
         </View>
         <HeaderSpacer />
       </View>
 
-      <Text style={styles.subtitle}>مرتّبة حسب عدد تقييمات Google الحقيقي لكل مكان</Text>
+      <Text style={styles.subtitle}>مرتبة بعدد تقييمات Google</Text>
 
       <TouchableOpacity style={styles.cityRow} activeOpacity={0.8} onPress={() => setCityPickerVisible(true)}>
         <Ionicons name="chevron-down" size={iconSize.xs} color={colors.textFaint} />
@@ -136,11 +142,19 @@ export default function TrendingScreen() {
 
       {loading ? (
         <ActivityIndicator color={colors.primaryInk} style={{ marginTop: spacing.xl }} />
+      ) : failed ? (
+        <EmptyState
+          icon="cloud-offline-outline"
+          title="ما قدرنا نحمّلها"
+          subtitle="تأكد من الاتصال وحاول مرة ثانية."
+          actionLabel="حاول مرة ثانية"
+          onAction={() => setAttempt((n) => n + 1)}
+        />
       ) : results.length === 0 ? (
         <EmptyState
           icon="flame-outline"
-          title="ما لقينا نتائج بهذي المدينة حاليًا"
-          subtitle="جرّب تغيّر المدينة أو الفئة."
+          title={`ما لقينا أماكن ${currentCity ? inName(currentCity.name) : 'هنا'}`}
+          subtitle="جرّب مدينة أو نوع ثاني."
           actionLabel="غيّر المدينة"
           onAction={() => setCityPickerVisible(true)}
         />
@@ -187,14 +201,22 @@ export default function TrendingScreen() {
             <TouchableOpacity
               style={styles.cityOption}
               activeOpacity={0.8}
-              onPress={() => {
-                setManualCityId(null);
+              accessibilityRole="button"
+              disabled={locating}
+              onPress={async () => {
+                if (await requestLocation()) {
+                  setManualCityId(null);
+                  setUseNearest(true);
+                }
                 setCityPickerVisible(false);
-                requestLocation();
               }}
             >
               <Text style={styles.cityOptionText}>موقعي الحالي</Text>
-              <Ionicons name="navigate-outline" size={iconSize.sm} color={colors.primaryInk} />
+              {locating ? (
+                <ActivityIndicator size="small" color={colors.primaryInk} />
+              ) : (
+                <Ionicons name="navigate-outline" size={iconSize.sm} color={colors.primaryInk} />
+              )}
             </TouchableOpacity>
             <ScrollView style={{ maxHeight: 320 }}>
               {citiesWithCoords.map((d) => (

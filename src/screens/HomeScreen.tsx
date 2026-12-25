@@ -637,7 +637,7 @@ export default function HomeScreen() {
               </View>
             </View>
             <View style={styles.bannerTextWrap}>
-              <Text style={styles.bannerTitle}>المرشدون السياحيون</Text>
+              <Text style={styles.bannerTitle}>المرشدين السياحيين</Text>
               <Text style={styles.bannerSubtitle}>تصفّح دليل مرشدين معتمدين وابدأ محادثة معهم</Text>
             </View>
             <Ionicons name="chevron-back" size={iconSize.md} color={colors.primaryInk} />

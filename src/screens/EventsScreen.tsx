@@ -1,45 +1,59 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { SafeAreaView, View, StyleSheet, ScrollView, TouchableOpacity, RefreshControl } from 'react-native';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { ActivityIndicator, SafeAreaView, View, StyleSheet, ScrollView, TouchableOpacity, RefreshControl } from 'react-native';
+import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import Text from '../components/Text';
 import BackButton, { HeaderSpacer } from '../components/BackButton';
-import { Ionicons } from '@expo/vector-icons';
-import { useNavigation } from '@react-navigation/native';
-import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
-import { useTheme } from '../context/ThemeContext';
 import EmptyState from '../components/EmptyState';
+import EventRow from '../components/EventRow';
 import RtlScrollRow from '../components/RtlScrollRow';
-import PlaceImage from '../components/PlaceImage';
-import { eventDates, eventPrice, loadUpcomingEvents, type EventRow } from '../lib/events';
+import { useTheme } from '../context/ThemeContext';
+import { Alert } from '../lib/alert';
+import { loadUpcomingEvents, type EventRow as Event } from '../lib/events';
+import { inName } from '../lib/toName';
+import { fontSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import type { RootStackParamList } from '../navigation/types';
 
-type Nav = NativeStackNavigationProp<RootStackParamList>;
-
 export default function EventsScreen() {
-  const navigation = useNavigation<Nav>();
+  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+  const { params } = useRoute<RouteProp<RootStackParamList, 'Events'>>();
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  const [events, setEvents] = useState<EventRow[] | null>(null);
+  const [events, setEvents] = useState<Event[] | null>(null);
+  const [failed, setFailed] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
-  const [cityFilter, setCityFilter] = useState<string | null>(null);
+  const [cityFilter, setCityFilter] = useState<string | null>(params?.city ?? null);
 
-  const load = async () => {
-    setEvents(await loadUpcomingEvents().catch(() => []));
-  };
+  const load = useCallback(async () => {
+    setFailed(false);
+    try {
+      setEvents(await loadUpcomingEvents());
+      return true;
+    } catch {
+      setFailed(true);
+      return false;
+    }
+  }, []);
 
   useEffect(() => {
-    load();
-  }, []);
+    void load();
+  }, [load]);
 
   const onRefresh = async () => {
     setRefreshing(true);
-    await load();
+    const loaded = await load();
     setRefreshing(false);
+    if (!loaded) Alert.alert('ما قدرنا نحدّثها', 'تأكد من الاتصال وحاول مرة ثانية.');
   };
 
-  const cities = useMemo(() => Array.from(new Set((events ?? []).map((e) => e.city))), [events]);
-  const upcoming = useMemo(() => (events ?? []).filter((e) => new Date(e.ends_at).getTime() >= Date.now()), [events]);
-  const filtered = cityFilter ? upcoming.filter((e) => e.city === cityFilter) : upcoming;
+  const upcoming = useMemo(() => (events ?? []).filter((e) => Date.parse(e.ends_at) >= Date.now()), [events]);
+  const cities = useMemo(() => {
+    const names = new Set(upcoming.map((e) => e.city));
+    // The city it was opened for keeps its chip with nothing on.
+    if (params?.city) names.add(params.city);
+    return [...names];
+  }, [upcoming, params?.city]);
+  const shown = cityFilter ? upcoming.filter((e) => e.city === cityFilter) : upcoming;
 
   return (
     <SafeAreaView style={styles.container}>
@@ -49,61 +63,57 @@ export default function EventsScreen() {
         <HeaderSpacer />
       </View>
 
-      {cities.length > 1 ? (
+      {upcoming.length > 0 && cities.length > 1 ? (
         <RtlScrollRow style={styles.chipsRow} contentContainerStyle={styles.chipsContent}>
-          <TouchableOpacity
-            onPress={() => setCityFilter(null)}
-            style={[styles.chip, !cityFilter && styles.chipActive]}
-            activeOpacity={0.85}
-          >
-            <Text style={[styles.chipText, !cityFilter && styles.chipTextActive]}>الكل</Text>
-          </TouchableOpacity>
-          {cities.map((c) => (
-            <TouchableOpacity
-              key={c}
-              onPress={() => setCityFilter(c)}
-              style={[styles.chip, cityFilter === c && styles.chipActive]}
-              activeOpacity={0.85}
-            >
-              <Text style={[styles.chipText, cityFilter === c && styles.chipTextActive]}>{c}</Text>
-            </TouchableOpacity>
-          ))}
+          {[null, ...cities].map((city) => {
+            const active = cityFilter === city;
+            return (
+              <TouchableOpacity
+                key={city ?? 'all'}
+                onPress={() => setCityFilter(city)}
+                style={[styles.chip, active && styles.chipActive]}
+                activeOpacity={0.85}
+                hitSlop={4}
+                accessibilityRole="button"
+                accessibilityState={{ selected: active }}
+              >
+                <Text style={[styles.chipText, active && styles.chipTextActive]}>{city ?? 'الكل'}</Text>
+              </TouchableOpacity>
+            );
+          })}
         </RtlScrollRow>
       ) : null}
 
       {events === null ? (
-        <Text style={styles.emptyText}>جاري التحميل...</Text>
-      ) : filtered.length === 0 ? (
-        <EmptyState
-          icon="calendar-outline"
-          title="لا توجد فعاليات قادمة حاليًا"
-          subtitle="تابعنا باستمرار. فعاليات جديدة تنضاف أول ما تتوفر."
-        />
+        failed ? (
+          <EmptyState
+            icon="cloud-offline-outline"
+            title="ما قدرنا نحمّلها"
+            subtitle="تأكد من الاتصال وحاول مرة ثانية."
+            actionLabel="حاول مرة ثانية"
+            onAction={load}
+          />
+        ) : (
+          <ActivityIndicator color={colors.primaryInk} style={styles.loading} />
+        )
       ) : (
-      <ScrollView
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.list}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primaryInk} />}
-      >
-          {filtered.map((e) => (
-            <TouchableOpacity
-              key={e.id}
-              style={styles.row}
-              activeOpacity={0.85}
-              onPress={() => navigation.navigate('EventDetail', { eventId: e.id })}
-            >
-              <PlaceImage source={{ uri: e.image_url ?? '' }} placeType="events" style={styles.rowImage} />
-              <View style={styles.rowBody}>
-                <Text style={styles.rowTitle} numberOfLines={1}>{e.name}</Text>
-                <Text style={styles.rowSubtitle} numberOfLines={1}>{e.city} · {e.category}</Text>
-                <Text style={styles.rowSubtitle} numberOfLines={1}>
-                  {[eventDates(e.starts_at, e.ends_at), eventPrice(e.price_from)].filter(Boolean).join(' · ')}
-                </Text>
-              </View>
-              <Ionicons name="chevron-back" size={iconSize.md} color={colors.primaryInk} />
-            </TouchableOpacity>
-          ))}
-      </ScrollView>
+        <ScrollView
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={styles.list}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primaryInk} />}
+        >
+          {shown.length === 0 ? (
+            <EmptyState
+              icon="calendar-outline"
+              title={cityFilter ? `ما فيه فعاليات قريبة ${inName(cityFilter)}` : 'ما فيه فعاليات قريبة'}
+              subtitle="نضيفها هنا أول ما تنزل."
+              actionLabel={upcoming.length > 0 ? 'شف فعاليات المدن الثانية' : undefined}
+              onAction={upcoming.length > 0 ? () => setCityFilter(null) : undefined}
+            />
+          ) : (
+            shown.map((event) => <EventRow key={event.id} event={event} showCity={!cityFilter} />)
+          )}
+        </ScrollView>
       )}
     </SafeAreaView>
   );
@@ -123,24 +133,18 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   headerTitle: { color: colors.text, fontSize: fontSize.subtitle, fontWeight: '700' },
   chipsRow: { flexGrow: 0, flexShrink: 0, borderBottomWidth: 1, borderBottomColor: colors.border },
   chipsContent: { flexDirection: 'row-reverse', gap: spacing.sm, paddingHorizontal: spacing.lg, paddingVertical: spacing.sm },
-  chip: { paddingHorizontal: spacing.md, paddingVertical: spacing.sm, borderRadius: radius.button, backgroundColor: colors.surfaceAlt, borderWidth: 1, borderColor: colors.border, },
+  chip: {
+    minHeight: 36,
+    justifyContent: 'center',
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.button,
+    backgroundColor: colors.surfaceAlt,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
   chipActive: { backgroundColor: colors.primarySoft, borderColor: colors.primary },
   chipText: { color: colors.textMuted, fontSize: fontSize.base, fontWeight: '700' },
   chipTextActive: { color: colors.primaryInk },
-  list: { padding: spacing.lg, gap: spacing.md, paddingBottom: spacing.xxl },
-  emptyText: { color: colors.textMuted, textAlign: 'center', marginTop: spacing.xxl, lineHeight: 20 },
-  row: {
-    flexDirection: 'row-reverse',
-    alignItems: 'center',
-    gap: spacing.md,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.card,
-    padding: spacing.md,
-  },
-  rowImage: { width: 56, height: 56, borderRadius: radius.md, backgroundColor: colors.surfaceAlt },
-  rowBody: { flex: 1, gap: spacing.xs },
-  rowTitle: { color: colors.text, fontSize: fontSize.bodyLg, fontWeight: '700', textAlign: 'right' },
-  rowSubtitle: { color: colors.textMuted, fontSize: fontSize.base, textAlign: 'right' },
+  loading: { marginTop: spacing.xxl },
+  list: { paddingHorizontal: spacing.lg, paddingBottom: spacing.xxl },
 });

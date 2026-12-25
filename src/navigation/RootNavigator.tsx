@@ -31,6 +31,7 @@ import FriendsScreen from '../screens/FriendsScreen';
 import NotificationsScreen from '../screens/NotificationsScreen';
 import EventsScreen from '../screens/EventsScreen';
 import EventDetailScreen from '../screens/EventDetailScreen';
+import SuggestPlaceScreen from '../screens/SuggestPlaceScreen';
 import ContactScreen from '../screens/ContactScreen';
 import SupportScreen from '../screens/SupportScreen';
 import NewSupportTicketScreen from '../screens/NewSupportTicketScreen';
@@ -156,6 +157,7 @@ export default function RootNavigator() {
       <Stack.Screen name="Notifications" component={NotificationsScreen} />
       <Stack.Screen name="Events" component={EventsScreen} />
       <Stack.Screen name="EventDetail" component={EventDetailScreen} />
+      <Stack.Screen name="SuggestPlace" component={SuggestPlaceScreen} />
       <Stack.Screen name="Contact" component={ContactScreen} />
       <Stack.Screen name="Support" component={SupportScreen} />
       <Stack.Screen name="NewSupportTicket" component={NewSupportTicketScreen} />

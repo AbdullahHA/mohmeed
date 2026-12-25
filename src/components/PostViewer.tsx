@@ -67,10 +67,10 @@ export default function PostViewer({ post, author, onAuthorPress, onDelete, onCl
           <HeaderButton
             variant="overlay"
             icon="trash-outline"
-            label="حذف المنشور"
+            label="حذف صورتي"
             style={[styles.options, { top: insets.top + spacing.md }]}
             onPress={() =>
-              Alert.alert('حذف المنشور؟', 'بتنحذف الصورة وكلامها من ملفك نهائيًا.', [
+              Alert.alert('حذف صورتك؟', 'بتنحذف الصورة وكلامها نهائيًا.', [
                 { text: 'إلغاء', style: 'cancel' },
                 { text: 'حذف', style: 'destructive', onPress: () => onDelete(post) },
               ])

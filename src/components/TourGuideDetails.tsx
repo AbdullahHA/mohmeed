@@ -7,6 +7,7 @@ import { useTheme } from '../context/ThemeContext';
 import { useContent } from '../context/ContentContext';
 import { countOf, REVIEWS } from '../lib/arabicCount';
 import { supabase } from '../lib/supabase';
+import { westernDigits } from '../lib/parseNumber';
 import type { TourGuideRow } from '../lib/tourGuides';
 
 type GuideReview = { id: string; rating: number; comment: string };
@@ -34,12 +35,12 @@ export default function TourGuideDetails({ guide }: { guide: TourGuideRow }) {
     };
   }, [guide.id]);
 
-  const price = guide.price_label.trim();
+  const price = westernDigits(guide.price_label.trim());
   const rows: { icon: keyof typeof Ionicons.glyphMap; label: string; value: string }[] = [
     { icon: 'location-outline', label: 'المدينة', value: cityOf(guide.destination_id)?.name ?? '' },
     { icon: 'language-outline', label: 'اللغات', value: guide.languages.join('، ') },
     { icon: 'ribbon-outline', label: 'التخصصات', value: guide.specialties.join('، ') },
-    { icon: 'pricetag-outline', label: 'السعر، والدفع خارج التطبيق', value: /^[\d٠-٩.,]+$/.test(price) ? `${price} ريال` : price },
+    { icon: 'pricetag-outline', label: 'السعر، والدفع خارج التطبيق', value: /^[\d.,]+$/.test(price) ? `${price} ريال` : price },
     {
       icon: 'star-outline',
       label: 'التقييم',
