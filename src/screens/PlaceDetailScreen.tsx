@@ -20,18 +20,17 @@ import { useTheme } from '../context/ThemeContext';
 import PlaceMiniMap from '../components/PlaceMiniMap';
 import QuickRateSheet from '../components/QuickRateSheet';
 import PersonAvatar from '../components/PersonAvatar';
-import ShareToFriendSheet from '../components/ShareToFriendSheet';
 import PlaceStatusBanner from '../components/PlaceStatusBanner';
 import { getMapsUrl } from '../utils/place';
-import { encodePlaceShareMessage } from '../lib/placeShare';
+import { placeShareText } from '../lib/placeShare';
 import { fetchPlaceStatusFlag, type PlaceStatusFlag } from '../lib/placeStatus';
-import { placeShareText } from '../lib/shareLinks';
 import { logEvent } from '../lib/analytics';
 import { Alert } from '../lib/alert';
 import { useAppState } from '../context/AppState';
 import { useAuth } from '../context/AuthContext';
 import { useContent } from '../context/ContentContext';
 import { useRequireAccount } from '../hooks/useRequireAccount';
+import { useSendToChat } from '../hooks/useSendToChat';
 import { supabase } from '../lib/supabase';
 import { PLACE_TYPE_LABELS } from '../data/places';
 import type { PlaceQuickRating, QuickRateTag } from '../types';
@@ -54,9 +53,10 @@ export default function PlaceDetailScreen() {
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const topImage = useTopImage(300);
-  const { recommendedPlaceIds, toggleRecommended, followingIds, friends } = useAppState();
+  const { recommendedPlaceIds, toggleRecommended, followingIds } = useAppState();
   const { profile, exitGuestMode } = useAuth();
   const { requireAccount, isGuest } = useRequireAccount();
+  const sendToChat = useSendToChat();
   const { places, allPlaces, destinations, openSharedPlace } = useContent();
   const { placeId } = route.params;
   const place = places.find((p) => p.id === placeId);
@@ -81,7 +81,6 @@ export default function PlaceDetailScreen() {
     isRestaurant: place?.type === 'food' || place?.type === 'cafe',
   });
   const [photoFailed, setPhotoFailed] = useState(false);
-  const [shareSheetVisible, setShareSheetVisible] = useState(false);
   const [rateSheetVisible, setRateSheetVisible] = useState(false);
   // Null until they arrive.
   const [ratings, setRatings] = useState<PlaceQuickRating[] | null>(null);
@@ -177,21 +176,6 @@ export default function PlaceDetailScreen() {
   const isFromGoogle = place.id.startsWith('g-');
   const headerVariant = hasPhoto ? 'overlay' : 'plain';
 
-  const handleShareToFriend = async (friend: { id: string }) => {
-    setShareSheetVisible(false);
-    if (!profile) return;
-    const { error } = await supabase.from('direct_messages').insert({
-      sender_id: profile.id,
-      recipient_id: friend.id,
-      text: encodePlaceShareMessage(place.id),
-    });
-    if (error) {
-      Alert.alert('ما انرسل المكان', 'تأكد من الاتصال وحاول مرة ثانية.');
-      return;
-    }
-    navigation.navigate('FriendChat', { friendId: friend.id });
-  };
-
   const headerButtons = (
     <>
       <BackButton variant={headerVariant} onPress={() => navigation.goBack()} />
@@ -210,8 +194,8 @@ export default function PlaceDetailScreen() {
         <HeaderButton
           variant={headerVariant}
           icon="chatbubble-ellipses-outline"
-          label="أرسله لصديق"
-          onPress={() => requireAccount('chat', () => setShareSheetVisible(true))}
+          label="أرسله في محادثة"
+          onPress={() => sendToChat.sendPlace(place)}
         />
         <HeaderButton
           variant={headerVariant}
@@ -376,12 +360,7 @@ export default function PlaceDetailScreen() {
         onSubmit={handleSubmitRating}
       />
 
-      <ShareToFriendSheet
-        visible={shareSheetVisible}
-        friends={friends}
-        onClose={() => setShareSheetVisible(false)}
-        onPick={handleShareToFriend}
-      />
+      {sendToChat.sheet}
     </SafeAreaView>
   );
 }

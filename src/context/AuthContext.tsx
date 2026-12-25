@@ -43,6 +43,8 @@ export type Profile = {
   visitedVisibility: VisitedVisibility | null;
   /** Whether a visitor without an account can open their page. */
   guestVisible: boolean;
+  /** Message notifications only say who wrote. */
+  hideMessageText: boolean;
 };
 
 /** Who may see the cities someone has been to. */
@@ -67,6 +69,7 @@ export type ProfileUpdateFields = {
   bio?: string | null;
   visited_visibility?: VisitedVisibility;
   guest_visible?: boolean;
+  hide_message_text?: boolean;
 };
 
 const GUEST_MODE_KEY = 'yalla-nsafer:guest-mode';
@@ -133,6 +136,7 @@ function mapProfileRow(row: any, email: string | null): Profile {
     bio: row.bio ?? null,
     visitedVisibility: row.visited_visibility ?? null,
     guestVisible: row.guest_visible ?? false,
+    hideMessageText: !!row.hide_message_text,
   };
 }
 

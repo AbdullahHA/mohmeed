@@ -36,6 +36,10 @@ function withoutName(text: string, personName: string): string {
   return text.replace(new RegExp(`(^|[^${letter}])(?:يا\\s+)?(?:${any})(?![${letter}])`, 'g'), '$1');
 }
 
+/** The words a reply is kept under: without the person's own name. */
+export const guideReplyText = (reply: string, personName?: string | null) =>
+  withoutName(reply, personName ?? '').trim().slice(0, 6000);
+
 /**
  * Keeps سند's reply next to the question, for the team to review. No user id
  * goes with it, and the person's own name is taken out first.
@@ -47,8 +51,7 @@ export function logGuideReply(
   personName?: string | null
 ): void {
   if (!question || !reply.trim()) return;
-  const text = withoutName(reply, personName ?? '').trim();
-  supabase.rpc('log_guide_reply', { _key: question.key, _reply: text.slice(0, 6000), _source: source }).then(
+  supabase.rpc('log_guide_reply', { _key: question.key, _reply: guideReplyText(reply, personName), _source: source }).then(
     () => {},
     () => {}
   );

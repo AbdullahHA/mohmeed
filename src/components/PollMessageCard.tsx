@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { View, StyleSheet, Pressable, ActivityIndicator } from 'react-native';
+import { View, StyleSheet, Pressable, ActivityIndicator, TouchableOpacity } from 'react-native';
 import Text from './Text';
 import { Ionicons } from '@expo/vector-icons';
 import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
@@ -34,18 +34,25 @@ export default function PollMessageCard({ pollId, meId }: Props) {
   const [poll, setPoll] = useState<TripMessagePoll | null>(null);
   const [votes, setVotes] = useState<TripPollVote[]>([]);
   const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
+    setFailed(false);
 
     (async () => {
-      const [{ data: pollRow }, { data: voteRows }] = await Promise.all([
+      const [pollRes, votesRes] = await Promise.all([
         supabase.from('trip_message_polls').select('*').eq('id', pollId).single(),
         supabase.from('trip_poll_votes').select('*').eq('poll_id', pollId),
       ]);
       if (cancelled) return;
-      if (pollRow) setPoll(mapPoll(pollRow));
-      setVotes((voteRows ?? []).map(mapVote));
+      if (!pollRes.data || votesRes.error) {
+        setFailed(true);
+        return;
+      }
+      setPoll(mapPoll(pollRes.data));
+      setVotes(votesRes.data.map(mapVote));
     })();
 
     const channel = supabase
@@ -71,10 +78,15 @@ export default function PollMessageCard({ pollId, meId }: Props) {
       cancelled = true;
       supabase.removeChannel(channel);
     };
-  }, [pollId]);
+  }, [pollId, attempt]);
 
   if (!poll) {
-    return (
+    return failed ? (
+      <TouchableOpacity style={[styles.card, styles.failed]} activeOpacity={0.8} accessibilityRole="button" onPress={() => setAttempt((n) => n + 1)}>
+        <Ionicons name="refresh" size={iconSize.md} color={colors.primaryInk} />
+        <Text style={styles.footer}>ما تحمّلت، اضغط للإعادة</Text>
+      </TouchableOpacity>
+    ) : (
       <View style={styles.card}>
         <ActivityIndicator color={colors.primaryInk} />
       </View>
@@ -125,7 +137,14 @@ export default function PollMessageCard({ pollId, meId }: Props) {
         const pct = totalVoters > 0 ? Math.round((count / totalVoters) * 100) : 0;
         const mine = myVotes.includes(i);
         return (
-          <Pressable key={i} style={styles.optionRow} onPress={() => toggleOption(i)} disabled={busy}>
+          <Pressable
+            key={i}
+            style={styles.optionRow}
+            accessibilityRole="button"
+            accessibilityState={{ selected: mine }}
+            onPress={() => toggleOption(i)}
+            disabled={busy}
+          >
             <View style={styles.optionBarWrap}>
               <View style={[styles.optionBarFill, { width: `${pct}%` }, mine && styles.optionBarFillMine]} />
               <View style={styles.optionContent}>
@@ -143,8 +162,8 @@ export default function PollMessageCard({ pollId, meId }: Props) {
       })}
 
       <Text style={styles.footer}>
-        {totalVoters > 0 ? `${totalVoters} صوّت` : 'لسه ما صوّت أحد'}
-        {poll.allowMultiple ? ' · يسمح بأكثر من خيار' : ''}
+        {totalVoters === 0 ? 'ما صوّت أحد للحين' : totalVoters === 1 ? 'واحد صوّت' : `${totalVoters} صوّتوا`}
+        {poll.allowMultiple ? ' · تقدر تختار أكثر من واحد' : ''}
       </Text>
     </View>
   );
@@ -157,10 +176,11 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     borderColor: colors.border,
     borderRadius: radius.md,
     padding: spacing.md,
-    minWidth: 220,
-    maxWidth: '85%',
+    width: 260,
+    maxWidth: '100%',
     gap: spacing.sm,
   },
+  failed: { alignItems: 'center' },
   questionRow: { flexDirection: 'row-reverse', alignItems: 'center', gap: spacing.xs },
   question: { flex: 1, color: colors.text, fontSize: fontSize.bodyLg, fontWeight: '700', textAlign: 'right' },
   optionRow: { marginTop: 2 },
@@ -184,6 +204,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: spacing.sm,
     paddingVertical: spacing.sm,
+    minHeight: 44,
     gap: spacing.sm,
   },
   optionText: { flex: 1, color: colors.text, fontSize: fontSize.body, fontWeight: '600', textAlign: 'right' },

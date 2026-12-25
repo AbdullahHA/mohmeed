@@ -21,6 +21,7 @@ import {
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import RootNavigator from './src/navigation/RootNavigator';
 import { AppStateProvider } from './src/context/AppState';
+import { ChatsProvider } from './src/context/ChatsContext';
 import { ContentProvider } from './src/context/ContentContext';
 import { AuthProvider, useAuth } from './src/context/AuthContext';
 import { ThemeProvider, useTheme } from './src/context/ThemeContext';
@@ -297,16 +298,18 @@ function Gate() {
     <CrashBoundary>
       <ContentProvider>
         <AppStateProvider>
-          <NavigationContainer
-            ref={navigationRef}
-            theme={navigationTheme}
-            linking={linking}
-            onReady={() => setNavigationReady(true)}
-          >
-            <RootNavigator />
-          </NavigationContainer>
-          {navigationReady && Platform.OS !== 'web' ? <NotificationTapHandler navigationRef={navigationRef} /> : null}
-          {navigationReady ? <UpdateNotice /> : null}
+          <ChatsProvider>
+            <NavigationContainer
+              ref={navigationRef}
+              theme={navigationTheme}
+              linking={linking}
+              onReady={() => setNavigationReady(true)}
+            >
+              <RootNavigator />
+            </NavigationContainer>
+            {navigationReady && Platform.OS !== 'web' ? <NotificationTapHandler navigationRef={navigationRef} /> : null}
+            {navigationReady ? <UpdateNotice /> : null}
+          </ChatsProvider>
         </AppStateProvider>
       </ContentProvider>
     </CrashBoundary>

@@ -569,7 +569,7 @@ export default function DestinationDetailScreen() {
                 <Text style={styles.communityName} numberOfLines={1}>{community.name}</Text>
                 <Text style={styles.communityText} numberOfLines={1}>
                   {community.memberCount > 0 ? `${countOf(community.memberCount, MEMBERS)} · ` : ''}
-                  {community.joined ? 'ادخل السوالف' : 'اسأل ناس زارتها'}
+                  {community.joined ? 'ادخل المحادثة' : 'اسأل ناس زارتها'}
                 </Text>
               </View>
               <Ionicons name="chevron-back" size={iconSize.md} color={colors.primaryInk} />

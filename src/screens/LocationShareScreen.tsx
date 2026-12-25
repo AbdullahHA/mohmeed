@@ -156,7 +156,7 @@ export default function LocationShareScreen() {
   if (!friend) {
     return (
       <SafeAreaView style={styles.container}>
-        <Text style={styles.notFound}>تعذّر العثور على هذا الصديق</Text>
+        <Text style={styles.notFound}>ما لقينا هالصديق</Text>
       </SafeAreaView>
     );
   }

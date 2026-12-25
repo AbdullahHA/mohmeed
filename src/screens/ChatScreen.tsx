@@ -1,497 +1,421 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import {
-  View,
-  StyleSheet,
-  ScrollView,
-  TouchableOpacity,
-} from 'react-native';
+import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, TextInput, TouchableOpacity, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Text from '../components/Text';
-import { PersonName } from '../components/TeamBadge';
-import OfflineBar from '../components/OfflineBar';
-import SegmentedTabs from '../components/SegmentedTabs';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import TopBar from '../components/TopBar';
-import SectionHeader from '../components/SectionHeader';
+import Text from '../components/Text';
+import { HeaderButton } from '../components/BackButton';
+import CommunitySuggestion from '../components/chat/CommunitySuggestion';
+import PickChatSheet from '../components/chat/PickChatSheet';
+import EmptyState from '../components/EmptyState';
 import IconTile from '../components/IconTile';
-import RtlScrollRow from '../components/RtlScrollRow';
+import ListRow from '../components/ListRow';
+import OfflineBar from '../components/OfflineBar';
+import PersonAvatar from '../components/PersonAvatar';
+import PlaceImage from '../components/PlaceImage';
+import SectionHeader from '../components/SectionHeader';
+import SegmentedTabs from '../components/SegmentedTabs';
+import { PersonName } from '../components/TeamBadge';
 import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
-import { useTheme } from '../context/ThemeContext';
 import { useAppState } from '../context/AppState';
 import { useAuth } from '../context/AuthContext';
+import { isMuted, useChats, type ChatSummary } from '../context/ChatsContext';
+import { useContent } from '../context/ContentContext';
 import { useTabBarScroll } from '../context/TabBarScrollContext';
+import { useTheme } from '../context/ThemeContext';
 import { useRequireAccount } from '../hooks/useRequireAccount';
-import PersonAvatar from '../components/PersonAvatar';
-import { chatListTime } from '../lib/chatTime';
-import { messagePreview } from '../lib/messagePreview';
-import { supabase } from '../lib/supabase';
-import { uniqueTopic } from '../lib/realtimeTopic';
-import type { MainTabParamList, RootStackParamList } from '../navigation/types';
+import { useOpenChat } from '../hooks/useSendToChat';
+import { Alert } from '../lib/alert';
+import { sendAppInvite } from '../lib/appInvite';
+import { foldArabic } from '../lib/arabic';
 import { countOf, MEMBERS } from '../lib/arabicCount';
+import { chatListTime } from '../lib/chatTime';
+import type { ChatKind } from '../lib/chats';
+import { messagePreview } from '../lib/messagePreview';
+import { loadMyGuideApplication } from '../lib/tourGuides';
+import { findDestinationByName } from '../lib/tripDestination';
+import type { MainTabParamList, RootStackParamList } from '../navigation/types';
 
-type Nav = NativeStackNavigationProp<RootStackParamList>;
 type Filter = 'all' | 'trips' | 'communities' | 'direct';
-type ConvoRow = {
-  key: string;
-  kind: 'trip' | 'community' | 'direct';
-  title: string;
-  subtitle: string;
-  at: number | null;
-  /** Private chats show the person's photo. */
-  avatarUrl?: string | null;
-  /** Communities show their icon. */
-  tile?: { emoji: string; color: string };
-  unread?: boolean;
-  /** The other person, in a private chat. */
-  personId?: string;
-  onPress: () => void;
-};
 
-const GUIDE_SUGGESTIONS = ['أرخص شهر لجورجيا', 'وجهة تناسب العائلة'];
+const FILTER_KIND: Record<Exclude<Filter, 'all'>, ChatKind> = { trips: 'trip', communities: 'community', direct: 'direct' };
+const SUGGESTED = 3;
 
 export default function ChatScreen() {
-  const navigation = useNavigation<Nav>();
+  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const { colors } = useTheme();
-  const styles = React.useMemo(() => createStyles(colors), [colors]);
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const onTabBarScroll = useTabBarScroll();
-  const { profile } = useAuth();
-  const { guideMessages, sendGuideMessage, trips, friends, communities, communityRequests, notifications, tripUnread, blockedUserIds } = useAppState();
-  const [lastTripMessages, setLastTripMessages] = useState<Record<string, { text: string; at: number }>>({});
-  const [lastCommunityMessages, setLastCommunityMessages] = useState<Record<string, { text: string; at: number }>>({});
-  const [lastDirectMessages, setLastDirectMessages] = useState<Record<string, { text: string; at: number; fromMe: boolean }>>({});
+  const { profile, session } = useAuth();
+  const { trips, friends, communities, communityRequests } = useAppState();
+  const { destinations } = useContent();
+  const { chats, failed, reload } = useChats();
+  const { requireAccount } = useRequireAccount();
+  const openChat = useOpenChat();
   const [filter, setFilter] = useState<Filter>('all');
+  const [query, setQuery] = useState<string | null>(null);
+  const [picking, setPicking] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+
   // Home's المجتمعات button opens this tab on its own filter.
-  const route = useRoute<RouteProp<MainTabParamList, 'Chat'>>();
-  const wantedFilter = route.params?.filter;
+  const wantedFilter = useRoute<RouteProp<MainTabParamList, 'Chat'>>().params?.filter;
   useEffect(() => {
     if (!wantedFilter) return;
     setFilter(wantedFilter);
     navigation.setParams({ filter: undefined } as never);
   }, [wantedFilter, navigation]);
 
-  const lastGuideMessage = guideMessages[guideMessages.length - 1];
-  const joinedCommunities = communities.filter((c) => c.joined);
-  const discoverCommunities = communities.filter((c) => !c.joined);
-  const pendingRequest = communityRequests.find((r) => r.status === 'pending');
-  const { requireAccount } = useRequireAccount();
+  useFocusEffect(
+    useCallback(() => {
+      void reload();
+    }, [reload])
+  );
 
-  const askGuide = (text?: string) => {
-    const trimmed = text ?? '';
-    if (!trimmed) {
-      navigation.navigate('GuideChat');
-      return;
-    }
-    sendGuideMessage(trimmed);
-    navigation.navigate('GuideChat');
+  const refresh = async () => {
+    setRefreshing(true);
+    await reload();
+    setRefreshing(false);
   };
 
-  useFocusEffect(useCallback(() => {
-    if (trips.length === 0) {
-      setLastTripMessages({});
+  const all = chats ?? [];
+  // Friends there was no talk with yet are only in their own list.
+  const quiet: ChatSummary[] = friends
+    .filter((f) => !all.some((c) => c.kind === 'direct' && c.chatId === f.id))
+    .map((f) => ({
+      kind: 'direct', chatId: f.id, title: f.name, photo: f.avatarUrl ?? null, personId: f.id, asGuide: false, canWrite: true,
+      lastText: null, lastAt: null, lastMine: false, lastName: null, unread: 0, mutedUntil: 0,
+    }));
+  const typed = foldArabic((query ?? '').trim());
+  const rows = (typed || filter === 'direct' ? [...all, ...quiet] : all)
+    .filter((c) => (typed ? foldArabic(`${c.title} ${messagePreview(c.lastText ?? '')}`).includes(typed) : filter === 'all' || c.kind === FILTER_KIND[filter]))
+    .sort((a, b) => (b.lastAt ?? 0) - (a.lastAt ?? 0));
+  // Four names and four numbers don't fit on the narrowest phone.
+  const { width } = useWindowDimensions();
+  const unreadChats = (kind?: ChatKind) => width < 360 ? undefined : all.filter((c) => c.unread > 0 && !isMuted(c) && (!kind || c.kind === kind)).length;
+
+  const tripCities = trips.map((t) => findDestinationByName(destinations, t.destination)?.id);
+  const suggested = communities
+    .filter((c) => !c.joined)
+    .sort((a, b) => Number(tripCities.includes(b.destinationId ?? '')) - Number(tripCities.includes(a.destinationId ?? '')) || b.memberCount - a.memberCount);
+  const pendingRequest = communityRequests.find((r) => r.status === 'pending');
+
+  const waiting = !!session && chats === null;
+  const isNew = !waiting && all.length === 0;
+
+  const openRow = async (chat: ChatSummary) => {
+    if (chat.kind !== 'guide') {
+      openChat({ kind: chat.kind, id: chat.chatId });
       return;
     }
-    let cancelled = false;
-    supabase
-      .from('trip_messages')
-      .select('trip_id,text,at')
-      .in(
-        'trip_id',
-        trips.map((t) => t.id)
-      )
-      .order('at', { ascending: false })
-      .limit(1000)
-      .then(({ data }) => {
-        if (cancelled || !data) return;
-        const latest: Record<string, { text: string; at: number }> = {};
-        for (const row of data as any[]) {
-          if (!latest[row.trip_id]) latest[row.trip_id] = { text: row.text, at: new Date(row.at).getTime() };
-        }
-        setLastTripMessages(latest);
-      });
-    return () => {
-      cancelled = true;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [trips.map((t) => t.id).join(',')]));
-
-  useFocusEffect(useCallback(() => {
-    if (joinedCommunities.length === 0) {
-      setLastCommunityMessages({});
-      return;
+    try {
+      // A guide writes under their listing, which the list doesn't carry for them.
+      const guideId = chat.asGuide ? (await loadMyGuideApplication(profile?.id ?? ''))?.id : chat.personId;
+      if (!guideId) throw new Error('no guide');
+      navigation.navigate('TourGuideChat', { conversationId: chat.chatId, guideId, guideName: chat.title, asGuide: chat.asGuide });
+    } catch {
+      Alert.alert('ما قدرنا نفتحها', 'تأكد من الاتصال وحاول مرة ثانية.');
     }
-    let cancelled = false;
-    supabase
-      .from('community_messages')
-      .select('community_id,text,from_id,at')
-      .in(
-        'community_id',
-        joinedCommunities.map((c) => c.id)
-      )
-      .order('at', { ascending: false })
-      .then(({ data }) => {
-        if (cancelled || !data) return;
-        const latest: Record<string, { text: string; at: number }> = {};
-        for (const row of data as any[]) {
-          if (blockedUserIds.includes(row.from_id)) continue;
-          if (!latest[row.community_id]) latest[row.community_id] = { text: row.text, at: new Date(row.at).getTime() };
-        }
-        setLastCommunityMessages(latest);
-      });
-    return () => {
-      cancelled = true;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [joinedCommunities.map((c) => c.id).join(','), blockedUserIds.length]));
+  };
 
-  useFocusEffect(useCallback(() => {
-    if (!profile || friends.length === 0) {
-      setLastDirectMessages({});
-      return;
+  const lastLine = (chat: ChatSummary): string => {
+    if (chat.lastText === null) {
+      if (chat.kind === 'direct') return 'ابدأ المحادثة';
+      if (chat.kind === 'community') return communities.find((c) => c.id === chat.chatId)?.tagline ?? '';
+      const others = (trips.find((t) => t.id === chat.chatId)?.memberIds.length ?? 1) - 1;
+      return others > 0 ? `مع ${countOf(others, MEMBERS)}` : 'محد انضم للحين. أرسل رابطها';
     }
-    let cancelled = false;
-    const load = async () => {
-      const { data } = await supabase
-        .from('direct_messages')
-        .select('sender_id,recipient_id,text,created_at')
-        .or(`sender_id.eq.${profile.id},recipient_id.eq.${profile.id}`)
-        .order('created_at', { ascending: false });
-      if (cancelled || !data) return;
-      const latest: Record<string, { text: string; at: number; fromMe: boolean }> = {};
-      for (const row of data as any[]) {
-        const otherId = row.sender_id === profile.id ? row.recipient_id : row.sender_id;
-        if (!latest[otherId]) {
-          latest[otherId] = { text: row.text, at: new Date(row.created_at).getTime(), fromMe: row.sender_id === profile.id };
-        }
-      }
-      setLastDirectMessages(latest);
-    };
-    load();
-    // A new name each time: reopening one that is still closing would reuse the
-    // old channel, which then stops listening.
-    const channel = supabase
-      .channel(uniqueTopic(`dm-list-${profile.id}`))
-      .on(
-        'postgres_changes',
-        { event: 'INSERT', schema: 'public', table: 'direct_messages', filter: `recipient_id=eq.${profile.id}` },
-        load
-      )
-      .subscribe();
-    return () => {
-      cancelled = true;
-      supabase.removeChannel(channel);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [profile?.id, friends.map((f) => f.id).join(',')]));
+    const text = messagePreview(chat.lastText);
+    if (chat.lastMine) return `أنت: ${text}`;
+    return chat.lastName && (chat.kind === 'trip' || chat.kind === 'community') ? `${chat.lastName.split(' ')[0]}: ${text}` : text;
+  };
 
-  const tripRows: ConvoRow[] = trips.map((trip) => {
-    const otherMembers = trip.memberIds.length - 1;
-    const last = lastTripMessages[trip.id];
-    return {
-      key: `trip-${trip.id}`,
-      kind: 'trip',
-      title: trip.title,
-      subtitle: last ? messagePreview(last.text) : otherMembers > 0 ? `مع ${countOf(otherMembers, MEMBERS)}` : 'لسا محد انضم',
-      at: last?.at ?? null,
-      unread: (tripUnread[trip.id] ?? 0) > 0,
-      onPress: () => navigation.navigate('GroupChat', { tripId: trip.id }, { pop: true }),
-    };
-  });
+  const picture = (chat: ChatSummary) => {
+    if (chat.kind === 'trip') {
+      const trip = trips.find((t) => t.id === chat.chatId);
+      return <PlaceImage source={trip?.coverImage ?? { uri: chat.photo ?? '' }} style={styles.cover} />;
+    }
+    if (chat.kind === 'community') {
+      const community = communities.find((c) => c.id === chat.chatId);
+      return <IconTile emoji={community?.emoji ?? '💬'} color={community?.color} size={48} />;
+    }
+    return <PersonAvatar avatarUrl={chat.photo} name={chat.title} size={48} />;
+  };
 
-  const communityRows: ConvoRow[] = joinedCommunities.map((community) => {
-    const last = lastCommunityMessages[community.id];
-    return {
-      key: `community-${community.id}`,
-      kind: 'community',
-      tile: { emoji: community.emoji, color: community.color },
-      title: community.name,
-      subtitle: last ? last.text : community.tagline,
-      at: last?.at ?? null,
-      onPress: () => navigation.navigate('CommunityChat', { communityId: community.id }),
-    };
-  });
+  const tagOf = (chat: ChatSummary) =>
+    chat.kind === 'trip' ? 'رحلة' : chat.kind === 'community' ? 'مجتمع' : chat.kind === 'guide' ? (chat.asGuide ? 'مسافر' : 'مرشد') : null;
 
-  // 0083 keeps one unread notification per sender until their chat is opened.
-  const unreadFrom = new Set(
-    notifications.filter((n) => n.type === 'direct_message' && !n.read).map((n) => n.data?.senderId as string)
-  );
-  const friendRows: ConvoRow[] = friends.map((friend) => {
-    const last = lastDirectMessages[friend.id];
-    const preview = last ? messagePreview(last.text) : 'ابدأ المحادثة';
-    return {
-      key: `direct-${friend.id}`,
-      kind: 'direct',
-      title: friend.name,
-      subtitle: last?.fromMe ? `أنت: ${preview}` : preview,
-      at: last?.at ?? null,
-      avatarUrl: friend.avatarUrl ?? null,
-      unread: unreadFrom.has(friend.id),
-      personId: friend.id,
-      onPress: () => navigation.navigate('FriendChat', { friendId: friend.id }),
-    };
-  });
-  const directRows = friendRows.filter((r) => r.at !== null);
+  const renderRow = (chat: ChatSummary) => {
+    const tag = filter === 'all' || typed || chat.kind === 'guide' ? tagOf(chat) : null;
+    const line = lastLine(chat);
+    return (
+      <TouchableOpacity
+        key={`${chat.kind}-${chat.chatId}`}
+        style={styles.row}
+        activeOpacity={0.7}
+        accessibilityRole="button"
+        accessibilityLabel={[chat.title, tag, line, chat.unread > 0 ? `غير مقروء ${chat.unread}` : null, isMuted(chat) ? 'مكتومة' : null].filter(Boolean).join('، ')}
+        onPress={() => openRow(chat)}
+      >
+        {picture(chat)}
+        <View style={styles.rowText}>
+          <View style={styles.titleLine}>
+            <PersonName userId={chat.kind === 'direct' ? chat.chatId : undefined} style={styles.title} numberOfLines={1}>{chat.title}</PersonName>
+            {tag ? (
+              <View style={styles.tag}>
+                <Text style={styles.tagText} maxFontSizeMultiplier={1.3}>{tag}</Text>
+              </View>
+            ) : null}
+            {isMuted(chat) ? <Ionicons name="notifications-off-outline" size={iconSize.xs} color={colors.textMuted} /> : null}
+          </View>
+          <Text style={[styles.last, chat.unread > 0 && styles.lastUnread]} numberOfLines={1}>{line}</Text>
+        </View>
+        <View style={styles.rowEnd}>
+          {chat.lastAt ? <Text style={[styles.time, chat.unread > 0 && !isMuted(chat) && styles.timeUnread]} numberOfLines={1}>{chatListTime(chat.lastAt)}</Text> : null}
+          {chat.unread > 0 ? (
+            <View style={[styles.count, isMuted(chat) && styles.countMuted]}>
+              <Text style={[styles.countText, isMuted(chat) && styles.countTextMuted]} maxFontSizeMultiplier={1.3}>{chat.unread > 99 ? '99+' : chat.unread}</Text>
+            </View>
+          ) : null}
+        </View>
+      </TouchableOpacity>
+    );
+  };
 
-  const filteredRows = useMemo(() => {
-    const rows =
-      filter === 'trips' ? tripRows : filter === 'communities' ? communityRows : filter === 'direct' ? friendRows : [...tripRows, ...communityRows, ...directRows];
-    return [...rows].sort((a, b) => (b.at ?? 0) - (a.at ?? 0));
-  }, [filter, tripRows, communityRows, friendRows, directRows]);
+  const suggestions = (list: typeof suggested) =>
+    list.map((community, i) => <CommunitySuggestion key={community.id} community={community} showLast={i < 5} />);
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
-      <TopBar />
+      <View style={styles.header}>
+        <Text style={styles.headerTitle} accessibilityRole="header">المحادثة</Text>
+        {all.length > 0 ? (
+          <HeaderButton
+            icon={query === null ? 'search' : 'close'}
+            label={query === null ? 'بحث في المحادثات' : 'إغلاق البحث'}
+            onPress={() => setQuery(query === null ? '' : null)}
+          />
+        ) : null}
+        <HeaderButton
+          icon="create-outline"
+          label="محادثة جديدة"
+          color={colors.textOnPrimary}
+          style={styles.newChat}
+          onPress={() => requireAccount('chat', () => setPicking(true))}
+        />
+      </View>
       <OfflineBar />
       <ScrollView
         showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
         contentContainerStyle={styles.scrollContent}
         onScroll={onTabBarScroll}
         scrollEventThrottle={16}
+        refreshControl={profile ? <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.primaryInk} /> : undefined}
       >
-        <View style={styles.guideCard}>
-          <TouchableOpacity activeOpacity={0.85} onPress={() => navigation.navigate('GuideChat')}>
-            <View style={styles.guideTopRow}>
-              <View style={styles.guideIcon}>
-                <Ionicons name="compass" size={iconSize.md} color={colors.textOnPrimary} />
-              </View>
-              <View style={styles.guideTextWrap}>
-                <Text style={styles.guideTitle}>سند</Text>
-                <Text style={styles.guideSubtitle} numberOfLines={1}>
-                  {lastGuideMessage ? lastGuideMessage.text : 'اسألني عن أفضل الوجهات والأوقات والأماكن'}
-                </Text>
-              </View>
-            </View>
-          </TouchableOpacity>
-          <View style={styles.guideSuggRow}>
-            {GUIDE_SUGGESTIONS.map((s) => (
-              <TouchableOpacity key={s} style={styles.guideSuggChip} activeOpacity={0.8} onPress={() => askGuide(s)}>
-                <Text style={styles.guideSuggChipText}>{s}</Text>
-              </TouchableOpacity>
-            ))}
-          </View>
-        </View>
-
-        <View style={styles.filterRow}>
-          <SegmentedTabs
-            tabs={[
-              { key: 'all', label: 'الكل' },
-              { key: 'trips', label: 'الرحلات' },
-              { key: 'communities', label: 'المجتمعات' },
-              { key: 'direct', label: 'خاص' },
-            ]}
-            value={filter}
-            onChange={setFilter}
+        {query !== null ? (
+          <TextInput
+            style={styles.search}
+            autoFocus
+            placeholder="اسم أو كلمة من آخر رسالة"
+            placeholderTextColor={colors.textFaint}
+            value={query}
+            onChangeText={setQuery}
+            textAlign="right"
           />
-        </View>
+        ) : (
+          <TouchableOpacity style={styles.guide} activeOpacity={0.85} accessibilityRole="button" onPress={() => navigation.navigate('GuideChat')}>
+            <View style={styles.guideIcon}>
+              <Ionicons name="compass" size={iconSize.md} color={colors.textOnPrimary} />
+            </View>
+            <View style={styles.rowText}>
+              <Text style={styles.guideTitle}>سند</Text>
+              <Text style={styles.guideText} numberOfLines={1}>وين ودك تروح؟ أضبطها لك</Text>
+            </View>
+            <Ionicons name="chevron-back" size={iconSize.md} color={colors.textOnPrimary} />
+          </TouchableOpacity>
+        )}
 
-        {filteredRows.length === 0 ? (
-          <View style={styles.emptyWrap}>
+        {!typed && !isNew ? (
+          <View style={styles.tabs}>
+            <SegmentedTabs
+              tabs={[
+                { key: 'all', label: 'الكل', count: unreadChats() },
+                { key: 'trips', label: 'رحلات', count: unreadChats('trip') },
+                { key: 'communities', label: 'مجتمعات', count: unreadChats('community') },
+                { key: 'direct', label: 'أصدقاء', count: unreadChats('direct') },
+              ]}
+              value={filter}
+              onChange={setFilter}
+            />
+          </View>
+        ) : null}
+
+        {waiting && failed ? (
+          <EmptyState
+            icon="cloud-offline-outline"
+            title="ما قدرنا نحمّلها"
+            subtitle="تأكد من اتصالك بالإنترنت وحاول مرة ثانية"
+            actionLabel="إعادة المحاولة"
+            onAction={reload}
+          />
+        ) : waiting ? (
+          <ActivityIndicator color={colors.primaryInk} style={styles.loading} />
+        ) : isNew ? (
+          <>
+            <SectionHeader title="ابدأ أول محادثة" />
+            <View style={styles.starts}>
+              <ListRow
+                icon="logo-whatsapp"
+                label="ادعُ ربعك"
+                subtitle="أرسل رابطك بالواتساب، ويطلعون لك هنا"
+                onPress={() => requireAccount('friend', () => void sendAppInvite(profile?.username ?? '', 'friends'))}
+              />
+              <View style={styles.startsLine} />
+              <ListRow
+                icon="briefcase-outline"
+                label="سوّ رحلة"
+                subtitle="ولها محادثة لحالها فيها الجدول والتصويت"
+                onPress={() => navigation.navigate('CreateTrip')}
+              />
+            </View>
+          </>
+        ) : rows.length === 0 ? (
+          <View style={styles.empty}>
             <Text style={styles.emptyText}>
-              {filter === 'direct' ? 'أضف أصدقاءك وتقدر تراسلهم من هنا' : 'ابدأ رحلة أو انضم لمجتمع عشان تظهر محادثته هنا'}
+              {typed
+                ? 'ما لقينا محادثة بهالاسم'
+                : filter === 'direct'
+                  ? 'أضف أصدقاءك وتقدر تراسلهم من هنا'
+                  : filter === 'trips'
+                    ? 'سوّ رحلة وتطلع محادثتها هنا'
+                    : 'انضم لمجتمع وتطلع محادثته هنا'}
             </Text>
-            {filter === 'direct' ? (
+            {!typed && filter !== 'communities' ? (
               <TouchableOpacity
                 style={styles.emptyButton}
                 activeOpacity={0.85}
-                onPress={() => requireAccount('friend', () => navigation.navigate('AddFriend'))}
+                accessibilityRole="button"
+                onPress={() => navigation.navigate(filter === 'direct' ? 'AddFriend' : 'CreateTrip')}
               >
-                <Text style={styles.emptyButtonText}>إضافة صديق</Text>
+                <Text style={styles.emptyButtonText}>{filter === 'direct' ? 'إضافة صديق' : 'سوّ رحلة'}</Text>
               </TouchableOpacity>
             ) : null}
           </View>
         ) : (
-          filteredRows.map((row) => (
-            <TouchableOpacity key={row.key} style={styles.rowCard} activeOpacity={0.85} onPress={row.onPress}>
-              <View style={styles.rowAvatarWrap}>
-                {row.kind === 'direct' ? (
-                  <PersonAvatar avatarUrl={row.avatarUrl} size={48} />
-                ) : row.tile ? (
-                  <IconTile emoji={row.tile.emoji} color={row.tile.color} size={48} />
-                ) : (
-                  <>
-                    <View style={[styles.rowAvatar, styles.rowAvatar_trip]}>
-                      <Ionicons name="briefcase" size={iconSize.md} color={colors.textOnPrimary} />
-                    </View>
-                    <View style={styles.rowKindBadge}>
-                      <Ionicons
-                        name="briefcase-outline"
-                        size={iconSize.xs}
-                        color={colors.primaryInk}
-                      />
-                    </View>
-                  </>
-                )}
-              </View>
-              <View style={styles.rowTextWrap}>
-                <PersonName userId={row.personId} style={styles.rowTitle} numberOfLines={1}>{row.title}</PersonName>
-                <Text style={[styles.rowSubtitle, row.unread && styles.rowSubtitleUnread]} numberOfLines={1}>{row.subtitle}</Text>
-              </View>
-              <View style={styles.rowEnd}>
-                {row.at ? <Text style={styles.rowTime} numberOfLines={1}>{chatListTime(row.at)}</Text> : null}
-                {row.unread ? <View style={styles.unreadDot} accessibilityLabel="رسالة جديدة" /> : null}
-              </View>
-            </TouchableOpacity>
-          ))
+          rows.map(renderRow)
         )}
 
-        {pendingRequest ? (
-          <TouchableOpacity
-            style={styles.pendingBanner}
-            activeOpacity={0.85}
-            onPress={() => navigation.navigate('CommunityRequest')}
-          >
-            <Ionicons name="time-outline" size={iconSize.md} color={colors.accentDark} />
-            <Text style={styles.pendingBannerText}>
-              طلبك لإنشاء مجتمع «{pendingRequest.name}» قيد المراجعة من الإدارة
-            </Text>
-          </TouchableOpacity>
+        {!typed && (isNew || filter === 'all' || filter === 'communities') && !(waiting && !failed) ? (
+          <View style={styles.suggested}>
+            {pendingRequest ? (
+              <TouchableOpacity style={styles.pending} activeOpacity={0.85} accessibilityRole="button" onPress={() => navigation.navigate('CommunityRequest')}>
+                <Ionicons name="time-outline" size={iconSize.md} color={colors.accentDark} />
+                <Text style={styles.pendingText}>طلبك لمجتمع «{pendingRequest.name}» قيد المراجعة</Text>
+              </TouchableOpacity>
+            ) : null}
+            {suggested.length > 0 ? (
+              <SectionHeader
+                title="مجتمعات تناسبك"
+                actionLabel={filter !== 'communities' && !isNew && suggested.length > SUGGESTED ? 'عرض الكل' : undefined}
+                onActionPress={() => setFilter('communities')}
+              />
+            ) : null}
+            {suggestions(filter === 'communities' || isNew ? suggested : suggested.slice(0, SUGGESTED))}
+            {filter === 'communities' || isNew ? (
+              <ListRow icon="add-circle-outline" label="اطلب مجتمع جديد" onPress={() => requireAccount('chat', () => navigation.navigate('CommunityRequest'))} />
+            ) : null}
+          </View>
         ) : null}
-
-        <SectionHeader title="استكشف مجتمعات سفر" />
-        <RtlScrollRow contentContainerStyle={styles.discoverRow}>
-          {discoverCommunities.map((community) => (
-            <TouchableOpacity
-              key={community.id}
-              style={styles.discoverItem}
-              activeOpacity={0.85}
-              onPress={() => navigation.navigate('CommunityChat', { communityId: community.id })}
-            >
-              <IconTile emoji={community.emoji} color={community.color} />
-              <Text style={styles.discoverLabel} numberOfLines={2}>
-                {community.name}
-              </Text>
-            </TouchableOpacity>
-          ))}
-          <TouchableOpacity
-            style={styles.discoverItem}
-            activeOpacity={0.85}
-            onPress={() => requireAccount('chat', () => navigation.navigate('CommunityRequest'))}
-          >
-            <View style={[styles.discoverAvatar, styles.addAvatar]}>
-              <Ionicons name="add" size={iconSize.lg} color={colors.primaryInk} />
-            </View>
-            <Text style={styles.discoverLabel} numberOfLines={2}>
-              اطلب إنشاء مجتمع
-            </Text>
-          </TouchableOpacity>
-        </RtlScrollRow>
       </ScrollView>
+      {picking ? (
+        <PickChatSheet
+          title="محادثة جديدة"
+          onClose={() => setPicking(false)}
+          onPick={(chat) => {
+            setPicking(false);
+            openChat(chat);
+          }}
+        />
+      ) : null}
     </SafeAreaView>
   );
 }
 
 const createStyles = (colors: ThemeColors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
+  header: { flexDirection: 'row-reverse', alignItems: 'center', gap: spacing.sm, paddingHorizontal: spacing.lg, paddingVertical: spacing.sm },
+  headerTitle: { flex: 1, color: colors.text, fontSize: fontSize.heading, fontWeight: '700', textAlign: 'right' },
+  newChat: { backgroundColor: colors.primary, borderColor: colors.primary },
   scrollContent: { paddingBottom: 140 },
-  guideCard: {
-    backgroundColor: colors.primary,
-    borderRadius: radius.md,
-    padding: spacing.md,
-    marginHorizontal: spacing.lg,
-    marginBottom: spacing.lg,
-    gap: spacing.md,
-  },
-  guideTopRow: { flexDirection: 'row-reverse', alignItems: 'center', gap: spacing.md },
-  guideIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: radius.pill,
-    backgroundColor: 'rgba(255,255,255,0.2)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  guideTextWrap: { flex: 1 },
-  guideTitle: { color: colors.textOnPrimary, fontSize: fontSize.subtitle, fontWeight: '700', textAlign: 'right' },
-  guideSubtitle: { color: colors.textOnPrimary, fontSize: fontSize.base, textAlign: 'right', marginTop: 2 },
-  guideSuggRow: { flexDirection: 'row-reverse', gap: spacing.sm, flexWrap: 'wrap' },
-  guideSuggChip: {
-    backgroundColor: 'rgba(255,255,255,0.18)',
-    borderRadius: radius.tag,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs,
-  },
-  guideSuggChipText: { color: colors.textOnPrimary, fontSize: fontSize.base, fontWeight: '600' },
-  filterRow: { paddingHorizontal: spacing.lg, marginBottom: spacing.lg },
-  emptyWrap: { alignItems: 'center' },
-  emptyButton: { backgroundColor: colors.primary, borderRadius: radius.button, paddingHorizontal: spacing.xl, paddingVertical: spacing.md, marginBottom: spacing.lg },
-  emptyButtonText: { color: colors.textOnPrimary, fontSize: fontSize.body, fontWeight: '700' },
-  emptyText: {
-    color: colors.textMuted,
-    textAlign: 'center',
-    marginTop: spacing.sm,
-    marginBottom: spacing.lg,
-  },
-  rowCard: {
-    flexDirection: 'row-reverse',
-    alignItems: 'center',
-    gap: spacing.md,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.md,
-    padding: spacing.md,
+  search: {
+    minHeight: 48,
     marginHorizontal: spacing.lg,
     marginBottom: spacing.md,
-  },
-  rowAvatarWrap: { width: 48, height: 48, position: 'relative' },
-  rowAvatar: {
-    width: 48,
-    height: 48,
-    borderRadius: radius.sm,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  rowAvatar_trip: { backgroundColor: colors.accentDark },
-  rowKindBadge: {
-    position: 'absolute',
-    bottom: -3,
-    left: -3,
-    width: 20,
-    height: 20,
-    borderRadius: radius.pill,
-    backgroundColor: colors.surface,
+    paddingHorizontal: spacing.lg,
+    borderRadius: radius.button,
     borderWidth: 1,
     borderColor: colors.border,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  rowTextWrap: { flex: 1 },
-  rowTitle: { color: colors.text, fontSize: fontSize.subtitle, fontWeight: '700', textAlign: 'right' },
-  rowSubtitle: { color: colors.textMuted, fontSize: fontSize.base, textAlign: 'right', marginTop: 2 },
-  rowSubtitleUnread: { color: colors.text, fontWeight: '700' },
-  rowTime: { color: colors.primaryInk, fontSize: fontSize.small, fontWeight: '600', textAlign: 'left' },
-  rowEnd: { minWidth: 62, alignItems: 'flex-start', gap: spacing.xs },
-  unreadDot: { width: 10, height: 10, borderRadius: radius.pill, backgroundColor: colors.primary },
-  discoverRow: {
-    flexDirection: 'row-reverse',
-    paddingHorizontal: spacing.lg,
-    gap: spacing.md,
-    marginBottom: spacing.xl,
-  },
-  discoverItem: { alignItems: 'center', width: 84, gap: spacing.xs },
-  discoverAvatar: {
-    width: 62,
-    height: 62,
-    borderRadius: radius.card,
-    borderWidth: 1,
     backgroundColor: colors.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
+    color: colors.text,
+    fontSize: fontSize.bodyLg,
   },
-  addAvatar: { borderColor: colors.primary, borderStyle: 'dashed' },
-  discoverLabel: { color: colors.text, fontSize: fontSize.small, fontWeight: '600', textAlign: 'center' },
-  pendingBanner: {
+  guide: {
+    flexDirection: 'row-reverse',
+    alignItems: 'center',
+    gap: spacing.md,
+    marginHorizontal: spacing.lg,
+    marginBottom: spacing.md,
+    padding: spacing.md,
+    borderRadius: radius.md,
+    backgroundColor: colors.primary,
+  },
+  guideIcon: { width: 40, height: 40, borderRadius: radius.md, backgroundColor: 'rgba(255,255,255,0.2)', alignItems: 'center', justifyContent: 'center' },
+  guideTitle: { color: colors.textOnPrimary, fontSize: fontSize.subtitle, fontWeight: '700', textAlign: 'right' },
+  guideText: { color: colors.textOnPrimary, fontSize: fontSize.base, textAlign: 'right' },
+  tabs: { paddingHorizontal: spacing.lg, marginBottom: spacing.sm },
+  loading: { marginTop: spacing.xxl },
+  row: {
+    minHeight: 72,
+    flexDirection: 'row-reverse',
+    alignItems: 'center',
+    gap: spacing.md,
+    marginHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+  },
+  cover: { width: 48, height: 48, borderRadius: radius.md, backgroundColor: colors.surfaceAlt },
+  rowText: { flex: 1, gap: 2 },
+  titleLine: { flexDirection: 'row-reverse', alignItems: 'center', gap: spacing.sm },
+  title: { flexShrink: 1, color: colors.text, fontSize: fontSize.subtitle, fontWeight: '700', textAlign: 'right' },
+  tag: { borderRadius: radius.sm, paddingHorizontal: spacing.sm, backgroundColor: colors.surfaceAlt },
+  tagText: { color: colors.textMuted, fontSize: fontSize.tiny, fontWeight: '600' },
+  last: { color: colors.textMuted, fontSize: fontSize.body, textAlign: 'right' },
+  lastUnread: { color: colors.text, fontWeight: '600' },
+  rowEnd: { alignSelf: 'flex-start', alignItems: 'flex-start', gap: spacing.xs },
+  time: { color: colors.textMuted, fontSize: fontSize.small },
+  timeUnread: { color: colors.primaryInk, fontWeight: '700' },
+  count: { minWidth: 22, minHeight: 22, paddingHorizontal: spacing.xs, borderRadius: radius.pill, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
+  countMuted: { backgroundColor: colors.border },
+  countTextMuted: { color: colors.text },
+  countText: { color: colors.textOnPrimary, fontSize: fontSize.small, fontWeight: '700' },
+  starts: { marginHorizontal: spacing.lg, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
+  startsLine: { height: 1, backgroundColor: colors.border },
+  empty: { alignItems: 'center', gap: spacing.md, padding: spacing.xl },
+  emptyText: { color: colors.textMuted, fontSize: fontSize.body, textAlign: 'center' },
+  emptyButton: { minHeight: 44, justifyContent: 'center', paddingHorizontal: spacing.xl, borderRadius: radius.button, backgroundColor: colors.primary },
+  emptyButtonText: { color: colors.textOnPrimary, fontSize: fontSize.body, fontWeight: '700' },
+  suggested: { marginTop: spacing.xl },
+  pending: {
     flexDirection: 'row-reverse',
     alignItems: 'center',
     gap: spacing.sm,
-    backgroundColor: colors.accentSoft,
-    borderWidth: 1,
-    borderColor: colors.accent,
-    borderRadius: radius.md,
-    padding: spacing.md,
     marginHorizontal: spacing.lg,
     marginBottom: spacing.lg,
+    padding: spacing.md,
+    borderRadius: radius.md,
+    backgroundColor: colors.accentSoft,
   },
-  pendingBannerText: { flex: 1, color: colors.accentDark, fontSize: fontSize.base, fontWeight: '600', textAlign: 'right' },
+  pendingText: { flex: 1, color: colors.accentDark, fontSize: fontSize.base, fontWeight: '600', textAlign: 'right' },
 });

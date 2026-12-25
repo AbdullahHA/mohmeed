@@ -10,7 +10,8 @@ const MAX_OPTIONS = 6;
 type Props = {
   visible: boolean;
   onClose: () => void;
-  onSubmit: (question: string, options: string[], allowMultiple: boolean) => void;
+  /** The sheet stays as it is when this comes back false. */
+  onSubmit: (question: string, options: string[], allowMultiple: boolean) => Promise<boolean>;
 };
 
 export default function CreatePollSheet({ visible, onClose, onSubmit }: Props) {
@@ -19,6 +20,7 @@ export default function CreatePollSheet({ visible, onClose, onSubmit }: Props) {
   const [question, setQuestion] = useState('');
   const [options, setOptions] = useState(['', '']);
   const [allowMultiple, setAllowMultiple] = useState(false);
+  const [sending, setSending] = useState(false);
 
   const reset = () => {
     setQuestion('');
@@ -34,10 +36,12 @@ export default function CreatePollSheet({ visible, onClose, onSubmit }: Props) {
   const validOptions = options.map((o) => o.trim()).filter(Boolean);
   const canSubmit = question.trim().length > 0 && validOptions.length >= 2;
 
-  const handleSubmit = () => {
-    if (!canSubmit) return;
-    onSubmit(question.trim(), validOptions, allowMultiple);
-    reset();
+  const handleSubmit = async () => {
+    if (!canSubmit || sending) return;
+    setSending(true);
+    const sent = await onSubmit(question.trim(), validOptions, allowMultiple);
+    setSending(false);
+    if (sent) close();
   };
 
   return (
@@ -45,12 +49,12 @@ export default function CreatePollSheet({ visible, onClose, onSubmit }: Props) {
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <Pressable style={styles.backdrop} onPress={close}>
           <Pressable style={styles.sheet} onPress={(e) => e.stopPropagation()}>
-          <Text style={styles.title}>إنشاء استطلاع رأي</Text>
-          <Text style={styles.subtitle}>كل عضو بالرحلة يقدر يصوّت، والنتيجة تتحدث مباشرة للكل</Text>
+          <Text style={styles.title}>اسأل الشلة</Text>
+          <Text style={styles.subtitle}>كل أعضاء الرحلة يصوّتون، والنتيجة تطلع لهم على طول</Text>
 
           <TextInput
             style={styles.input}
-            placeholder="اطرح سؤالاً..."
+            placeholder="مثل: وين نتعشى الليلة؟"
             placeholderTextColor={colors.textFaint}
             value={question}
             onChangeText={setQuestion}
@@ -95,11 +99,11 @@ export default function CreatePollSheet({ visible, onClose, onSubmit }: Props) {
             <View style={[styles.toggle, allowMultiple && styles.toggleOn]}>
               <View style={[styles.toggleDot, allowMultiple && styles.toggleDotOn]} />
             </View>
-            <Text style={styles.toggleLabel}>السماح بإجابات متعددة</Text>
+            <Text style={styles.toggleLabel}>يقدر يختار أكثر من واحد</Text>
           </Pressable>
 
-          <Pressable style={[styles.submitButton, !canSubmit && styles.submitDisabled]} disabled={!canSubmit} onPress={handleSubmit}>
-            <Text style={styles.submitText}>إرسال الاستطلاع</Text>
+          <Pressable style={[styles.submitButton, (!canSubmit || sending) && styles.submitDisabled]} disabled={!canSubmit || sending} accessibilityRole="button" onPress={handleSubmit}>
+            <Text style={styles.submitText}>أرسل السؤال</Text>
           </Pressable>
           </Pressable>
         </Pressable>

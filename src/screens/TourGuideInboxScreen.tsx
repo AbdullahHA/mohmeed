@@ -95,7 +95,7 @@ export default function TourGuideInboxScreen() {
       {loadError ? (
         <EmptyState
           icon="cloud-offline-outline"
-          title="تعذّر تحميل المحادثات"
+          title="ما قدرنا نحمّلها"
           subtitle="تأكد من الاتصال وحاول مرة ثانية."
           actionLabel="إعادة المحاولة"
           onAction={load}
@@ -107,7 +107,7 @@ export default function TourGuideInboxScreen() {
       ) : rows.length === 0 ? (
         <EmptyState
           icon="chatbubbles-outline"
-          title="ما فيه محادثات بعد"
+          title="ما فيه محادثات للحين"
           subtitle="محادثاتك مع المرشدين بتظهر هنا."
         />
       ) : (

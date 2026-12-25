@@ -13,14 +13,15 @@ export function clockTime(at: number): string {
   return new Date(at).toLocaleTimeString(LOCALE, { hour: 'numeric', minute: '2-digit', hour12: true });
 }
 
-/** The heading above a day's messages. */
+/** The heading above a day's messages: اليوم، أمس، الأحد 20 ديسمبر. */
 export function chatDay(at: number): string {
   const days = daysAgo(at);
   if (days <= 0) return 'اليوم';
   if (days === 1) return 'أمس';
-  if (days < 7) return WEEKDAY_AR[new Date(at).getDay()];
-  const sameYear = new Date(at).getFullYear() === new Date().getFullYear();
-  return new Date(at).toLocaleDateString(LOCALE, { day: 'numeric', month: 'long', ...(sameYear ? {} : { year: 'numeric' }) });
+  const date = new Date(at);
+  const sameYear = date.getFullYear() === new Date().getFullYear();
+  const written = date.toLocaleDateString(LOCALE, { day: 'numeric', month: 'long', ...(sameYear ? {} : { year: 'numeric' }) });
+  return `${WEEKDAY_AR[date.getDay()]} ${written}`;
 }
 
 /** The short time beside a conversation in the list. */
