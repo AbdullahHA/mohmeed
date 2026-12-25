@@ -91,7 +91,10 @@ export default function TripDetailScreen() {
   const trip = trips.find((t) => t.id === route.params.tripId);
   const { members, personOf, nameOf, isFormer, isViewer, isOwner } = useTripMembers(trip);
 
-  const [activeTab, setActiveTab] = useState<Tab>('schedule');
+  const [activeTab, setActiveTab] = useState<Tab>(route.params.tab ?? 'schedule');
+  useEffect(() => {
+    if (route.params.tab) setActiveTab(route.params.tab);
+  }, [route.params.tab]);
   const [showDates, setShowDates] = useState(false);
   const [adding, setAdding] = useState(false);
   const [hijriEnabled, setHijriEnabled] = useState(false);

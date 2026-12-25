@@ -13,6 +13,7 @@ import { colors as light, fontSize, radius, spacing } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import { useAppState } from '../context/AppState';
 import { currentHomeCards } from '../lib/homeCards';
+import useIsSaudi from '../hooks/useIsSaudi';
 import { getActiveOccasion } from '../lib/occasions';
 import type { RootStackParamList } from '../navigation/types';
 
@@ -26,7 +27,8 @@ export default function OccasionScreen() {
   const { colors } = useTheme();
   const { sendGuideMessage } = useAppState();
   // Kept for the whole visit, even past midnight.
-  const occasion = useMemo(() => getActiveOccasion(new Date(), currentHomeCards()), []);
+  const saudi = useIsSaudi();
+  const occasion = useMemo(() => getActiveOccasion(new Date(), currentHomeCards(), saudi), [saudi]);
   const [artHeight, setArtHeight] = useState(0);
 
   const back = (

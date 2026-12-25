@@ -15,6 +15,18 @@ function inviteMessage(trip: Trip): string {
   return `تعال معنا في «${trip.title}»${dates}\n\nافتح الرابط وانضم:\n${tripInviteLink(trip.shareCode)}\n\nأو اكتب الرمز في التطبيق: ${trip.shareCode}`;
 }
 
+/** Opens WhatsApp with the invite written. */
+export async function sendTripInvite(trip: Trip) {
+  logEvent('trip_shared', { tripId: trip.id, to: 'whatsapp' });
+  const message = inviteMessage(trip);
+  try {
+    await Linking.openURL(`whatsapp://send?text=${encodeURIComponent(message)}`);
+  } catch {
+    // No WhatsApp on this phone: any other app will do.
+    await Share.share({ message }).catch(() => {});
+  }
+}
+
 /** The two ways to call people to a trip: WhatsApp, or copying the link. */
 export default function TripInviteButtons({ trip }: { trip: Trip }) {
   const { colors } = useTheme();
@@ -27,17 +39,6 @@ export default function TripInviteButtons({ trip }: { trip: Trip }) {
     return () => clearTimeout(timer);
   }, [copied]);
 
-  const sendToWhatsApp = async () => {
-    logEvent('trip_shared', { tripId: trip.id, to: 'whatsapp' });
-    const message = inviteMessage(trip);
-    try {
-      await Linking.openURL(`whatsapp://send?text=${encodeURIComponent(message)}`);
-    } catch {
-      // No WhatsApp on this phone: any other app will do.
-      await Share.share({ message }).catch(() => {});
-    }
-  };
-
   const copyLink = async () => {
     logEvent('trip_shared', { tripId: trip.id, to: 'copy' });
     await Clipboard.setStringAsync(tripInviteLink(trip.shareCode));
@@ -46,7 +47,7 @@ export default function TripInviteButtons({ trip }: { trip: Trip }) {
 
   return (
     <View style={styles.wrap}>
-      <TouchableOpacity style={[styles.button, styles.whatsapp]} activeOpacity={0.85} accessibilityRole="button" onPress={sendToWhatsApp}>
+      <TouchableOpacity style={[styles.button, styles.whatsapp]} activeOpacity={0.85} accessibilityRole="button" onPress={() => void sendTripInvite(trip)}>
         <Ionicons name="logo-whatsapp" size={iconSize.md} color="#fff" />
         <Text style={[styles.label, styles.whatsappLabel]}>أرسل الدعوة لقروب الواتساب</Text>
       </TouchableOpacity>
