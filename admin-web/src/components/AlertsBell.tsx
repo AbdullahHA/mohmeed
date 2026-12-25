@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { HANDLED_READ_HEADER, supabase } from '../lib/supabase';
-import { canAccess, type AdminRole, type PageKey } from '../lib/roles';
+import { ANSWERS_SUGGESTIONS, canAccess, type AdminRole, type PageKey } from '../lib/roles';
 import { BellIcon } from './icons';
 
 type AlertSource = { to: PageKey; label: string; count: number };
 
-type Source = { to: PageKey; label: string; table: string; column: string; value: string | string[] };
+type Source = { to: PageKey; label: string; table: string; column: string; value: string | string[]; roles?: AdminRole[] };
 
 const SOURCES: Source[] = [
   { to: '/community-requests', label: 'طلبات إنشاء مجتمعات', table: 'community_requests', column: 'status', value: 'pending' },
@@ -14,6 +14,7 @@ const SOURCES: Source[] = [
   { to: '/user-reports', label: 'بلاغات المستخدمين', table: 'user_reports', column: 'status', value: 'open' },
   { to: '/tour-guides', label: 'طلبات مرشدين جديدة', table: 'tour_guides', column: 'status', value: 'pending' },
   { to: '/support', label: 'تذاكر دعم مفتوحة', table: 'support_tickets', column: 'status', value: ['open', 'in_progress'] },
+  { to: '/place-suggestions', label: 'اقتراحات أماكن', table: 'place_suggestions', column: 'status', value: 'pending', roles: ANSWERS_SUGGESTIONS },
 ];
 
 async function countOpen({ table, column, value }: Source): Promise<number | null> {
@@ -57,7 +58,7 @@ export function useAlertSources(role: AdminRole, refreshKey: string): Alerts {
         ...(['owner', 'mod'].includes(role)
           ? [{ to: '/user-reports' as PageKey, label: 'محتوى انخفى وينتظر قرارك', count: countHidden }]
           : []),
-        ...SOURCES.map((s) => ({ to: s.to, label: s.label, count: () => countOpen(s) })),
+        ...SOURCES.filter((s) => !s.roles || s.roles.includes(role)).map((s) => ({ to: s.to, label: s.label, count: () => countOpen(s) })),
       ].filter((s) => canAccess(role, s.to));
       const results = await Promise.all(counted.map(async (s) => ({ ...s, count: await s.count() })));
       if (cancelled) return;

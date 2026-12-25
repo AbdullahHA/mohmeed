@@ -3,9 +3,9 @@ import { useNavigate } from 'react-router-dom';
 import { HANDLED_READ_HEADER, supabase } from '../lib/supabase';
 import { downloadCsv } from '../lib/csv';
 import DataTable, { type DataTableColumn } from '../components/DataTable';
-import { STATUS_FLAG_LABELS, STATUS_BADGE_CLASS, type FlagStatus } from '../components/StatusFlagEditor';
+import { StatusBadge, type FlagStatus } from '../components/StatusFlagEditor';
 
-type Row = { id: string; name: string; country: string; tagline: string; image_url: string; is_hidden?: boolean; status?: FlagStatus };
+type Row = { id: string; name: string; country: string; tagline: string; image_url: string; is_hidden?: boolean; status?: FlagStatus; statusEnds?: string | null };
 
 const COLUMNS = 'id,name,country,tagline,image_url';
 
@@ -28,11 +28,11 @@ export default function Destinations() {
     };
     const [destinations, { data: flags }] = await Promise.all([
       readDestinations(),
-      supabase.from('place_status_flags').select('destination_id,status').not('destination_id', 'is', null),
+      supabase.from('place_status_flags').select('destination_id,status,expires_at').not('destination_id', 'is', null),
     ]);
-    const statusByDestination: Record<string, FlagStatus> = {};
-    (flags ?? []).forEach((f: any) => (statusByDestination[f.destination_id] = f.status));
-    setRows(destinations.map((d) => ({ ...d, status: statusByDestination[d.id] })));
+    const flagByDestination: Record<string, { status: FlagStatus; expires_at: string | null }> = {};
+    (flags ?? []).forEach((f) => (flagByDestination[f.destination_id] = f));
+    setRows(destinations.map((d) => ({ ...d, status: flagByDestination[d.id]?.status, statusEnds: flagByDestination[d.id]?.expires_at })));
   };
 
   useEffect(() => {
@@ -61,9 +61,7 @@ export default function Destinations() {
       label: 'الحالة',
       render: (d) =>
         d.status ? (
-          <span className={`badge ${STATUS_BADGE_CLASS[d.status]}`}>
-            {STATUS_FLAG_LABELS[d.status]}
-          </span>
+          <StatusBadge status={d.status} expiresAt={d.statusEnds ?? null} />
         ) : (
           <span className="text-xs text-muted-foreground">—</span>
         ),

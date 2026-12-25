@@ -6,6 +6,9 @@ import { usePreviewRole } from '../context/PreviewRoleContext';
 import { logAction } from '../lib/auditLog';
 import { fetchAll } from '../lib/fetchAll';
 import { countReports, type ReportCounts, type ReportTab } from '../lib/reports';
+import { readBans, type Ban } from '../lib/communityBans';
+import { friendlyDbError } from '../lib/friendlyError';
+import CommunityBans from '../components/CommunityBans';
 import ReviewedReports, { ReportTabs } from '../components/ReviewedReports';
 
 type ReportRow = {
@@ -17,6 +20,9 @@ type ReportRow = {
   reason: string;
   status: 'open' | 'reviewed';
   created_at: string;
+  /** Copied from the message when it was reported. */
+  message_text: string | null;
+  message_image: string | null;
 };
 
 type Severity = 'low' | 'medium' | 'high';
@@ -28,6 +34,9 @@ type Group = {
   reported_message_id: string | null;
   reported_user_id: string | null;
   reported_user_name?: string;
+  about_message: boolean;
+  /** The message was deleted, and only the copy kept with the report is left. */
+  message_gone: boolean;
   message_text?: string;
   message_from_name?: string;
   photo_path?: string;
@@ -85,6 +94,7 @@ export default function CommunityReports() {
   const [version, setVersion] = useState(0);
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
+  const [bans, setBans] = useState<Ban[] | 'loading' | 'failed'>('loading');
   const { showToast } = useToast();
   const confirm = useConfirm();
   const { displayRole } = usePreviewRole();
@@ -102,7 +112,7 @@ export default function CommunityReports() {
     let open: ReportRow[];
     try {
       open = await fetchAll<ReportRow>((from, to) =>
-        supabase.from('community_reports').select('id,community_id,reporter_id,reported_message_id,reported_user_id,reason,status,created_at').eq('status', 'open').order('created_at').order('id').range(from, to)
+        supabase.from('community_reports').select('id,community_id,reporter_id,reported_message_id,reported_user_id,reason,status,created_at,message_text,message_image').eq('status', 'open').order('created_at').order('id').range(from, to)
       );
     } catch {
       setFailed(true);
@@ -116,10 +126,10 @@ export default function CommunityReports() {
     const communityIds = Array.from(new Set(open.map((r) => r.community_id)));
     const messageIds = Array.from(new Set(open.map((r) => r.reported_message_id).filter(Boolean) as string[]));
 
-    const [{ data: profiles }, { data: communitiesData }, { data: messages }] = await Promise.all([
+    const [{ data: profiles }, { data: communitiesData }, { data: messages, error: messagesError }] = await Promise.all([
       profileIds.length ? supabase.from('profiles').select('id,name').in('id', profileIds) : Promise.resolve({ data: [] }),
       communityIds.length ? supabase.from('communities').select('id,name').in('id', communityIds) : Promise.resolve({ data: [] }),
-      messageIds.length ? supabase.from('community_messages').select('*').in('id', messageIds) : Promise.resolve({ data: [] }),
+      messageIds.length ? supabase.from('community_messages').select('*').in('id', messageIds) : Promise.resolve({ data: [], error: null }),
     ]);
 
     const names: Record<string, string> = {};
@@ -136,7 +146,7 @@ export default function CommunityReports() {
 
     // Group photos are private, so each reported one needs a link of its own.
     const photoUrls: Record<string, string> = {};
-    const paths = Object.values(messageById).flatMap((m) => (m.image_path ? [m.image_path] : []));
+    const paths = [...new Set([...Object.values(messageById).map((m) => m.image_path), ...open.map((r) => r.message_image)].flatMap((path) => path ?? []))];
     if (paths.length) {
       const { data: signed } = await supabase.storage.from('community-chat').createSignedUrls(paths, 3600);
       (signed ?? []).forEach((s) => {
@@ -146,7 +156,14 @@ export default function CommunityReports() {
 
     const byTarget = new Map<string, Group>();
     for (const r of open) {
-      const key = r.reported_message_id ? `msg:${r.reported_message_id}` : r.reported_user_id ? `user:${r.reported_user_id}` : `report:${r.id}`;
+      const aboutMessage = !!r.reported_message_id || r.message_text != null || r.message_image != null;
+      const key = r.reported_message_id
+        ? `msg:${r.reported_message_id}`
+        : aboutMessage
+          ? `copy:${r.community_id}:${r.reported_user_id}:${r.message_image}:${r.message_text}`
+          : r.reported_user_id
+            ? `user:${r.reported_user_id}`
+            : `report:${r.id}`;
       const existing = byTarget.get(key);
       const reason = { reporter_name: names[r.reporter_id] ?? r.reporter_id, reason: r.reason, created_at: r.created_at };
       if (existing) {
@@ -156,6 +173,8 @@ export default function CommunityReports() {
       } else {
         const msg = r.reported_message_id ? messageById[r.reported_message_id] : undefined;
         const memberId = r.reported_user_id ?? msg?.from_id ?? null;
+        const writerId = msg?.from_id ?? memberId;
+        const photoPath = msg?.image_path ?? r.message_image ?? undefined;
         byTarget.set(key, {
           targetKey: key,
           community_id: r.community_id,
@@ -163,10 +182,12 @@ export default function CommunityReports() {
           reported_message_id: r.reported_message_id,
           reported_user_id: r.reported_user_id,
           reported_user_name: r.reported_user_id ? names[r.reported_user_id] : undefined,
-          message_text: msg?.text,
-          photo_path: msg?.image_path ?? undefined,
-          photo_url: msg?.image_path ? photoUrls[msg.image_path] : undefined,
-          message_from_name: msg ? names[msg.from_id] ?? msg.from_id : undefined,
+          about_message: aboutMessage,
+          message_gone: aboutMessage && !msg && !messagesError,
+          message_text: msg?.text ?? r.message_text ?? undefined,
+          photo_path: photoPath,
+          photo_url: photoPath && photoUrls[photoPath],
+          message_from_name: writerId ? names[writerId] ?? writerId : undefined,
           member_id: memberId,
           member_name: memberId ? names[memberId] : undefined,
           reportIds: [r.id],
@@ -183,6 +204,20 @@ export default function CommunityReports() {
   useEffect(() => {
     load();
   }, []);
+
+  // Each change reads the list again.
+  const [bansVersion, setBansVersion] = useState(0);
+  const loadBans = () => setBansVersion((v) => v + 1);
+  useEffect(() => {
+    if (!canRemoveMembers) return;
+    let active = true;
+    readBans().then((result) => {
+      if (active) setBans(result);
+    });
+    return () => {
+      active = false;
+    };
+  }, [canRemoveMembers, bansVersion]);
 
   const markGroupReviewed = async (group: Group) => {
     setBusyKey(group.targetKey);
@@ -240,7 +275,7 @@ export default function CommunityReports() {
     if (
       !(await confirm({
         title: `إزالة ${name} من مجتمع ${group.community_name}؟`,
-        description: 'رسائله السابقة تبقى، ويقدر ينضم مرة ثانية من التطبيق.',
+        description: 'رسائله السابقة تبقى، وما يقدر ينضم مرة ثانية إلا إذا رفعت المنع عنه من هذي الصفحة.',
         confirmLabel: 'إزالة',
         destructive: true,
       }))
@@ -273,8 +308,36 @@ export default function CommunityReports() {
       return;
     }
     showToast(`تمت إزالة ${name} من المجتمع`);
+    loadBans();
     logAction({ type: 'mod', action: 'إزالة عضو من مجتمع', target: `${group.community_name} — ${name}` });
   };
+
+  const liftBan = async (ban: Ban) => {
+    if (
+      !(await confirm({
+        title: `رفع المنع عن ${ban.name}؟`,
+        description: `يقدر ينضم لمجتمع ${ban.community_name} من التطبيق متى ما بغى. ما يرجع عضو لحاله.`,
+        confirmLabel: 'ارفع المنع',
+      }))
+    )
+      return;
+    const { data, error } = await supabase
+      .from('community_bans')
+      .delete()
+      .eq('community_id', ban.community_id)
+      .eq('profile_id', ban.profile_id)
+      .select('profile_id');
+    if (error) {
+      showToast(`ما قدرنا نرفع المنع: ${friendlyDbError(error)}`);
+      return;
+    }
+    if (data.length) logAction({ type: 'mod', action: 'رفع منع عضو من مجتمع', target: `${ban.community_name} — ${ban.name}` });
+    showToast(data.length ? `ارتفع المنع عن ${ban.name}` : 'المنع مرفوع من قبل');
+    loadBans();
+  };
+
+  const banOf = (g: Group) =>
+    canRemoveMembers && Array.isArray(bans) ? bans.find((b) => b.community_id === g.community_id && b.profile_id === g.member_id) : undefined;
 
   const groupsWithMeta = useMemo(
     () =>
@@ -316,7 +379,7 @@ export default function CommunityReports() {
                 <div className="flex-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="text-sm font-bold text-foreground">
-                      {g.community_name} — {g.reported_message_id ? 'بلاغ عن رسالة' : 'بلاغ عن عضو'}
+                      {g.community_name} — {g.about_message ? 'بلاغ عن رسالة' : 'بلاغ عن عضو'}
                       {g.reported_user_name ? `: ${g.reported_user_name}` : ''}
                     </span>
                     <span className="badge bg-muted text-muted-foreground">
@@ -326,6 +389,7 @@ export default function CommunityReports() {
                       شدة {SEVERITY_LABEL[severity]}
                     </span>
                     <span className={`num badge ${sla.className}`}>{sla.text}</span>
+                    {banOf(g) ? <span className="badge bg-destructive-soft text-destructive-ink">ممنوع من المجتمع</span> : null}
                   </div>
                   {g.message_text ? (
                     <div className="mt-1.5 rounded-md bg-secondary p-2 text-xs text-foreground">
@@ -337,6 +401,11 @@ export default function CommunityReports() {
                       <img src={g.photo_url} alt="الصورة المبلّغ عنها" className="h-32 w-32 rounded-md object-cover" />
                     </a>
                   ) : null}
+                  {g.message_gone ? (
+                    <p className="mt-1.5 text-xs text-muted-foreground">
+                      {g.message_text || g.photo_url ? 'الرسالة انحذفت، وهذي نسختها المحفوظة مع البلاغ.' : 'الرسالة انحذفت، وما انحفظت نسخة منها.'}
+                    </p>
+                  ) : null}
                   <div className="mt-1.5 flex flex-col gap-0.5">
                     {g.reasons.map((r, i) => (
                       <div key={i} className="text-xs text-muted-foreground">
@@ -346,7 +415,7 @@ export default function CommunityReports() {
                   </div>
                 </div>
                 <div className="flex shrink-0 flex-col items-stretch gap-2">
-                  {g.reported_message_id ? (
+                  {g.reported_message_id && !g.message_gone ? (
                     <button
                       onClick={() => deleteMessage(g)}
                       disabled={busyKey === g.targetKey}
@@ -355,7 +424,14 @@ export default function CommunityReports() {
                       حذف الرسالة
                     </button>
                   ) : null}
-                  {canRemoveMembers && g.member_id ? (
+                  {banOf(g) ? (
+                    <button
+                      onClick={() => liftBan(banOf(g)!)}
+                      className="rounded-lg whitespace-nowrap border border-border px-3 py-1.5 text-xs font-bold text-foreground transition-colors hover:bg-muted"
+                    >
+                      ارفع المنع
+                    </button>
+                  ) : canRemoveMembers && g.member_id ? (
                     <button
                       onClick={() => removeMember(g)}
                       disabled={busyKey === g.targetKey}
@@ -379,6 +455,8 @@ export default function CommunityReports() {
       ) : (
         <ReviewedReports key={version} table="community_reports" about={{ table: 'communities', column: 'community_id' }} />
       )}
+
+      {canRemoveMembers ? <CommunityBans bans={bans} onRetry={loadBans} onLift={liftBan} /> : null}
     </div>
   );
 }

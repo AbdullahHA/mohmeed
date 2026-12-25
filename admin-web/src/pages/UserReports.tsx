@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { useToast } from '../context/ToastContext';
 import { useConfirm } from '../context/ConfirmContext';
@@ -9,12 +9,17 @@ import { fetchAll } from '../lib/fetchAll';
 import { countReports, type ReportCounts, type ReportTab } from '../lib/reports';
 import HiddenContent from '../components/HiddenContent';
 import ReviewedReports, { ReportTabs } from '../components/ReviewedReports';
+import DeletedAccountReports from '../components/DeletedAccountReports';
+import ReportedGuideChat, { type ChatPair } from '../components/ReportedGuideChat';
 import {
+  canRemoveMessage,
   contentAction,
   contentKey,
   contentLabel,
   loadStoredContent,
+  messageText,
   moderateContent,
+  removeReportedMessage,
   type ContentAction,
   type StoredContent,
 } from '../lib/reportedContent';
@@ -30,6 +35,8 @@ type ReportRow = {
   content_kind?: string | null;
   content_id?: string | null;
   content_text?: string | null;
+  /** The text was copied from the message by the server, not written by the reporter. */
+  verified?: boolean;
 };
 
 type Group = {
@@ -53,6 +60,54 @@ const SEVERITY_CLASS = {
   low: 'bg-muted text-muted-foreground',
 } as const;
 
+// How the app starts the reason of a report about a whole chat with a guide.
+const GUIDE_CHAT_REASON = 'محادثة مرشد:';
+
+function CopiedMessage({
+  kind,
+  copy,
+  state,
+  busy,
+  onRemove,
+}: {
+  kind: string;
+  copy: { text: string; isPhoto: boolean; photo: string | null };
+  state: 'removed' | 'gone' | null;
+  busy: boolean;
+  /** Null when the role may only read. */
+  onRemove: (() => void) | null;
+}) {
+  const note = copy.photo
+    ? 'الصورة منقولة من الرسالة نفسها'
+    : !copy.isPhoto
+      ? 'النص منقول من الرسالة نفسها'
+      : onRemove
+        ? 'ما قدرنا نعرض الصورة. يمكن انحذفت.'
+        : 'الصورة تنفتح لمالك النظام أو مشرف المحتوى بس.';
+  return (
+    <div className="mt-1 flex flex-wrap items-start gap-2 rounded-md bg-secondary p-2 text-xs text-foreground">
+      <div className="min-w-0 flex-1 basis-40">
+        <span className="font-bold">{contentLabel(kind)}</span>
+        {copy.photo ? (
+          <a href={copy.photo} target="_blank" rel="noreferrer" className="mt-1.5 block w-fit">
+            <img src={copy.photo} alt="الصورة المُبلَّغ عنها" className="h-32 w-32 rounded-md object-cover" />
+          </a>
+        ) : (
+          <div className="mt-0.5 max-h-48 overflow-y-auto text-sm break-words whitespace-pre-line">«{copy.text}»</div>
+        )}
+        <div className="mt-1 text-muted-foreground">{note}</div>
+      </div>
+      {state ? (
+        <span className="badge bg-muted text-muted-foreground">{state === 'removed' ? 'انحذفت الرسالة' : 'الرسالة منحذفة'}</span>
+      ) : onRemove ? (
+        <button onClick={onRemove} disabled={busy} className="btn-danger-sm">
+          احذف الرسالة
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
 function ReportedContent({
   report,
   content,
@@ -70,12 +125,12 @@ function ReportedContent({
 }) {
   // The report's own text comes from the reporter's phone and can be edited
   // there, so it is shown only when the stored content isn't available.
-  const text = content ? content.text : report.content_text;
+  const text = content ? content.text : messageText(report.content_text ?? '');
   return (
     <div className="mt-1 flex flex-wrap items-center gap-2 rounded-md bg-secondary p-2 text-xs text-foreground">
       {content?.imageUrl ? (
         <a href={content.imageUrl} target="_blank" rel="noreferrer" className="shrink-0">
-          <img src={content.imageUrl} alt="صورة المنشور" className="h-12 w-12 rounded-md object-cover" />
+          <img src={content.imageUrl} alt="الصورة المُبلَّغ عنها" className="h-12 w-12 rounded-md object-cover" />
         </a>
       ) : null}
       <div className="min-w-0 flex-1">
@@ -121,10 +176,14 @@ export default function UserReports() {
   const [version, setVersion] = useState(0);
   const [suspended, setSuspendedIds] = useState<Map<string, string>>(new Map());
   const [busyKey, setBusyKey] = useState<string | null>(null);
-  const [stored, setStored] = useState<{ found: Map<string, StoredContent>; checked: Set<string> }>({
+  const [stored, setStored] = useState<Awaited<ReturnType<typeof loadStoredContent>>>({
     found: new Map(),
     checked: new Set(),
+    copyOf: () => null,
   });
+  // Private messages can't be read again, so what the removal answered is kept.
+  const [removed, setRemoved] = useState<Map<string, 'removed' | 'gone'>>(new Map());
+  const [chat, setChat] = useState<ChatPair | null>(null);
   const { showToast } = useToast();
   const confirm = useConfirm();
   const { displayRole } = usePreviewRole();
@@ -180,6 +239,8 @@ export default function UserReports() {
   useEffect(() => {
     load();
   }, []);
+
+  const closeChat = useCallback(() => setChat(null), []);
 
   const markGroupReviewed = async (group: Group) => {
     setBusyKey(group.reported_user_id);
@@ -249,6 +310,62 @@ export default function UserReports() {
     load();
   };
 
+  const removeMessage = async (report: ReportRow, userName: string) => {
+    const label = contentLabel(report.content_kind ?? '');
+    const text = stored.copyOf(report)?.text;
+    if (
+      !(await confirm({
+        title: 'حذف هذي الرسالة نهائيًا؟',
+        description: `${label} من ${userName}${text ? `: «${text.length > 200 ? `${text.slice(0, 200)}...` : text}»` : ''}\nتختفي من المحادثة عند الكل، ونسختها تبقى مع البلاغ.`,
+        confirmLabel: 'احذف الرسالة',
+        destructive: true,
+      }))
+    )
+      return;
+    setBusyKey(report.id);
+    const { removed: done, error } = await removeReportedMessage(report);
+    setBusyKey(null);
+    if (error) {
+      showToast(`ما قدرنا نحذف الرسالة: ${error}`);
+      return;
+    }
+    // Several people can report the same message.
+    const same = groups.flatMap((g) => g.reports).filter(({ row }) => row.verified && contentKey(row) === contentKey(report));
+    setRemoved((prev) => new Map([...prev, ...same.map(({ row }) => [row.id, done ? 'removed' : 'gone'] as const)]));
+    showToast(done ? 'انحذفت الرسالة' : 'الرسالة منحذفة من قبل');
+    // Without its words: the log is kept longer than the report is.
+    if (done) logAction({ type: 'mod', action: 'حذف محتوى مُبلَّغ عنه', target: `${label} — ${userName}` });
+  };
+
+  const renderContent = (r: ReportRow, userName: string) => {
+    if (!r.content_kind) return null;
+    const copy = stored.copyOf(r);
+    // Only these two roles can read trip messages, so for others "not found" says nothing.
+    const checked = stored.checked.has(r.content_kind) && (r.content_kind !== 'trip_message' || ['owner', 'mod'].includes(displayRole));
+    const content = stored.found.get(contentKey(r));
+    if (copy) {
+      return (
+        <CopiedMessage
+          kind={r.content_kind}
+          copy={copy}
+          state={removed.get(r.id) ?? (checked && !content ? 'gone' : null)}
+          busy={busyKey === r.id}
+          onRemove={canRemoveMessage(r, displayRole) ? () => removeMessage(r, userName) : null}
+        />
+      );
+    }
+    return (
+      <ReportedContent
+        report={r}
+        content={content}
+        checked={checked}
+        action={contentAction(r.content_kind, displayRole)}
+        busy={busyKey === r.id}
+        onChange={(change) => changeContent(r, userName, change)}
+      />
+    );
+  };
+
   const groupsWithSeverity = useMemo(
     () => groups.map((g) => ({ group: g, severity: severityOf(g.reportIds.length) })),
     [groups]
@@ -259,7 +376,7 @@ export default function UserReports() {
       <div className="mb-6">
         <h1 className="text-xl font-bold text-foreground">بلاغات المستخدمين</h1>
         <p className="mt-1 text-xs text-muted-foreground">
-          البلاغات على الأشخاص ومنشوراتهم ورحلاتهم المنشورة، مجموعة حسب الشخص. راجعها خلال 24 ساعة من وصولها، والشدة عالية من 3
+          البلاغات على الأشخاص ورسائلهم ومنشوراتهم ورحلاتهم المنشورة، مجموعة حسب الشخص. راجعها خلال 24 ساعة من وصولها، والشدة عالية من 3
           بلاغات فأكثر على نفس الشخص.
         </p>
       </div>
@@ -298,16 +415,20 @@ export default function UserReports() {
                     {g.reports.map(({ row: r, reporter_name }) => (
                       <div key={r.id} className="text-xs text-muted-foreground">
                         {reporter_name}: {r.reason} · {new Date(r.created_at).toLocaleDateString('ar-SA-u-ca-gregory-nu-latn')}
-                        {r.content_kind ? (
-                          <ReportedContent
-                            report={r}
-                            content={stored.found.get(contentKey(r))}
-                            checked={stored.checked.has(r.content_kind)}
-                            action={contentAction(r.content_kind, displayRole)}
-                            busy={busyKey === r.id}
-                            onChange={(change) => changeContent(r, g.reported_user_name, change)}
-                          />
+                        {r.reason.startsWith(GUIDE_CHAT_REASON) ? (
+                          <button
+                            onClick={() =>
+                              setChat({
+                                reporter: { id: r.reporter_id, name: reporter_name },
+                                reported: { id: r.reported_user_id, name: g.reported_user_name },
+                              })
+                            }
+                            className="tap font-bold whitespace-nowrap text-primary-ink"
+                          >
+                            افتح المحادثة
+                          </button>
                         ) : null}
+                        {renderContent(r, g.reported_user_name)}
                       </div>
                     ))}
                   </div>
@@ -338,6 +459,9 @@ export default function UserReports() {
           describe={(r) => (r.content_kind ? contentLabel(r.content_kind) : null)}
         />
       )}
+
+      <DeletedAccountReports />
+      <ReportedGuideChat pair={chat} onClose={closeChat} />
     </div>
   );
 }
