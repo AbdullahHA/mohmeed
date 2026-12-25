@@ -14,6 +14,7 @@ import Text from '../components/Text';
 import OfflineBar from '../components/OfflineBar';
 import SegmentedTabs from '../components/SegmentedTabs';
 import ReadyTripsCard from '../components/ReadyTripsCard';
+import ReadyTripsRow from '../components/ReadyTripsRow';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -166,14 +167,20 @@ export default function TripsScreen() {
       ) : trips.length === 0 ? (
         // The tab bar floats over the bottom, so this scrolls clear of it.
         <ScrollView contentContainerStyle={styles.emptyBody} showsVerticalScrollIndicator={false}>
-          <EmptyState
-            icon="airplane-outline"
-            title="ما عندك رحلات للحين"
-            subtitle="أنشئ رحلة وادعُ ربعك لها، ويطلع لكم جدولها وميزانيتها هنا."
-            actionLabel="خطط رحلة"
-            onAction={() => navigation.navigate('CreateTrip')}
-          />
-          <View style={{ paddingHorizontal: spacing.lg }}><ReadyTripsCard /></View>
+          <View style={styles.emptyText}>
+            <Text style={styles.emptyTitle}>ما عندك رحلات للحين</Text>
+            <Text style={styles.emptySubtitle}>اختر رحلة جاهزة ويوم تبدأ فيه، ويطلع لك جدولها كامل.</Text>
+          </View>
+          <ReadyTripsRow />
+          <View style={styles.emptyActions}>
+            <TouchableOpacity style={styles.startButton} activeOpacity={0.85} accessibilityRole="button" onPress={() => navigation.navigate('CreateTrip')}>
+              <Text style={styles.startText}>خطط من الصفر</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={[styles.startButton, styles.codeButton]} activeOpacity={0.85} accessibilityRole="button" onPress={() => navigation.navigate('JoinTrip')}>
+              <Text style={[styles.startText, styles.codeText]}>عندي رمز</Text>
+            </TouchableOpacity>
+            <ReadyTripsCard />
+          </View>
         </ScrollView>
       ) : (
         <>
@@ -250,7 +257,23 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   newButtonText: { color: colors.textOnPrimary, fontSize: fontSize.base, fontWeight: '700' },
   seg: { marginHorizontal: spacing.lg, marginBottom: spacing.lg },
   list: { paddingHorizontal: spacing.lg, paddingBottom: 140 },
-  emptyBody: { flexGrow: 1, gap: spacing.xl, paddingBottom: 140 },
+  emptyBody: { gap: spacing.xl, paddingTop: spacing.sm, paddingBottom: 140 },
+  emptyText: { paddingHorizontal: spacing.lg, gap: spacing.xs },
+  emptyTitle: { color: colors.text, fontSize: fontSize.title, fontWeight: '700', textAlign: 'right' },
+  emptySubtitle: { color: colors.textMuted, fontSize: fontSize.body, textAlign: 'right', lineHeight: 22 },
+  emptyActions: { paddingHorizontal: spacing.lg, gap: spacing.sm },
+  startButton: {
+    minHeight: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: radius.button,
+    borderWidth: 1,
+    borderColor: colors.primary,
+    backgroundColor: colors.primary,
+  },
+  startText: { color: colors.textOnPrimary, fontSize: fontSize.body, fontWeight: '700' },
+  codeButton: { backgroundColor: colors.surface, marginBottom: spacing.md },
+  codeText: { color: colors.primaryInk },
   card: {
     borderRadius: radius.lg,
     overflow: 'hidden',

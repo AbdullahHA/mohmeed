@@ -53,6 +53,28 @@ export function parseIsoDate(isoDate: string | null | undefined): Date | null {
 
 const WEEKDAYS_AR = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
 
+/** The ISO day `days` after another one. */
+export function dateAfter(isoDate: string, days: number): string {
+  const d = parseIsoDate(isoDate);
+  return d ? toIsoDate(new Date(d.getFullYear(), d.getMonth(), d.getDate() + days)) : isoDate;
+}
+
+export function weekdayOf(isoDate: string): string {
+  return WEEKDAYS_AR[parseIsoDate(isoDate)?.getDay() ?? 0];
+}
+
+/** The written day of a schedule item. Its date says which day it is; without
+ * dates it's the day's number in the plan. */
+export function itemDayName(itemDate: string | null, dayNumber?: number | null): string {
+  if (itemDate) return weekdayOf(itemDate);
+  return dayNumber ? `اليوم ${dayNumber}` : 'غير محدد';
+}
+
+/** How many days a plan covers, from the days its items are on. 0 when none has a day. */
+export function planLength(items: { dayNumber?: number | null }[]): number {
+  return items.reduce((last, item) => Math.max(last, item.dayNumber ?? 0), 0);
+}
+
 /** Whole days from one ISO day to another; negative when the second is earlier. */
 export function daysBetween(fromIso: string, toIso: string): number {
   return Math.round((Date.parse(toIso) - Date.parse(fromIso)) / 86400000);

@@ -1,184 +1,166 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import {
-  SafeAreaView,
-  View,
-  StyleSheet,
-  ScrollView,
-  TouchableOpacity,
-  Image,
-  ActivityIndicator,
-} from 'react-native';
-import Text from '../components/Text';
-import BackButton, { HeaderButton, HeaderSpacer } from '../components/BackButton';
-import { Alert } from '../lib/alert';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { ScrollView, StyleSheet, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import Text from '../components/Text';
+import BackButton, { HeaderButton } from '../components/BackButton';
+import NotFound from '../components/NotFound';
+import PlaceImage from '../components/PlaceImage';
+import PlanDays, { type PlanItem } from '../components/PlanDays';
+import { PlanStartCard } from '../components/PlanStartSheet';
+import { TOP_IMAGE_EDGES, useTopImage } from '../components/useTopImage';
+import { Alert } from '../lib/alert';
 import { fontSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import { useAppState } from '../context/AppState';
 import { useAuth } from '../context/AuthContext';
+import { useContent } from '../context/ContentContext';
 import { useContentReport } from '../hooks/useContentReport';
-import { useRequireAccount } from '../hooks/useRequireAccount';
 import { supabase } from '../lib/supabase';
 import { logEvent } from '../lib/analytics';
+import { planLength } from '../lib/tripDates';
+import { findDestinationByName, NEUTRAL_COVER } from '../lib/tripDestination';
 import { BUDGET_CATEGORY_LABELS, type BudgetCategory } from '../types';
 import type { RootStackParamList } from '../navigation/types';
-import NotFound from '../components/NotFound';
 
 type Route = RouteProp<RootStackParamList, 'PublishedTrip'>;
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 
-type Header = { title: string; destination: string; coverUrl: string | null; ownerName: string; ownerId: string };
-type Item = { id: string; day: string; time: string; title: string; note: string | null; slot: string | null };
+type Shares = { category: BudgetCategory; percent: number }[];
+type Plan = {
+  title: string;
+  destination: string;
+  coverUrl: string | null;
+  ownerName: string;
+  ownerId: string;
+  items: PlanItem[];
+  shares: Shares;
+};
 
 export default function PublishedTripScreen() {
   const navigation = useNavigation<Nav>();
   const route = useRoute<Route>();
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
+  const topImage = useTopImage(220);
   const { copyPublishedTrip } = useAppState();
+  const { allDestinations } = useContent();
   const { profile } = useAuth();
-  const { requireAccount } = useRequireAccount();
   const report = useContentReport();
   const tripId = route.params.tripId;
 
-  const [loading, setLoading] = useState(true);
-  const [notFound, setNotFound] = useState(false);
-  const [header, setHeader] = useState<Header | null>(null);
-  const [items, setItems] = useState<Item[]>([]);
-  const [budgetShares, setBudgetShares] = useState<{ category: BudgetCategory; percent: number }[]>([]);
-  const [copying, setCopying] = useState(false);
+  const [state, setState] = useState<'loading' | 'failed' | 'gone' | 'here'>('loading');
+  const [plan, setPlan] = useState<Plan | null>(null);
 
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      setLoading(true);
-      const { data: trip } = await supabase.rpc('get_published_trip', { _trip_id: tripId });
-      if (cancelled) return;
-      if (!trip) {
-        setNotFound(true);
-        setLoading(false);
-        return;
-      }
-      setHeader({
-        title: trip.title,
-        destination: trip.destination,
-        coverUrl: trip.cover_image_url,
-        ownerName: trip.owner_name ?? 'مسافر',
-        ownerId: trip.owner_id,
-      });
-      setItems(trip.items as Item[]);
-      setBudgetShares(trip.budget_shares as { category: BudgetCategory; percent: number }[]);
-      logEvent('published_trip_viewed', { tripId });
-      setLoading(false);
-    })();
-    return () => {
-      cancelled = true;
-    };
+  const load = useCallback(async () => {
+    setState('loading');
+    const { data: trip, error } = await supabase.rpc('get_published_trip', { _trip_id: tripId });
+    if (error || !trip) {
+      setState(error ? 'failed' : 'gone');
+      return;
+    }
+    setPlan({
+      title: trip.title,
+      destination: trip.destination,
+      coverUrl: trip.cover_image_url,
+      ownerName: trip.owner_name ?? 'مسافر',
+      ownerId: trip.owner_id,
+      items: (trip.items as any[]).map((row) => ({
+        key: row.id,
+        title: row.title,
+        note: row.note,
+        time: row.time ?? '',
+        slot: row.slot,
+        dayNumber: row.day_number,
+      })),
+      shares: trip.budget_shares as Shares,
+    });
+    logEvent('published_trip_viewed', { tripId });
+    setState('here');
   }, [tripId]);
 
-  const handleCopy = () => {
-    requireAccount('trip', async () => {
-      setCopying(true);
-      const { tripId: newTripId, error } = await copyPublishedTrip(tripId);
-      setCopying(false);
-      if (error || !newTripId) {
-        Alert.alert('تعذّر نسخ الخطة', error ?? 'حاول مرة ثانية');
-        return;
-      }
-      navigation.replace('TripDetail', { tripId: newTripId });
-    });
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const handleCopy = async (startDate: string | null) => {
+    const { tripId: newTripId, error } = await copyPublishedTrip(tripId, startDate);
+    if (error || !newTripId) {
+      Alert.alert('ما قدرنا ننسخ الخطة', error ?? 'حاول مرة ثانية.');
+      return;
+    }
+    navigation.replace('TripDetail', { tripId: newTripId });
   };
 
-  if (loading) {
-    return (
-      <SafeAreaView style={styles.container}>
-        <View style={styles.center}>
-          <ActivityIndicator color={colors.primaryInk} />
-        </View>
-      </SafeAreaView>
+  if (state !== 'here' || !plan) {
+    return state === 'gone' ? (
+      <NotFound title="الرحلة مو متوفرة" subtitle="يمكن صاحبها ألغى نشرها" />
+    ) : (
+      <NotFound
+        icon="cloud-offline-outline"
+        title="ما قدرنا نفتح الرحلة"
+        subtitle="تأكد من الاتصال وحاول مرة ثانية."
+        loading={state === 'loading'}
+        onRetry={load}
+      />
     );
   }
 
-  if (notFound || !header) {
-    return <NotFound title="الرحلة مو متوفرة" subtitle="يمكن صاحبها ألغى نشرها" />;
-  }
-
-  const days = Array.from(new Set(items.map((i) => i.day)));
+  const mine = plan.ownerId === profile?.id;
+  const cover = plan.coverUrl ? { uri: plan.coverUrl } : findDestinationByName(allDestinations, plan.destination)?.image ?? NEUTRAL_COVER;
 
   return (
-    <SafeAreaView style={styles.container}>
-      <View style={styles.header}>
-        <BackButton onPress={() => navigation.goBack()} />
-        <Text style={styles.headerTitle}>جدول رحلة منشور</Text>
-        {header.ownerId === profile?.id ? (
-          <HeaderSpacer />
-        ) : (
-          <HeaderButton
-            icon="ellipsis-horizontal"
-            label="إبلاغ أو حظر"
-            onPress={() =>
-              report.open({
-                userId: header.ownerId,
-                name: header.ownerName,
-                label: 'الرحلة',
-                content: { kind: 'published_trip', id: tripId, text: header.title },
-              })
-            }
-          />
-        )}
-      </View>
-
-      <ScrollView contentContainerStyle={styles.body}>
-        {header.coverUrl ? <Image source={{ uri: header.coverUrl }} style={styles.cover} /> : null}
-        <Text style={styles.title}>{header.title}</Text>
-        <Text style={styles.subtitle}>{header.destination}، بواسطة {header.ownerName}</Text>
-
-        {days.length === 0 ? (
-          <Text style={styles.emptyText}>ما فيه جدول مضاف لهذي الرحلة بعد</Text>
-        ) : (
-          days.map((day, index) => (
-            <View key={day} style={styles.daySection}>
-              <Text style={styles.dayLabel}>{day === 'غير محدد' ? 'بدون يوم محدد' : `اليوم ${index + 1}`}</Text>
-              {items
-                .filter((i) => i.day === day)
-                .map((item) => (
-                  <View key={item.id} style={styles.itemRow}>
-                    <Text style={styles.itemTime}>{item.time || '—'}</Text>
-                    <View style={styles.itemTextWrap}>
-                      <Text style={styles.itemTitle}>{item.title}</Text>
-                      {item.note ? <Text style={styles.itemNote}>{item.note}</Text> : null}
-                    </View>
-                  </View>
-                ))}
-            </View>
-          ))
-        )}
-
-        {budgetShares.length > 0 ? (
-          <View style={styles.budgetSection}>
-            <Text style={styles.dayLabel}>توزيع الميزانية</Text>
-            {budgetShares.map((b) => (
-              <View key={b.category} style={styles.budgetRow}>
-                <Text style={styles.budgetPercent}>{b.percent}%</Text>
-                <Text style={styles.budgetLabel}>{BUDGET_CATEGORY_LABELS[b.category]}</Text>
-              </View>
-            ))}
+    <SafeAreaView style={styles.container} edges={TOP_IMAGE_EDGES}>
+      <ScrollView {...topImage.scrollProps} showsVerticalScrollIndicator={false}>
+        <View style={[styles.cover, topImage.imageStyle]}>
+          <PlaceImage source={cover} style={styles.photo} />
+          <View style={styles.shade} />
+          <BackButton variant="overlay" style={[styles.back, topImage.buttonsStyle]} onPress={() => navigation.goBack()} />
+          {mine ? null : (
+            <HeaderButton
+              variant="overlay"
+              style={[styles.more, topImage.buttonsStyle]}
+              icon="ellipsis-horizontal"
+              label="إبلاغ أو حظر"
+              onPress={() =>
+                report.open({
+                  userId: plan.ownerId,
+                  name: plan.ownerName,
+                  label: 'الرحلة',
+                  content: { kind: 'published_trip', id: tripId, text: plan.title },
+                })
+              }
+            />
+          )}
+          <View style={styles.coverText}>
+            <Text style={styles.title}>{plan.title}</Text>
+            <Text style={styles.subtitle}>خطة {plan.ownerName} في {plan.destination}</Text>
           </View>
-        ) : null}
-      </ScrollView>
-
-      {header.ownerId !== profile?.id ? (
-        <View style={styles.footer}>
-          <TouchableOpacity style={styles.copyButton} activeOpacity={0.85} onPress={handleCopy} disabled={copying}>
-            {copying ? (
-              <ActivityIndicator color={colors.textOnPrimary} />
-            ) : (
-              <Text style={styles.copyButtonText}>انسخ الخطة لرحلتي</Text>
-            )}
-          </TouchableOpacity>
         </View>
-      ) : null}
+
+        <View style={styles.body}>
+          {mine ? null : <PlanStartCard title={plan.title} days={planLength(plan.items)} onStart={handleCopy} />}
+          {plan.items.length === 0 ? (
+            <Text style={styles.emptyText}>ما فيه جدول لهذي الرحلة بعد</Text>
+          ) : (
+            <PlanDays items={plan.items} />
+          )}
+
+          {plan.shares.length > 0 ? (
+            <View style={styles.budget}>
+              <Text style={styles.budgetTitle}>وين راحت الميزانية</Text>
+              {plan.shares.map((b) => (
+                <View key={b.category} style={styles.budgetRow}>
+                  <Text style={styles.budgetLabel}>{BUDGET_CATEGORY_LABELS[b.category]}</Text>
+                  <Text style={styles.budgetPercent}>{b.percent}%</Text>
+                </View>
+              ))}
+            </View>
+          ) : null}
+        </View>
+      </ScrollView>
+      {topImage.statusBar}
       {report.sheet}
     </SafeAreaView>
   );
@@ -186,50 +168,26 @@ export default function PublishedTripScreen() {
 
 const createStyles = (colors: ThemeColors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  header: {
-    flexDirection: 'row-reverse',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.sm,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
-  },
-  headerTitle: { color: colors.text, fontSize: fontSize.subtitle, fontWeight: '700' },
-  body: { padding: spacing.lg, paddingBottom: spacing.xxl },
-  cover: { width: '100%', height: 160, borderRadius: radius.md, marginBottom: spacing.md },
-  title: { color: colors.text, fontSize: fontSize.title, fontWeight: '700', textAlign: 'right' },
-  subtitle: { color: colors.textMuted, fontSize: fontSize.base, textAlign: 'right', marginTop: spacing.xs, marginBottom: spacing.lg },
-  emptyText: { color: colors.textMuted, textAlign: 'center', marginTop: spacing.xl },
-  daySection: { marginBottom: spacing.lg },
-  dayLabel: { color: colors.primaryInk, fontSize: fontSize.body, fontWeight: '700', textAlign: 'right', marginBottom: spacing.sm },
-  itemRow: {
-    flexDirection: 'row-reverse',
-    gap: spacing.md,
-    backgroundColor: colors.surface,
+  cover: { width: '100%', justifyContent: 'flex-end' },
+  photo: { ...StyleSheet.absoluteFill, width: '100%', height: '100%' },
+  shade: { ...StyleSheet.absoluteFill, backgroundColor: colors.overlay },
+  back: { position: 'absolute', right: spacing.lg },
+  more: { position: 'absolute', left: spacing.lg },
+  coverText: { padding: spacing.lg },
+  title: { color: '#fff', fontSize: fontSize.heading, fontWeight: '700', textAlign: 'right' },
+  subtitle: { color: '#fff', fontSize: fontSize.body, textAlign: 'right', marginTop: spacing.xs },
+  body: { padding: spacing.lg, paddingBottom: spacing.xxl, gap: spacing.md },
+  emptyText: { color: colors.textMuted, fontSize: fontSize.body, textAlign: 'center', paddingVertical: spacing.xl },
+  budget: {
+    gap: spacing.sm,
+    padding: spacing.md,
+    borderRadius: radius.card,
     borderWidth: 1,
     borderColor: colors.border,
-    borderRadius: radius.md,
-    padding: spacing.md,
-    marginBottom: spacing.sm,
+    backgroundColor: colors.surface,
   },
-  itemTime: { color: colors.textMuted, fontSize: fontSize.small, fontWeight: '700', minWidth: 44, textAlign: 'left' },
-  itemTextWrap: { flex: 1 },
-  itemTitle: { color: colors.text, fontSize: fontSize.body, fontWeight: '700', textAlign: 'right' },
-  itemNote: { color: colors.textMuted, fontSize: fontSize.small, textAlign: 'right', marginTop: 2 },
-  budgetSection: { marginTop: spacing.md },
-  budgetRow: {
-    flexDirection: 'row-reverse',
-    alignItems: 'center',
-    gap: spacing.sm,
-    paddingVertical: spacing.sm,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
-  },
-  budgetPercent: { color: colors.primaryInk, fontSize: fontSize.body, fontWeight: '700', minWidth: 44 },
+  budgetTitle: { color: colors.text, fontSize: fontSize.body, fontWeight: '700', textAlign: 'right' },
+  budgetRow: { flexDirection: 'row-reverse', justifyContent: 'space-between', gap: spacing.sm },
   budgetLabel: { color: colors.text, fontSize: fontSize.body },
-  footer: { padding: spacing.lg, borderTopWidth: 1, borderTopColor: colors.border },
-  copyButton: { backgroundColor: colors.primary, borderRadius: radius.button, paddingVertical: spacing.md, alignItems: 'center' },
-  copyButtonText: { color: colors.textOnPrimary, fontSize: fontSize.bodyLg, fontWeight: '700' },
+  budgetPercent: { color: colors.primaryInk, fontSize: fontSize.body, fontWeight: '700' },
 });

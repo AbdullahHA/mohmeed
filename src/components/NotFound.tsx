@@ -10,6 +10,7 @@ import { useTheme } from '../context/ThemeContext';
 import type { RootStackParamList } from '../navigation/types';
 
 type Props = {
+  icon?: React.ComponentProps<typeof EmptyState>['icon'];
   title: string;
   subtitle?: string;
   loading?: boolean;
@@ -17,7 +18,7 @@ type Props = {
 };
 
 /** A screen whose item isn't there. Always has a way out. */
-export default function NotFound({ title, subtitle, loading, onRetry }: Props) {
+export default function NotFound({ icon = 'search-outline', title, subtitle, loading, onRetry }: Props) {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
@@ -32,7 +33,7 @@ export default function NotFound({ title, subtitle, loading, onRetry }: Props) {
           <ActivityIndicator color={colors.primaryInk} />
         ) : (
           <EmptyState
-            icon="search-outline"
+            icon={icon}
             title={title}
             subtitle={subtitle ?? 'يمكن انحذف أو تغيّر مكانه'}
             actionLabel={onRetry ? 'إعادة المحاولة' : 'رجوع'}

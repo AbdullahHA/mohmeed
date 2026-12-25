@@ -38,8 +38,14 @@ export function parseClock(time: string): Date | null {
   return date;
 }
 
+/** How an item's time is written when it's saved: the exact time, or the part of the day in words. */
+export function writtenTime(time: string | null | undefined, slot: ItinerarySlot | null): string {
+  if (time && minutesOf(time) !== null) return time;
+  return slot ? SLOT_LABELS[slot] : '—';
+}
+
 /** What to show beside an item: its exact time, or the part of the day. */
-export function itemTimeLabel(item: ItineraryItem): string | null {
+export function itemTimeLabel(item: Pick<ItineraryItem, 'time' | 'slot'>): string | null {
   if (minutesOf(item.time) !== null) return item.time;
   return item.slot ? SLOT_LABELS[item.slot] : null;
 }
