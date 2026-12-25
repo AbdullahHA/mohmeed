@@ -1,4 +1,5 @@
 import { supabase } from './supabase';
+import { friendlyDbError } from './friendlyError';
 import type { AdminRole } from './roles';
 
 export type ContentAction = 'hide' | 'delete' | 'unpublish';
@@ -29,9 +30,28 @@ const RULES: Record<string, Rule> = {
   published_trip: { label: 'رحلة منشورة', table: 'trips', author: 'owner_id', text: 'title', action: 'unpublish', roles: ['owner', 'mod'] },
 };
 
+// Private chats: staff see the reported message only, as the server copied it.
+const PRIVATE_LABELS: Record<string, string> = { direct_message: 'رسالة خاصة', guide_message: 'رسالة مع مرشد' };
+
 export function contentLabel(kind: string): string {
-  return RULES[kind]?.label ?? 'محتوى';
+  return RULES[kind]?.label ?? PRIVATE_LABELS[kind] ?? 'محتوى';
 }
+
+const IMAGE_PREFIX = '__IMAGE__:';
+// What the app sends as a card and stores as a code.
+const CARDS: [prefix: string, label: string][] = [
+  [IMAGE_PREFIX, 'صورة'],
+  ['__POLL__:', 'تصويت'],
+  ['__PLACE_SHARE__:', 'مكان من التطبيق'],
+  ['__LOCATION_SHARE__:', 'موقع على الخريطة'],
+];
+
+/** The words of a message, or what it was when it had none. */
+export function messageText(text: string): string {
+  return CARDS.find(([prefix]) => text.startsWith(prefix))?.[1] ?? text;
+}
+
+const photoPath = (text: string | null | undefined) => (text?.startsWith(IMAGE_PREFIX) ? text.slice(IMAGE_PREFIX.length) : null);
 
 /** What is stored now, read from the table and not from the report. */
 export type StoredContent = { text: string; imageUrl: string | null; hidden: boolean };
@@ -39,6 +59,9 @@ export type StoredContent = { text: string; imageUrl: string | null; hidden: boo
 type Reported = {
   content_kind?: string | null;
   content_id?: string | null;
+  content_text?: string | null;
+  /** The server copied `content_text` from the message itself. */
+  verified?: boolean;
   /** Null when the writer deleted their account. */
   reported_user_id: string | null;
 };
@@ -81,14 +104,42 @@ export async function loadStoredContent(reports: Reported[]) {
         // Keyed by the author too: a report can name any id, and only content
         // written by the reported person may be acted on from their report.
         found.set(contentKey({ content_kind: kind, content_id: row.id, reported_user_id: row[rule.author] }), {
-          text: String(row[rule.text] ?? '').startsWith('__IMAGE__:') ? 'صورة' : row[rule.text] ?? '',
+          text: row[rule.text] ?? '',
           imageUrl: rule.image ? row[rule.image] : null,
           hidden: row.hidden === true,
         });
       }
     })
   );
-  return { found, checked };
+
+  // Trip photos are private, and staff may open only the reported ones.
+  const paths = new Set(
+    [...reports.filter((r) => r.verified).map((r) => r.content_text), ...[...found.values()].map((c) => c.text)].flatMap((text) => photoPath(text) ?? [])
+  );
+  const tripPhotos = new Map<string, string>();
+  if (paths.size > 0) {
+    const { data: signed } = await supabase.storage.from('trip-chat').createSignedUrls([...paths], 3600);
+    for (const s of signed ?? []) if (s.path && s.signedUrl) tripPhotos.set(s.path, s.signedUrl);
+  }
+  const readable = (text: string) => ({ text: messageText(text), isPhoto: photoPath(text) !== null, photo: tripPhotos.get(photoPath(text) ?? '') ?? null });
+  for (const content of found.values()) {
+    const { text, photo } = readable(content.text);
+    content.text = photo ? '' : text;
+    content.imageUrl ??= photo;
+  }
+
+  /** What the server copied from the message when it was reported. Null when the words are the reporter's. */
+  const copyOf = (r: Reported) => (r.verified && r.content_text != null ? readable(r.content_text) : null);
+  return { found, checked, copyOf };
+}
+
+/** Staff may remove the one message a verified report is about. Same roles as the function in the database. */
+export const canRemoveMessage = (report: Reported, role: AdminRole) => report.verified === true && ['owner', 'mod'].includes(role);
+
+/** Removes the message a report is about. `removed` is false when it was already gone. */
+export async function removeReportedMessage(reportId: string): Promise<{ removed: boolean; error: string | null }> {
+  const { data, error } = await supabase.rpc('remove_reported_message', { _report_id: reportId });
+  return { removed: data === true, error: error ? friendlyDbError(error) : null };
 }
 
 export function contentAction(kind: string | null | undefined, role: AdminRole): ContentAction | null {

@@ -29,8 +29,8 @@ export default function Drawer({
         aria-hidden="true"
       />
       <aside
-        className={`fixed inset-y-0 left-0 z-[91] flex w-full max-w-md flex-col border-r border-border bg-card shadow-2xl transition-transform duration-200 ${
-          open ? 'translate-x-0' : '-translate-x-full'
+        className={`fixed inset-y-0 left-0 z-[91] flex w-full max-w-md flex-col border-r border-border bg-card transition-transform duration-200 ${
+          open ? 'translate-x-0 shadow-2xl' : '-translate-x-full'
         }`}
         role="dialog"
         aria-modal="true"
