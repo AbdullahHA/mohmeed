@@ -135,7 +135,13 @@ export default function PublishedTripScreen() {
           )}
           <View style={styles.coverText}>
             <Text style={styles.title}>{plan.title}</Text>
-            <Text style={styles.subtitle}>خطة {plan.ownerName} في {plan.destination}</Text>
+            <Text
+              style={styles.subtitle}
+              accessibilityRole="link"
+              onPress={() => navigation.push('UserProfile', { userId: plan.ownerId })}
+            >
+              خطة <Text style={styles.owner}>{plan.ownerName}</Text> في {plan.destination}
+            </Text>
           </View>
         </View>
 
@@ -175,7 +181,8 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   more: { position: 'absolute', left: spacing.lg },
   coverText: { padding: spacing.lg },
   title: { color: '#fff', fontSize: fontSize.heading, fontWeight: '700', textAlign: 'right' },
-  subtitle: { color: '#fff', fontSize: fontSize.body, textAlign: 'right', marginTop: spacing.xs },
+  subtitle: { color: '#fff', fontSize: fontSize.body, textAlign: 'right', marginTop: spacing.xs, paddingVertical: spacing.sm },
+  owner: { fontWeight: '700', textDecorationLine: 'underline' },
   body: { padding: spacing.lg, paddingBottom: spacing.xxl, gap: spacing.md },
   emptyText: { color: colors.textMuted, fontSize: fontSize.body, textAlign: 'center', paddingVertical: spacing.xl },
   budget: {

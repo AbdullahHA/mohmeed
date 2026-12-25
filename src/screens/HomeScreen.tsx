@@ -19,6 +19,7 @@ import HomeSanad from '../components/home/HomeSanad';
 import HomeToday from '../components/home/HomeToday';
 import HomeTripActions from '../components/home/HomeTripActions';
 import HomeTripCard from '../components/home/HomeTripCard';
+import ReadyTripsRow from '../components/ReadyTripsRow';
 import HomeWelcome from '../components/home/HomeWelcome';
 import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
@@ -135,7 +136,11 @@ export default function HomeScreen() {
     tasks: tasksSection,
     invite: () => trip && alone && trip.travelerType !== 'solo' && <HomeInvite trip={trip} />,
     actions: () => trip && <HomeTripActions trip={trip} during={phase === 'during'} />,
-    readyTrips: () => null,
+    readyTrips: () => (
+      <View style={styles.readyTrips}>
+        <ReadyTripsRow title={trips.length === 0 ? 'أو ابدأ من رحلة جاهزة' : 'رحلات جاهزة'} />
+      </View>
+    ),
     notice: () => <HomeNotices cards={cards} currentHour={currentHour} during={phase === 'during'} />,
     sanad: () => <HomeSanad />,
     quick: () => <HomeQuickActions />,
@@ -187,6 +192,7 @@ export default function HomeScreen() {
 
 const createStyles = (colors: ThemeColors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
+  readyTrips: { marginBottom: spacing.xl },
   scrollContent: { paddingBottom: 140 },
   header: {
     flexDirection: 'row-reverse',
