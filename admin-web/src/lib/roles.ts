@@ -23,6 +23,7 @@ export type PageKey =
   | '/destinations'
   | '/country-info'
   | '/places'
+  | '/place-suggestions'
   | '/guide-questions'
   | '/communities'
   | '/community-requests'
@@ -51,6 +52,8 @@ export const PAGE_ROLES: Record<PageKey, AdminRole[] | '*'> = {
   '/destinations': ['owner', 'editor', 'mod'],
   '/country-info': ['owner', 'editor'],
   '/places': ['owner', 'editor', 'mod'],
+  // Everyone who may read missed searches. The suggestions tab is for ANSWERS_SUGGESTIONS only.
+  '/place-suggestions': ['owner', 'editor', 'mod', 'analyst'],
   // Same roles as the policy in 0082_guide_questions.sql.
   '/guide-questions': ['owner', 'editor', 'mod'],
   '/communities': ['owner', 'mod'],
@@ -81,6 +84,9 @@ export const PAGE_ROLES: Record<PageKey, AdminRole[] | '*'> = {
   '/system-health': ['owner', 'analyst'],
   '/account': '*',
 };
+
+/** Who reads and answers place suggestions and clears missed searches, as in the database policies. */
+export const ANSWERS_SUGGESTIONS: AdminRole[] = ['owner', 'editor', 'mod'];
 
 export function canAccess(role: AdminRole, page: PageKey): boolean {
   const allowed = PAGE_ROLES[page];

@@ -3,6 +3,7 @@ import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-do
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { LOAD_FAILED_EVENT } from '../lib/supabase';
+import { foldArabic } from '../lib/foldArabic';
 import CommandPalette from './CommandPalette';
 import AlertsBell, { useAlertSources } from './AlertsBell';
 import logo from '../assets/logo.png';
@@ -55,6 +56,7 @@ const NAV_GROUPS: { label: string; icon: Icon; items: NavItem[] }[] = [
       { to: '/destinations', label: 'الوجهات', icon: MapIcon },
       { to: '/country-info', label: 'معلومات الدول', icon: InfoIcon },
       { to: '/places', label: 'الأماكن', icon: PinIcon },
+      { to: '/place-suggestions', label: 'اقتراحات الناس', icon: InboxIcon },
       { to: '/guide-questions', label: 'أسئلة سند', icon: CompassIcon },
       { to: '/curated-lists', label: 'المختارات والمواسم', icon: ListIcon },
       { to: '/home-cards', label: 'بطاقات الرئيسية', icon: CardsIcon },
@@ -104,9 +106,6 @@ const THEMES = {
   light: { label: 'فاتح', icon: SunIcon, next: 'system' },
 } as const;
 
-/** So «الاماكن» finds «الأماكن». */
-const fold = (text: string) => text.trim().replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي');
-
 export default function Layout() {
   const { profile } = useAuth();
   const realRole = effectiveRole(profile?.adminRole ?? null);
@@ -146,7 +145,7 @@ function LayoutInner() {
   })).filter((g) => g.items.length > 0);
 
   const shownGroups = visibleGroups
-    .map((g) => ({ ...g, items: g.items.filter((item) => fold(item.label).includes(fold(sectionQuery))) }))
+    .map((g) => ({ ...g, items: g.items.filter((item) => foldArabic(item.label).includes(foldArabic(sectionQuery))) }))
     .filter((g) => g.items.length > 0);
   const waiting = (to: PageKey) => (alerts.sources ?? []).filter((s) => s.to === to).reduce((sum, s) => sum + s.count, 0);
 
