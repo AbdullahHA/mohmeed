@@ -70,7 +70,7 @@ export default function AddFriendScreen() {
           autoFocus
         />
         <Text style={styles.hint}>
-          لازم يكون صديقك مسجّل حساب في التطبيق مسبقاً — بيوصله طلب وبيصير صديقك لما يوافق
+          لازم يكون صديقك مسجّل حساب في التطبيق. بيوصله طلب، ويصير صديقك لما يوافق.
         </Text>
         {error ? <Text style={styles.error}>{error}</Text> : null}
         <TouchableOpacity

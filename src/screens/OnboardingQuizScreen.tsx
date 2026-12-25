@@ -120,7 +120,7 @@ export default function OnboardingQuizScreen() {
         ) : step === 2 ? (
           <>
             <Text style={styles.title}>من أي وجهة نبدأ؟</Text>
-            <Text style={styles.subtitle}>خطوة أخيرة. تقدر تغيّرها لاحقًا.</Text>
+            <Text style={styles.subtitle}>تقدر تغيّرها لاحقًا.</Text>
             <View style={styles.chipsWrap}>
               {destinations.map((destination) => {
                 const active = startDestinationId === destination.id;
@@ -145,7 +145,7 @@ export default function OnboardingQuizScreen() {
             </View>
             <Text style={[styles.title, styles.notifCenterText]}>خلك على اطلاع</Text>
             <Text style={[styles.subtitle, styles.notifCenterText]}>
-              فعّل الإشعارات عشان توصلك تذكيرات رحلتك، طلبات الأصدقاء، والردود — بدون ما تفوتك.
+              فعّل الإشعارات عشان توصلك تذكيرات رحلتك وطلبات الأصدقاء والردود.
             </Text>
           </View>
         )}

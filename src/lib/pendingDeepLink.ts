@@ -24,6 +24,29 @@ export async function consumePendingJoinCode(): Promise<string | null> {
   return code;
 }
 
+// A guest who pressed «انضم للرحلة» and went to sign up. Kept apart from the
+// code: a link alone must never add anyone to a trip.
+const JOINING_KEY = 'pending_join_pressed';
+
+export type JoiningTrip = { code: string; title: string };
+
+export async function storeJoiningTrip(trip: JoiningTrip) {
+  await AsyncStorage.setItem(JOINING_KEY, JSON.stringify(trip));
+}
+
+export async function readJoiningTrip(): Promise<JoiningTrip | null> {
+  try {
+    const saved = await AsyncStorage.getItem(JOINING_KEY);
+    return saved ? JSON.parse(saved) : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function forgetJoiningTrip() {
+  await AsyncStorage.removeItem(JOINING_KEY);
+}
+
 // Same deferred-link problem, for a shared profile link
 // (yallansafer://user/<username>). The route itself (UserProfile) takes a
 // userId, not a username, so the raw username is resolved to an id first

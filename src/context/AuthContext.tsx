@@ -75,7 +75,8 @@ type AuthState = {
   guestMode: boolean;
   /** Accepts either an email or a username. */
   signIn: (identifier: string, password: string) => Promise<AuthResult>;
-  signUp: (email: string, password: string, name: string, username: string) => Promise<AuthResult>;
+  /** The database gives them a username, and it can be changed later. */
+  signUp: (email: string, password: string, name: string) => Promise<AuthResult>;
   signInWithGoogle: () => Promise<AuthResult>;
   signInWithApple: () => Promise<AuthResult>;
   signOut: () => Promise<void>;
@@ -154,7 +155,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [guestMode, setGuestMode] = useState(false);
 
-  const loadProfile = async (userId: string, email: string | null) => {
+  const loadProfile = async (userId: string, email: string | null, attempt = 0) => {
     try {
       const { data, error } = await supabase.rpc('get_my_profile');
       if (error) throw error;
@@ -169,7 +170,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       // the session doesn't vanish and the rest of the app (trips cache included)
       // stays reachable without internet (SPEC §22.2).
       const cached = await readCachedProfile(userId);
-      if (cached && currentAccount() === userId) setProfile(cached);
+      if (currentAccount() !== userId) return;
+      if (cached) setProfile(cached);
+      // A first sign-in has nothing saved, and the app would stay without a name.
+      else if (attempt < 6) setTimeout(() => currentAccount() === userId && loadProfile(userId, email, attempt + 1), 1500 * 2 ** attempt);
     }
   };
 
@@ -351,21 +355,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  const signUp: AuthState['signUp'] = async (email, password, name, username) => {
+  const signUp: AuthState['signUp'] = async (email, password, name) => {
     try {
       // The database would sign them up under another name without a word.
-      const reserved = await reservedName({ name, username });
+      const reserved = await reservedName({ name });
       if (reserved) return reserved;
-      const { data: isAvailable, error: lookupError } = await supabase.rpc('username_available', {
-        check_username: username,
-      });
-      if (lookupError) return { error: lookupError.message, errorKind: 'network' };
-      if (isAvailable === false) return { error: 'username taken', errorKind: 'auth' };
 
       const { error } = await supabase.auth.signUp({
         email,
         password,
-        options: { data: { name, username } },
+        options: { data: { name } },
       });
       if (!error) logEvent('sign_up', { method: 'password' });
       return { error: error?.message ?? null, errorKind: 'auth' };

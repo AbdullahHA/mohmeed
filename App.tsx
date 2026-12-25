@@ -27,6 +27,7 @@ import { ThemeProvider, useTheme } from './src/context/ThemeContext';
 import { RegionProvider } from './src/context/RegionContext';
 import AuthGateScreen from './src/screens/AuthGateScreen';
 import { hideSplash } from './src/lib/splash';
+import { countGuest } from './src/lib/analytics';
 import BiometricLockGate from './src/components/BiometricLockGate';
 import AlertHost from './src/components/AlertHost';
 import UpdateNotice from './src/components/UpdateNotice';
@@ -181,7 +182,7 @@ function CrashScreen({ onRetry }: { onRetry: () => void }) {
 }
 
 function Gate() {
-  const { session, guestMode, loading } = useAuth();
+  const { session, guestMode, loading, continueAsGuest } = useAuth();
   const { colors, scheme } = useTheme();
   const [navigationReady, setNavigationReady] = useState(false);
 
@@ -191,6 +192,16 @@ function Gate() {
   // A guest who taps "sign up" already chose to: no welcome photo in between.
   const [wasGuest, setWasGuest] = useState(guestMode);
   if (guestMode && !wasGuest) setWasGuest(true);
+  if (session && wasGuest) setWasGuest(false);
+
+  // An invite shows its trip right away; only joining it needs an account.
+  const [invited, setInvited] = useState(false);
+  useEffect(() => {
+    if (!invited || loading) return;
+    setInvited(false);
+    if (!session && !guestMode) continueAsGuest();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [invited, loading]);
 
   // The navigator is gone while the auth screen shows; the next one reports
   // ready again on its own.
@@ -207,7 +218,7 @@ function Gate() {
       if (!loggedOutRef.current) return;
       const code = extractJoinCode(url);
       if (code) {
-        void storePendingJoinCode(code);
+        storePendingJoinCode(code).then(() => setInvited(true)).catch(() => {});
         return;
       }
       const communityId = extractCommunityId(url);
@@ -231,7 +242,9 @@ function Gate() {
   }, []);
 
   useEffect(() => {
-    if (!loading) void hideSplash();
+    if (loading) return;
+    void hideSplash();
+    void countGuest('opened');
   }, [loading]);
 
   const navigationTheme = {

@@ -14,7 +14,7 @@ import Text from '../components/Text';
 import DangerButton from '../components/DangerButton';
 import RtlScrollRow from '../components/RtlScrollRow';
 import { Alert } from '../lib/alert';
-import { CHANGES, countOf } from '../lib/arabicCount';
+import { CHANGES, countOf, FRIENDS } from '../lib/arabicCount';
 import { logEvent } from '../lib/analytics';
 import { supabase } from '../lib/supabase';
 import { Ionicons } from '@expo/vector-icons';
@@ -337,12 +337,13 @@ export default function ProfileScreen() {
               </TouchableOpacity>
             </View>
           ) : (
-            <TouchableOpacity style={styles.guestBanner} activeOpacity={0.8} onPress={() => exitGuestMode()}>
-              <Ionicons name="person-add-outline" size={iconSize.sm} color={colors.primaryInk} />
-              <Text style={styles.guestBannerText}>
-                أنت تتصفح كضيف — سجّل دخول أو أنشئ حساب عشان تضيف أصدقاء وتحفظ بياناتك
-              </Text>
-            </TouchableOpacity>
+            <View style={styles.guestBanner}>
+              <Text style={styles.guestBannerTitle}>أنت تتصفح كضيف</Text>
+              <Text style={styles.guestBannerText}>بحساب مجاني تخطط رحلاتك مع ربعك وتبقى محفوظة لك.</Text>
+              <TouchableOpacity style={styles.guestButton} activeOpacity={0.85} accessibilityRole="button" onPress={() => exitGuestMode()}>
+                <Text style={styles.guestButtonText}>أنشئ حساب أو سجّل دخولك</Text>
+              </TouchableOpacity>
+            </View>
           )}
         </ProfileIdentity>
 
@@ -400,7 +401,7 @@ export default function ProfileScreen() {
         </View>
         {combinedStamps.length === 0 ? (
           <Text style={styles.emptyMuted}>
-            ما سجلت أي مكان بعد — افتح أي وجهة واضغط "أضفها لأماكن زرتها" أو أضف ختم يدوي عشان يبدأ جوازك
+            ما سجلت أي مكان للحين. افتح أي وجهة واضغط «أضفها لأماكن زرتها»، أو أضف ختم بنفسك عشان يبدأ جوازك.
           </Text>
         ) : (
           <View style={styles.stampGrid}>
@@ -484,7 +485,7 @@ export default function ProfileScreen() {
         {activeTab === 'trips' && (
           <>
             {trips.length === 0 ? (
-              <Text style={styles.emptyMuted}>لا توجد رحلات بعد</Text>
+              <Text style={styles.emptyMuted}>ما عندك رحلات للحين</Text>
             ) : (
               trips.map((trip) => {
                 const countdown = tripCountdownLabel(trip);
@@ -589,7 +590,10 @@ hitSlop={12}
                     onLongPress={() =>
                       Alert.alert('حذف المدونة؟', 'بتُحذف هذي الصورة من مدوناتك نهائيًا.', [
                         { text: 'إلغاء', style: 'cancel' },
-                        { text: 'حذف', style: 'destructive', onPress: () => removeTravelPost(post.id) },
+                        { text: 'حذف', style: 'destructive', onPress: async () => {
+                          const { error } = await removeTravelPost(post.id);
+                          if (error) Alert.alert('ما انحذفت المدونة', error);
+                        } },
                       ])
                     }
                   >
@@ -672,7 +676,7 @@ hitSlop={12}
               ))}
             </View>
             <Text style={styles.friendsSummaryText}>
-              {friends.length} {friends.length === 1 ? 'صديق' : 'أصدقاء'} — شوفهم وراسلهم
+              {countOf(friends.length, FRIENDS)}، شوفهم وراسلهم
             </Text>
             <Ionicons name="chevron-back" size={iconSize.md} color={colors.primaryInk} />
           </TouchableOpacity>
@@ -761,15 +765,26 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     borderColor: colors.border,
   },
   guestBanner: {
-    flexDirection: 'row-reverse',
-    alignItems: 'center',
-    gap: spacing.sm,
-    backgroundColor: colors.primarySoft,
-    borderRadius: radius.md,
-    padding: spacing.md,
+    gap: spacing.xs,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.card,
+    padding: spacing.lg,
     marginTop: spacing.md,
   },
-  guestBannerText: { flex: 1, color: colors.text, fontSize: fontSize.base, textAlign: 'right', lineHeight: 18 },
+  guestBannerTitle: { color: colors.text, fontSize: fontSize.subtitle, fontWeight: '700', textAlign: 'right' },
+  guestBannerText: { color: colors.textMuted, fontSize: fontSize.body, textAlign: 'right' },
+  guestButton: {
+    minHeight: 48,
+    marginTop: spacing.sm,
+    paddingHorizontal: spacing.lg,
+    borderRadius: radius.button,
+    backgroundColor: colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  guestButtonText: { color: colors.textOnPrimary, fontSize: fontSize.body, fontWeight: '700', textAlign: 'center' },
   highlights: { flexDirection: 'row-reverse', gap: spacing.md, paddingHorizontal: spacing.lg, paddingTop: spacing.lg },
   highlightItem: { alignItems: 'center', gap: spacing.xs, width: 64 },
   highlightImage: { width: 60, height: 60, borderRadius: 30, borderWidth: 2, borderColor: colors.surface },

@@ -16,7 +16,6 @@ import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import Text from '../components/Text';
-import DangerButton from '../components/DangerButton';
 import BackButton, { HeaderButton } from '../components/BackButton';
 import { TOP_IMAGE_EDGES, useTopImage } from '../components/useTopImage';
 import RtlScrollRow from '../components/RtlScrollRow';
@@ -24,6 +23,7 @@ import SegmentedTabs from '../components/SegmentedTabs';
 import PersonAvatar from '../components/PersonAvatar';
 import CountryInfoCard from '../components/CountryInfoCard';
 import ChecklistItemSheet from '../components/trip/ChecklistItemSheet';
+import TripInviteButtons from '../components/trip/TripInviteButtons';
 import TripBudgetTab from '../components/trip/TripBudgetTab';
 import TripScheduleTab from '../components/trip/TripScheduleTab';
 import TripDatesSheet from '../components/TripDatesSheet';
@@ -45,7 +45,7 @@ import { findDestinationByName } from '../lib/tripDestination';
 import { needPreparations, needsPhrase, tripNeeds } from '../lib/tripPeople';
 import { tripDocumentsAnywhere } from '../lib/tripDocuments';
 import { formatTripDate, formatTripDateRange, formatTripMonth, parseIsoDate, tripCountdownLabel, tripPhase } from '../lib/tripDates';
-import type { ChecklistGroup } from '../types';
+import type { ChecklistGroup, TravelerType } from '../types';
 import type { RootStackParamList } from '../navigation/types';
 
 type Route = RouteProp<RootStackParamList, 'TripDetail'>;
@@ -59,6 +59,12 @@ const TABS = [
 ] as const;
 const CHECKLIST_GROUPS: ChecklistGroup[] = ['الحجوزات', 'الشنطة', 'الأوراق', 'أخرى'];
 const FACES_SHOWN = 4;
+const INVITE_TITLES: Record<TravelerType, string> = {
+  solo: '',
+  couple: 'باقي تدعو شريكك',
+  family: 'باقي تدعو عائلتك',
+  group: 'باقي تدعو الشلة',
+};
 
 export default function TripDetailScreen() {
   const navigation = useNavigation<Nav>();
@@ -79,7 +85,6 @@ export default function TripDetailScreen() {
     sendGuideMessage,
     confirmTripDates,
     moveTripDates,
-    deleteTrip,
     refreshTripPeople,
   } = useAppState();
 
@@ -94,6 +99,7 @@ export default function TripDetailScreen() {
   const [checklistGroup, setChecklistGroup] = useState<ChecklistGroup>('أخرى');
   const [checklistTitle, setChecklistTitle] = useState('');
   const [editingTaskId, setEditingTaskId] = useState<string | null>(null);
+  const [needsVisa, setNeedsVisa] = useState(false);
 
   useEffect(() => {
     getHijriDateEnabled().then(setHijriEnabled);
@@ -203,7 +209,10 @@ export default function TripDetailScreen() {
   }
 
   const people = trip.people ?? [];
-  const suggested = isViewer ? [] : needPreparations(trip);
+  const suggested: ReturnType<typeof needPreparations> = isViewer ? [] : needPreparations(trip);
+  if (needsVisa && !isViewer && !trip.checklist.some((c) => c.title.includes('تأشيرة'))) {
+    suggested.unshift({ group: 'الأوراق', title: 'تقديم التأشيرة قبل 14 يوم' });
+  }
   const phase = tripPhase(trip);
   const hasRealDates = phase !== 'undated';
   const countdownLabel = tripCountdownLabel(trip);
@@ -232,24 +241,9 @@ export default function TripDetailScreen() {
     if (!saved) Alert.alert('ما انحفظت الإضافة', 'تأكد من الاتصال وحاول مرة ثانية.');
   };
 
-  const handleDeleteTrip = () => {
-    Alert.alert(
-      'حذف الرحلة نهائيًا؟',
-      `بتنحذف "${trip.title}" بجدولها ومصاريفها ومستنداتها ومحادثتها${trip.memberIds.length > 1 ? ' عندك وعند كل الأعضاء' : ''}. ما تقدر ترجعها.`,
-      [
-        { text: 'إلغاء', style: 'cancel' },
-        {
-          text: 'حذف الرحلة',
-          style: 'destructive',
-          onPress: async () => {
-            const { error } = await deleteTrip(trip.id);
-            if (error) Alert.alert('صار خطأ', error);
-            else navigation.goBack();
-          },
-        },
-      ]
-    );
-  };
+  // A trip with others where nobody else came yet: calling them is the first step.
+  const isAlone = members.length <= 1 && people.length === 0;
+  const awaitsOthers = isAlone && !!trip.travelerType && trip.travelerType !== 'solo' && phase !== 'ended';
 
   const openMembers = () => navigation.navigate('TripMembers', { tripId: trip.id });
 
@@ -312,12 +306,24 @@ export default function TripDetailScreen() {
                 </View>
               ))}
             </View>
-            <Text style={styles.membersText} numberOfLines={1} maxFontSizeMultiplier={1.4}>{people.length > 0 ? countOf(members.length + people.length, PEOPLE) : members.length > 1 ? countOf(members.length, MEMBERS) : 'رحلتك لحالك'}</Text>
-            <View style={styles.inviteButton}>
-              <Ionicons name="person-add-outline" size={iconSize.sm} color={colors.textOnSoft} />
-              <Text style={styles.inviteText}>دعوة</Text>
-            </View>
+            <Text style={styles.membersText} numberOfLines={1} maxFontSizeMultiplier={1.4}>{people.length > 0 ? countOf(members.length + people.length, PEOPLE) : !isAlone ? countOf(members.length, MEMBERS) : awaitsOthers ? 'أنت بس للحين' : 'رحلتك لحالك'}</Text>
+            {awaitsOthers ? (
+              <Ionicons name="chevron-back" size={iconSize.sm} color={colors.textMuted} />
+            ) : (
+              <View style={styles.inviteButton}>
+                <Ionicons name="person-add-outline" size={iconSize.sm} color={colors.textOnSoft} />
+                <Text style={styles.inviteText}>دعوة</Text>
+              </View>
+            )}
           </TouchableOpacity>
+
+          {awaitsOthers ? (
+            <View style={styles.inviteCard}>
+              <Text style={styles.inviteCardTitle}>{INVITE_TITLES[trip.travelerType ?? 'group']}</Text>
+              <Text style={styles.inviteCardText}>يشوفون الجدول ويضيفون معك، والرابط يفتح لهم الرحلة على طول.</Text>
+              <TripInviteButtons trip={trip} />
+            </View>
+          ) : null}
 
           {tripsOffline || pendingTripWritesCount > 0 ? (
             <View style={styles.offlineBadge}>
@@ -361,15 +367,7 @@ export default function TripDetailScreen() {
             <View>
               <CountryInfoCard
                 country={findDestinationByName(allDestinations, trip.destination)?.country ?? ''}
-                onInfoLoaded={(info) => {
-                  if (
-                    info.visaStatus === 'required' &&
-                    !isViewer &&
-                    !trip.checklist.some((c) => c.title.includes('تأشيرة'))
-                  ) {
-                    addChecklistItem(trip.id, { group: 'الأوراق', title: 'تقديم التأشيرة قبل 14 يوم', assigneeId: null, dueDate: null });
-                  }
-                }}
+                onInfoLoaded={(info) => setNeedsVisa(info.visaStatus === 'required')}
               />
               <View style={styles.checklistCard}>
               {trip.checklist.length > 0 ? (
@@ -419,7 +417,7 @@ export default function TripDetailScreen() {
 
               {suggested.length > 0 ? (
                 <View style={styles.needs}>
-                  <Text style={styles.needsTitle}>يناسب عائلتك، اضغط وينضاف</Text>
+                  <Text style={styles.needsTitle}>يناسب رحلتك، اضغط وينضاف</Text>
                   <View style={styles.needsRow}>
                     {suggested.map((item) => (
                       <TouchableOpacity
@@ -534,10 +532,6 @@ export default function TripDetailScreen() {
               </View>
             </View>
           ) : null}
-
-          {isOwner ? (
-            <DangerButton label="حذف الرحلة" icon="trash-outline" style={{ marginTop: spacing.xl }} onPress={handleDeleteTrip} />
-          ) : null}
         </View>
         </ScrollView>
         {topImage.statusBar}
@@ -616,6 +610,17 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     borderRadius: radius.tag,
     backgroundColor: colors.primarySoft,
   },
+  inviteCard: {
+    gap: spacing.sm,
+    marginTop: spacing.sm,
+    padding: spacing.lg,
+    borderRadius: radius.card,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+  },
+  inviteCardTitle: { color: colors.text, fontSize: fontSize.subtitle, fontWeight: '700', textAlign: 'right' },
+  inviteCardText: { color: colors.textMuted, fontSize: fontSize.body, textAlign: 'right', marginBottom: spacing.xs },
   inviteText: { color: colors.textOnSoft, fontSize: fontSize.body, fontWeight: '700' },
   offlineBadge: {
     flexDirection: 'row-reverse',

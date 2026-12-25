@@ -21,10 +21,10 @@ import { useTheme } from '../context/ThemeContext';
 import { useAppState } from '../context/AppState';
 import { useAuth } from '../context/AuthContext';
 import { useRequireAccount } from '../hooks/useRequireAccount';
-import { extractJoinCode, storePendingJoinCode } from '../lib/pendingDeepLink';
+import { extractJoinCode, forgetJoiningTrip, readJoiningTrip, storeJoiningTrip, storePendingJoinCode } from '../lib/pendingDeepLink';
 import { NEUTRAL_COVER } from '../lib/tripDestination';
 import { formatTripDateRange } from '../lib/tripDates';
-import { logEvent } from '../lib/analytics';
+import { countGuest, logEvent } from '../lib/analytics';
 import type { RootStackParamList } from '../navigation/types';
 import type { TripPreview } from '../types';
 import { countOf, MEMBERS, PLACES } from '../lib/arabicCount';
@@ -40,7 +40,7 @@ export default function JoinTripScreen() {
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { joinTripByCode, previewTripByCode } = useAppState();
-  const { session } = useAuth();
+  const { session, profile } = useAuth();
   const { requireAccount } = useRequireAccount();
 
   const initialCode = (route.params?.code ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, CODE_LENGTH);
@@ -53,6 +53,8 @@ export default function JoinTripScreen() {
   const [preview, setPreview] = useState<TripPreview | null>(null);
   const [looking, setLooking] = useState(false);
   const [joining, setJoining] = useState(false);
+  // Pressed «انضم» as a guest, and is back with an account.
+  const [resuming, setResuming] = useState(false);
   const boxRefs = useRef<Array<TextInputInstance | null>>([]);
 
   const code = digits.join('');
@@ -73,10 +75,29 @@ export default function JoinTripScreen() {
   useEffect(() => {
     if (initialCode.length === CODE_LENGTH) {
       logEvent('trip_invite_link_opened');
+      void countGuest('invite_opened');
       lookUp(initialCode);
     }
+    readJoiningTrip().then((pressed) => {
+      if (!pressed) return;
+      forgetJoiningTrip().catch(() => {});
+      if (session && pressed.code === initialCode) setResuming(true);
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  useEffect(() => {
+    if (!resuming) return;
+    if (profile && preview) {
+      setResuming(false);
+      handleJoin();
+      return;
+    }
+    // The account or the trip didn't load: the button is there to press.
+    const timer = setTimeout(() => setResuming(false), 12000);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [resuming, profile, preview]);
 
   const handleChangeDigit = (index: number, raw: string) => {
     // Anything longer than the old character plus a new one was pasted: the
@@ -129,7 +150,11 @@ export default function JoinTripScreen() {
     }
     if (!session) {
       // Keep the code, so signing in comes back to this trip.
-      requireAccount('joinTrip', () => {}, () => storePendingJoinCode(code));
+      void countGuest('join_pressed');
+      requireAccount('joinTrip', () => {}, async () => {
+        await storePendingJoinCode(code);
+        await storeJoiningTrip({ code, title: preview.title });
+      });
       return;
     }
     setJoining(true);
@@ -227,8 +252,8 @@ export default function JoinTripScreen() {
               {preview.alreadyMember ? (
                 <Text style={styles.note}>أنت عضو في هذي الرحلة بالفعل.</Text>
               ) : null}
-              <TouchableOpacity style={styles.submitButton} activeOpacity={0.85} disabled={joining} onPress={handleJoin}>
-                {joining ? (
+              <TouchableOpacity style={styles.submitButton} activeOpacity={0.85} disabled={joining || resuming} onPress={handleJoin}>
+                {joining || resuming ? (
                   <ActivityIndicator color={colors.textOnPrimary} />
                 ) : (
                   <Text style={styles.submitText}>{preview.alreadyMember ? 'افتح الرحلة' : 'انضم للرحلة'}</Text>

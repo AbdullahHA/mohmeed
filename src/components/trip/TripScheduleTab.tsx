@@ -128,7 +128,7 @@ export default function TripScheduleTab({ trip, canEdit, isOwner, nameOf, onSetD
 
       <View style={styles.card}>
         {shown.length === 0 ? (
-          <Text style={styles.empty}>{days.length > 0 ? 'ما فيه شي بالجدول لهذا اليوم بعد' : 'ما فيه شي بالجدول بعد'}</Text>
+          <Text style={styles.empty}>{trip.itinerary.length === 0 && canEdit ? 'ابدأ بأول نشاط: مكان تزورونه أو مطعم' : days.length > 0 ? 'ما فيه شي بالجدول لهذا اليوم بعد' : 'ما فيه شي بالجدول بعد'}</Text>
         ) : (
           shown.map((item, index) => {
             const when = itemTimeLabel(item);
@@ -158,7 +158,7 @@ export default function TripScheduleTab({ trip, canEdit, isOwner, nameOf, onSetD
                   onPress={() => placeId && navigation.navigate('PlaceDetail', { placeId })}
                 >
                   <Text style={styles.itemTitle}>{item.title}</Text>
-                  {item.addedBy ? <Text style={styles.itemMeta}>{item.addedBy === profile?.id ? 'أضفته أنت' : `أضافه ${nameOf(item.addedBy)}`}</Text> : null}
+                  {item.addedBy && item.addedBy !== profile?.id ? <Text style={styles.itemMeta}>أضافه {nameOf(item.addedBy)}</Text> : null}
                 </TouchableOpacity>
                 {canEdit ? (
                   <TouchableOpacity

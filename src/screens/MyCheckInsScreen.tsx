@@ -30,6 +30,8 @@ import { computeCheckInBadges } from '../utils/checkInBadges';
 import { computeLeaderboard, type LeaderboardEntry } from '../utils/checkInLeaderboard';
 import { lightMapStyle } from '../theme/mapStyle';
 import { MapView, Marker } from '../components/mapModule';
+import DangerButton from '../components/DangerButton';
+import { Alert } from '../lib/alert';
 import type { CheckInRecord } from '../types';
 import type { RootStackParamList } from '../navigation/types';
 import { timeAgo } from '../lib/arabicCount';
@@ -66,7 +68,7 @@ export default function MyCheckInsScreen() {
   const navigation = useNavigation<Nav>();
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  const { myCheckIns, myCheckInsLoading, loadFriendsCheckInFeed, loadWeeklyCheckIns } = useAppState();
+  const { myCheckIns, myCheckInsLoading, removeCheckIn, loadFriendsCheckInFeed, loadWeeklyCheckIns } = useAppState();
   const { profile } = useAuth();
   const [viewMode, setViewMode] = useState<ViewMode>('list');
   const [friendFeed, setFriendFeed] = useState<CheckInRecord[] | null>(null);
@@ -99,6 +101,19 @@ export default function MyCheckInsScreen() {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [viewMode]);
+
+  const confirmRemove = (item: CheckInRecord) =>
+    Alert.alert('حذف تسجيل الوصول؟', `بيُحذف «${item.venueName}» وصورته وتعليقاته، وما يشوفه أصدقاؤك.`, [
+      { text: 'إلغاء', style: 'cancel' },
+      {
+        text: 'حذف',
+        style: 'destructive',
+        onPress: async () => {
+          const { error } = await removeCheckIn(item.id);
+          if (error) Alert.alert('ما انحذف', error);
+        },
+      },
+    ]);
 
   const mapRegion = useMemo(() => {
     if (pins.length === 0) return null;
@@ -320,6 +335,7 @@ export default function MyCheckInsScreen() {
                     <View style={styles.actionsRow}>
                       <CheckInLikeButton checkInId={item.id} meId={profile.id} />
                       <CheckInCommentButton checkInId={item.id} onPress={() => setCommentsSheetFor(item.id)} />
+                      <DangerButton label="حذف" icon="trash-outline" small style={styles.remove} onPress={() => confirmRemove(item)} />
                     </View>
                   ) : null}
                 </View>
@@ -464,6 +480,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     gap: spacing.md,
     marginTop: 2,
   },
+  remove: { marginRight: 'auto' },
   feedActorName: { color: colors.primaryInk, fontWeight: '700' },
   feedNote: { color: colors.textMuted, fontSize: fontSize.base, textAlign: 'right', marginTop: 2 },
   feedIcon: {

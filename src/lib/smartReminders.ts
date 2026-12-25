@@ -118,9 +118,53 @@ export async function cancelAllTripReminders(): Promise<void> {
   await Promise.all(keys.map((k) => cancelTripReminders(k.slice(SCHEDULED_KEY_PREFIX.length))));
 }
 
+/** What the reminders of a trip were set for. */
+const reminderBasis = (trip: Trip) =>
+  `${trip.startDate}|${trip.endDate}|${trip.checklist.filter((c) => !c.done).length}`;
+
+// One at a time: two runs for the same trip would leave every reminder twice.
+let reminderQueue: Promise<unknown> = Promise.resolve();
+function inTurn(work: () => Promise<void>): Promise<void> {
+  const run = reminderQueue.then(work);
+  reminderQueue = run.catch(() => {});
+  return run;
+}
+
 /** `flightDocuments` is null when they couldn't be read: the flight reminders
  * already set stay as they are. */
-export async function scheduleTripReminders(
+export function scheduleTripReminders(
+  trip: Trip,
+  flightDocuments: Pick<TripDocument, 'startsAt'>[] | null,
+  coordinate: Coordinate | null
+): Promise<void> {
+  return inTurn(() => setTripReminders(trip, flightDocuments, coordinate));
+}
+
+/** After the trips were loaded: someone else may have moved, deleted or
+ * finished packing for one, and this phone still holds its old reminders. */
+export function refreshTripReminders(trips: Trip[], coordinateOf: (trip: Trip) => Coordinate | null): Promise<void> {
+  return inTurn(async () => {
+    if (Platform.OS === 'web') return;
+    const waiting = await Notifications.getAllScheduledNotificationsAsync();
+    const setFor = new Map<string, unknown>();
+    for (const { content } of waiting) {
+      if (typeof content.data?.tripId !== 'string') continue;
+      if (content.data.type !== 'flightCheckin' || !setFor.has(content.data.tripId)) setFor.set(content.data.tripId, content.data.basis);
+    }
+    for (const tripId of setFor.keys()) {
+      if (!trips.some((t) => t.id === tripId)) await cancelTripReminders(tripId);
+    }
+    const today = toIsoDate(new Date());
+    for (const trip of trips) {
+      const upcoming = /^\d{4}-\d{2}-\d{2}$/.test(trip.endDate) && trip.endDate >= today;
+      if ((upcoming || setFor.has(trip.id)) && setFor.get(trip.id) !== reminderBasis(trip)) {
+        await setTripReminders(trip, null, coordinateOf(trip));
+      }
+    }
+  });
+}
+
+async function setTripReminders(
   trip: Trip,
   flightDocuments: Pick<TripDocument, 'startsAt'>[] | null,
   coordinate: Coordinate | null
@@ -214,11 +258,12 @@ export async function scheduleTripReminders(
     final.push(...list.slice(0, MAX_PER_DAY));
   });
 
+  const basis = reminderBasis(trip);
   const ids = [...kept];
   for (const c of final) {
     if (currentAccount() !== account) break;
     const id = await Notifications.scheduleNotificationAsync({
-      content: { title: c.title, body: c.body, data: { tripId: trip.id, type: c.type } },
+      content: { title: c.title, body: c.body, data: { tripId: trip.id, type: c.type, basis } },
       trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: c.at },
     });
     ids.push(id);

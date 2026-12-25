@@ -78,16 +78,11 @@ export default function TripsScreen() {
           </View>
           <View style={styles.cardTextWrap}>
             <Text style={styles.cardTitle}>{item.title}</Text>
-            <Text style={styles.cardSubtitle}>
-              {hasDate ? formatTripDateRange(item.startDate, item.endDate) : extraMembers > 0 ? `أنت و${extraMembers} معك` : 'شخص واحد'}
-            </Text>
+            {hasDate ? <Text style={styles.cardSubtitle}>{formatTripDateRange(item.startDate, item.endDate)}</Text> : null}
           </View>
         </View>
         <View style={styles.cardBody}>
           <View style={styles.facesRow}>
-            <View style={styles.memberCount}>
-              <Text style={styles.memberCountText}>{item.memberIds.length}</Text>
-            </View>
             <View style={styles.faces}>
               {item.memberIds.slice(0, 3).map((id, i) => (
                 <View key={id} style={[styles.face, { backgroundColor: FACE_COLORS[i % FACE_COLORS.length] }]} />
@@ -173,8 +168,10 @@ export default function TripsScreen() {
         <ScrollView contentContainerStyle={styles.emptyBody} showsVerticalScrollIndicator={false}>
           <EmptyState
             icon="airplane-outline"
-            title="لا توجد رحلات مخططة بعد"
-            subtitle="ابدأ بتخطيط رحلتك القادمة مع أصدقائك وستظهر هنا مع الميزانية والجدول."
+            title="ما عندك رحلات للحين"
+            subtitle="أنشئ رحلة وادعُ ربعك لها، ويطلع لكم جدولها وميزانيتها هنا."
+            actionLabel="خطط رحلة"
+            onAction={() => navigation.navigate('CreateTrip')}
           />
           <View style={{ paddingHorizontal: spacing.lg }}><ReadyTripsCard /></View>
         </ScrollView>
@@ -194,10 +191,10 @@ export default function TripsScreen() {
           {visibleTrips.length === 0 ? (
             <EmptyState
               icon={activeTab === 'upcoming' ? 'airplane-outline' : 'time-outline'}
-              title={activeTab === 'upcoming' ? 'لا توجد رحلات قادمة' : 'لا توجد رحلات سابقة'}
+              title={activeTab === 'upcoming' ? 'ما عندك رحلة جاية' : 'ما عندك رحلات سابقة'}
               subtitle={
                 activeTab === 'upcoming'
-                  ? 'خطط رحلتك القادمة وستظهر هنا.'
+                  ? 'خطط رحلتك الجاية وتطلع لك هنا.'
                   : 'رحلاتك المنتهية بتظهر هنا بعد ما ينتهي تاريخها.'
               }
             />
@@ -282,15 +279,6 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   cardSubtitle: { color: 'rgba(255,255,255,0.85)', fontSize: fontSize.base, textAlign: 'right', marginTop: 2 },
   cardBody: { padding: spacing.md, gap: spacing.sm },
   facesRow: { flexDirection: 'row-reverse', alignItems: 'center', gap: spacing.sm },
-  memberCount: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    backgroundColor: colors.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  memberCountText: { color: colors.textOnPrimary, fontSize: fontSize.small, fontWeight: '700' },
   faces: { flexDirection: 'row' },
   face: { width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: colors.surface, marginLeft: -7 },
   facesText: { color: colors.textMuted, fontSize: fontSize.base },
@@ -305,8 +293,8 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   },
   datePromptText: { color: colors.accentDark, fontSize: fontSize.base, fontWeight: '700', flex: 1, textAlign: 'right' },
   statsRow: { flexDirection: 'row-reverse', gap: spacing.md },
-  progRow: { flex: 1, gap: 4 },
-  progTop: { flexDirection: 'row-reverse', justifyContent: 'space-between' },
+  progRow: { flex: 1, gap: 4, justifyContent: 'flex-end' },
+  progTop: { flexDirection: 'row-reverse', flexWrap: 'wrap', justifyContent: 'space-between', columnGap: spacing.sm },
   progLabel: { color: colors.textMuted, fontSize: fontSize.small },
   progValue: { color: colors.text, fontSize: fontSize.base, fontWeight: '700' },
   progValueWarn: { color: colors.redDark },

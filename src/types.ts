@@ -76,10 +76,12 @@ export type ChatMessage = {
   placeIds?: string[];
   /** Events, packages and guides, kept as they were when سند showed them. */
   cards?: GuideCard[];
+  /** سند's answer to a guest, with a button to make an account under it. */
+  needsAccount?: boolean;
 };
 
 export type GuideCard = {
-  kind: 'event' | 'package' | 'tour_guide';
+  kind: 'event' | 'package' | 'tour_guide' | 'destination';
   id: string;
   title: string;
   subtitle: string;

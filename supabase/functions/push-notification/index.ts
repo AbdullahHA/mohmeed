@@ -16,7 +16,27 @@ function soundCategory(type: string): string {
   return "social";
 }
 
+/** Nobody calls again for a row that failed, so a busy moment is waited out here. */
+async function sendToExpo(messages: unknown[]): Promise<Response> {
+  for (let attempt = 0; ; attempt += 1) {
+    const response = await fetch(EXPO_PUSH_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify(messages),
+      signal: AbortSignal.timeout(10_000),
+    }).catch((error) => {
+      console.error("expo push unreachable:", error);
+      return null;
+    });
+    if (response?.ok) return response;
+    const worthRetrying = !response || response.status === 429 || response.status >= 500;
+    if (!worthRetrying || attempt === 2) throw new Error(`expo push ${response?.status ?? "unreachable"}`);
+    await new Promise((resolve) => setTimeout(resolve, 2_000 * (attempt + 1)));
+  }
+}
+
 Deno.serve(async (req) => {
+  let claimed: string | null = null;
   try {
     const { id } = await req.json();
     if (typeof id !== "string" || !/^[0-9a-f-]{36}$/i.test(id)) return json({ error: "missing_id" }, 400);
@@ -31,6 +51,7 @@ Deno.serve(async (req) => {
       .maybeSingle();
     if (error) throw error;
     if (!row) return json({ sent: 0 });
+    claimed = row.id;
 
     const { data: tokens, error: tokenError } = await admin
       .from("push_tokens")
@@ -40,21 +61,18 @@ Deno.serve(async (req) => {
     if (!tokens?.length) return json({ sent: 0 });
 
     const category = soundCategory(row.type);
-    const response = await fetch(EXPO_PUSH_URL, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Accept: "application/json" },
-      body: JSON.stringify(
-        tokens.map((t) => ({
-          to: t.expo_push_token,
-          title: row.title,
-          body: row.body ?? "",
-          sound: "default",
-          channelId: category,
-          data: { ...(row.data ?? {}), type: row.type, notificationId: row.id, soundCategory: category },
-        })),
-      ),
-    });
-    if (!response.ok) throw new Error(`expo push ${response.status}`);
+    const response = await sendToExpo(
+      tokens.map((t) => ({
+        to: t.expo_push_token,
+        title: row.title,
+        body: row.body ?? "",
+        sound: "default",
+        channelId: category,
+        data: { ...(row.data ?? {}), type: row.type, notificationId: row.id, soundCategory: category },
+      })),
+    );
+    // Expo has it now: anything that fails below must not send it twice.
+    claimed = null;
 
     const tickets = (await response.json())?.data;
     const dead = tokens
@@ -64,6 +82,8 @@ Deno.serve(async (req) => {
     return json({ sent: tokens.length - dead.length });
   } catch (error) {
     console.error("push-notification error:", error);
+    // Not sent, so the row shouldn't say it was.
+    if (claimed) await admin.from("notifications").update({ pushed_at: null }).eq("id", claimed);
     return json({ error: "push_failed" }, 500);
   }
 });

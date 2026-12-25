@@ -52,7 +52,7 @@ import useSchoolHolidays from '../hooks/useSchoolHolidays';
 import { comingHoliday } from '../lib/schoolHolidays';
 import { countOf, DAYS } from '../lib/arabicCount';
 import useCurrentHour from '../hooks/useCurrentHour';
-import { getRecommendedDestinations, ageApproxFromBirthDate } from '../lib/recommendations';
+import { rankForTraveler, ageApproxFromBirthDate } from '../lib/recommendations';
 import { countApprovedGuides } from '../lib/tourGuides';
 import type { FeedPost } from '../types';
 import type { RootStackParamList } from '../navigation/types';
@@ -69,6 +69,8 @@ const MONTH_NAMES = [
   'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر',
 ];
 
+const THIS_MONTH = 'this-month';
+const ALL_CITIES = 'all';
 const GUIDE_SUGGESTIONS = ['ويكند قريب من الرياض', 'رحلة بميزانية محدودة', 'وجهة تناسب العائلة'];
 
 function greeting(hour: number) {
@@ -92,7 +94,7 @@ export default function HomeScreen() {
   const cards = useHomeCards(currentHour);
   const schoolHolidays = useSchoolHolidays(currentHour);
   const [query, setQuery] = useState('');
-  const [activeInterest, setActiveInterest] = useState<string | null>(null);
+  const [cityFilter, setCityFilter] = useState<string>(THIS_MONTH);
   const [feed, setFeed] = useState<FeedPost[]>([]);
 
   // Waits for Home itself: someone who signed up from an invite sees the trip first.
@@ -141,11 +143,6 @@ export default function HomeScreen() {
 
   const currentMonth = new Date().getMonth() + 1;
   const highlights = useSeasonalHighlights(currentMonth).filter((h) => !isHiddenCity(h.destinationId));
-  const monthlyDestinations = useMemo(() => {
-    const matches = destinations.filter((d) => d.bestMonths.includes(currentMonth));
-    return matches.length > 0 ? matches : destinations;
-  }, [currentMonth, destinations]);
-
   const ongoingTrip = useMemo(() => trips.find((t) => tripPhase(t) === 'ongoing') ?? null, [trips]);
 
   const nextTrip = useMemo(() => {
@@ -188,10 +185,6 @@ export default function HomeScreen() {
   // while this banner still warns about it.
   const urgentDocument = useMemo(() => getUrgentPersonalDocuments(personalDocuments)[0] ?? null, [personalDocuments]);
 
-  const filteredAllDestinations = useMemo(() => {
-    if (!activeInterest) return destinations;
-    return destinations.filter((d) => d.interests.includes(activeInterest));
-  }, [activeInterest, destinations]);
 
   // Today's occasion theming (New Year's countdown, يوم التأسيس, ...) — see
   // src/lib/occasions.ts.
@@ -299,18 +292,22 @@ export default function HomeScreen() {
     .filter((card): card is SeasonCard => !!card && cards.isVisible(card.key, card.instance))
     .sort((a, b) => a.daysUntil - b.daysUntil)[0];
 
-  // Rule-based "traveler type" recommendations (family / honeymoon-stage /
-  // young solo / ...) from existing profile fields — see
-  // src/lib/recommendations.ts. Empty for a guest or a profile with no
-  // interests/marital status/birth date at all.
-  const recommendedDestinations = useMemo(() => {
-    if (!profile) return [];
-    return getRecommendedDestinations(destinations, {
+  // The ones that suit this person come first: see src/lib/recommendations.ts.
+  const shownDestinations = useMemo(() => {
+    const thisMonth = destinations.filter((d) => d.bestMonths.includes(currentMonth));
+    const shown =
+      cityFilter === ALL_CITIES
+        ? destinations
+        : cityFilter === THIS_MONTH
+          ? thisMonth.length > 0 ? thisMonth : destinations
+          : destinations.filter((d) => d.interests.includes(cityFilter));
+    if (!profile) return shown;
+    return rankForTraveler(shown, {
       interests: profile.interests,
       maritalStatus: profile.maritalStatus,
       ageApprox: ageApproxFromBirthDate(profile.birthDate),
     });
-  }, [profile, destinations]);
+  }, [profile, destinations, cityFilter, currentMonth]);
 
   const askGuide = (text?: string) => {
     const trimmed = (text ?? query).trim();
@@ -485,14 +482,26 @@ export default function HomeScreen() {
         </View>
 
         <View style={styles.qact}>
-          <TouchableOpacity
-            style={styles.qactItem}
-            activeOpacity={0.85}
-            onPress={() => navigation.navigate('CreateTrip')}
-          >
-            <View style={[styles.qactIcon, styles.qactIconMain]}><Ionicons name="airplane" size={iconSize.xl} color={colors.textOnPrimary} /></View>
-            <Text style={styles.qactText}>خطط رحلة</Text>
-          </TouchableOpacity>
+          {/* Without a trip the big button above already plans one. */}
+          {nextTrip ? (
+            <TouchableOpacity
+              style={styles.qactItem}
+              activeOpacity={0.85}
+              onPress={() => navigation.navigate('CreateTrip')}
+            >
+              <View style={[styles.qactIcon, styles.qactIconMain]}><Ionicons name="airplane" size={iconSize.xl} color={colors.textOnPrimary} /></View>
+              <Text style={styles.qactText}>خطط رحلة</Text>
+            </TouchableOpacity>
+          ) : showGuidesButton ? (
+            <TouchableOpacity
+              style={styles.qactItem}
+              activeOpacity={0.85}
+              onPress={() => navigation.navigate('JoinTrip')}
+            >
+              <View style={styles.qactIcon}><Ionicons name="ticket" size={iconSize.xl} color={colors.primaryInk} /></View>
+              <Text style={styles.qactText}>رمز دعوة</Text>
+            </TouchableOpacity>
+          ) : null}
           <TouchableOpacity
             style={styles.qactItem}
             activeOpacity={0.85}
@@ -569,37 +578,24 @@ export default function HomeScreen() {
           </>
         ) : null}
 
-        <SectionHeader
-          title={`أفضل الوجهات في ${MONTH_NAMES[currentMonth - 1]}`}
-          actionLabel="اسأل سند"
-          onActionPress={() => navigation.navigate('GuideChat')}
-        />
+        <SectionHeader title={cityFilter === THIS_MONTH ? `أفضل الوجهات في ${MONTH_NAMES[currentMonth - 1]}` : 'الوجهات'} />
+        <RtlScrollRow contentContainerStyle={styles.interestChipsRow}>
+          <FilterChip label="هالشهر" active={cityFilter === THIS_MONTH} onPress={() => setCityFilter(THIS_MONTH)} />
+          <FilterChip label="الكل" active={cityFilter === ALL_CITIES} onPress={() => setCityFilter(ALL_CITIES)} />
+          {INTEREST_TAGS.filter((tag) => destinations.some((d) => d.interests.includes(tag))).map((tag) => (
+            <FilterChip key={tag} label={tag} active={cityFilter === tag} onPress={() => setCityFilter(tag)} />
+          ))}
+        </RtlScrollRow>
         <RtlScrollRow contentContainerStyle={styles.destinationsRow}>
-          {monthlyDestinations.map((destination) => (
+          {shownDestinations.map((destination) => (
             <DestinationCard
               key={destination.id}
               destination={destination}
-              width={shortRowWidth(monthlyDestinations.length)}
+              width={shortRowWidth(shownDestinations.length)}
               onPress={() => navigation.navigate('DestinationDetail', { destinationId: destination.id })}
             />
           ))}
         </RtlScrollRow>
-
-        {recommendedDestinations.length > 0 ? (
-          <>
-            <SectionHeader title="نرشّح لك" />
-            <RtlScrollRow contentContainerStyle={styles.destinationsRow}>
-              {recommendedDestinations.map((destination) => (
-                <DestinationCard
-                  key={destination.id}
-                  destination={destination}
-                  width={shortRowWidth(recommendedDestinations.length)}
-                  onPress={() => navigation.navigate('DestinationDetail', { destinationId: destination.id })}
-                />
-              ))}
-            </RtlScrollRow>
-          </>
-        ) : null}
 
         {profile && followingIds.length > 0 ? (
           <>
@@ -628,28 +624,6 @@ export default function HomeScreen() {
             )}
           </>
         ) : null}
-
-        <SectionHeader title="كل الوجهات" />
-        <RtlScrollRow contentContainerStyle={styles.interestChipsRow}>
-          <FilterChip label="الكل" active={!activeInterest} onPress={() => setActiveInterest(null)} />
-          {INTEREST_TAGS.map((tag) => (
-            <FilterChip key={tag} label={tag} active={activeInterest === tag} onPress={() => setActiveInterest(tag)} />
-          ))}
-        </RtlScrollRow>
-        <RtlScrollRow contentContainerStyle={styles.destinationsRow}>
-          {filteredAllDestinations.length === 0 ? (
-            <Text style={[styles.emptyMuted, { paddingHorizontal: 0 }]}>ما فيه وجهات بهذا التصنيف حاليًا</Text>
-          ) : (
-            filteredAllDestinations.map((destination) => (
-              <DestinationCard
-                key={destination.id}
-                destination={destination}
-                width={shortRowWidth(filteredAllDestinations.length)}
-                onPress={() => navigation.navigate('DestinationDetail', { destinationId: destination.id })}
-              />
-            ))
-          )}
-        </RtlScrollRow>
 
         {showGuidesButton ? null : (
           <TouchableOpacity

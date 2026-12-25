@@ -27,7 +27,8 @@ import { useRequireAccount } from '../hooks/useRequireAccount';
 import { consumeTripDraft, storeTripDraft } from '../lib/tripDraft';
 import PersonAvatar from '../components/PersonAvatar';
 import { countOf, MEMBERS } from '../lib/arabicCount';
-import { countDays, parseIsoDate, toIsoDate as formatDate } from '../lib/tripDates';
+import { countDays, formatTripDate, formatTripDateRange, parseIsoDate, toIsoDate as formatDate } from '../lib/tripDates';
+import DaysStepper from '../components/DaysStepper';
 import { cleanCityName, findDestinationByName, MAX_CITY_LENGTH, NEUTRAL_COVER } from '../lib/tripDestination';
 import { needPreparations, needsPhrase } from '../lib/tripPeople';
 import { foldArabic } from '../lib/arabic';
@@ -150,7 +151,7 @@ export default function CreateTripScreen() {
   };
 
   const dateSummary = useMemo(() => {
-    if (datesMode === 'exact' && startDate && endDate) return `${formatDate(startDate)} → ${formatDate(endDate)}`;
+    if (datesMode === 'exact' && startDate && endDate) return formatTripDateRange(formatDate(startDate), formatDate(endDate));
     if (datesMode === 'flexible' && flexibleMonthIndex !== null) return `${MONTH_NAMES[flexibleMonthIndex]} · ${countDays(flexibleDays)}`;
     if (datesMode === 'vote') return `خل الشلة تصوّت · ${countDays(flexibleDays)}`;
     return null;
@@ -220,21 +221,21 @@ export default function CreateTripScreen() {
     );
     setCreating(false);
 
-    if (suggestItinerary) {
-      sendGuideMessage(
-        `خطط لي جدول مبدئي لرحلة إلى ${destination.name}` +
-          (dateSummary ? ` (${dateSummary})` : '') +
-          (travelerType ? `، ${TRAVELER_TYPE_LABELS[travelerType]}` : '') +
-          needsPhrase(familyNeeds)
-      );
-    }
+    const guideQuestion = suggestItinerary
+      ? `خطط لي جدول مبدئي لرحلة إلى ${destination.name}` +
+        (dateSummary ? ` (${dateSummary})` : '') +
+        (travelerType ? `، ${TRAVELER_TYPE_LABELS[travelerType]}` : '') +
+        needsPhrase(familyNeeds)
+      : undefined;
 
+    // Asked when they open سند from there: inviting people comes first.
     if (travelerType !== 'solo') {
-      navigation.replace('TripReady', { tripId: trip.id, askedGuide: suggestItinerary });
+      navigation.replace('TripReady', { tripId: trip.id, guideQuestion });
       return;
     }
 
-    if (suggestItinerary) {
+    if (guideQuestion) {
+      sendGuideMessage(guideQuestion);
       navigation.replace('GuideChat');
       return;
     }
@@ -399,14 +400,14 @@ export default function CreateTripScreen() {
                     <View style={styles.dateField}>
                       <TouchableOpacity style={styles.input} activeOpacity={0.8} onPress={() => setActivePicker('start')}>
                         <Text style={startDate ? styles.dateValue : styles.datePlaceholder}>
-                          {startDate ? formatDate(startDate) : 'تاريخ البداية'}
+                          {startDate ? formatTripDate(formatDate(startDate)) : 'تاريخ البداية'}
                         </Text>
                       </TouchableOpacity>
                     </View>
                     <View style={styles.dateField}>
                       <TouchableOpacity style={styles.input} activeOpacity={0.8} onPress={() => setActivePicker('end')}>
                         <Text style={endDate ? styles.dateValue : styles.datePlaceholder}>
-                          {endDate ? formatDate(endDate) : 'تاريخ العودة'}
+                          {endDate ? formatTripDate(formatDate(endDate)) : 'تاريخ العودة'}
                         </Text>
                       </TouchableOpacity>
                     </View>
@@ -470,23 +471,7 @@ export default function CreateTripScreen() {
                   <>
                     <Text style={styles.subLabel}>عدد الأيام</Text>
                     <View style={styles.stepperRow}>
-                      <TouchableOpacity
-                        style={styles.stepperBtn}
-                        onPress={() => setFlexibleDays((d) => Math.max(1, d - 1))}
-                        accessibilityLabel="إنقاص عدد الأيام"
-                        hitSlop={8}
-                      >
-                        <Ionicons name="remove" size={iconSize.sm} color={colors.text} />
-                      </TouchableOpacity>
-                      <Text style={styles.stepperValue}>{flexibleDays}</Text>
-                      <TouchableOpacity
-                        style={styles.stepperBtn}
-                        onPress={() => setFlexibleDays((d) => Math.min(30, d + 1))}
-                        accessibilityLabel="زيادة عدد الأيام"
-                        hitSlop={8}
-                      >
-                        <Ionicons name="add" size={iconSize.sm} color={colors.text} />
-                      </TouchableOpacity>
+                      <DaysStepper value={flexibleDays} max={30} onChange={setFlexibleDays} />
                     </View>
                   </>
                 ) : null}
@@ -742,18 +727,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     marginBottom: spacing.sm,
   },
   pickerDoneText: { color: colors.textOnPrimary, fontSize: fontSize.body, fontWeight: '700' },
-  stepperRow: { flexDirection: 'row-reverse', alignItems: 'center', gap: spacing.lg, alignSelf: 'flex-end' },
-  stepperBtn: {
-    width: 34,
-    height: 34,
-    borderRadius: radius.pill,
-    backgroundColor: colors.surfaceAlt,
-    borderWidth: 1,
-    borderColor: colors.border,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  stepperValue: { color: colors.text, fontSize: fontSize.subtitle, fontWeight: '700', minWidth: 28, textAlign: 'center' },
+  stepperRow: { alignSelf: 'flex-end' },
   confirmStepButton: {
     backgroundColor: colors.primary,
     borderRadius: radius.button,

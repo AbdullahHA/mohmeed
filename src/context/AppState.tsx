@@ -17,7 +17,8 @@ import { logGuideQuestion, logGuideReply } from '../lib/guideQuestions';
 import { answerFromCatalog, readCatalogQuestion } from '../lib/guideCatalog';
 import { moveItemDay } from '../lib/tripDates';
 import { forgetTripDocuments, keepDocumentsOnlyOf } from '../lib/savedTripDocuments';
-import { cancelTripReminders } from '../lib/smartReminders';
+import { cancelTripReminders, refreshTripReminders } from '../lib/smartReminders';
+import { answerForGuest } from '../lib/guestGuide';
 import { findDestinationByName, NEUTRAL_COVER } from '../lib/tripDestination';
 import { parseIsoDate } from '../lib/tripDates';
 import { colors } from '../theme/colors';
@@ -253,6 +254,7 @@ type AppStateValue = {
     isPrivate?: boolean,
     extra?: { note?: string; photoUrl?: string | null; taggedIds?: string[] }
   ) => Promise<{ error: string | null }>;
+  removeCheckIn: (id: string) => Promise<{ error: string | null }>;
   loadVenueCheckIns: (venueId: string) => Promise<CheckInRecord[]>;
   loadDestinationCheckIns: (destinationId: string) => Promise<CheckInRecord[]>;
   loadFriendsCheckInFeed: () => Promise<CheckInRecord[]>;
@@ -274,7 +276,7 @@ type AppStateValue = {
   myPosts: TravelPost[];
   myPostsLoading: boolean;
   addTravelPost: (imageUrl: string, caption: string, destinationId: string | null) => Promise<{ error: string | null }>;
-  removeTravelPost: (id: string) => void;
+  removeTravelPost: (id: string) => Promise<{ error: string | null }>;
   loadUserPosts: (userId: string) => Promise<TravelPost[]>;
   loadFollowingFeed: (limit?: number) => Promise<FeedPost[]>;
   meetupMatches: MeetupMatch[];
@@ -307,7 +309,7 @@ function stripMarkdownEmphasis(text: string): string {
 }
 
 // guide-chat only answers signed-in users, so guests get told how to unlock it.
-const GUEST_GUIDE_HINT = 'سجّل دخولك عشان أجاوبك على سؤالك وأرتب لك خطة رحلة كاملة.';
+const GUEST_GUIDE_HINT = 'أنشئ حسابك المجاني عشان أجاوبك على سؤالك وأرتب لك خطة رحلة كاملة.';
 
 // Used only when guide-chat couldn't answer: replies from the app's own data
 // when the question matches it, and otherwise says plainly that سند is
@@ -1087,9 +1089,19 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     return { error: null };
   };
 
-  const removeTravelPost = (id: string) => {
+  const removeTravelPost = async (id: string): Promise<{ error: string | null }> => {
+    const { data, error } = await supabase.from('travel_posts').delete().eq('id', id).select('image_url');
+    if (error || !data?.length) return { error: 'تعذّر حذف المدونة. تأكد من الاتصال وحاول مرة ثانية.' };
     setMyPosts((prev) => prev.filter((p) => p.id !== id));
-    supabase.from('travel_posts').delete().eq('id', id).then(() => {});
+    await removeOwnPhoto('travel-posts', data[0].image_url);
+    return { error: null };
+  };
+
+  /** The picture behind a deleted row. Its link would stay open otherwise. */
+  const removeOwnPhoto = async (bucket: 'travel-posts' | 'check-in-photos', url: string | null) => {
+    const path = url?.split(`/${bucket}/`)[1]?.split('?')[0];
+    if (!path || !profile || !path.startsWith(`${profile.id}/`)) return;
+    await supabase.storage.from(bucket).remove([path]).catch(() => {});
   };
 
   const loadUserPosts = async (userId: string) => {
@@ -1344,6 +1356,10 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         )
       );
       setTripsOffline(false);
+      refreshTripReminders(mapped, (trip) => {
+        const city = findDestinationByName(allDestinations, trip.destination);
+        return city?.latitude != null && city.longitude != null ? { latitude: city.latitude, longitude: city.longitude } : null;
+      }).catch(() => {});
       keepDocumentsOnlyOf(profile.id, mapped.map((t) => t.id));
       tripsLoadedForRef.current = profile.id;
       flushPendingMutations();
@@ -1878,6 +1894,8 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       }),
       settlements: [],
     };
+    // A list being loaded right now doesn't have it.
+    syncedWritesRef.current += 1;
     setTrips((prev) => [trip, ...prev]);
     mirrorTripWindow(trip);
     logEvent('trip_created', { tripId: trip.id });
@@ -1989,6 +2007,8 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   // After deleting or leaving a trip: its reminders, its queued changes and
   // the dates friends see for it all go with it.
   const forgetTrip = async (tripId: string) => {
+    // A list being loaded right now would bring it back.
+    syncedWritesRef.current += 1;
     if (profile) {
       await supabase.from('trip_windows').delete().eq('user_id', profile.id).eq('local_trip_id', tripId);
     }
@@ -2058,7 +2078,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     return { tripId: newTrip.id, error: null };
   };
 
-  const TOO_MANY_CODES = 'جربت أكواد كثيرة. حاول مرة ثانية بعد ساعة.';
+  const TOO_MANY_CODES = 'جربت رموز كثيرة. حاول مرة ثانية بعد ساعة.';
 
   const joinTripByCode = async (code: string): Promise<{ tripId: string | null; error: string | null }> => {
     if (!profile) return { tripId: null, error: 'سجّل دخولك أولاً' };
@@ -2068,6 +2088,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     if (error?.message.includes('too_many_codes')) return { tripId: null, error: TOO_MANY_CODES };
     if (error) return { tripId: null, error: 'تعذّر الانضمام، حاول مرة ثانية' };
     if (!data) return { tripId: null, error: 'ما لقينا رحلة بهذا الرمز. تأكد منه مع اللي أرسل لك الدعوة.' };
+    syncedWritesRef.current += 1;
     await loadTrips();
     logEvent('trip_joined', { tripId: data as string });
     maybeRequestPushPermission(profile.id, 'انضميت لرحلة. فعّل الإشعارات عشان نذكّرك بتحديثات رحلتك ورسائل أعضائها.');
@@ -2146,7 +2167,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
 
   const resetTripCode = async (tripId: string): Promise<{ error: string | null }> => {
     const { data, error } = await supabase.rpc('reset_trip_code', { _trip_id: tripId });
-    if (error || typeof data !== 'string') return { error: 'تعذّر تغيير الكود، حاول مرة ثانية' };
+    if (error || typeof data !== 'string') return { error: 'تعذّر تغيير الرمز، حاول مرة ثانية' };
     updateTripLocal(tripId, (t) => ({ ...t, shareCode: data }));
     return { error: null };
   };
@@ -2438,6 +2459,15 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     const trimmed = text.trim();
     if (!trimmed) return;
     const userMessage: ChatMessage = { id: uid('gmsg'), fromId: 'me', text: trimmed, at: Date.now() };
+    const forGuest = session ? null : answerForGuest(trimmed, destinations);
+    if (forGuest) {
+      setGuideMessages((prev) => [
+        ...prev,
+        userMessage,
+        { id: uid('gmsg'), fromId: 'guide', ...forGuest, at: Date.now() + 1, needsAccount: true },
+      ]);
+      return;
+    }
     const earlierQuestions = guideMessages.filter((m) => m.fromId === 'me').map((m) => m.text);
     const fromApp = searchAppPlaces(trimmed, earlierQuestions, destinations, contentPlaces);
     const catalogQuestion = readCatalogQuestion(trimmed, earlierQuestions, destinations);
@@ -2561,6 +2591,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         at: Date.now() + 1,
         planDays,
         placeIds: fromApp?.placeIds,
+        ...(failure === 'guest' ? { needsAccount: true } : null),
       };
       setGuideMessages((prev) => [...prev, replyMessage]);
       setGuideThinking(false);
@@ -3067,6 +3098,14 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     return { error: null };
   };
 
+  const removeCheckIn = async (id: string): Promise<{ error: string | null }> => {
+    const { data, error } = await supabase.from('check_ins').delete().eq('id', id).select('photo_url');
+    if (error || !data?.length) return { error: 'تعذّر حذف تسجيل الوصول. تأكد من الاتصال وحاول مرة ثانية.' };
+    setMyCheckIns((prev) => prev.filter((c) => c.id !== id));
+    await removeOwnPhoto('check-in-photos', data[0].photo_url);
+    return { error: null };
+  };
+
   const loadVenueCheckIns = async (venueId: string): Promise<CheckInRecord[]> => {
     try {
       const { data } = await supabase
@@ -3254,6 +3293,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       myCheckInsLoading,
       searchVenues,
       checkInToVenue,
+      removeCheckIn,
       loadVenueCheckIns,
       loadDestinationCheckIns,
       loadFriendsCheckInFeed,

@@ -23,11 +23,11 @@ import GoogleMark from '../components/GoogleMark';
 import WelcomePhotos from '../components/WelcomePhotos';
 import { colors as light, fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
-import { storePendingInvitePage } from '../lib/pendingDeepLink';
+import { forgetJoiningTrip, readJoiningTrip, storePendingInvitePage } from '../lib/pendingDeepLink';
 import { useAuth } from '../context/AuthContext';
+import { countGuest } from '../lib/analytics';
 import { friendlyAuthError, RESERVED_NAME_MESSAGE } from '../lib/authErrors';
 import { EMAIL_CODE_SIGN_IN } from '../lib/emailCode';
-import { sanitizeUsernameInput, isValidUsername, USERNAME_RULE_MESSAGE } from '../lib/username';
 import LegalConsent from '../components/LegalConsent';
 import EmailCodeSignIn from '../components/EmailCodeSignIn';
 
@@ -37,7 +37,8 @@ type ResetStep = 'request' | 'confirm';
 
 const NAVY = '#0c1233';
 
-/** `startAtEntry` skips the photo for a guest who just asked to sign up. */
+/** `startAtEntry` skips the photo for a guest who just asked to sign up, and
+ * puts making an account before signing in. */
 export default function AuthGateScreen({ startAtEntry = false }: { startAtEntry?: boolean }) {
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
@@ -61,11 +62,19 @@ export default function AuthGateScreen({ startAtEntry = false }: { startAtEntry?
     AppleAuthentication.isAvailableAsync().then(setAppleAvailable);
   }, []);
   const [mode, setMode] = useState<Mode>(startAtEntry ? 'entry' : 'welcome');
+  // The trip a guest pressed «انضم» on before coming here.
+  const [joiningTitle, setJoiningTitle] = useState<string | null>(null);
+  useEffect(() => {
+    if (startAtEntry) readJoiningTrip().then((trip) => setJoiningTitle(trip?.title ?? null));
+  }, [startAtEntry]);
+  const browseAsGuest = () => {
+    forgetJoiningTrip().catch(() => {});
+    continueAsGuest();
+  };
   const [photo, setPhoto] = useState({ index: 0, count: 0 });
   const onPhotoChange = useCallback((index: number, count: number) => setPhoto({ index, count }), []);
   const [resetStep, setResetStep] = useState<ResetStep>('request');
   const [name, setName] = useState('');
-  const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const passwordRef = useRef<React.ElementRef<typeof TextInput>>(null);
@@ -75,19 +84,19 @@ export default function AuthGateScreen({ startAtEntry = false }: { startAtEntry?
   const [resetCode, setResetCode] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
-  const [reserved, setReserved] = useState<'name' | 'username' | null>(null);
+  const [reserved, setReserved] = useState(false);
   const [info, setInfo] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
   const canSubmit =
     email.trim().length > 3 &&
     password.length >= 6 &&
-    (mode === 'signIn' || (name.trim().length > 0 && isValidUsername(username.trim())));
+    (mode === 'signIn' || (name.trim().length > 0 && email.includes('@')));
 
   const resetFeedback = () => {
     setError(null);
     setInfo(null);
-    setReserved(null);
+    setReserved(false);
   };
 
   const handleSubmit = async () => {
@@ -97,11 +106,11 @@ export default function AuthGateScreen({ startAtEntry = false }: { startAtEntry?
     const result =
       mode === 'signIn'
         ? await signIn(email.trim(), password)
-        : await signUp(email.trim(), password, name.trim(), username.trim());
+        : await signUp(email.trim(), password, name.trim());
     setLoading(false);
     // Said under the field itself, which may be scrolled away.
     if (result.reserved) {
-      setReserved(result.reserved);
+      setReserved(true);
       formRef.current?.scrollTo({ y: 0 });
     } else if (result.error) {
       setError(
@@ -109,11 +118,9 @@ export default function AuthGateScreen({ startAtEntry = false }: { startAtEntry?
           result,
           mode === 'signIn'
             ? 'بيانات الدخول غير صحيحة، أو الحساب غير موجود.'
-            : result.error === 'username taken'
-              ? 'اسم المستخدم هذا محجوز من قبل، جرّب اسمًا آخر.'
-              : result.error.includes('already registered')
-                ? 'هذا البريد مسجّل من قبل. جرّب تسجيل الدخول.'
-                : 'تعذّر إنشاء الحساب، تأكد من البيانات وحاول مرة ثانية.'
+            : result.error.includes('already registered')
+              ? 'هذا البريد مسجّل من قبل. جرّب تسجيل الدخول.'
+              : 'تعذّر إنشاء الحساب، تأكد من البيانات وحاول مرة ثانية.'
         )
       );
     }
@@ -181,6 +188,7 @@ export default function AuthGateScreen({ startAtEntry = false }: { startAtEntry?
     setResetCode('');
     setNewPassword('');
     setMode(next);
+    if (next === 'signUp') void countGuest('signup_opened');
   };
 
   const bottom = Math.max(insets.bottom, spacing.md) + spacing.md;
@@ -220,7 +228,7 @@ export default function AuthGateScreen({ startAtEntry = false }: { startAtEntry?
               <Ionicons name="mail-open-outline" size={iconSize.md} color="#fff" />
               <Text style={styles.wideTextLight}>عندي دعوة لرحلة</Text>
             </TouchableOpacity>
-            <TouchableOpacity style={styles.entryLink} activeOpacity={0.7} accessibilityRole="button" onPress={continueAsGuest}>
+            <TouchableOpacity style={styles.entryLink} activeOpacity={0.7} accessibilityRole="button" onPress={browseAsGuest}>
               <Text style={styles.entryLinkText}>تصفّح كضيف</Text>
             </TouchableOpacity>
           </View>
@@ -243,6 +251,12 @@ export default function AuthGateScreen({ startAtEntry = false }: { startAtEntry?
           >
             <BoardingCards height={cards} fadeTo={NAVY} />
             <Text style={[styles.heroTitle, styles.entryTitle]} maxFontSizeMultiplier={1.15}>جواز سفرك يبدأ من هنا</Text>
+            {joiningTitle ? (
+              <View style={styles.joining}>
+                <Ionicons name="airplane" size={iconSize.md} color="#fff" />
+                <Text style={styles.joiningText}>بتنضم لرحلة «{joiningTitle}» أول ما تسجّل</Text>
+              </View>
+            ) : null}
             {error ? <Text style={styles.heroError}>{error}</Text> : null}
 
             {Platform.OS === 'ios' && appleAvailable ? (
@@ -286,6 +300,18 @@ export default function AuthGateScreen({ startAtEntry = false }: { startAtEntry?
               <View style={styles.entryLine} />
             </View>
 
+            {startAtEntry ? (
+              <TouchableOpacity
+                style={[styles.wide, styles.wideFilled]}
+                activeOpacity={0.85}
+                accessibilityRole="button"
+                onPress={() => goToMode('signUp')}
+              >
+                <Ionicons name="mail-outline" size={iconSize.md} color="#fff" />
+                <Text style={styles.wideTextLight}>أنشئ حساب بإيميلك</Text>
+              </TouchableOpacity>
+            ) : (
+              <>
             <TextInput
               style={styles.entryInput}
               placeholder="اسم المستخدم أو البريد"
@@ -309,6 +335,8 @@ export default function AuthGateScreen({ startAtEntry = false }: { startAtEntry?
             >
               <Text style={styles.wideTextLight}>متابعة</Text>
             </TouchableOpacity>
+              </>
+            )}
             {EMAIL_CODE_SIGN_IN ? (
               <TouchableOpacity
                 style={[styles.wide, styles.wideOutline]}
@@ -320,8 +348,8 @@ export default function AuthGateScreen({ startAtEntry = false }: { startAtEntry?
                 <Text style={styles.wideTextLight}>ادخل برمز على إيميلك</Text>
               </TouchableOpacity>
             ) : null}
-            <TouchableOpacity style={styles.entryLink} activeOpacity={0.7} accessibilityRole="button" onPress={() => goToMode('signUp')}>
-              <Text style={styles.entryLinkText}>ما عندك حساب؟ أنشئ واحد</Text>
+            <TouchableOpacity style={styles.entryLink} activeOpacity={0.7} accessibilityRole="button" onPress={() => goToMode(startAtEntry ? 'signIn' : 'signUp')}>
+              <Text style={styles.entryLinkText}>{startAtEntry ? 'عندك حساب؟ سجّل دخولك' : 'ما عندك حساب؟ أنشئ واحد'}</Text>
             </TouchableOpacity>
             <LegalConsent style={styles.heroLegal} linkStyle={styles.heroLegalLink} />
           </ScrollView>
@@ -475,40 +503,29 @@ export default function AuthGateScreen({ startAtEntry = false }: { startAtEntry?
           </View>
           <Text style={styles.title}>يلا نسافر</Text>
           <Text style={styles.subtitle}>
-            {mode === 'signIn' ? 'سجّل دخولك عشان تكمل من وين وقفت' : 'أنشئ حسابك وابدأ رحلتك'}
+            {joiningTitle
+              ? `بتنضم لرحلة «${joiningTitle}» أول ما ${mode === 'signIn' ? 'تدخل' : 'تسجّل'}`
+              : mode === 'signIn'
+                ? 'سجّل دخولك عشان تكمل من وين وقفت'
+                : 'أنشئ حسابك وابدأ رحلتك'}
           </Text>
 
           {mode === 'signUp' ? (
             <>
               <Text style={styles.label}>الاسم</Text>
               <TextInput
-                style={[styles.input, reserved === 'name' && styles.inputWrong]}
+                style={[styles.input, reserved && styles.inputWrong]}
                 placeholder="عبدالله"
                 placeholderTextColor={colors.textFaint}
                 value={name}
                 onChangeText={(v) => {
                   setName(v);
-                  setReserved(null);
+                  setReserved(false);
                 }}
+                autoComplete="name"
                 textAlign="right"
               />
-              {reserved === 'name' ? <Text style={styles.fieldError}>{RESERVED_NAME_MESSAGE}</Text> : null}
-
-              <Text style={styles.label}>اسم المستخدم</Text>
-              <TextInput
-                style={[styles.input, reserved === 'username' && styles.inputWrong]}
-                placeholder="abdullah_s"
-                placeholderTextColor={colors.textFaint}
-                value={username}
-                onChangeText={(v) => {
-                  setUsername(sanitizeUsernameInput(v));
-                  setReserved(null);
-                }}
-                autoCapitalize="none"
-                textAlign="right"
-              />
-              {reserved === 'username' ? <Text style={styles.fieldError}>{RESERVED_NAME_MESSAGE}</Text> : null}
-              <Text style={styles.usernameHint}>{USERNAME_RULE_MESSAGE}</Text>
+              {reserved ? <Text style={styles.fieldError}>{RESERVED_NAME_MESSAGE}</Text> : null}
             </>
           ) : null}
 
@@ -606,7 +623,7 @@ export default function AuthGateScreen({ startAtEntry = false }: { startAtEntry?
             <View style={styles.dividerLine} />
           </View>
 
-          <TouchableOpacity style={styles.guestButton} activeOpacity={0.7} onPress={continueAsGuest}>
+          <TouchableOpacity style={styles.guestButton} activeOpacity={0.7} onPress={browseAsGuest}>
             <Ionicons name="eye-outline" size={iconSize.sm} color={colors.textMuted} />
             <Text style={styles.guestButtonText}>المتابعة كضيف بدون تسجيل</Text>
           </TouchableOpacity>
@@ -662,6 +679,15 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   firstButton: { marginTop: spacing.lg },
   entry: { flexGrow: 1, paddingHorizontal: spacing.xl, gap: spacing.md },
   entryTitle: { width: 250, alignSelf: 'flex-end', marginBottom: spacing.sm },
+  joining: {
+    flexDirection: 'row-reverse',
+    alignItems: 'center',
+    gap: spacing.sm,
+    padding: spacing.md,
+    borderRadius: radius.md,
+    backgroundColor: 'rgba(255,255,255,0.14)',
+  },
+  joiningText: { flex: 1, color: '#fff', fontSize: fontSize.subtitle, fontWeight: '700', textAlign: 'right' },
   entryClose: { position: 'absolute', right: spacing.lg },
   entryDivider: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   entryLine: { flex: 1, height: 1, backgroundColor: 'rgba(255,255,255,0.3)' },
@@ -747,7 +773,6 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     left: spacing.sm,
     padding: spacing.xs,
   },
-  usernameHint: { color: colors.textFaint, fontSize: fontSize.small, textAlign: 'right', marginTop: spacing.xs, lineHeight: 16 },
   error: { color: colors.redDark, fontSize: fontSize.base, textAlign: 'right', marginTop: spacing.sm },
   info: { color: colors.successDark, fontSize: fontSize.base, textAlign: 'right', marginTop: spacing.sm },
   forgotLink: { alignItems: 'flex-end', marginTop: spacing.sm },

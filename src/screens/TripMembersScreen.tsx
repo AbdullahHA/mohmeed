@@ -45,7 +45,7 @@ export default function TripMembersScreen() {
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { profile } = useAuth();
-  const { trips, friends, addMember, removeMember, resetTripCode, leaveTrip, transferTrip, removeTripPerson, loadTrips } =
+  const { trips, friends, addMember, removeMember, resetTripCode, leaveTrip, deleteTrip, transferTrip, removeTripPerson, loadTrips } =
     useAppState();
   const trip = trips.find((t) => t.id === tripId);
   const { members, roleOf, changeRole, nameOf, isOrganizer, isViewer, isOwner } = useTripMembers(trip);
@@ -109,16 +109,16 @@ export default function TripMembersScreen() {
   };
 
   const confirmRemove = (member: TripMember) => {
-    Alert.alert(`إزالة ${member.name}؟`, 'ما يقدر يشوف الرحلة ولا محادثتها. ويتغير كود الدعوة عشان ما يرجع بالقديم.', [
+    Alert.alert(`إزالة ${member.name}؟`, 'ما يقدر يشوف الرحلة ولا محادثتها. ويتغير رمز الدعوة عشان ما يرجع بالقديم.', [
       { text: 'إلغاء', style: 'cancel' },
       { text: 'إزالة', style: 'destructive', onPress: () => run(member.id, () => removeMember(trip.id, member.id)) },
     ]);
   };
 
   const confirmNewCode = () => {
-    Alert.alert('كود جديد؟', `الكود القديم ورابطه يوقفون. أعضاء الرحلة ما يتأثرون.${trip.webOpen ? ` ${NEW_LINK_NOTE}` : ''}`, [
+    Alert.alert('رمز جديد؟', `الرمز القديم ورابطه يوقفون. أعضاء الرحلة ما يتأثرون.${trip.webOpen ? ` ${NEW_LINK_NOTE}` : ''}`, [
       { text: 'إلغاء', style: 'cancel' },
-      { text: 'كود جديد', onPress: () => run('code', () => resetTripCode(trip.id)) },
+      { text: 'رمز جديد', onPress: () => run('code', () => resetTripCode(trip.id)) },
     ]);
   };
 
@@ -152,7 +152,7 @@ export default function TripMembersScreen() {
   const handleLeave = () => {
     if (!isOwner) confirmLeave();
     else if (others.length === 0) {
-      Alert.alert('ما فيه أحد يستلم الرحلة', 'أنت لحالك فيها. ادعُ أحد يستلم التنظيم، أو احذف الرحلة من صفحتها.');
+      Alert.alert('ما فيه أحد يستلم الرحلة', 'أنت لحالك فيها. ادعُ أحد يستلم التنظيم، أو احذف الرحلة من آخر هذي الصفحة.');
     } else {
       Alert.alert('سلّم التنظيم أول', 'أنت منظّم الرحلة. اختر عضو يستلمها، وبعدها تقدر تطلع.', [
         { text: 'إلغاء', style: 'cancel' },
@@ -162,7 +162,7 @@ export default function TripMembersScreen() {
   };
 
   const confirmRemoveGuest = (guest: TripPerson) => {
-    Alert.alert(`إزالة ${guest.name}؟`, `ينحذف الاسم والتصويت من الرحلة، ويتغير كود الدعوة. ${NEW_LINK_NOTE}`, [
+    Alert.alert(`إزالة ${guest.name}؟`, `ينحذف الاسم والتصويت من الرحلة، ويتغير رمز الدعوة. ${NEW_LINK_NOTE}`, [
       { text: 'إلغاء', style: 'cancel' },
       { text: 'إزالة', style: 'destructive', onPress: () => run(guest.id, () => removeTripPerson(trip.id, guest)) },
     ]);
@@ -181,6 +181,23 @@ export default function TripMembersScreen() {
         },
       },
     ]);
+  };
+
+  const confirmDelete = () => {
+    Alert.alert(
+      'حذف الرحلة نهائيًا؟',
+      `بتنحذف «${trip.title}» بجدولها ومصاريفها ومستنداتها ومحادثتها${trip.memberIds.length > 1 ? ' عندك وعند كل الأعضاء' : ''}. ما تقدر ترجعها.`,
+      [
+        { text: 'إلغاء', style: 'cancel' },
+        {
+          text: 'حذف الرحلة',
+          style: 'destructive',
+          onPress: async () => {
+            if (await run('delete', () => deleteTrip(trip.id))) navigation.navigate('MainTabs', { screen: 'Trips' });
+          },
+        },
+      ]
+    );
   };
 
   return (
@@ -350,14 +367,14 @@ export default function TripMembersScreen() {
             style={styles.codeButton}
             activeOpacity={0.7}
             accessibilityRole="button"
-            accessibilityLabel="انسخ كود الدعوة"
+            accessibilityLabel="انسخ رمز الدعوة"
             onPress={async () => {
               await Clipboard.setStringAsync(trip.shareCode);
               setCopied(true);
               setTimeout(() => setCopied(false), 1500);
             }}
           >
-            <Text style={styles.codeLabel}>{copied ? 'تم النسخ' : 'كود الدعوة'}</Text>
+            <Text style={styles.codeLabel}>{copied ? 'تم النسخ' : 'رمز الدعوة'}</Text>
             <View style={styles.codeRow}>
               <Text style={styles.code} maxFontSizeMultiplier={1.4}>{trip.shareCode}</Text>
               <Ionicons name={copied ? 'checkmark' : 'copy-outline'} size={iconSize.sm} color={copied ? colors.successDark : colors.primaryInk} />
@@ -370,7 +387,7 @@ export default function TripMembersScreen() {
               ) : (
                 <Ionicons name="refresh" size={iconSize.sm} color={colors.text} />
               )}
-              <Text style={styles.newCodeText}>كود جديد</Text>
+              <Text style={styles.newCodeText}>رمز جديد</Text>
             </TouchableOpacity>
           ) : null}
         </View>
@@ -409,6 +426,9 @@ export default function TripMembersScreen() {
 
         {!isOwner || hasPeople ? (
           <DangerButton label="اطلع من الرحلة" icon="exit-outline" style={styles.leave} disabled={busy !== null} onPress={handleLeave} />
+        ) : null}
+        {isOwner ? (
+          <DangerButton label="حذف الرحلة" icon="trash-outline" style={hasPeople ? styles.delete : styles.leave} disabled={busy !== null} onPress={confirmDelete} />
         ) : null}
       </ScrollView>
       {editing ? <TripPersonSheet trip={trip} person={editing === 'new' ? null : editing} onClose={() => setEditing(null)} /> : null}
@@ -486,6 +506,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   },
   addButtonText: { color: colors.textOnSoft, fontSize: fontSize.body, fontWeight: '700' },
   leave: { marginTop: spacing.xl },
+  delete: { marginTop: spacing.sm },
   noAccount: { backgroundColor: colors.surfaceAlt },
   handing: { marginTop: spacing.md, paddingVertical: spacing.md },
   handingTitle: { color: colors.text, fontSize: fontSize.title, fontWeight: '700', textAlign: 'right', marginBottom: spacing.sm },

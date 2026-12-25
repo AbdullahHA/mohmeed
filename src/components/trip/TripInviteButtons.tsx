@@ -12,7 +12,7 @@ import type { Trip } from '../../types';
 
 function inviteMessage(trip: Trip): string {
   const dates = tripPhase(trip) === 'undated' ? '' : `\n${formatTripDateRange(trip.startDate, trip.endDate)}`;
-  return `تعال معنا في «${trip.title}»${dates}\n\nافتح الرابط وانضم:\n${tripInviteLink(trip.shareCode)}\n\nأو اكتب الكود في التطبيق: ${trip.shareCode}`;
+  return `تعال معنا في «${trip.title}»${dates}\n\nافتح الرابط وانضم:\n${tripInviteLink(trip.shareCode)}\n\nأو اكتب الرمز في التطبيق: ${trip.shareCode}`;
 }
 
 /** The two ways to call people to a trip: WhatsApp, or copying the link. */

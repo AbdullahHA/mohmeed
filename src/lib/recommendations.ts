@@ -65,20 +65,10 @@ export function scoreDestinationForTraveler(
   return score;
 }
 
-/** Top-scoring destinations for this traveler, highest first. Only
- * destinations with a positive score are returned, so a profile with no
- * interests/marital status/birth date yields an empty list instead of a
- * fake "recommended" ranking of everything. */
-export function getRecommendedDestinations(
-  destinations: Destination[],
-  signal: TravelerSignal,
-  limit = 6,
-  now: Date = new Date()
-): Destination[] {
+/** The same cities, the ones that suit this traveler first. */
+export function rankForTraveler(destinations: Destination[], signal: TravelerSignal, now: Date = new Date()): Destination[] {
   return destinations
     .map((destination) => ({ destination, score: scoreDestinationForTraveler(destination, signal, now) }))
-    .filter((entry) => entry.score > 0)
     .sort((a, b) => b.score - a.score)
-    .slice(0, limit)
     .map((entry) => entry.destination);
 }

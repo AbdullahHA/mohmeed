@@ -19,7 +19,8 @@ export type RootStackParamList = {
   /** `sameGroupAs`: a trip whose people come along to the new one. */
   CreateTrip: { destinationId?: string; draft?: string; sameGroupAs?: string; startDate?: string; endDate?: string } | undefined;
   /** Shown once, right after creating a trip with others. */
-  TripReady: { tripId: string; askedGuide?: boolean };
+  /** `guideQuestion` goes to سند when his step is tapped. */
+  TripReady: { tripId: string; guideQuestion?: string };
   TripMembers: { tripId: string };
   TripDatesVote: { tripId: string };
   TripSummary: { tripId: string };

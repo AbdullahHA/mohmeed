@@ -19,18 +19,20 @@ type Route = RouteProp<RootStackParamList, 'TripReady'>;
 /** Right after making a trip with others: the moment to call them to it. */
 export default function TripReadyScreen() {
   const navigation = useNavigation<Nav>();
-  const { tripId, askedGuide } = useRoute<Route>().params;
+  const { tripId, guideQuestion } = useRoute<Route>().params;
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  const { trips } = useAppState();
+  const { trips, sendGuideMessage } = useAppState();
   const trip = trips.find((t) => t.id === tripId);
   if (!trip) return <TripNotFound />;
 
   // The trip stays underneath, so going back from the next page lands on it.
   const next = (route: 'GuideChat' | 'TripDatesVote' | 'TripMembers') => {
     navigation.replace('TripDetail', { tripId });
-    if (route === 'GuideChat') navigation.navigate('GuideChat');
-    else navigation.navigate(route, { tripId });
+    if (route === 'GuideChat') {
+      if (guideQuestion) sendGuideMessage(guideQuestion);
+      navigation.navigate('GuideChat');
+    } else navigation.navigate(route, { tripId });
   };
 
   return (
@@ -54,8 +56,8 @@ export default function TripReadyScreen() {
         {trip.datesMode === 'vote' ? (
           <NextStep icon="calendar-outline" title="صوّتوا على التواريخ" text="اختر الأيام اللي تناسبك، وأصدقاؤك يختارون" onPress={() => next('TripDatesVote')} />
         ) : null}
-        {askedGuide ? (
-          <NextStep icon="sparkles-outline" title="سند يرتب لك جدول" text="شف اقتراحه لرحلتكم" onPress={() => next('GuideChat')} />
+        {guideQuestion ? (
+          <NextStep icon="sparkles-outline" title="سند يرتب لك جدول" text="تاخذ اقتراحه وتعدّل عليه" onPress={() => next('GuideChat')} />
         ) : null}
 
         <TouchableOpacity style={styles.later} activeOpacity={0.7} accessibilityRole="button" onPress={() => navigation.replace('TripDetail', { tripId })}>

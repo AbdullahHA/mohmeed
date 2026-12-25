@@ -56,7 +56,6 @@ export default function DiscoverScreen() {
   const { requireAccount } = useRequireAccount();
   const onTabBarScroll = useTabBarScroll();
   const [query, setQuery] = useState('');
-  const [pickedType, setPickedType] = useState<PlaceType | null>(null);
   const [refreshing, setRefreshing] = useState(false);
 
   // Places with a working photo come first.
@@ -134,7 +133,7 @@ export default function DiscoverScreen() {
   );
 
   const cityTypes = useMemo(() => CITY_TYPES.filter((type) => cityPlaces.some((p) => p.type === type)), [cityPlaces]);
-  const shownType = pickedType && cityTypes.includes(pickedType) ? pickedType : (cityTypes[0] ?? null);
+  const shownType = cityTypes[0] ?? null;
   const shownPlaces = useMemo(() => {
     const hasPhoto = (place: Place) => !brokenPhotoIds.includes(place.id) && !isPhotoMissing(place.image);
     const byRating = cityPlaces.filter((p) => p.type === shownType).sort((a, b) => b.rating - a.rating);
@@ -347,23 +346,28 @@ export default function DiscoverScreen() {
           />
         ) : (
           <>
-            <View style={[styles.sec, styles.firstSec]}>
-              {cityTypes.length > 0 ? (
-                <RtlScrollRow style={styles.chips} contentContainerStyle={styles.chipsRow}>
-                  {cityTypes.map((type) => (
-                    <TouchableOpacity
-                      key={type}
-                      style={[styles.chip, type === shownType && styles.chipOn]}
-                      activeOpacity={0.8}
-                      accessibilityRole="button"
-                      accessibilityState={{ selected: type === shownType }}
-                      onPress={() => setPickedType(type)}
-                    >
-                      <Text style={[styles.chipText, type === shownType && styles.chipTextOn]}>{PLACE_TYPE_LABELS[type]}</Text>
-                    </TouchableOpacity>
-                  ))}
-                </RtlScrollRow>
-              ) : null}
+            <View style={[styles.sec, styles.firstSec, styles.secTitle, styles.catsTitle]}>
+              <Text style={styles.secTitleText}>وش تدوّر؟</Text>
+            </View>
+            <View style={styles.cats}>
+              {TYPE_ORDER.map((type) => (
+                <Pressable
+                  key={type}
+                  style={styles.cat}
+                  accessibilityRole="button"
+                  onPress={() => openType(type)}
+                >
+                  {({ pressed }) => (
+                    <>
+                      <IconTile glyph={type} color={fixedColors.category[type]} active={pressed} />
+                      <Text style={styles.catLabel}>{PLACE_TYPE_LABELS[type]}</Text>
+                    </>
+                  )}
+                </Pressable>
+              ))}
+            </View>
+
+            <View style={styles.sec}>
               {shownType ? (
                 <>
                   <View style={styles.secTitle}>
@@ -396,27 +400,6 @@ export default function DiscoverScreen() {
                   <Text style={styles.link}>شف {PLACE_TYPE_LABELS[shownType ?? 'landmarks']} المدن الثانية</Text>
                 </TouchableOpacity>
               ) : null}
-            </View>
-
-            <View style={[styles.sec, styles.secTitle, styles.catsTitle]}>
-              <Text style={styles.secTitleText}>وش تدوّر؟</Text>
-            </View>
-            <View style={styles.cats}>
-              {TYPE_ORDER.map((type) => (
-                <Pressable
-                  key={type}
-                  style={styles.cat}
-                  accessibilityRole="button"
-                  onPress={() => openType(type)}
-                >
-                  {({ pressed }) => (
-                    <>
-                      <IconTile glyph={type} color={fixedColors.category[type]} active={pressed} />
-                      <Text style={styles.catLabel}>{PLACE_TYPE_LABELS[type]}</Text>
-                    </>
-                  )}
-                </Pressable>
-              ))}
             </View>
 
             {curatedLists.length > 0 ? (
@@ -513,8 +496,6 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   topTitle: { color: colors.text, fontSize: fontSize.title, fontWeight: '700' },
   topIcons: { flexDirection: 'row-reverse', gap: spacing.sm },
   titleWrap: { flex: 1, minWidth: 0, flexDirection: 'row-reverse', alignItems: 'center', gap: spacing.sm },
-  chips: { marginBottom: spacing.md, marginHorizontal: -spacing.lg },
-  chipsRow: { flexDirection: 'row-reverse', gap: spacing.sm, paddingHorizontal: spacing.lg },
   chip: {
     flexDirection: 'row-reverse',
     alignItems: 'center',

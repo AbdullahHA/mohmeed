@@ -33,13 +33,13 @@ export async function loadUpcomingEvents(): Promise<EventRow[]> {
 
 const LOCALE = 'ar-SA-u-ca-gregory-nu-latn';
 
-/** "25 ديسمبر", "25 ديسمبر — 3 يناير", or "حتى 3 يناير" once it has started. */
+/** "25 ديسمبر", "25 ديسمبر إلى 3 يناير", or "حتى 3 يناير" once it has started. */
 export function eventDates(startsAt: string, endsAt: string): string {
   const day = (iso: string) => new Date(iso).toLocaleDateString(LOCALE, { day: 'numeric', month: 'long' });
   const start = day(startsAt);
   const end = day(endsAt);
   if (start === end) return start;
-  return new Date(startsAt).getTime() < Date.now() ? `حتى ${end}` : `${start} — ${end}`;
+  return new Date(startsAt).getTime() < Date.now() ? `حتى ${end}` : `${start} إلى ${end}`;
 }
 
 /** The price the team entered, or null when they left it empty. */

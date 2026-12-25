@@ -34,7 +34,7 @@ export default function AboutScreen() {
         <Text style={styles.version}>الإصدار {appConfig.expo.version}</Text>
 
         <Text style={styles.paragraph}>
-          "يلا نسافر" رفيقك لتخطيط رحلاتك داخل المملكة وخارجها — تكتشف وجهات ومعالم، تخطط رحلة مع أصدقائك
+          "يلا نسافر" رفيقك لتخطيط رحلاتك داخل المملكة وخارجها: تكتشف وجهات ومعالم، تخطط رحلة مع أصدقائك
           وتدير ميزانيتها وجدولها، وتسأل "سند" دليلك الذكي للسفر عن أفضل وقت ومكان للزيارة.
         </Text>
         <Text style={styles.paragraph}>

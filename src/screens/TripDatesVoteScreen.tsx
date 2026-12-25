@@ -21,6 +21,7 @@ import { Alert } from '../lib/alert';
 import { logEvent } from '../lib/analytics';
 import { formatIsoDate } from '../components/DayPicker';
 import { countDays, formatTripDateRange } from '../lib/tripDates';
+import DaysStepper from '../components/DaysStepper';
 import type { RootStackParamList } from '../navigation/types';
 import { TripNotFound } from '../components/NotFound';
 
@@ -219,29 +220,7 @@ export default function TripDatesVoteScreen() {
         <View style={styles.lengthRow}>
           <Text style={styles.lengthLabel}>مدة الرحلة</Text>
           {isOrganizer ? (
-            <View style={styles.stepper}>
-              <TouchableOpacity
-                style={styles.stepperButton}
-                activeOpacity={0.7}
-                accessibilityRole="button"
-                accessibilityLabel="زيادة يوم"
-                disabled={savingDays}
-                onPress={() => changeDays(tripDays + 1)}
-              >
-                <Ionicons name="add" size={iconSize.sm} color={colors.text} />
-              </TouchableOpacity>
-              <Text style={styles.lengthValue}>{countDays(tripDays)}</Text>
-              <TouchableOpacity
-                style={styles.stepperButton}
-                activeOpacity={0.7}
-                accessibilityRole="button"
-                accessibilityLabel="إنقاص يوم"
-                disabled={savingDays}
-                onPress={() => changeDays(tripDays - 1)}
-              >
-                <Ionicons name="remove" size={iconSize.sm} color={colors.text} />
-              </TouchableOpacity>
-            </View>
+            <DaysStepper value={tripDays} max={30} disabled={savingDays} onChange={changeDays} />
           ) : (
             <Text style={styles.lengthValue}>{countDays(tripDays)}</Text>
           )}
@@ -414,17 +393,6 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   },
   lengthLabel: { color: colors.text, fontSize: fontSize.body, fontWeight: '700' },
   lengthValue: { minWidth: 56, color: colors.text, fontSize: fontSize.body, fontWeight: '700', textAlign: 'center' },
-  stepper: { flexDirection: 'row-reverse', alignItems: 'center', gap: spacing.sm },
-  stepperButton: {
-    width: 40,
-    height: 40,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: radius.button,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surfaceAlt,
-  },
   note: {
     flexDirection: 'row-reverse',
     alignItems: 'center',

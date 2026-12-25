@@ -52,7 +52,7 @@ export default function GuideChatScreen() {
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { guideMessages, guideThinking, sendGuideMessage, resetGuideConversation, trips, addItineraryItem } = useAppState();
-  const { profile } = useAuth();
+  const { profile, session, exitGuestMode } = useAuth();
   const { places, destinations } = useContent();
   const [input, setInput] = useState('');
   const [shareMessage, setShareMessage] = useState<ChatMessage | null>(null);
@@ -100,6 +100,7 @@ export default function GuideChatScreen() {
   const openCard = (card: GuideCard) => {
     if (card.kind === 'event') navigation.navigate('EventDetail', { eventId: card.id });
     else if (card.kind === 'package') navigation.navigate('TripPackageDetail', { packageId: card.id });
+    else if (card.kind === 'destination') navigation.navigate('DestinationDetail', { destinationId: card.id });
     else navigation.navigate('TourGuideProfile', { guideId: card.id });
   };
 
@@ -207,7 +208,7 @@ export default function GuideChatScreen() {
                               <PersonAvatar avatarUrl={card.imageUrl} size={56} />
                             ) : (
                               <PlaceImage
-                                source={{ uri: card.imageUrl ?? '' }}
+                                source={destinations.find((d) => card.kind === 'destination' && d.id === card.id)?.image ?? { uri: card.imageUrl ?? '' }}
                                 placeType={card.kind === 'event' ? 'events' : undefined}
                                 destinationId={card.destinationId}
                                 style={styles.placeCardImage}
@@ -221,6 +222,11 @@ export default function GuideChatScreen() {
                           </TouchableOpacity>
                         ))}
                       </View>
+                    ) : null}
+                    {item.needsAccount && !session && item === lastGuideMessage ? (
+                      <TouchableOpacity style={styles.signUp} activeOpacity={0.85} accessibilityRole="button" onPress={exitGuestMode}>
+                        <Text style={styles.signUpText}>أنشئ حساب مجاني</Text>
+                      </TouchableOpacity>
                     ) : null}
                   </View>
                   <View style={styles.guideAvatar}>
@@ -237,7 +243,7 @@ export default function GuideChatScreen() {
             </View>
             <Text style={styles.emptyTitle}>عن ماذا تبحث؟</Text>
             <Text style={styles.emptySubtitle}>
-              اسأل بأسلوبك الخاص — أبحث لك عن أماكن حقيقية، أقارن بينها، أخطط لرحلاتك، وأجاوبك على أي سؤال سفر حتى لو ما كان بقائمة وجهات التطبيق
+              اسأل بأسلوبك الخاص. أبحث لك عن أماكن حقيقية، أقارن بينها، أخطط لرحلاتك، وأجاوبك على أي سؤال سفر حتى لو ما كان بقائمة وجهات التطبيق
             </Text>
             <View style={styles.suggestionsGrid}>
               {SUGGESTIONS.map((s) => (
@@ -534,7 +540,17 @@ const createStyles = (colors: ThemeColors) =>
     dayCardActivityRow: { flexDirection: 'row-reverse', gap: 6, marginTop: 3 },
     dayCardBullet: { color: colors.textFaint, fontSize: fontSize.body },
     dayCardActivity: { flex: 1, color: colors.text, fontSize: fontSize.body, textAlign: 'right', lineHeight: 19 },
-    placeCardsWrap: { gap: spacing.sm, marginTop: spacing.sm },
+    signUp: {
+    minHeight: 48,
+    marginTop: spacing.md,
+    paddingHorizontal: spacing.lg,
+    borderRadius: radius.button,
+    backgroundColor: colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  signUpText: { color: colors.textOnPrimary, fontSize: fontSize.body, fontWeight: '700' },
+  placeCardsWrap: { gap: spacing.sm, marginTop: spacing.sm },
     placeCard: {
       flexDirection: 'row-reverse',
       alignItems: 'center',

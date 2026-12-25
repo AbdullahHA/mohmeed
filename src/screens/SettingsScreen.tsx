@@ -528,7 +528,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     marginBottom: 2,
   },
   tileValue: { color: colors.text, fontSize: fontSize.body, fontWeight: '700' },
-  tileLabel: { color: colors.textMuted, fontSize: fontSize.small, fontWeight: '600' },
+  tileLabel: { color: colors.textMuted, fontSize: fontSize.small, fontWeight: '600', textAlign: 'center' },
   sectionTitle: {
     color: colors.text,
     fontSize: fontSize.subtitle,

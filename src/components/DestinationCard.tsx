@@ -30,7 +30,7 @@ export default function DestinationCard({ destination, onPress, width }: Props) 
         <View style={styles.overlay} />
         {destination.trending ? (
           <View style={styles.badge}>
-            <Text style={styles.badgeText}>الأكثر بحثاً</Text>
+            <Text style={styles.badgeText}>الأكثر طلبًا</Text>
           </View>
         ) : null}
         <View style={styles.textWrap}>
@@ -74,14 +74,14 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     position: 'absolute',
     top: 0,
     right: 0,
-    backgroundColor: colors.accent,
-    borderRadius: radius.sm,
+    backgroundColor: colors.accentSoft,
+    borderRadius: radius.tag,
     paddingHorizontal: spacing.sm,
     paddingVertical: 2,
     margin: spacing.sm,
   },
   badgeText: {
-    color: colors.textOnPrimary,
+    color: colors.accentDark,
     fontSize: fontSize.tiny,
     fontWeight: '700',
   },

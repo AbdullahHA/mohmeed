@@ -57,5 +57,6 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   label: { color: colors.text, fontSize: fontSize.subtitle, fontWeight: '500', textAlign: 'right' },
   subtitle: { color: colors.textMuted, fontSize: fontSize.body, textAlign: 'right' },
   ltr: { writingDirection: 'ltr' },
-  value: { color: colors.textMuted, fontSize: fontSize.bodyLg },
+  // Large text wraps here before it squeezes the label.
+  value: { flexShrink: 1, maxWidth: '40%', color: colors.textMuted, fontSize: fontSize.bodyLg, textAlign: 'left' },
 });
