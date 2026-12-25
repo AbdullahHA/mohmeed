@@ -11,6 +11,8 @@ export const CHANGES: Forms = { one: 'تغيير واحد', two: 'تغييرين
 export const SAVED: Forms = { one: 'محفوظ واحد', two: 'محفوظين', few: 'محفوظات', many: 'محفوظ' };
 export const DOCUMENTS: Forms = { one: 'وثيقة واحدة', two: 'وثيقتين', few: 'وثائق', many: 'وثيقة' };
 export const REQUESTS: Forms = { one: 'طلب جديد', two: 'طلبين جديدين', few: 'طلبات جديدة', many: 'طلب جديد' };
+export const TASKS: Forms = { one: 'مهمة واحدة', two: 'مهمتين', few: 'مهام', many: 'مهمة' };
+export const FOLLOWERS: Forms = { one: 'متابع واحد', two: 'متابعين', few: 'متابعين', many: 'متابع' };
 const MINUTES: Forms = { one: 'دقيقة', two: 'دقيقتين', few: 'دقائق', many: 'دقيقة' };
 const HOURS: Forms = { one: 'ساعة', two: 'ساعتين', few: 'ساعات', many: 'ساعة' };
 export const DAYS: Forms = { one: 'يوم', two: 'يومين', few: 'أيام', many: 'يوم' };
@@ -23,12 +25,21 @@ export function countOf(n: number, forms: Forms): string {
   return `${n.toLocaleString('en-US')} ${lastTwo >= 3 && lastTwo <= 10 ? forms.few : forms.many}`;
 }
 
+/** The word alone, for a number shown above it: 1 دولة، 5 دول، 12 دولة */
+export function unitOf(n: number, forms: Forms): string {
+  const lastTwo = n % 100;
+  return n === 0 || (lastTwo >= 2 && lastTwo <= 10) ? forms.few : forms.many;
+}
+
+/** دقيقتين، 5 ساعات، يوم */
+export function duration(minutes: number): string {
+  if (minutes < 60) return countOf(minutes, MINUTES);
+  const hours = Math.round(minutes / 60);
+  return hours < 24 ? countOf(hours, HOURS) : countOf(Math.round(hours / 24), DAYS);
+}
+
 /** الآن، قبل دقيقتين، قبل 5 ساعات، قبل يوم */
 export function timeAgo(ts: number): string {
   const minutes = Math.max(0, Math.round((Date.now() - ts) / 60000));
-  if (minutes < 1) return 'الآن';
-  if (minutes < 60) return `قبل ${countOf(minutes, MINUTES)}`;
-  const hours = Math.round(minutes / 60);
-  if (hours < 24) return `قبل ${countOf(hours, HOURS)}`;
-  return `قبل ${countOf(Math.round(hours / 24), DAYS)}`;
+  return minutes < 1 ? 'الآن' : `قبل ${duration(minutes)}`;
 }

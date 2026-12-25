@@ -1,5 +1,6 @@
 import * as Notifications from 'expo-notifications';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { countOf, TASKS } from './arabicCount';
 import { currentAccount } from './accountData';
 import { Platform } from 'react-native';
 import { getPrayerTimesForDay, PRAYER_LABELS } from './prayerTimes';
@@ -42,6 +43,11 @@ const SCHEDULED_KEY_PREFIX = 'yalla-nsafer:reminder-ids:';
 /** Where the document reminders sit, next to the trips' ids. */
 const DOCUMENTS = 'documents';
 const MAX_PER_DAY = 6;
+/** Prayer reminders are set for a few days, and more are added every time the app opens. */
+const PRAYER_DAYS = 5;
+/** An iPhone keeps 64 for the whole app and drops the rest. Prayers stop here,
+ * which leaves room for the documents and for another trip's flight. */
+const PRAYERS_FILL_UP_TO = 50;
 
 const DEFAULT_SETTINGS: Record<ReminderType, boolean> = {
   offline: true,
@@ -125,11 +131,20 @@ export async function cancelAllTripReminders(): Promise<void> {
 }
 
 /** What the reminders of a trip were set for. */
-const reminderBasis = (trip: Trip, settings: Record<ReminderType, boolean>) =>
-  `${trip.startDate}|${trip.endDate}|${trip.checklist.filter((c) => !c.done).length}|${(Object.keys(settings) as ReminderType[])
-    .filter((type) => settings[type] && type !== 'documents')
-    .sort()
-    .join(',')}`;
+const reminderBasis = (trip: Trip, settings: Record<ReminderType, boolean>) => {
+  const kinds = (Object.keys(settings) as ReminderType[]).filter((type) => settings[type] && type !== 'documents').sort();
+  // Set again each day it needs more prayers.
+  const day = settings.prayer && prayerDays(trip).length > 0 ? `|${toIsoDate(new Date())}` : '';
+  return `${trip.startDate}|${trip.endDate}|${trip.checklist.filter((c) => !c.done).length}|${kinds.join(',')}${day}`;
+};
+
+/** The days of a trip that are close enough to set prayers for. */
+function prayerDays(trip: Trip): Date[] {
+  const today = new Date();
+  return Array.from({ length: PRAYER_DAYS }, (_, i) => new Date(today.getFullYear(), today.getMonth(), today.getDate() + i, 9)).filter(
+    (day) => toIsoDate(day) >= trip.startDate && toIsoDate(day) <= trip.endDate
+  );
+}
 
 // One at a time: two runs for the same trip would leave every reminder twice.
 let reminderQueue: Promise<unknown> = Promise.resolve();
@@ -171,7 +186,9 @@ export function refreshTripReminders(
     }
     const today = toIsoDate(new Date());
     const settings = await getReminderSettings();
-    for (const trip of trips) {
+    // Prayers take what's left, so the trips that need them go last.
+    const prayersLast = [...trips].sort((a, b) => Number(prayerDays(a).length > 0) - Number(prayerDays(b).length > 0));
+    for (const trip of prayersLast) {
       const upcoming = /^\d{4}-\d{2}-\d{2}$/.test(trip.endDate) && trip.endDate >= today;
       if ((upcoming || setFor.has(trip.id)) && setFor.get(trip.id) !== reminderBasis(trip, settings)) {
         const flights = flightsOf ? await flightsOf(trip).catch(() => null) : null;
@@ -218,7 +235,7 @@ async function setTripReminders(
           type: 'checklist',
           at: new Date(start.getTime() - daysBefore * 24 * 3600 * 1000),
           title: 'ناقصك تجهيزات',
-          body: `باقي ${incomplete} مهمة في قائمة تجهيز رحلة ${trip.destination}.`,
+          body: `باقي ${countOf(incomplete, TASKS)} في قائمة تجهيز رحلة ${trip.destination}.`,
         });
       });
     }
@@ -233,7 +250,7 @@ async function setTripReminders(
     }
 
     if (settings.prayer && coordinate) {
-      for (let d = new Date(start); d.getTime() <= end.getTime(); d = new Date(d.getTime() + 24 * 3600 * 1000)) {
+      for (const d of prayerDays(trip)) {
         const times = getPrayerTimesForDay(coordinate, d);
         (['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'] as const).forEach((name) => {
           candidates.push({
@@ -269,11 +286,16 @@ async function setTripReminders(
     if (!byDay.has(key)) byDay.set(key, []);
     byDay.get(key)!.push(c);
   });
-  const final: Candidate[] = [];
+  let final: Candidate[] = [];
   byDay.forEach((list) => {
     list.sort((a, b) => PRIORITY[a.type] - PRIORITY[b.type]);
     final.push(...list.slice(0, MAX_PER_DAY));
   });
+  const waiting = await Notifications.getAllScheduledNotificationsAsync().catch(() => []);
+  const others = waiting.filter((n) => n.content.data?.type !== 'documents').length + final.filter((c) => c.type !== 'prayer').length;
+  const prayers = final.filter((c) => c.type === 'prayer').sort((a, b) => a.at.getTime() - b.at.getTime());
+  const dropped = new Set(prayers.slice(Math.max(0, PRAYERS_FILL_UP_TO - others)));
+  final = final.filter((c) => !dropped.has(c));
 
   const basis = reminderBasis(trip, settings);
   const ids = [...kept];
