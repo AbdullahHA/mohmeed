@@ -64,6 +64,11 @@ export function openNotification(navigate: Navigate, type: string, data: Record<
     if (ticketId) navigate('SupportTicket', { ticketId });
     return Boolean(ticketId);
   }
+  if (type === 'event') {
+    const eventId = text('eventId');
+    if (eventId) navigate('EventDetail', { eventId });
+    return Boolean(eventId);
+  }
   // Trip notifications, and the trip reminders scheduled on the phone itself.
   const tripId = text('tripId');
   if (tripId) navigate('TripDetail', { tripId });
