@@ -254,7 +254,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return () => listener.subscription.unsubscribe();
   }, []);
 
-  const signIn: AuthState['signIn'] = async (identifier, password) => {
+  const signIn: AuthState['signIn'] = async (typed, password) => {
+    // Usernames are shown as @name, so that is how some people type theirs.
+    const identifier = typed.replace(/^@/, '');
     try {
       if (!identifier.includes('@')) {
         const { data, error: invokeError } = await supabase.functions.invoke('username-sign-in', {

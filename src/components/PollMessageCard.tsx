@@ -11,6 +11,8 @@ import type { TripMessagePoll, TripPollVote } from '../types';
 type Props = {
   pollId: string;
   meId: string;
+  /** Holding an answer opens the message's menu, like holding any message. */
+  onLongPress?: () => void;
 };
 
 function mapPoll(row: any): TripMessagePoll {
@@ -28,7 +30,7 @@ function mapVote(row: any): TripPollVote {
   return { pollId: row.poll_id, voterId: row.voter_id, optionIndex: row.option_index };
 }
 
-export default function PollMessageCard({ pollId, meId }: Props) {
+export default function PollMessageCard({ pollId, meId, onLongPress }: Props) {
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const [poll, setPoll] = useState<TripMessagePoll | null>(null);
@@ -143,6 +145,7 @@ export default function PollMessageCard({ pollId, meId }: Props) {
             accessibilityRole="button"
             accessibilityState={{ selected: mine }}
             onPress={() => toggleOption(i)}
+            onLongPress={onLongPress}
             disabled={busy}
           >
             <View style={styles.optionBarWrap}>

@@ -69,7 +69,7 @@ export default function MessageBubble({
 
   const content = () => {
     if (photo) return <ChatPhoto photo={photo} onLongPress={onLongPress} />;
-    if (pollId) return <PollMessageCard pollId={pollId} meId={currentAccount() ?? ''} />;
+    if (pollId) return <PollMessageCard pollId={pollId} meId={currentAccount() ?? ''} onLongPress={onLongPress} />;
     if (place) return <SharedPlaceCard placeId={place.placeId} name={place.name} mine={mine} onAdd={onAddPlace} onLongPress={onLongPress} />;
     if (location && friendId) {
       const ended = Date.now() >= location.expiresAtMs;

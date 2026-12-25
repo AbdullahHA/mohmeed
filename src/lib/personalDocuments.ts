@@ -82,10 +82,17 @@ export function tripNeedingDocument(document: PersonalDocument, trips: Trip[]): 
   );
 }
 
+/** A passport that stops a trip comes first. A visa that ran out may be from an
+ * old trip, so it never hides anything else. */
 export function getUrgentPersonalDocuments(documents: PersonalDocument[], trips: Trip[]): PersonalDocument[] {
+  const rank = (d: PersonalDocument) => {
+    if (d.kind === 'visa' && daysUntilExpiry(d.expiryDate) < 0) return 3;
+    if (!tripNeedingDocument(d, trips)) return 2;
+    return d.kind === 'passport' ? 0 : 1;
+  };
   return documents
     .filter((d) => getDocumentExpiryStatus(d.expiryDate) !== 'valid' || tripNeedingDocument(d, trips))
-    .sort((a, b) => a.expiryDate.localeCompare(b.expiryDate));
+    .sort((a, b) => rank(a) - rank(b) || a.expiryDate.localeCompare(b.expiryDate));
 }
 
 /** What to say on the home page about a document that needs a look. */

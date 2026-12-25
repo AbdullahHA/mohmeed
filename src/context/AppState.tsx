@@ -1732,6 +1732,18 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // The connection coming back isn't announced, so while something waits it is
+  // tried again without leaving the app.
+  const hasPendingWrites = pendingTripMutations.length > 0;
+  useEffect(() => {
+    if (!hasPendingWrites) return;
+    const timer = setInterval(() => {
+      if (RNAppState.currentState === 'active') flushPendingMutations();
+    }, 15000);
+    return () => clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hasPendingWrites]);
+
   // What others changed while the app was away: members, codes, dates, unread
   // messages. Only after leaving it, not after a glance at the lock screen.
   useEffect(() => {

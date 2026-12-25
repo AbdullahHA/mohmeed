@@ -64,6 +64,10 @@ export function openNotification(navigate: Navigate, type: string, data: Record<
     if (ticketId) navigate('SupportTicket', { ticketId });
     return Boolean(ticketId);
   }
+  if (type === 'documents') {
+    navigate('PersonalDocuments');
+    return true;
+  }
   if (type === 'event') {
     const eventId = text('eventId');
     if (eventId) navigate('EventDetail', { eventId });

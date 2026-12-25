@@ -189,6 +189,8 @@ export default function CreateTripScreen() {
     if (!canSubmit || !destination) return;
     // Asked only of a family, and the answer stays when the choice changes.
     const familyNeeds = travelerType === 'family' ? needs : [];
+    // Friends are picked for a group only, and stay ticked when the choice changes.
+    const memberIds = travelerType === 'group' ? selectedFriendIds : [];
     setCreating(true);
     const trip = await createTrip({
       title: buildTitle(),
@@ -196,7 +198,7 @@ export default function CreateTripScreen() {
       coverImage: destination.image,
       startDate: datesMode === 'exact' && startDate ? formatDate(startDate) : '—',
       endDate: datesMode === 'exact' && endDate ? formatDate(endDate) : '—',
-      memberIds: selectedFriendIds,
+      memberIds,
       budgetTotal: 0,
       travelerType,
       needs: familyNeeds,
@@ -210,7 +212,7 @@ export default function CreateTripScreen() {
       return;
     }
     if (groupTrip && travelerType !== 'solo') {
-      const missing = groupIds.filter((id) => !selectedFriendIds.includes(id)).length;
+      const missing = groupIds.filter((id) => !memberIds.includes(id)).length;
       const added = missing > 0 ? await addSameGroup(groupTrip.id, trip.id) : 0;
       if (missing > 0 && !added) Alert.alert('ما قدرنا نضيف الشلة', 'رحلتك جاهزة. أرسل لهم الدعوة من هذي الصفحة.');
       else if (added !== null && added < missing) Alert.alert('ما انضاف كل الشلة', `انضاف ${added} من ${missing}. أرسل للباقين الدعوة من هذي الصفحة.`);
