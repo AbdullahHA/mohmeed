@@ -5,11 +5,13 @@ name: Outage watch
 # it when everything is back. Says nothing while all is well.
 #
 # Schedules run only from the repository's default branch, and GitHub pauses
-# them after 60 days without a commit.
+# them after 60 days without a commit. It also skips most of them: on 25 Dec 2026
+# a 10-minute schedule ran twice in 12 hours. So one run keeps checking for five
+# and a half hours, and the next one waits in line to take over.
 
 on:
   schedule:
-    - cron: '3-59/10 * * * *'
+    - cron: '13,43 * * * *'
   workflow_dispatch: {}
 
 permissions:
@@ -23,7 +25,7 @@ concurrency:
 jobs:
   watch:
     runs-on: ubuntu-latest
-    timeout-minutes: 9
+    timeout-minutes: 350
     steps:
       - name: Check
         shell: node {0}
@@ -33,6 +35,8 @@ jobs:
           APP_URL: https://jxsdiumqzbjxrvkmydgu.supabase.co
           APP_KEY: sb_publishable_Fjgt1ajw8SQ4Iy4V0_0NNw_j-gPO4eW
           SECOND_CHECK_AFTER_SECONDS: '180'
+          CHECK_EVERY_SECONDS: '600'
+          RUN_FOR_SECONDS: '19800'
         run: |
           const { APP_URL, APP_KEY, GITHUB_TOKEN, GITHUB_API_URL, GITHUB_REPOSITORY } = process.env;
           const [OWNER, REPO] = GITHUB_REPOSITORY.split('/');
@@ -194,8 +198,29 @@ jobs:
             console.log('Done.');
           }
 
-          // A failed run emails too, so an outage is not lost when GitHub's own API is down.
-          main().catch((error) => {
-            console.log(`Could not finish: ${error.message}`);
-            process.exitCode = 1;
-          });
+          // A failed run emails too, so an outage is not lost when GitHub's own API is
+          // down. Two rounds in a row, because one lost answer is not worth ending the watch.
+          async function watch() {
+            const start = Date.now();
+            const every = Number(process.env.CHECK_EVERY_SECONDS) * 1000;
+            const end = start + Number(process.env.RUN_FOR_SECONDS) * 1000;
+            let failed = 0;
+            for (let round = 1; ; round++) {
+              try {
+                await main();
+                failed = 0;
+              } catch (error) {
+                failed++;
+                console.log(`Could not finish: ${error.message}`);
+                if (failed === 2) return void (process.exitCode = 1);
+              }
+              const next = Math.max(start + round * every, Date.now());
+              if (next > end) {
+                if (failed) process.exitCode = 1;
+                return;
+              }
+              await wait((next - Date.now()) / 1000);
+            }
+          }
+
+          watch();
