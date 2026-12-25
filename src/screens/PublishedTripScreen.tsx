@@ -8,12 +8,13 @@ import {
   Image,
   ActivityIndicator,
 } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import Text from '../components/Text';
 import BackButton, { HeaderButton, HeaderSpacer } from '../components/BackButton';
 import { Alert } from '../lib/alert';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { fontSize, radius, spacing, type ThemeColors } from '../theme/colors';
+import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import { useAppState } from '../context/AppState';
 import { useAuth } from '../context/AuthContext';
@@ -132,7 +133,16 @@ export default function PublishedTripScreen() {
       <ScrollView contentContainerStyle={styles.body}>
         {header.coverUrl ? <Image source={{ uri: header.coverUrl }} style={styles.cover} /> : null}
         <Text style={styles.title}>{header.title}</Text>
-        <Text style={styles.subtitle}>{header.destination}، بواسطة {header.ownerName}</Text>
+        <Text style={styles.subtitle}>{header.destination}</Text>
+        <TouchableOpacity
+          style={styles.owner}
+          activeOpacity={0.7}
+          accessibilityRole="button"
+          onPress={() => navigation.push('UserProfile', { userId: header.ownerId })}
+        >
+          <Text style={styles.ownerText}>خطة {header.ownerName}</Text>
+          <Ionicons name="chevron-back" size={iconSize.xs} color={colors.primaryInk} />
+        </TouchableOpacity>
 
         {days.length === 0 ? (
           <Text style={styles.emptyText}>ما فيه جدول مضاف لهذي الرحلة بعد</Text>
@@ -200,7 +210,9 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   body: { padding: spacing.lg, paddingBottom: spacing.xxl },
   cover: { width: '100%', height: 160, borderRadius: radius.md, marginBottom: spacing.md },
   title: { color: colors.text, fontSize: fontSize.title, fontWeight: '700', textAlign: 'right' },
-  subtitle: { color: colors.textMuted, fontSize: fontSize.base, textAlign: 'right', marginTop: spacing.xs, marginBottom: spacing.lg },
+  subtitle: { color: colors.textMuted, fontSize: fontSize.base, textAlign: 'right', marginTop: spacing.xs },
+  owner: { flexDirection: 'row-reverse', alignItems: 'center', alignSelf: 'flex-end', gap: spacing.xs, minHeight: 44, marginBottom: spacing.sm },
+  ownerText: { color: colors.primaryInk, fontSize: fontSize.body, fontWeight: '700' },
   emptyText: { color: colors.textMuted, textAlign: 'center', marginTop: spacing.xl },
   daySection: { marginBottom: spacing.lg },
   dayLabel: { color: colors.primaryInk, fontSize: fontSize.body, fontWeight: '700', textAlign: 'right', marginBottom: spacing.sm },

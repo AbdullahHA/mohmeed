@@ -357,7 +357,13 @@ export default function PlaceDetailScreen() {
                   <PersonAvatar avatarUrl={r.user?.avatarUrl ?? null} size={32} />
                   <View style={styles.ratingTextWrap}>
                     <View style={styles.ratingTopRow}>
-                      <Text style={styles.ratingName}>{r.userId === profile?.id ? 'أنت' : r.user?.name ?? 'مستخدم'}</Text>
+                      <Text
+                        style={styles.ratingName}
+                        accessibilityRole="link"
+                        onPress={() => navigation.navigate('UserProfile', { userId: r.userId })}
+                      >
+                        {r.userId === profile?.id ? 'أنت' : r.user?.name ?? 'مستخدم'}
+                      </Text>
                       <View style={styles.ratingStarsRow}>
                         {Array.from({ length: 5 }).map((_, i) => (
                           <Ionicons key={i} name={i < r.stars ? 'star' : 'star-outline'} size={iconSize.xs} color={colors.accent} />

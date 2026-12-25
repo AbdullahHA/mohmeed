@@ -41,6 +41,8 @@ export type Profile = {
   bio: string | null;
   /** Null on a database without migration 0095: then there is nothing to choose. */
   visitedVisibility: VisitedVisibility | null;
+  /** Whether a visitor without an account can open their page. */
+  guestVisible: boolean;
 };
 
 /** Who may see the cities someone has been to. */
@@ -64,6 +66,7 @@ export type ProfileUpdateFields = {
   marital_status?: string | null;
   bio?: string | null;
   visited_visibility?: VisitedVisibility;
+  guest_visible?: boolean;
 };
 
 const GUEST_MODE_KEY = 'yalla-nsafer:guest-mode';
@@ -129,6 +132,7 @@ function mapProfileRow(row: any, email: string | null): Profile {
     maritalStatus: row.marital_status ?? null,
     bio: row.bio ?? null,
     visitedVisibility: row.visited_visibility ?? null,
+    guestVisible: row.guest_visible ?? false,
   };
 }
 

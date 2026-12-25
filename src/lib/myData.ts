@@ -80,6 +80,7 @@ const FIELDS: Record<string, string> = {
   first_name: 'الاسم الأول',
   last_name: 'الاسم الأخير',
   visited_visibility: 'مين يشوف مدنك',
+  guest_visible: 'ملفك يطلع للي ما عنده حساب',
   avatar_url: 'صورتك',
   cover_url: 'الغلاف',
   destination: 'الوجهة',

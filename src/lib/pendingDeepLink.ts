@@ -84,6 +84,7 @@ export async function consumePendingProfileId(): Promise<string | null> {
   return userId;
 }
 
+/** Null when nobody has it; throws when it couldn't be looked up. */
 export async function resolveUsernameToUserId(username: string): Promise<string | null> {
   // A plain `select` here would silently return nothing while logged out:
   // migrations 0056/0057 revoke table-wide select on `profiles` from both
@@ -92,7 +93,8 @@ export async function resolveUsernameToUserId(username: string): Promise<string 
   // tap, the deep link's whole reason to exist. `resolve_username_to_id()`
   // (migration 0059) is a narrow security-definer RPC granted to both
   // roles, same shape as the existing `username_available()`.
-  const { data } = await supabase.rpc('resolve_username_to_id', { check_username: username });
+  const { data, error } = await supabase.rpc('resolve_username_to_id', { check_username: username });
+  if (error) throw error;
   return data ?? null;
 }
 

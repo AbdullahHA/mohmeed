@@ -67,6 +67,8 @@ export default function ProfileIdentity({
       </View>
       {username ? <CopyProfileLink username={username} style={styles.usernameRow} /> : null}
 
+      {bio ? <Text style={styles.bio}>{bio}</Text> : null}
+
       {expertCity || interests.length > 0 ? (
         <View style={styles.chipsRow}>
           {expertCity ? (
@@ -82,8 +84,6 @@ export default function ProfileIdentity({
           ))}
         </View>
       ) : null}
-
-      {bio ? <Text style={styles.bio}>{bio}</Text> : null}
 
       {meta.length > 0 ? (
         <View style={styles.metaRow}>

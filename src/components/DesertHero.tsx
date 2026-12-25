@@ -1,21 +1,18 @@
 import React from 'react';
-import { View, Image, StyleSheet, type ViewStyle } from 'react-native';
+import { View, Image, StyleSheet, type ImageSourcePropType, type ViewStyle } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 
 // The warm desert-dune backdrop used throughout yalla-handoff's mockups
 // (auth screen, city hero, profile cover) — the app's one recurring
-// decorative motif. Pure gradient + shapes, no fabricated photo/data —
-// except on the profile cover, the one place a real per-user photo can
-// replace it, via `imageUri`.
+// decorative motif. Pure gradient + shapes, no fabricated photo/data. A
+// profile's own cover, or the photo of a city, covers it.
 export default function DesertHero({
   style,
-  dark = false,
-  imageUri,
+  image,
   children,
 }: {
   style?: ViewStyle;
-  dark?: boolean;
-  imageUri?: string | null;
+  image?: ImageSourcePropType | null;
   children?: React.ReactNode;
 }) {
   return (
@@ -28,14 +25,7 @@ export default function DesertHero({
       <View style={[styles.dune, styles.dune1]} />
       <View style={[styles.dune, styles.dune2]} />
       <View style={[styles.dune, styles.dune3]} />
-      {imageUri ? <Image source={{ uri: imageUri }} style={StyleSheet.absoluteFill} resizeMode="cover" /> : null}
-      {dark ? (
-        <LinearGradient
-          colors={['rgba(10,14,30,0.1)', 'rgba(10,14,30,0.62)', 'rgba(10,14,30,0.92)']}
-          locations={[0.2, 0.62, 1]}
-          style={StyleSheet.absoluteFill}
-        />
-      ) : null}
+      {image ? <Image source={image} style={styles.photo} resizeMode="cover" /> : null}
       {children}
     </View>
   );
@@ -43,6 +33,7 @@ export default function DesertHero({
 
 const styles = StyleSheet.create({
   container: { overflow: 'hidden', backgroundColor: '#7a3524' },
+  photo: { position: 'absolute', width: '100%', height: '100%' },
   dune: { position: 'absolute', height: 160, borderRadius: 500 },
   dune1: { bottom: -110, left: -20, right: -20, backgroundColor: '#5c2a1c' },
   dune2: { bottom: -120, right: '-10%', width: '70%', backgroundColor: '#6d3221' },

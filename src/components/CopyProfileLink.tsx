@@ -5,6 +5,8 @@ import { Ionicons } from '@expo/vector-icons';
 import Text from './Text';
 import { fontSize, iconSize, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
+import { useAuth } from '../context/AuthContext';
+import { useGuestProfileOffer } from '../hooks/useGuestProfileOffer';
 import { Alert } from '../lib/alert';
 import { logEvent } from '../lib/analytics';
 import { profileLink } from '../lib/shareLinks';
@@ -13,6 +15,8 @@ import { profileLink } from '../lib/shareLinks';
 export default function CopyProfileLink({ username, style }: { username: string; style?: StyleProp<ViewStyle> }) {
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
+  const { profile } = useAuth();
+  const offerGuestProfile = useGuestProfileOffer();
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
@@ -30,6 +34,7 @@ export default function CopyProfileLink({ username, style }: { username: string;
       Alert.alert('ما قدرنا ننسخ الرابط', 'حاول مرة ثانية.');
     }
   };
+  const press = () => (username === profile?.username ? void offerGuestProfile(copy) : void copy());
 
   return (
     <TouchableOpacity
@@ -38,7 +43,7 @@ export default function CopyProfileLink({ username, style }: { username: string;
       hitSlop={12}
       accessibilityRole="button"
       accessibilityLabel="نسخ رابط الملف"
-      onPress={copy}
+      onPress={press}
     >
       <Text style={styles.username}>@{username}</Text>
       <Ionicons name={copied ? 'checkmark' : 'copy-outline'} size={iconSize.xs} color={copied ? colors.successDark : colors.textMuted} />

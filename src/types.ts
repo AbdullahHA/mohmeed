@@ -401,25 +401,33 @@ export type TravelPost = {
   createdAt: number;
 };
 
-// A travel post from someone the current user follows, for the home
-// screen's "من مجتمعك" feed.
+// A travel post from someone the current user follows, for Home.
 export type FeedPost = {
   post: TravelPost;
   author: { id: string; name: string; username: string; avatarUrl: string | null };
 };
 
-// Minimal public profile info for the other-user ("كما يشوفه غيري") view.
-export type PublicProfile = {
+/** The top of anyone's page, in one answer from the server. */
+export type ProfileHead = {
   id: string;
   name: string;
   username: string;
-  emoji: string;
-  color: string;
-  avatarUrl?: string | null;
-  coverUrl?: string | null;
-  bio?: string | null;
+  avatarUrl: string | null;
+  coverUrl: string | null;
+  bio: string | null;
   interests: string[];
+  followers: number;
+  following: number;
+  points: number;
+  /** Null when they keep their cities private. The newest first. */
+  visits: { stamps: VisitedStamp[]; manual: ManualVisitedPlace[] } | null;
+  /** The approved guide listing behind them. */
+  guideId: string | null;
+  mutualFriends: { id: string; name: string; avatarUrl: string | null }[];
+  mutualCommunities: string[];
 };
+
+export type FollowPerson = { id: string; name: string; username: string; avatarUrl: string | null; isFriend: boolean };
 
 // A lightweight mirror of a local trip's destination + dates, used only to
 // find genuine overlaps with people you follow ("نلتقي؟"). Full trip

@@ -25,6 +25,7 @@ import { alertNotSaved } from '../lib/notSaved';
 import { openLink } from '../lib/openLink';
 import { getNotificationPermissionStatus } from '../lib/pushNotifications';
 import { STORE_URL } from '../lib/shareLinks';
+import { isMinor } from '../hooks/useGuestProfileOffer';
 import { visitChoice } from '../lib/visitPrivacy';
 import type { RootStackParamList } from '../navigation/types';
 
@@ -56,13 +57,14 @@ export default function SettingsScreen() {
   const navigation = useNavigation<Nav>();
   const { colors, mode } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  const { profile, session, deleteAccount, exitGuestMode } = useAuth();
+  const { profile, session, deleteAccount, exitGuestMode, updateProfile } = useAuth();
   const { country, currency } = useRegion();
   const confirmSignOut = useSignOut();
   const hasPassword = (session?.user?.app_metadata?.provider ?? 'email') === 'email';
   const userId = profile?.id;
 
   const [deleting, setDeleting] = useState(false);
+  const [savingGuest, setSavingGuest] = useState(false);
   const [preparingData, setPreparingData] = useState(false);
   // Null until the phone answers.
   const [lock, setLock] = useState<{ available: boolean; on: boolean } | null>(null);
@@ -111,6 +113,14 @@ export default function SettingsScreen() {
       setHijri(!on);
       alertNotSaved();
     }
+  };
+
+  const minor = isMinor(profile?.birthDate ?? null);
+  const toggleGuestVisible = async (on: boolean) => {
+    setSavingGuest(true);
+    const { error } = await updateProfile({ guest_visible: on });
+    setSavingGuest(false);
+    if (error) alertNotSaved();
   };
 
   const toggleAi = async (on: boolean) => {
@@ -234,6 +244,15 @@ export default function SettingsScreen() {
                 onPress={() => navigation.navigate('VisitedPrivacy')}
               />
             ) : null}
+            <SwitchRow
+              icon="globe-outline"
+              label="ملفي يطلع للي ما عنده حساب"
+              hint={minor ? 'يشتغل بعد عمر 18' : 'اسمك الأول وصورتك ورحلاتك المنشورة بس'}
+              value={profile.guestVisible && !minor}
+              disabled={minor}
+              busy={savingGuest}
+              onChange={toggleGuestVisible}
+            />
             <ListRow icon="ban-outline" label="المحظورين" onPress={() => navigation.navigate('BlockedUsers')} />
             <SwitchRow
               icon="sparkles-outline"
