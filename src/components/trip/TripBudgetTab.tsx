@@ -84,6 +84,7 @@ export default function TripBudgetTab({ trip, canEdit, isOwner, members, personO
     .filter(({ total }) => total > 0)
     .sort((a, b) => b.total - a.total);
   const remaining = Math.max(0, trip.budgetTotal - spent);
+  const over = Math.max(0, spent - trip.budgetTotal);
 
   // Someone else on the trip marking a debt as paid shows here at once.
   const canSettle = trip.settlements !== undefined;
@@ -218,7 +219,7 @@ export default function TripBudgetTab({ trip, canEdit, isOwner, members, personO
       <View style={styles.card}>
         <View style={styles.sums}>
           <View style={styles.sum}>
-            <Text style={styles.sumLabel}>المجموع</Text>
+            <Text style={styles.sumLabel}>المصروف</Text>
             <Text style={styles.sumValue}>{money(spent)}</Text>
           </View>
           {shared ? (
@@ -228,13 +229,24 @@ export default function TripBudgetTab({ trip, canEdit, isOwner, members, personO
             </View>
           ) : null}
         </View>
+        {trip.budgetTotal > 0 ? (
+          <View style={[styles.sums, styles.budgetSums]}>
+            <View style={styles.sum}>
+              <Text style={styles.sumLabel}>الميزانية</Text>
+              <Text style={styles.sumValue}>{money(trip.budgetTotal)}</Text>
+            </View>
+            <View style={[styles.sum, styles.sumBorder]}>
+              <Text style={styles.sumLabel}>{over > 0 ? 'زاد عن الميزانية' : 'الباقي'}</Text>
+              <Text style={[styles.sumValue, over > 0 && styles.sumOver]}>{money(over > 0 ? over : remaining)}</Text>
+            </View>
+          </View>
+        ) : null}
         {totals.length > 0 ? (
           <View style={styles.donutRow}>
             <View style={styles.legend}>
               {totals.map(({ category: key, total }) => (
                 <LegendRow key={key} color={CATEGORY_COLORS[key]} label={BUDGET_CATEGORY_LABELS[key]} value={formatAmount(total)} />
               ))}
-              {remaining > 0 ? <LegendRow color={colors.border} label="باقي" value={formatAmount(remaining)} /> : null}
             </View>
             <DonutChart
               size={104}
@@ -254,7 +266,8 @@ export default function TripBudgetTab({ trip, canEdit, isOwner, members, personO
             </DonutChart>
           </View>
         ) : null}
-        {trip.currency !== undefined && (isOwner || trip.currency) ? (
+        {/* The budget field has its own currency button. */}
+        {totalText === null && trip.currency !== undefined && (isOwner || trip.currency) ? (
           <TouchableOpacity
             style={styles.currencyRow}
             activeOpacity={0.7}
@@ -281,32 +294,36 @@ export default function TripBudgetTab({ trip, canEdit, isOwner, members, personO
             <Text style={styles.editTotalText}>{trip.budgetTotal > 0 ? 'عدّل ميزانية الرحلة' : 'حدد ميزانية للرحلة'}</Text>
           </TouchableOpacity>
         ) : (
-          <View style={styles.inputRow}>
-            <TextInput
-              style={[styles.input, styles.flex]}
-              placeholder="ميزانية الرحلة كلها"
-              placeholderTextColor={colors.textFaint}
-              value={totalText}
-              onChangeText={setTotalText}
-              keyboardType="numeric"
-              textAlign="right"
-              autoFocus
-            />
-            {trip.currency !== undefined ? (
-              <TouchableOpacity
-                style={styles.currencyButton}
-                activeOpacity={0.8}
-                accessibilityRole="button"
-                accessibilityLabel={`عملة الرحلة، ${currency.name}`}
-                onPress={() => setChoosingCurrency(true)}
-              >
-                <Text style={styles.currencyButtonText} maxFontSizeMultiplier={1.4}>{currency.symbol}</Text>
-                <Ionicons name="chevron-down" size={iconSize.xs} color={colors.textMuted} />
+          <View style={styles.budgetField}>
+            <Text style={styles.formLabel}>ميزانية الرحلة كلها</Text>
+            <View style={styles.inputRow}>
+              <TextInput
+                style={[styles.input, styles.flex]}
+                accessibilityLabel="ميزانية الرحلة كلها"
+                placeholder="مثال: 5000"
+                placeholderTextColor={colors.textFaint}
+                value={totalText}
+                onChangeText={setTotalText}
+                keyboardType="numeric"
+                textAlign="right"
+                autoFocus
+              />
+              {trip.currency !== undefined ? (
+                <TouchableOpacity
+                  style={styles.currencyButton}
+                  activeOpacity={0.8}
+                  accessibilityRole="button"
+                  accessibilityLabel={`عملة الرحلة، ${currency.name}`}
+                  onPress={() => setChoosingCurrency(true)}
+                >
+                  <Text style={styles.currencyButtonText} maxFontSizeMultiplier={1.4}>{currency.symbol}</Text>
+                  <Ionicons name="chevron-down" size={iconSize.xs} color={colors.textMuted} />
+                </TouchableOpacity>
+              ) : null}
+              <TouchableOpacity style={styles.smallButton} activeOpacity={0.85} accessibilityRole="button" onPress={saveTotal}>
+                <Text style={styles.smallButtonText}>حفظ</Text>
               </TouchableOpacity>
-            ) : null}
-            <TouchableOpacity style={styles.smallButton} activeOpacity={0.85} accessibilityRole="button" onPress={saveTotal}>
-              <Text style={styles.smallButtonText}>حفظ</Text>
-            </TouchableOpacity>
+            </View>
           </View>
         )}
       </View>
@@ -512,8 +529,11 @@ const createStyles = (colors: ThemeColors) => {
     sums: { flexDirection: 'row-reverse' },
     sum: { flex: 1, alignItems: 'center', paddingVertical: spacing.xs, paddingHorizontal: spacing.xs },
     sumBorder: { borderRightWidth: 1, borderRightColor: colors.border },
+    budgetSums: { marginTop: spacing.sm, paddingTop: spacing.sm, borderTopWidth: 1, borderTopColor: colors.border },
     sumLabel: { color: colors.textMuted, fontSize: fontSize.small },
     sumValue: { color: colors.text, fontSize: fontSize.title, fontWeight: '700', textAlign: 'center', marginTop: 2 },
+    sumOver: { color: colors.redDark },
+    budgetField: { marginTop: spacing.md, paddingTop: spacing.sm, borderTopWidth: 1, borderTopColor: colors.border },
     donutRow: { flexDirection: 'row-reverse', alignItems: 'center', gap: spacing.lg, marginTop: spacing.md },
     legend: { flex: 1, gap: spacing.sm },
     legendRow: { flexDirection: 'row-reverse', alignItems: 'center', gap: spacing.sm },
