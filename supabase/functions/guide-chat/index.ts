@@ -261,6 +261,9 @@ const NEW_ACCOUNTS_QUESTIONS_PER_DAY = 250;
 // Asking on and on after being told no: سند stops for that account until the
 // refusals are a day old.
 const REFUSALS_PER_DAY = 30;
+// A question that got no answer after the model started on it was still paid
+// for. This many a day are given back to a person, and the rest count.
+const REFUNDS_PER_DAY = 5;
 
 // Not "guide-chat": rows under that name include attempts that failed on our
 // side before failures were refunded, and would eat into the smaller limit.
@@ -268,6 +271,7 @@ const QUESTION_ENDPOINT = "guide-chat-question";
 const SEARCH_ENDPOINT = "guide-chat-search";
 const NEW_ACCOUNT_ENDPOINT = "guide-chat-new-account";
 const REFUSED_ENDPOINT = "guide-chat-refused";
+const REFUND_ENDPOINT = "guide-chat-refunded";
 
 const DAILY_LIMIT_REPLY = "وصلت الحد اليومي للأسئلة. ارجع لي بكرة وأكمل معك.";
 const APP_LIMIT_REPLY = "الأسئلة كثيرة علي اليوم ووصلت حدي. ارجع لي بكرة وأكمل معك.";
@@ -295,6 +299,18 @@ async function refusedTooOften(admin: any, profileId: string): Promise<boolean> 
     .eq("endpoint", REFUSED_ENDPOINT)
     .gte("created_at", dayAgo());
   return (count ?? 0) >= REFUSALS_PER_DAY;
+}
+
+async function refundLeft(admin: any, profileId: string): Promise<boolean> {
+  const { count, error } = await admin
+    .from("api_call_log")
+    .select("id", { count: "exact", head: true })
+    .eq("profile_id", profileId)
+    .eq("endpoint", REFUND_ENDPOINT)
+    .gte("created_at", dayAgo());
+  if (error || count === null || count >= REFUNDS_PER_DAY) return false;
+  await logRow(admin, REFUND_ENDPOINT, profileId);
+  return true;
 }
 
 function isNewAccount(createdAt: string | undefined): boolean {
@@ -372,6 +388,8 @@ Deno.serve(async (req) => {
 
   // From here on a failure means سند didn't answer, not that the request was bad.
   let asking = false;
+  // Whether the model has answered at least once, so the question cost money.
+  let paidFor = false;
   // What this question was counted under. Taken back when no answer comes out.
   const callIds: number[] = [];
   try {
@@ -477,6 +495,7 @@ Deno.serve(async (req) => {
         ? { type: "any", disable_parallel_tool_use: true }
         : { type: "tool", name: "respond", disable_parallel_tool_use: true },
     }, waiting);
+    paidFor = true;
 
     let finalToolUse = firstResponse.content.find((b) => b.type === "tool_use");
 
@@ -547,13 +566,14 @@ Deno.serve(async (req) => {
     });
   } catch (error) {
     console.error("guide-chat error:", error);
-    if (callIds.length > 0) await uncountCall(admin, ...callIds);
     if (asking) await recordOutcome(admin, false);
     const code = failureCode(error);
+    const refunded = callIds.length > 0 && ((!paidFor && code !== "T1") || (await refundLeft(admin, userData.user.id)));
+    if (refunded) await uncountCall(admin, ...callIds);
     return failureReply(
       code === "T1"
-        ? "طوّلت عليك وما طلع معي جواب. أرسل سؤالك مرة ثانية، وهذا ما انحسب عليك."
-        : `ما أقدر أجاوبك الحين، فيه عطل عندي ونشتغل عليه. جرّب بعد شوي، وسؤالك هذا ما انحسب عليك. (رمز ${code})`,
+        ? `طوّلت عليك وما طلع معي جواب. أرسل سؤالك مرة ثانية${refunded ? "، وهذا ما انحسب عليك" : ""}.`
+        : `ما أقدر أجاوبك الحين، فيه عطل عندي ونشتغل عليه. جرّب بعد شوي${refunded ? "، وسؤالك هذا ما انحسب عليك" : ""}. (رمز ${code})`,
       code,
     );
   }
