@@ -128,7 +128,8 @@ export default function TrendChart({
           </div>
         ) : null}
       </div>
-      <div className="mt-1 flex justify-between text-xs text-muted-foreground">
+      {/* The line runs left to right, so the first day goes on the left. */}
+      <div className="mt-1 flex flex-row-reverse justify-between text-xs text-muted-foreground">
         <span>{data[0] ? formatShortDate(data[0].date) : ''}</span>
         <span>{data[data.length - 1] ? formatShortDate(data[data.length - 1].date) : ''}</span>
       </div>

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
+import { matchesSearch, searchPattern } from '../lib/foldArabic';
 
 type Item = { to: string; label: string };
 type Result = { key: string; group: string; label: string; sub?: string; go: () => void };
@@ -33,8 +34,7 @@ export default function CommandPalette({ items }: { items: Item[] }) {
   }, [open]);
 
   const pageResults: Result[] = useMemo(() => {
-    const q = query.trim();
-    const matches = q ? items.filter((i) => i.label.includes(q)) : items;
+    const matches = items.filter((i) => matchesSearch(i.label, query));
     return matches.map((i) => ({ key: `page-${i.to}`, group: 'الصفحات', label: i.label, go: () => navigate(i.to) }));
   }, [items, query, navigate]);
 
@@ -45,11 +45,14 @@ export default function CommandPalette({ items }: { items: Item[] }) {
       return;
     }
     setSearching(true);
+    const pattern = searchPattern(q);
+    // In quotes, a comma or a bracket stays part of the word.
+    const quoted = `"${pattern.replace(/[\\"]/g, '\\$&')}"`;
     const timer = setTimeout(async () => {
       const [{ data: destinations }, { data: places }, { data: users }] = await Promise.all([
-        supabase.from('destinations').select('id,name,country').ilike('name', `%${q}%`).limit(5),
-        supabase.from('places').select('id,name,destination_id').ilike('name', `%${q}%`).limit(5),
-        supabase.from('profiles').select('id,name,username').or(`name.ilike.%${q}%,username.ilike.%${q}%`).limit(5),
+        supabase.from('destinations').select('id,name,country').filter('name', 'imatch', pattern).limit(5),
+        supabase.from('places').select('id,name,destination_id').filter('name', 'imatch', pattern).limit(5),
+        supabase.from('profiles').select('id,name,username').or(`name.imatch.${quoted},username.imatch.${quoted}`).limit(5),
       ]);
       const results: Result[] = [
         ...(destinations ?? []).map((d) => ({

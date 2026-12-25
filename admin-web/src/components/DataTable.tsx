@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { matchesSearch } from '../lib/foldArabic';
 
 export type DataTableColumn<T> = {
   key: string;
@@ -51,8 +52,7 @@ export default function DataTable<T>({
   const searchedRows = useMemo(() => {
     if (rows === null) return null;
     if (!searchFields || !search.trim()) return rows;
-    const q = search.trim().toLowerCase();
-    return rows.filter((r) => searchFields(r).some((f) => f != null && String(f).toLowerCase().includes(q)));
+    return rows.filter((r) => searchFields(r).some((f) => f != null && matchesSearch(String(f), search)));
   }, [rows, search, searchFields]);
 
   const sortedRows = useMemo(() => {

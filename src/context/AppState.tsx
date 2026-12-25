@@ -369,24 +369,32 @@ function stripMarkdownEmphasis(text: string): string {
 // guide-chat only answers signed-in users, so guests get told how to unlock it.
 const GUEST_GUIDE_HINT = 'أنشئ حسابك المجاني عشان أجاوبك على سؤالك وأرتب لك خطة رحلة كاملة.';
 
-// Used only when guide-chat couldn't answer: replies from the app's own data
-// when the question matches it, and otherwise says plainly that سند is
-// unreachable rather than sounding like a real (and repetitive) answer.
-function buildGuideReply(question: string, destinations: ReturnType<typeof destinationsForGuide>, failure: string | null): string {
+/** Why guide-chat didn't answer, in the user's words. */
+function guideFailureText(failure: string | null): string {
+  if (failure === 'guest') return GUEST_GUIDE_HINT;
+  if (failure === 'consent') return 'أحتاج موافقتك قبل ما أجاوبك. اسألني مرة ثانية واضغط «موافق»، أو فعّلها من الإعدادات.';
+  if (failure === 'L1') return 'وصلت الحد اليومي للأسئلة. ارجع لي بكرة وأكمل معك.';
+  if (failure === 'T1') return 'طوّلت عليك وما طلع معي جواب. أرسل سؤالك مرة ثانية، وهذا ما انحسب عليك.';
+  if (failure === 'L2') return 'الأسئلة كثيرة علي اليوم ووصلت حدي. ارجع لي بكرة وأكمل معك.';
+  if (failure === 'offline') return 'ما وصلني سؤالك. تأكد من الإنترنت وأرسله مرة ثانية.';
+  // The code tells support what broke when a user sends a screenshot.
+  return `ما قدرت أوصل للرد الحين. جرّب ترسل سؤالك مرة ثانية بعد شوي.${failure ? ` (رمز ${failure})` : ''}`;
+}
+
+/** What the app's own data says about a question سند couldn't answer. */
+function guideAnswerFromApp(question: string, destinations: ReturnType<typeof destinationsForGuide>): string | null {
   const text = foldArabic(question.trim());
 
-  const matchedDestination = destinations.find((d) => text.includes(foldArabic(d.name)));
-
-  if (matchedDestination) {
+  const city = destinations.find((d) => text.includes(foldArabic(d.name)));
+  if (city) {
     const asksFood = /مطعم|مطاعم|اكل|عشاء|غداء|فطور/.test(text);
     const asksHotels = /فندق|فنادق|سكن|اقامه|منتجع/.test(text);
-    const hotels = matchedDestination.topHotels.slice(0, 4).join('، ');
-    const restaurants = matchedDestination.topRestaurants.slice(0, 4).join('، ');
+    const hotels = city.topHotels.slice(0, 4).join('، ');
+    const restaurants = city.topRestaurants.slice(0, 4).join('، ');
     const lines: string[] = [];
-    if (!asksFood && !asksHotels) lines.push(`${matchedDestination.name}: ${matchedDestination.whyVisit}`);
-    if (hotels && asksHotels) lines.push(`من الفنادق في ${matchedDestination.name}: ${hotels}.`);
-    if (restaurants && asksFood) lines.push(`من المطاعم في ${matchedDestination.name}: ${restaurants}.`);
-    if (lines.length > 0 && failure === 'guest') lines.push(GUEST_GUIDE_HINT);
+    if (!asksFood && !asksHotels) lines.push(`${city.name}: ${city.whyVisit}`);
+    if (hotels && asksHotels) lines.push(`من الفنادق في ${city.name}: ${hotels}.`);
+    if (restaurants && asksFood) lines.push(`من المطاعم في ${city.name}: ${restaurants}.`);
     if (lines.length > 0) return lines.join('\n');
   }
 
@@ -395,22 +403,18 @@ function buildGuideReply(question: string, destinations: ReturnType<typeof desti
     'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر',
   ];
   const monthIndex = monthNames.findIndex((m) => text.includes(foldArabic(m)));
-  if (monthIndex >= 0) {
-    const monthNumber = monthIndex + 1;
-    const matches = destinations.filter((d) => d.bestMonths.includes(monthNumber));
-    if (matches.length > 0) {
-      const names = matches.map((d) => d.name).join('، ');
-      return `في ${monthNames[monthIndex]}، أفضل الوجهات هي: ${names}. اكتب اسم وحدة منها وأعطيك تفاصيلها.`;
-    }
-  }
+  const matches = monthIndex < 0 ? [] : destinations.filter((d) => d.bestMonths.includes(monthIndex + 1));
+  if (matches.length === 0) return null;
+  const names = matches.map((d) => d.name).join('، ');
+  return `في ${monthNames[monthIndex]}، أفضل الوجهات هي: ${names}. اكتب اسم وحدة منها وأعطيك تفاصيلها.`;
+}
 
-  if (failure === 'guest') return GUEST_GUIDE_HINT;
-  if (failure === 'consent') return 'أحتاج موافقتك قبل ما أجاوبك. اسألني مرة ثانية واضغط «موافق»، أو فعّلها من الإعدادات.';
-  if (failure === 'L1') return 'وصلت الحد اليومي للأسئلة. ارجع لي بكرة وأكمل معك.';
-  if (failure === 'T1') return 'طوّلت عليك وما طلع معي جواب. أرسل سؤالك مرة ثانية، وهذا ما انحسب عليك.';
-  if (failure === 'L2') return 'الأسئلة كثيرة علي اليوم ووصلت حدي. ارجع لي بكرة وأكمل معك.';
-  // The code tells support what broke when a user sends a screenshot.
-  return `ما قدرت أوصل للرد الحين. جرّب ترسل سؤالك مرة ثانية بعد شوي.${failure ? ` (رمز ${failure})` : ''}`;
+/** Said when guide-chat couldn't answer. The reason comes with whatever the app
+ * knows, so its own text never passes for سند's answer. */
+function guideFallbackReply(fromApp: string | null, failure: string | null): string {
+  const reason = guideFailureText(failure);
+  if (!fromApp) return reason;
+  return failure === 'guest' ? `${fromApp}\n${reason}` : `${reason}\n\nوهذا اللي عندي الحين:\n${fromApp}`;
 }
 
 /** What this app asked for came with an update the database didn't get yet. */
@@ -2942,7 +2946,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         if (error) {
           // No status means the request never got an answer (offline).
           const status = error.context?.status;
-          failure = status === 429 ? 'L1' : typeof status === 'number' ? `H${status}` : null;
+          failure = status === 429 ? 'L1' : typeof status === 'number' ? `H${status}` : 'offline';
           throw error;
         }
         if (typeof data?.remaining === 'number') setGuideRemaining(data.remaining);
@@ -2964,9 +2968,23 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         // fall back below
       }
       const reply = {
-        text: replyText ?? fromApp?.text ?? buildGuideReply(trimmed, destinationsForGuide(destinations, contentPlaces), failure),
+        text:
+          replyText ??
+          guideFallbackReply(
+            fromApp?.text ?? guideAnswerFromApp(trimmed, destinationsForGuide(destinations, contentPlaces)),
+            failure
+          ),
         placeIds: fromApp?.placeIds,
-        ...(planDays ? { planDays, planCity: cityAskedAbout([trimmed, ...[...earlierQuestions].reverse(), replyText ?? ''], destinations) } : null),
+        // The plan's own words before older questions, which may be about another city.
+        ...(planDays
+          ? {
+              planDays,
+              planCity: cityAskedAbout(
+                [trimmed, replyText ?? '', planDays.flatMap((d) => [d.label, ...d.activities]).join(' '), ...[...earlierQuestions].reverse()],
+                destinations
+              ),
+            }
+          : null),
         ...(failure === 'guest' ? { needsAccount: true } : null),
         ...(replyText && described ? { logged: 'ai' as const } : null),
       };

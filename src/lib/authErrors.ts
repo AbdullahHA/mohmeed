@@ -16,13 +16,17 @@ function isRateLimitError(message: string) {
 export function friendlyAuthError(result: AuthResult, fallback: string) {
   const rawMessage = result.error ?? '';
   if (result.errorKind === 'network') {
-    return 'تعذّر الاتصال بالخادم. تأكد من اتصالك بالإنترنت وحاول مرة ثانية.';
+    return 'ما فيه اتصال. تأكد من الإنترنت وحاول مرة ثانية.';
   }
+  if (result.code === 'server') return 'الخدمة ما ردّت الحين، وبياناتك ما لها علاقة. حاول بعد شوي.';
   if (isRateLimitError(rawMessage)) {
     return 'طلبات كثيرة بوقت قصير. انتظر دقيقة وحاول مرة ثانية.';
   }
   if (result.code === 'wrong_password') return 'كلمة المرور الحالية غير صحيحة.';
   if (result.code === 'weak_password') return 'كلمة المرور سهلة التخمين. اختر كلمة أقوى.';
   if (result.code === 'same_password') return 'هذي نفس كلمة المرور الحالية. اختر كلمة ثانية.';
+  if (result.code === 'email_address_invalid' || /validate email/i.test(rawMessage)) {
+    return 'الإيميل مو مكتوب صح. مثال: name@example.com';
+  }
   return fallback;
 }

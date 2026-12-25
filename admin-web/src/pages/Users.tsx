@@ -9,6 +9,7 @@ import { logAction } from '../lib/auditLog';
 import { useToast } from '../context/ToastContext';
 import { useConfirm } from '../context/ConfirmContext';
 import { usePreviewRole } from '../context/PreviewRoleContext';
+import { matchesSearch } from '../lib/foldArabic';
 import { downloadCsv } from '../lib/csv';
 import Drawer from '../components/Drawer';
 import DataTable, { type DataTableColumn } from '../components/DataTable';
@@ -84,9 +85,7 @@ export default function Users() {
   const shownStats = stats?.userId === selected?.id ? stats : null;
 
   const filtered = (rows ?? []).filter((r) => {
-    const q = query.trim().toLowerCase();
-    if (!q) return true;
-    return r.name.toLowerCase().includes(q) || r.username.toLowerCase().includes(q);
+    return matchesSearch(r.name, query) || matchesSearch(r.username, query);
   });
 
   const columns: DataTableColumn<Row>[] = [

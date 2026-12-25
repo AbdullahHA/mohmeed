@@ -102,6 +102,12 @@ type AuthState = {
   changePassword: (currentPassword: string, newPassword: string) => Promise<AuthResult>;
 };
 
+/** No status, or a server error, isn't a wrong password or a wrong code. */
+function authFailure(error: { message: string; status?: number; code?: string }): AuthResult {
+  if (error.status === 0) return { error: error.message, errorKind: 'network' };
+  return { error: error.message, errorKind: 'auth', code: (error.status ?? 0) >= 500 ? 'server' : error.code };
+}
+
 export type AuthResult = {
   error: string | null;
   errorKind?: 'network' | 'auth';
@@ -267,7 +273,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return { error: error?.message ?? null, errorKind: 'auth' };
       }
       const { error } = await supabase.auth.signInWithPassword({ email: identifier, password });
-      return { error: error?.message ?? null, errorKind: 'auth' };
+      return error ? authFailure(error) : { error: null };
     } catch (e: any) {
       return { error: e?.message ?? 'network error', errorKind: 'network' };
     }
@@ -379,8 +385,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         password,
         options: { data: { name } },
       });
-      if (!error) logEvent('sign_up', { method: 'password' });
-      return { error: error?.message ?? null, errorKind: 'auth' };
+      if (error) return authFailure(error);
+      logEvent('sign_up', { method: 'password' });
+      return { error: null };
     } catch (e: any) {
       return { error: e?.message ?? 'network error', errorKind: 'network' };
     }
@@ -472,7 +479,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const requestPasswordReset: AuthState['requestPasswordReset'] = async (email) => {
     try {
       const { error } = await supabase.auth.resetPasswordForEmail(email);
-      return { error: error?.message ?? null, errorKind: 'auth' };
+      return error ? authFailure(error) : { error: null };
     } catch (e: any) {
       return { error: e?.message ?? 'network error', errorKind: 'network' };
     }
@@ -485,7 +492,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         token: code,
         type: 'recovery',
       });
-      if (verifyError) return { error: verifyError.message, errorKind: 'auth' };
+      if (verifyError) return authFailure(verifyError);
       // The code already signed them in, so this screen is gone by now and an
       // error returned from here would never be seen.
       const { error: updateError } = await supabase.auth

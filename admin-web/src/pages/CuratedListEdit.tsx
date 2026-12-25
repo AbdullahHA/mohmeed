@@ -5,6 +5,7 @@ import { IconPicker } from '../components/IconTile';
 import { logAction } from '../lib/auditLog';
 import { useConfirm } from '../context/ConfirmContext';
 import { friendlyDbError } from '../lib/friendlyError';
+import { searchPattern } from '../lib/foldArabic';
 import { missingFields } from '../lib/missingFields';
 
 type FormState = {
@@ -77,7 +78,7 @@ export default function CuratedListEdit() {
       return;
     }
     const timer = setTimeout(async () => {
-      const { data } = await supabase.from('places').select('id,name,image_url').ilike('name', `%${q}%`).limit(8);
+      const { data } = await supabase.from('places').select('id,name,image_url').filter('name', 'imatch', searchPattern(q)).limit(8);
       setResults((data ?? []).filter((p) => !items.some((i) => i.place_id === p.id)));
     }, 250);
     return () => clearTimeout(timer);
