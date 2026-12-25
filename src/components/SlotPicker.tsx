@@ -41,6 +41,8 @@ export default function SlotPicker({ value, onChange, variant = 'time' }: Props)
             key={slot}
             style={[styles.chip, active && styles.chipActive]}
             activeOpacity={0.8}
+            accessibilityRole="radio"
+            accessibilityState={{ checked: active }}
             onPress={() => onChange(active ? null : slot)}
           >
             <Text style={[styles.chipText, active && styles.chipTextActive]}>{SLOT_LABELS[slot]}</Text>
@@ -55,7 +57,8 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   row: { flexDirection: 'row-reverse', gap: spacing.sm, flex: 1 },
   chip: {
     flex: 1,
-    paddingVertical: spacing.sm,
+    minHeight: 44,
+    justifyContent: 'center',
     borderRadius: radius.button,
     backgroundColor: colors.surfaceAlt,
     borderWidth: 1,

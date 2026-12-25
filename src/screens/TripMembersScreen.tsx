@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Clipboard from 'expo-clipboard';
@@ -7,8 +7,9 @@ import { useFocusEffect, useNavigation, useRoute, type RouteProp } from '@react-
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import Text from '../components/Text';
 import { PersonName } from '../components/TeamBadge';
-import BackButton, { HeaderSpacer } from '../components/BackButton';
+import BackButton, { HeaderButton, HeaderSpacer } from '../components/BackButton';
 import DangerButton from '../components/DangerButton';
+import MenuSheet, { type MenuItem } from '../components/MenuSheet';
 import OfflineBar from '../components/OfflineBar';
 import PersonAvatar from '../components/PersonAvatar';
 import TripInviteButtons from '../components/trip/TripInviteButtons';
@@ -20,19 +21,19 @@ import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/
 import { useTheme } from '../context/ThemeContext';
 import { useAppState } from '../context/AppState';
 import { useAuth } from '../context/AuthContext';
-import { useTripMembers, type TripMember, type TripMemberRole } from '../hooks/useTripMembers';
+import { useTripMembers, type TripMember } from '../hooks/useTripMembers';
 import { personLabel } from '../lib/tripPeople';
-import type { TripPerson } from '../types';
+import type { TripMemberRole, TripPerson } from '../types';
 import type { RootStackParamList } from '../navigation/types';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 type Route = RouteProp<RootStackParamList, 'TripMembers'>;
 
-const ROLE_LABELS: Record<TripMemberRole, string> = { organizer: 'منظّم الرحلة', member: 'عضو', viewer: 'مشاهد' };
-const ROLE_ACTIONS: Record<TripMemberRole, string> = {
-  organizer: 'خلّه منظّم (يعدّل ويضيف أعضاء)',
-  member: 'خلّه عضو (يعدّل على الرحلة)',
-  viewer: 'خلّه مشاهد (يشوف بس)',
+const ROLE_LABELS: Record<TripMemberRole, string> = { organizer: 'منظّم الرحلة', member: 'عضو', viewer: 'يشوف بس' };
+const ROLE_ACTIONS: Record<TripMemberRole, { label: string; detail: string; icon: MenuItem['icon'] }> = {
+  organizer: { label: 'خله منظّم', detail: 'يعدّل ويضيف أعضاء', icon: 'key-outline' },
+  member: { label: 'خله يعدّل', detail: 'يضيف ويغيّر في الجدول والمصاريف', icon: 'pencil-outline' },
+  viewer: { label: 'خله يشوف بس', detail: 'ما يقدر يغيّر شي', icon: 'eye-outline' },
 };
 
 /** The browser page works only with the current code. */
@@ -41,7 +42,7 @@ const NEW_LINK_NOTE = 'اللي يفتحون الرحلة من المتصفح ي
 /** Who is on the trip, calling more people to it, and taking someone out. */
 export default function TripMembersScreen() {
   const navigation = useNavigation<Nav>();
-  const { tripId } = useRoute<Route>().params;
+  const { tripId, leave } = useRoute<Route>().params;
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { profile } = useAuth();
@@ -57,6 +58,7 @@ export default function TripMembersScreen() {
   const [heirId, setHeirId] = useState<string | null>(null);
   /** The person open in the sheet, or a new one. */
   const [editing, setEditing] = useState<TripPerson | 'new' | null>(null);
+  const [menu, setMenu] = useState<{ title: string; items: MenuItem[] } | null>(null);
 
   // Before 0095 none of this is there.
   const hasPeople = trip?.webOpen !== undefined;
@@ -66,6 +68,12 @@ export default function TripMembersScreen() {
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [hasPeople])
   );
+
+  // «اطلع من الرحلة» in the trip's own menu asks here.
+  const askToLeave = useRef<(() => void) | null>(null);
+  useEffect(() => {
+    if (leave) askToLeave.current?.();
+  }, [leave]);
 
   if (!trip) return <TripNotFound />;
 
@@ -83,30 +91,21 @@ export default function TripMembersScreen() {
     setBusy(key);
     const { error } = await action();
     setBusy(null);
-    if (error) Alert.alert('صار خطأ', error);
+    if (error) Alert.alert('ما تم التغيير', error);
     return !error;
   };
 
-  const openMember = (member: TripMember) => {
-    const viewProfile = () => navigation.navigate('UserProfile', { userId: member.id });
-    if (!isOrganizer || member.id === trip.ownerId) {
-      viewProfile();
-      return;
-    }
-    const current = roleOf(member.id);
-    Alert.alert(member.name, `دوره بالرحلة: ${ROLE_LABELS[current]}`, [
-      { text: 'عرض الملف الشخصي', onPress: viewProfile },
-      ...(Object.keys(ROLE_ACTIONS) as TripMemberRole[])
-        .filter((role) => role !== current)
-        .map((role) => ({
-          text: ROLE_ACTIONS[role],
-          onPress: async () => {
-            if (!(await changeRole(member.id, role))) Alert.alert('تعذّر تغيير الدور', 'حاول مرة ثانية.');
-          },
-        })),
-      { text: 'إلغاء', style: 'cancel' as const },
-    ]);
-  };
+  const setRole = (member: TripMember, role: TripMemberRole) =>
+    run(member.id, async () => ({
+      error: (await changeRole(member.id, role)) ? null : `ما قدرنا نغيّر دور ${member.name}. تأكد من الاتصال وحاول مرة ثانية.`,
+    }));
+
+  const memberMenu = (member: TripMember): MenuItem[] => [
+    ...(['viewer', 'member', 'organizer'] as const)
+      .filter((role) => role !== roleOf(member.id))
+      .map((role) => ({ ...ROLE_ACTIONS[role], onPress: () => void setRole(member, role) })),
+    { icon: 'person-remove-outline', label: 'إزالة من الرحلة', danger: true, onPress: () => confirmRemove(member) },
+  ];
 
   const confirmRemove = (member: TripMember) => {
     Alert.alert(`إزالة ${member.name}؟`, 'ما يقدر يشوف الرحلة ولا محادثتها. ويتغير رمز الدعوة عشان ما يرجع بالقديم.', [
@@ -160,6 +159,8 @@ export default function TripMembersScreen() {
       ]);
     }
   };
+
+  askToLeave.current = handleLeave;
 
   const confirmRemoveGuest = (guest: TripPerson) => {
     Alert.alert(`إزالة ${guest.name}؟`, `ينحذف الاسم والتصويت من الرحلة، ويتغير رمز الدعوة. ${NEW_LINK_NOTE}`, [
@@ -221,7 +222,7 @@ export default function TripMembersScreen() {
                   disabled={isSelf}
                   accessibilityRole="button"
                   accessibilityLabel={isSelf ? 'أنت' : member.name}
-                  onPress={() => openMember(member)}
+                  onPress={() => navigation.navigate('UserProfile', { userId: member.id })}
                 >
                   <PersonAvatar avatarUrl={member.avatarUrl} size={44} />
                   <View style={styles.personText}>
@@ -229,14 +230,10 @@ export default function TripMembersScreen() {
                     <Text style={styles.role}>{ROLE_LABELS[roleOf(member.id)]}</Text>
                   </View>
                 </TouchableOpacity>
-                {removable ? (
-                  <DangerButton
-                    label="إزالة"
-                    icon="person-remove-outline"
-                    small
-                    disabled={busy !== null}
-                    onPress={() => confirmRemove(member)}
-                  />
+                {removable && busy === member.id ? (
+                  <ActivityIndicator color={colors.primaryInk} />
+                ) : removable ? (
+                  <HeaderButton icon="ellipsis-horizontal" label={`خيارات ${member.name}`} onPress={() => setMenu({ title: member.name, items: memberMenu(member) })} />
                 ) : null}
                 {isSelf && isOwner && hasPeople && others.length > 0 && !handing ? (
                   <TouchableOpacity
@@ -273,12 +270,15 @@ export default function TripMembersScreen() {
                   {canEdit ? <Ionicons name="pencil" size={iconSize.sm} color={colors.textMuted} /> : null}
                 </TouchableOpacity>
                 {isWeb && isOrganizer ? (
-                  <DangerButton
-                    label="إزالة"
-                    icon="person-remove-outline"
-                    small
-                    disabled={busy !== null}
-                    onPress={() => confirmRemoveGuest(person)}
+                  <HeaderButton
+                    icon="ellipsis-horizontal"
+                    label={`خيارات ${person.name}`}
+                    onPress={() =>
+                      setMenu({
+                        title: person.name,
+                        items: [{ icon: 'person-remove-outline', label: 'إزالة من الرحلة', danger: true, onPress: () => confirmRemoveGuest(person) }],
+                      })
+                    }
                   />
                 ) : null}
               </View>
@@ -431,6 +431,7 @@ export default function TripMembersScreen() {
           <DangerButton label="حذف الرحلة" icon="trash-outline" style={hasPeople ? styles.delete : styles.leave} disabled={busy !== null} onPress={confirmDelete} />
         ) : null}
       </ScrollView>
+      {menu ? <MenuSheet {...menu} onClose={() => setMenu(null)} /> : null}
       {editing ? <TripPersonSheet trip={trip} person={editing === 'new' ? null : editing} onClose={() => setEditing(null)} /> : null}
     </SafeAreaView>
   );

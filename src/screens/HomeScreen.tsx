@@ -45,7 +45,7 @@ export default function HomeScreen() {
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const onTabBarScroll = useTabBarScroll();
-  const { trips, tripsLoading, tripsOffline, currentUser, followingIds, notifications, reloadAll } = useAppState();
+  const { trips, tripsLoading, tripsFailed, currentUser, followingIds, notifications, reloadAll } = useAppState();
   const { refresh: refreshContent } = useContent();
   const { session, profile } = useAuth();
   const currentHour = useCurrentHour();
@@ -88,7 +88,7 @@ export default function HomeScreen() {
     if (trip) return <HomeTripCard trip={trip} next={next} />;
     if (session && trips.length === 0) {
       if (tripsLoading) return <ActivityIndicator style={styles.tripLoading} color={colors.primary} />;
-      if (tripsOffline) {
+      if (tripsFailed) {
         return (
           <HomeRow
             icon="cloud-offline-outline"

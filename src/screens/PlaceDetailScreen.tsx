@@ -75,11 +75,7 @@ export default function PlaceDetailScreen() {
       cancelled = true;
     };
   }, [placeId, !place, openSharedPlace]);
-  const addToTrip = useAddToTrip({
-    title: place?.name ?? '',
-    placeId,
-    isRestaurant: place?.type === 'food' || place?.type === 'cafe',
-  });
+  const addToTrip = useAddToTrip();
   const [photoFailed, setPhotoFailed] = useState(false);
   const [rateSheetVisible, setRateSheetVisible] = useState(false);
   // Null until they arrive.
@@ -344,7 +340,14 @@ export default function PlaceDetailScreen() {
       {report.sheet}
 
       <View style={styles.footer}>
-        <TouchableOpacity style={styles.addButton} activeOpacity={0.85} accessibilityRole="button" onPress={addToTrip.open}>
+        <TouchableOpacity style={styles.addButton} activeOpacity={0.85} accessibilityRole="button" onPress={() =>
+            addToTrip.open({
+              title: place.name,
+              placeId: place.id,
+              cityName: destination?.name,
+              isRestaurant: place.type === 'food' || place.type === 'cafe',
+            })
+          }>
           <Ionicons name="add" size={iconSize.md} color={colors.textOnPrimary} />
           <Text style={styles.addText}>أضف لرحلتي</Text>
         </TouchableOpacity>

@@ -1,14 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import {
-  SafeAreaView,
-  View,
-  StyleSheet,
-  Image,
-  ActivityIndicator,
-  TouchableOpacity,
-} from 'react-native';
+import { ActivityIndicator, Image, Modal, SafeAreaView, ScrollView, StyleSheet, TouchableOpacity, useWindowDimensions, View } from 'react-native';
 import Text from '../components/Text';
 import DangerButton from '../components/DangerButton';
+import EmptyState from '../components/EmptyState';
 import { Ionicons } from '@expo/vector-icons';
 import BackButton, { HeaderSpacer } from '../components/BackButton';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
@@ -19,6 +13,8 @@ import { useAppState } from '../context/AppState';
 import { useAuth } from '../context/AuthContext';
 import { useTripMembers } from '../hooks/useTripMembers';
 import { Alert } from '../lib/alert';
+import { clearLeftoverFiles } from '../lib/leftoverFiles';
+import { toIsoDate } from '../lib/tripDates';
 import { supabase } from '../lib/supabase';
 import { getTripDocumentSignedUrl, mapDocumentRow } from '../lib/tripDocuments';
 import { forgetDocument, readSavedDocuments, readSavedPhoto, savePhoto } from '../lib/savedTripDocuments';
@@ -42,7 +38,9 @@ export default function DocumentViewScreen() {
   const [status, setStatus] = useState<'loading' | 'ready' | 'missing' | 'failed'>('loading');
   const [attempt, setAttempt] = useState(0);
   const [deleting, setDeleting] = useState(false);
-  const { trips } = useAppState();
+  const [enlarged, setEnlarged] = useState(false);
+  const { width, height } = useWindowDimensions();
+  const { trips, removeItineraryItem } = useAppState();
   const { profile } = useAuth();
 
   const trip = trips.find((t) => t.id === route.params.tripId);
@@ -51,10 +49,14 @@ export default function DocumentViewScreen() {
 
   const handleDelete = () => {
     if (!doc) return;
-    const inSchedule = doc.startsAt && (doc.kind === 'flight' || doc.kind === 'stay');
+    // What it added to the schedule, still as it was added.
+    const day = doc.startsAt && toIsoDate(new Date(doc.startsAt));
+    const inSchedule = (trip?.itinerary ?? []).filter(
+      (i) => i.kind === doc.kind && i.title === doc.title && i.itemDate === day && i.addedBy === doc.ownerId
+    );
     Alert.alert(
       'حذف المستند؟',
-      `بيُحذف "${doc.title}"${doc.visibility === 'shared' ? ' عند كل الأعضاء' : ''}.${inSchedule ? ' موعده يبقى في جدول الرحلة، وتقدر تحذفه من هناك.' : ''}`,
+      `بيُحذف «${doc.title}»${doc.visibility === 'shared' ? ' عند الكل' : ''}.${inSchedule.length > 0 ? ' وينشال موعده من جدول الرحلة.' : ''}`,
       [
         { text: 'إلغاء', style: 'cancel' },
         {
@@ -65,11 +67,12 @@ export default function DocumentViewScreen() {
             const { data, error } = await supabase.from('trip_documents').delete().eq('id', doc.id).select('id');
             if (error || !data?.length) {
               setDeleting(false);
-              Alert.alert('تعذّر حذف المستند', 'تأكد من الاتصال وحاول مرة ثانية.');
+              Alert.alert('ما قدرنا نحذف المستند', 'تأكد من الاتصال وحاول مرة ثانية.');
               return;
             }
             if (profile) await forgetDocument(profile.id, doc.tripId, doc.id);
-            if (doc.fileUrl) supabase.storage.from('trip-documents').remove([doc.fileUrl]).catch(() => {});
+            clearLeftoverFiles().catch(() => {});
+            for (const item of inSchedule) removeItineraryItem(doc.tripId, item.id);
             navigation.goBack();
           },
         },
@@ -138,10 +141,34 @@ export default function DocumentViewScreen() {
     };
   }, [documentId, tripId, userId, attempt]);
 
+  const details = doc
+    ? ([
+        ['من', doc.data.airportFrom],
+        ['إلى', doc.data.airportTo],
+        ['رقم الرحلة', doc.data.flightNumber],
+        ['البوابة', doc.data.gate],
+        ['المقعد', doc.data.seat],
+        ['العنوان', doc.data.address],
+        ['الهاتف', doc.data.phone],
+        ['رقم الحجز', doc.data.bookingRef],
+        [
+          doc.kind === 'flight' ? 'الإقلاع' : 'الدخول',
+          doc.startsAt &&
+            new Date(doc.startsAt).toLocaleString('ar-SA-u-ca-gregory-nu-latn', {
+              weekday: 'long',
+              day: 'numeric',
+              month: 'long',
+              hour: 'numeric',
+              minute: '2-digit',
+            }),
+        ],
+      ].filter(([, value]) => value) as [string, string][])
+    : [];
+
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
-        <BackButton variant="overlay" onPress={() => navigation.goBack()} />
+        <BackButton onPress={() => navigation.goBack()} />
         <Text style={styles.headerTitle}>{doc ? TRIP_DOCUMENT_KIND_LABELS[doc.kind] : ''}</Text>
         <HeaderSpacer />
       </View>
@@ -149,101 +176,117 @@ export default function DocumentViewScreen() {
       {status === 'loading' ? (
         <ActivityIndicator color={colors.primaryInk} style={{ marginTop: spacing.xxl }} />
       ) : status === 'failed' ? (
-        <View style={styles.failed}>
-          <Ionicons name="cloud-offline-outline" size={iconSize.xl} color="#fff" />
-          <Text style={styles.failedText}>ما قدرنا نحمّل المستند. تأكد من الاتصال وحاول مرة ثانية.</Text>
-          <TouchableOpacity hitSlop={12} activeOpacity={0.7} accessibilityRole="button" onPress={() => setAttempt((n) => n + 1)}>
-            <Text style={styles.retry}>إعادة المحاولة</Text>
-          </TouchableOpacity>
-        </View>
+        <EmptyState
+          icon="cloud-offline-outline"
+          title="ما قدرنا نحمّل المستند"
+          subtitle="تأكد من الاتصال وحاول مرة ثانية."
+          actionLabel="إعادة المحاولة"
+          onAction={() => setAttempt((n) => n + 1)}
+        />
       ) : !doc ? (
-        <Text style={styles.notFound}>تعذّر العثور على المستند</Text>
+        <EmptyState icon="document-text-outline" title="ما لقينا المستند" subtitle="يمكن صاحبه أو منظّم الرحلة حذفه." />
       ) : (
-        <View style={styles.body}>
+        <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
           <Text style={styles.title}>{doc.title}</Text>
 
-          {doc.kind === 'flight' ? (
-            <View style={styles.detailsCard}>
-              {doc.data.airportFrom ? <Text style={styles.detailText}>من: {doc.data.airportFrom}</Text> : null}
-              {doc.data.airportTo ? <Text style={styles.detailText}>إلى: {doc.data.airportTo}</Text> : null}
-              {doc.data.flightNumber ? <Text style={styles.detailText}>رقم الرحلة: {doc.data.flightNumber}</Text> : null}
-              {doc.data.gate ? <Text style={styles.detailText}>البوابة: {doc.data.gate}</Text> : null}
-              {doc.data.seat ? <Text style={styles.detailText}>المقعد: {doc.data.seat}</Text> : null}
+          {details.length > 0 ? (
+            <View style={styles.details}>
+              {details.map(([label, value], index) => (
+                <View key={label} style={[styles.detail, index > 0 && styles.detailBorder]}>
+                  <Text style={styles.detailLabel}>{label}</Text>
+                  <Text style={styles.detailValue}>{value}</Text>
+                </View>
+              ))}
             </View>
-          ) : null}
-
-          {doc.kind === 'stay' ? (
-            <View style={styles.detailsCard}>
-              {doc.data.address ? <Text style={styles.detailText}>العنوان: {doc.data.address}</Text> : null}
-              {doc.data.phone ? <Text style={styles.detailText}>الهاتف: {doc.data.phone}</Text> : null}
-              {doc.data.bookingRef ? <Text style={styles.detailText}>رقم الحجز: {doc.data.bookingRef}</Text> : null}
-            </View>
-          ) : null}
-
-          {doc.startsAt && (doc.kind === 'flight' || doc.kind === 'stay') ? (
-            <Text style={styles.detailText}>
-              {doc.kind === 'flight' ? 'الإقلاع: ' : 'الدخول: '}
-              {new Date(doc.startsAt).toLocaleString('ar-SA-u-ca-gregory-nu-latn', {
-                weekday: 'long',
-                day: 'numeric',
-                month: 'long',
-                hour: 'numeric',
-                minute: '2-digit',
-              })}
-            </Text>
           ) : null}
 
           {!doc.fileUrl ? (
-            <Text style={styles.noImageHint}>ما فيه صورة مرفقة</Text>
+            <Text style={styles.hint}>ما فيه صورة مرفقة</Text>
           ) : image === 'failed' ? (
-            <View style={styles.failed}>
-              <Ionicons name="cloud-offline-outline" size={iconSize.xl} color="#fff" />
-              <Text style={styles.failedText}>الصورة تحتاج نت أول مرة، وبعدها تبقى محفوظة في جوالك.</Text>
-              <TouchableOpacity hitSlop={12} activeOpacity={0.7} accessibilityRole="button" onPress={() => setAttempt((n) => n + 1)}>
-                <Text style={styles.retry}>إعادة المحاولة</Text>
+            <View style={styles.photoFailed}>
+              <Ionicons name="cloud-offline-outline" size={iconSize.xl} color={colors.textMuted} />
+              <Text style={styles.hint}>الصورة تحتاج نت أول مرة، وبعدها تبقى محفوظة في جوالك.</Text>
+              <TouchableOpacity style={styles.retry} activeOpacity={0.7} accessibilityRole="button" onPress={() => setAttempt((n) => n + 1)}>
+                <Text style={styles.retryText}>إعادة المحاولة</Text>
               </TouchableOpacity>
             </View>
           ) : image ? (
-            <Image source={image} style={styles.fullImage} resizeMode="contain" />
+            <TouchableOpacity activeOpacity={0.9} accessibilityRole="button" accessibilityLabel="كبّر الصورة" onPress={() => setEnlarged(true)}>
+              <Image source={image} style={styles.photo} resizeMode="contain" />
+              <View style={styles.enlarge} pointerEvents="none">
+                <Ionicons name="expand-outline" size={iconSize.md} color="#fff" />
+              </View>
+            </TouchableOpacity>
           ) : (
-            <ActivityIndicator color="#fff" />
+            <ActivityIndicator color={colors.primaryInk} />
           )}
 
           {canDelete ? (
             <DangerButton label="حذف المستند" icon="trash-outline" disabled={deleting} style={styles.delete} onPress={handleDelete} />
           ) : null}
-        </View>
+        </ScrollView>
       )}
+
+      {enlarged && image && image !== 'failed' ? (
+        <Modal visible animationType="fade" onRequestClose={() => setEnlarged(false)}>
+          <View style={styles.viewer}>
+            <ScrollView maximumZoomScale={4} minimumZoomScale={1} centerContent showsHorizontalScrollIndicator={false} showsVerticalScrollIndicator={false}>
+              <Image source={image} style={{ width, height }} resizeMode="contain" />
+            </ScrollView>
+            <SafeAreaView style={styles.viewerTop} pointerEvents="box-none">
+              <BackButton icon="close" variant="overlay" style={styles.viewerClose} onPress={() => setEnlarged(false)} />
+            </SafeAreaView>
+          </View>
+        </Modal>
+      ) : null}
     </SafeAreaView>
   );
 }
 
 const createStyles = (colors: ThemeColors) => StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#000' },
-  notFound: { color: '#fff', textAlign: 'center', marginTop: spacing.xxl },
-  failed: { alignItems: 'center', gap: spacing.md, padding: spacing.xl },
-  failedText: { color: '#fff', fontSize: fontSize.body, lineHeight: 22, textAlign: 'center' },
-  retry: { color: '#fff', fontSize: fontSize.body, fontWeight: '700', textDecorationLine: 'underline' },
+  container: { flex: 1, backgroundColor: colors.background },
   header: {
     flexDirection: 'row-reverse',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.sm,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
   },
-  headerTitle: { color: '#fff', fontSize: fontSize.subtitle, fontWeight: '700' },
-  body: { flex: 1, padding: spacing.lg, alignItems: 'center' },
-  title: { color: '#fff', fontSize: fontSize.subtitle, fontWeight: '700', textAlign: 'center', marginBottom: spacing.md },
-  detailsCard: {
-    width: '100%',
-    backgroundColor: 'rgba(255,255,255,0.08)',
-    borderRadius: radius.md,
-    padding: spacing.md,
-    gap: spacing.xs,
-    marginBottom: spacing.lg,
+  headerTitle: { color: colors.text, fontSize: fontSize.subtitle, fontWeight: '700' },
+  body: { padding: spacing.gutter, gap: spacing.lg, paddingBottom: spacing.xxl },
+  title: { color: colors.text, fontSize: fontSize.title, fontWeight: '700', textAlign: 'right' },
+  details: {
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.card,
+    paddingHorizontal: spacing.md,
   },
-  delete: { alignSelf: 'stretch', marginTop: spacing.lg },
-  detailText: { color: '#fff', fontSize: fontSize.body, textAlign: 'right' },
-  fullImage: { width: '100%', flex: 1, backgroundColor: '#fff', borderRadius: radius.md },
-  noImageHint: { color: 'rgba(255,255,255,0.5)', fontSize: fontSize.body, marginTop: spacing.xxl },
+  detail: { flexDirection: 'row-reverse', alignItems: 'center', gap: spacing.md, minHeight: 48, paddingVertical: spacing.sm },
+  detailBorder: { borderTopWidth: 1, borderTopColor: colors.border },
+  detailLabel: { color: colors.textMuted, fontSize: fontSize.body },
+  detailValue: { flex: 1, color: colors.text, fontSize: fontSize.body, fontWeight: '700', textAlign: 'left' },
+  photo: { width: '100%', height: 360, borderRadius: radius.card, backgroundColor: colors.surfaceAlt },
+  enlarge: {
+    position: 'absolute',
+    left: spacing.sm,
+    bottom: spacing.sm,
+    width: 44,
+    height: 44,
+    borderRadius: radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.overlay,
+  },
+  photoFailed: { alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.xl },
+  hint: { color: colors.textMuted, fontSize: fontSize.body, lineHeight: 22, textAlign: 'center' },
+  retry: { minHeight: 44, justifyContent: 'center', paddingHorizontal: spacing.lg },
+  retryText: { color: colors.primaryInk, fontSize: fontSize.body, fontWeight: '700' },
+  delete: { alignSelf: 'stretch' },
+  // Black only while the picture fills the screen.
+  viewer: { flex: 1, backgroundColor: '#000' },
+  viewerTop: { position: 'absolute', top: 0, left: 0, right: 0 },
+  viewerClose: { alignSelf: 'flex-end', margin: spacing.lg },
 });

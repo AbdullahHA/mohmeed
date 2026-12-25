@@ -18,7 +18,6 @@ import { findDestinationByName, NEUTRAL_COVER } from '../../lib/tripDestination'
 import type { RootStackParamList } from '../../navigation/types';
 import type { ChatMessage, Trip } from '../../types';
 
-const WEEKDAY_AR = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
 
 type Props = { message: ChatMessage; onClose: () => void };
 
@@ -46,7 +45,6 @@ export default function PlanToTripSheet({ message, onClose }: Props) {
       return activities.map((title, j) => ({
         id: (ids.current[`${trip.id}:${i}:${j}`] ??= Crypto.randomUUID()),
         title,
-        day: date ? WEEKDAY_AR[date.getDay()] : `اليوم ${i + 1}`,
         itemDate,
         dayNumber,
         placeId: placeIn(title)?.id ?? null,

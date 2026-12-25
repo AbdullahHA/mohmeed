@@ -5,3 +5,8 @@ import { Alert } from './alert';
 export function alertNotSaved() {
   Alert.alert('ما انحفظ التغيير', 'رجّعناه مثل ما كان. تأكد من الاتصال وحاول مرة ثانية.');
 }
+
+/** The database took nothing: the row is gone, or this person can't change it. */
+export function alertRefused() {
+  Alert.alert('ما انحفظ التغيير', 'يمكن انحذف قبلك، أو صرت تشوف الرحلة بس. حدّثناها لك.');
+}

@@ -133,7 +133,7 @@ export default function TripPackageDetailScreen() {
 
           <Text style={styles.sectionTitle}>الخطة</Text>
           {steps.length === 0 ? (
-            <Text style={styles.emptyStepsText}>ما فيه خطوات مفصّلة لهذي الخطة بعد.</Text>
+            <Text style={styles.emptyStepsText}>ما فيه خطوات مفصّلة لهذي الخطة للحين.</Text>
           ) : (
             <PlanDays
               items={steps.map((step, index) => ({ key: String(index), title: step.title, note: step.description, time: step.time ?? '', slot: null, dayNumber: step.day }))}

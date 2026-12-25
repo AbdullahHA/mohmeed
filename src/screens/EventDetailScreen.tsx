@@ -46,11 +46,7 @@ export default function EventDetailScreen() {
 
   const city = findDestinationByName(destinations, event?.city ?? '');
   const timeZone = timeZoneOf(city);
-  const addToTrip = useAddToTrip({
-    title: event?.name ?? '',
-    placeId: event?.place_id ?? null,
-    startsAt: event && eventHours(event.starts_at, event.ends_at, timeZone) ? eventLocalStart(event.starts_at, timeZone) : undefined,
-  });
+  const addToTrip = useAddToTrip();
 
   useEffect(() => {
     let cancelled = false;
@@ -183,7 +179,14 @@ export default function EventDetailScreen() {
         </View>
 
         {ended ? null : (
-          <TouchableOpacity style={styles.primary} activeOpacity={0.85} accessibilityRole="button" onPress={addToTrip.open}>
+          <TouchableOpacity style={styles.primary} activeOpacity={0.85} accessibilityRole="button" onPress={() =>
+              addToTrip.open({
+                title: event.name,
+                placeId: event.place_id,
+                cityName: city?.name,
+                startsAt: eventHours(event.starts_at, event.ends_at, timeZone) ? eventLocalStart(event.starts_at, timeZone) : undefined,
+              })
+            }>
             <Ionicons name="add" size={iconSize.md} color={colors.textOnPrimary} />
             <Text style={styles.primaryText}>أضفها لرحلتي</Text>
           </TouchableOpacity>

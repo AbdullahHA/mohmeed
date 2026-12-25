@@ -11,8 +11,9 @@ import { fontSize, radius, spacing, type ThemeColors } from '../../theme/colors'
 import { useAppState, type ReportedContent } from '../../context/AppState';
 import { useChats } from '../../context/ChatsContext';
 import { useTheme } from '../../context/ThemeContext';
-import { useAddPlaceToTrip } from '../../hooks/useAddPlaceToTrip';
+import { useAddToTrip } from '../../hooks/useAddToTrip';
 import type { Chat } from '../../hooks/useChat';
+import { useContent } from '../../context/ContentContext';
 import { useContentReport } from '../../hooks/useContentReport';
 import { usePeople } from '../../hooks/usePeople';
 import { currentAccount } from '../../lib/accountData';
@@ -52,7 +53,8 @@ export default function ChatThread({ chat, other, placeholder, emptyText, attach
   const { reportCommunityMessage } = useAppState();
   const { markRead, unreadOf } = useChats();
   const report = useContentReport();
-  const addPlace = useAddPlaceToTrip();
+  const addToTrip = useAddToTrip();
+  const { cityOf } = useContent();
   const isFocused = useIsFocused();
   const [pressed, setPressed] = useState<Message | null>(null);
   const [replyTo, setReplyTo] = useState<Message | null>(null);
@@ -173,7 +175,14 @@ export default function ChatThread({ chat, other, placeholder, emptyText, attach
           onLongPress={() => setPressed(item)}
           onRetry={() => void chat.retry(item)}
           onReact={(emoji) => void chat.react(item, emoji)}
-          onAddPlace={addPlace.open}
+          onAddPlace={(place) =>
+            addToTrip.open({
+              title: place.name,
+              placeId: place.id,
+              cityName: cityOf(place.destinationId)?.name,
+              isRestaurant: place.type === 'food' || place.type === 'cafe',
+            })
+          }
         />
       </View>
     );
@@ -235,7 +244,7 @@ export default function ChatThread({ chat, other, placeholder, emptyText, attach
           onClose={() => setPressed(null)}
         />
       ) : null}
-      {addPlace.sheet}
+      {addToTrip.sheet}
       {report.sheet}
     </KeyboardAvoidingView>
   );

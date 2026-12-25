@@ -11,12 +11,14 @@ import ChatThread from '../components/chat/ChatThread';
 import PickPlaceSheet from '../components/chat/PickPlaceSheet';
 import CreatePollSheet from '../components/CreatePollSheet';
 import { formatIsoDate } from '../components/DayPicker';
-import LogExpenseSheet from '../components/LogExpenseSheet';
+import ExpenseSheet from '../components/trip/ExpenseSheet';
 import { TripNotFound } from '../components/NotFound';
 import PlaceImage from '../components/PlaceImage';
 import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { PLACE_TYPE_LABELS, type Place } from '../data/places';
-import { useAppState } from '../context/AppState';
+import { useAppState, type NewBudgetItem } from '../context/AppState';
+import { useTripMembers } from '../hooks/useTripMembers';
+import { sortByTime } from '../lib/itineraryTime';
 import { useAuth } from '../context/AuthContext';
 import { useRegion } from '../context/RegionContext';
 import { useTheme } from '../context/ThemeContext';
@@ -30,11 +32,10 @@ import { encodeImageMessage, encodePollMessage, pickAndUploadChatPhoto } from '.
 import { placeShareText } from '../lib/placeShare';
 import { supabase } from '../lib/supabase';
 import { formatAmount, tripCurrency } from '../lib/tripExpenses';
-import { BUDGET_CATEGORY_LABELS, type BudgetCategory, type ItinerarySlot } from '../types';
+import { BUDGET_CATEGORY_LABELS } from '../types';
 import type { RootStackParamList } from '../navigation/types';
 
 const WEEKDAY_AR = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
-const SLOT_ORDER: ItinerarySlot[] = ['breakfast', 'morning', 'lunch', 'afternoon', 'dinner', 'evening'];
 
 function daysUntil(isoDate: string): number | null {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) return null;
@@ -48,7 +49,7 @@ export default function GroupChatScreen() {
   const { tripId } = useRoute<RouteProp<RootStackParamList, 'GroupChat'>>().params;
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  const { trips, addBudgetItem } = useAppState();
+  const { trips } = useAppState();
   const { profile } = useAuth();
   const { currency: phoneCurrency } = useRegion();
   const chat = useChat({ kind: 'trip', id: tripId });
@@ -56,6 +57,7 @@ export default function GroupChatScreen() {
   const meId = profile?.id;
   const trip = trips.find((t) => t.id === tripId);
   const people = usePeople((trip?.memberIds ?? []).filter((id) => id !== meId).slice(0, 2));
+  const { nameOf } = useTripMembers(trip);
   const [sheet, setSheet] = useState<'poll' | 'expense' | 'place' | null>(null);
   const [uploading, setUploading] = useState(false);
 
@@ -79,10 +81,7 @@ export default function GroupChatScreen() {
     .map((i) => i.itemDate)
     .filter((d): d is string => !!d && d >= today)
     .sort()[0];
-  const slotOrder = (slot: ItinerarySlot | null) => (slot ? SLOT_ORDER.indexOf(slot) : 99);
-  const pinned = trip.itinerary
-    .filter((i) => pinnedDay && i.itemDate === pinnedDay)
-    .sort((a, b) => slotOrder(a.slot) - slotOrder(b.slot));
+  const pinned = pinnedDay ? sortByTime(trip.itinerary.filter((i) => i.itemDate === pinnedDay)) : [];
 
   const sendPhoto = async () => {
     setUploading(true);
@@ -110,13 +109,7 @@ export default function GroupChatScreen() {
     return true;
   };
 
-  const logExpense = async (category: BudgetCategory, label: string, amount: number) => {
-    setSheet(null);
-    const saved = await addBudgetItem(tripId, { category, label, amount, paidBy: meId, splitBetween: trip.memberIds });
-    if (!saved) {
-      Alert.alert('ما انحفظ المصروف', 'حاول مرة ثانية.');
-      return;
-    }
+  const tellAboutExpense = ({ label, amount, category }: NewBudgetItem) => {
     void chat.send({ text: `سجّل مصروف: ${label}، ${formatAmount(amount)} ${currency.symbol} (${BUDGET_CATEGORY_LABELS[category]})` });
   };
 
@@ -161,7 +154,7 @@ export default function GroupChatScreen() {
       />
 
       <CreatePollSheet visible={sheet === 'poll'} onClose={() => setSheet(null)} onSubmit={sendPoll} />
-      <LogExpenseSheet visible={sheet === 'expense'} currency={currency} onClose={() => setSheet(null)} onSubmit={logExpense} />
+      {sheet === 'expense' ? <ExpenseSheet trip={trip} nameOf={nameOf} onClose={() => setSheet(null)} onSaved={tellAboutExpense} /> : null}
       {sheet === 'place' ? <PickPlaceSheet city={trip.destination} onPick={sendPlace} onClose={() => setSheet(null)} /> : null}
     </SafeAreaView>
   );

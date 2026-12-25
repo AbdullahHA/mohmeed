@@ -148,7 +148,7 @@ export default function PublishedTripScreen() {
         <View style={styles.body}>
           {mine ? null : <PlanStartCard title={plan.title} days={planLength(plan.items)} onStart={handleCopy} />}
           {plan.items.length === 0 ? (
-            <Text style={styles.emptyText}>ما فيه جدول لهذي الرحلة بعد</Text>
+            <Text style={styles.emptyText}>ما فيه جدول لهذي الرحلة للحين</Text>
           ) : (
             <PlanDays items={plan.items} />
           )}

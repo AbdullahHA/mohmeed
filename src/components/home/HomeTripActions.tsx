@@ -4,15 +4,11 @@ import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import Text from '../Text';
-import LogExpenseSheet from '../LogExpenseSheet';
+import ExpenseSheet from '../trip/ExpenseSheet';
 import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../../theme/colors';
 import { useTheme } from '../../context/ThemeContext';
-import { useAppState } from '../../context/AppState';
-import { useAuth } from '../../context/AuthContext';
 import { useContent } from '../../context/ContentContext';
-import { useRegion } from '../../context/RegionContext';
-import { Alert } from '../../lib/alert';
-import { tripCurrency } from '../../lib/tripExpenses';
+import { useTripMembers } from '../../hooks/useTripMembers';
 import { findDestinationByName } from '../../lib/tripDestination';
 import type { Trip } from '../../types';
 import type { RootStackParamList } from '../../navigation/types';
@@ -22,9 +18,7 @@ export default function HomeTripActions({ trip, during }: { trip: Trip; during: 
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  const { addBudgetItem } = useAppState();
-  const { profile } = useAuth();
-  const { currency } = useRegion();
+  const { nameOf } = useTripMembers(trip);
   const { allDestinations } = useContent();
   const [expenseOpen, setExpenseOpen] = useState(false);
 
@@ -50,16 +44,7 @@ export default function HomeTripActions({ trip, during }: { trip: Trip; during: 
           {button('wallet-outline', 'الميزانية', () => navigation.navigate('TripDetail', { tripId: trip.id, tab: 'budget' }, { pop: true }))}
         </>
       )}
-      <LogExpenseSheet
-        visible={expenseOpen}
-        currency={tripCurrency(trip, currency)}
-        onClose={() => setExpenseOpen(false)}
-        onSubmit={async (category, label, amount) => {
-          setExpenseOpen(false);
-          const saved = await addBudgetItem(trip.id, { category, label, amount, paidBy: profile?.id ?? null, splitBetween: trip.memberIds });
-          if (!saved) Alert.alert('ما انحفظ المصروف', 'حاول مرة ثانية.');
-        }}
-      />
+      {expenseOpen ? <ExpenseSheet trip={trip} nameOf={nameOf} onClose={() => setExpenseOpen(false)} /> : null}
     </View>
   );
 }

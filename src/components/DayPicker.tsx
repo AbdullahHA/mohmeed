@@ -32,9 +32,11 @@ type Props = {
   days: Date[];
   selected: string | null;
   onSelect: (iso: string | null) => void;
+  /** The first choice: every day, or none. */
+  noneLabel?: string;
 };
 
-export default function DayPicker({ days, selected, onSelect }: Props) {
+export default function DayPicker({ days, selected, onSelect, noneLabel = 'الكل' }: Props) {
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
 
@@ -45,7 +47,7 @@ export default function DayPicker({ days, selected, onSelect }: Props) {
         activeOpacity={0.8}
         onPress={() => onSelect(null)}
       >
-        <Text style={[styles.chipAllText, selected === null && styles.chipTextActive]}>الكل</Text>
+        <Text style={[styles.chipAllText, selected === null && styles.chipTextActive]}>{noneLabel}</Text>
       </TouchableOpacity>
       {days.map((date) => {
         const iso = formatIsoDate(date);

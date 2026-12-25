@@ -83,7 +83,7 @@ export default function TripCardScreen() {
       </View>
 
       {!trip ? (
-        <Text style={styles.notFound}>لم يتم العثور على الرحلة</Text>
+        <Text style={styles.notFound}>ما لقينا الرحلة</Text>
       ) : (
         <>
           <View

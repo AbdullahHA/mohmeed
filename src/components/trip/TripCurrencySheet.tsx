@@ -1,9 +1,9 @@
 import React, { useMemo, useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
+import { StyleSheet, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Text from '../Text';
-import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../../theme/colors';
+import BottomSheet from '../BottomSheet';
+import { fontSize, iconSize, spacing, type ThemeColors } from '../../theme/colors';
 import { useTheme } from '../../context/ThemeContext';
 import { useAppState } from '../../context/AppState';
 import { TRIP_CURRENCIES, type Currency } from '../../data/currencies';
@@ -12,10 +12,9 @@ import { formatAmount } from '../../lib/tripExpenses';
 import type { Trip } from '../../types';
 
 /** Picks the one currency all of a trip's amounts are in. */
-export default function TripCurrencySheet({ trip, visible, onClose }: { trip: Trip; visible: boolean; onClose: () => void }) {
+export default function TripCurrencySheet({ trip, onClose }: { trip: Trip; onClose: () => void }) {
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  const insets = useSafeAreaInsets();
   const { updateTripCurrency } = useAppState();
   const [saving, setSaving] = useState(false);
 
@@ -50,13 +49,8 @@ export default function TripCurrencySheet({ trip, visible, onClose }: { trip: Tr
   };
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <View style={styles.root}>
-        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessible={false} />
-        <View style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, spacing.lg) }]} accessibilityViewIsModal>
-          <Text style={styles.title}>عملة الرحلة</Text>
-          <Text style={styles.subtitle}>كل المصاريف بهذي العملة، والكل يشوف نفس المبلغ</Text>
-          <ScrollView style={styles.list} showsVerticalScrollIndicator={false}>
+    <BottomSheet title="عملة الرحلة" subtitle="كل المصاريف بهذي العملة، والكل يشوف نفس المبلغ" onClose={onClose}>
+      <View>
             {TRIP_CURRENCIES.map((currency, index) => {
               const active = currency.code === trip.currency;
               return (
@@ -80,26 +74,12 @@ export default function TripCurrencySheet({ trip, visible, onClose }: { trip: Tr
                 </TouchableOpacity>
               );
             })}
-          </ScrollView>
-        </View>
       </View>
-    </Modal>
+    </BottomSheet>
   );
 }
 
 const createStyles = (colors: ThemeColors) => StyleSheet.create({
-  root: { flex: 1, justifyContent: 'flex-end', backgroundColor: colors.overlay },
-  sheet: {
-    maxHeight: '80%',
-    backgroundColor: colors.surface,
-    borderTopLeftRadius: radius.sheet,
-    borderTopRightRadius: radius.sheet,
-    paddingTop: spacing.xl,
-    paddingHorizontal: spacing.xl,
-  },
-  title: { color: colors.text, fontSize: fontSize.title, fontWeight: '700', textAlign: 'right' },
-  subtitle: { color: colors.textMuted, fontSize: fontSize.body, textAlign: 'right', marginTop: 2, marginBottom: spacing.sm },
-  list: { flexGrow: 0, flexShrink: 1 },
   row: { flexDirection: 'row-reverse', alignItems: 'center', gap: spacing.md, minHeight: 52, paddingVertical: spacing.sm },
   rowBorder: { borderTopWidth: 1, borderTopColor: colors.border },
   flag: { fontSize: fontSize.heading },
