@@ -38,10 +38,12 @@ export function getPrayerTimesForDay(coord: Coordinate, date: Date): Record<Pray
 }
 
 export function getNextPrayer(coord: Coordinate, now: Date): { name: PrayerName; at: Date } {
-  const today = getPrayerTimesForDay(coord, now);
   const order: PrayerName[] = ['fajr', 'sunrise', 'dhuhr', 'asr', 'maghrib', 'isha'];
-  for (const name of order) {
-    if (today[name].getTime() > now.getTime()) return { name, at: today[name] };
+  // Far to the west the city is still in the phone's yesterday.
+  for (const day of [-1, 0]) {
+    const times = getPrayerTimesForDay(coord, new Date(now.getTime() + day * 86400000));
+    const name = order.find((n) => times[n].getTime() > now.getTime());
+    if (name) return { name, at: times[name] };
   }
   const tomorrow = getPrayerTimesForDay(coord, new Date(now.getTime() + 86400000));
   return { name: 'fajr', at: tomorrow.fajr };
@@ -51,11 +53,7 @@ export function getQiblaBearing(coord: Coordinate): number {
   return Qibla(new Coordinates(coord.latitude, coord.longitude));
 }
 
-// `timeZone` should be the IANA name of wherever these times are FOR (a
-// destination's own timezone), not the device's. Omit it only when the
-// times already belong to wherever the device physically is (live GPS) —
-// the OS keeps the device clock in sync with real location, so the
-// device's own timezone is correct there.
+/** `timeZone` is where the time is for, not where the phone is. */
 export function formatTime(date: Date, timeZone?: string): string {
   return date.toLocaleTimeString('ar-SA-u-ca-gregory-nu-latn', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone });
 }

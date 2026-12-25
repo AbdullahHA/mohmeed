@@ -32,14 +32,58 @@ export async function loadUpcomingEvents(): Promise<EventRow[]> {
 }
 
 const LOCALE = 'ar-SA-u-ca-gregory-nu-latn';
+const DAY_MS = 24 * 3600 * 1000;
 
-/** "25 ديسمبر", "25 ديسمبر إلى 3 يناير", or "حتى 3 يناير" once it has started. */
-export function eventDates(startsAt: string, endsAt: string): string {
-  const day = (iso: string) => new Date(iso).toLocaleDateString(LOCALE, { day: 'numeric', month: 'long' });
-  const start = day(startsAt);
-  const end = day(endsAt);
-  if (start === end) return start;
-  return new Date(startsAt).getTime() < Date.now() ? `حتى ${end}` : `${start} إلى ${end}`;
+/** One evening, even when it ends after midnight. */
+function isOneDay(startsAt: string, endsAt: string, timeZone?: string): boolean {
+  const day = (iso: string) => new Date(iso).toLocaleDateString(LOCALE, { timeZone });
+  return day(startsAt) === day(endsAt) || Date.parse(endsAt) - Date.parse(startsAt) < DAY_MS / 2;
+}
+
+/** "4 العصر", "8:30 الليل" */
+function clock(iso: string, timeZone?: string): { time: string; part: string } {
+  const [hour, minute] = new Date(iso)
+    .toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone })
+    .split(':')
+    .map(Number);
+  const part =
+    hour < 4 || hour >= 19 ? 'الليل' : hour < 12 ? 'الصباح' : hour < 15 ? 'الظهر' : hour < 18 ? 'العصر' : 'المغرب';
+  return { time: `${hour % 12 || 12}${minute ? `:${String(minute).padStart(2, '0')}` : ''}`, part };
+}
+
+/** "4 العصر إلى 11 الليل", or "تبدأ 4 العصر" for one that goes on for days.
+ * Null when only its days were entered. */
+export function eventHours(startsAt: string, endsAt: string, timeZone?: string): string | null {
+  const from = clock(startsAt, timeZone);
+  const to = clock(endsAt, timeZone);
+  if (from.time === '12' && from.part === 'الليل') return null;
+  if (!isOneDay(startsAt, endsAt, timeZone)) return `تبدأ ${from.time} ${from.part}`;
+  if (startsAt === endsAt) return `${from.time} ${from.part}`;
+  return from.part === to.part ? `${from.time} إلى ${to.time} ${to.part}` : `${from.time} ${from.part} إلى ${to.time} ${to.part}`;
+}
+
+/** "الأحد 3 يناير", or "الأحد 3 يناير إلى الخميس 7 يناير" */
+export function eventDays(startsAt: string, endsAt: string, timeZone?: string): string {
+  const day = (iso: string) =>
+    new Date(iso).toLocaleDateString(LOCALE, { weekday: 'long', day: 'numeric', month: 'long', timeZone }).replace('،', '');
+  return isOneDay(startsAt, endsAt, timeZone) ? day(startsAt) : `${day(startsAt)} إلى ${day(endsAt)}`;
+}
+
+/** The event's start as its city's clock shows it, for the trip's schedule. */
+export function eventLocalStart(startsAt: string, timeZone?: string): Date {
+  return new Date(new Date(startsAt).toLocaleString('sv-SE', { timeZone }).replace(' ', 'T'));
+}
+
+/** For a line in a list: "الأحد 3 يناير، 4 العصر", "25 ديسمبر إلى 3 يناير", or
+ * "حتى 3 يناير" once it has started. */
+export function eventDates(startsAt: string, endsAt: string, timeZone?: string): string {
+  if (isOneDay(startsAt, endsAt, timeZone)) {
+    const { time, part } = clock(startsAt, timeZone);
+    const day = eventDays(startsAt, endsAt, timeZone);
+    return eventHours(startsAt, endsAt, timeZone) ? `${day}، ${time} ${part}` : day;
+  }
+  const day = (iso: string) => new Date(iso).toLocaleDateString(LOCALE, { day: 'numeric', month: 'long', timeZone });
+  return Date.parse(startsAt) < Date.now() ? `حتى ${day(endsAt)}` : `${day(startsAt)} إلى ${day(endsAt)}`;
 }
 
 /** The price the team entered, or null when they left it empty. */
