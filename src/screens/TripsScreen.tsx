@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import {
   View,
   StyleSheet,
-  FlatList,
+  SectionList,
   ScrollView,
   TouchableOpacity,
   Image,
@@ -14,9 +14,15 @@ import Text from '../components/Text';
 import OfflineBar from '../components/OfflineBar';
 import SegmentedTabs from '../components/SegmentedTabs';
 import ReadyTripsCard from '../components/ReadyTripsCard';
+import ReadyTripsRow from '../components/ReadyTripsRow';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import PersonAvatar from '../components/PersonAvatar';
+import { useAuth } from '../context/AuthContext';
+import { useRegion } from '../context/RegionContext';
+import { tripCurrency } from '../lib/tripExpenses';
+import { otherNames, withYou } from '../lib/tripPeople';
 import EmptyState from '../components/EmptyState';
 import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
@@ -24,18 +30,20 @@ import { useAppState } from '../context/AppState';
 import { useTabBarScroll } from '../context/TabBarScrollContext';
 import type { Trip } from '../types';
 import type { RootStackParamList } from '../navigation/types';
-import { formatTripDateRange, tripCountdownLabel, tripPhase } from '../lib/tripDates';
+import { formatTripDateRange, sortTrips, tripCountdownLabel, tripPhase } from '../lib/tripDates';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 type TripTab = 'upcoming' | 'past';
 
-const FACE_COLORS = ['#e07b24', '#2a9bb0', '#b2449a', '#2a55d8', '#1f9d63'];
+const SECTIONS = { ongoing: 'الحين', upcoming: 'الجاية', undated: 'بدون تاريخ', ended: 'السابقة' };
 
 export default function TripsScreen() {
   const navigation = useNavigation<Nav>();
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  const { trips, tripsLoading, loadTrips } = useAppState();
+  const { trips, tripsLoading, tripsFailed, loadTrips } = useAppState();
+  const { profile } = useAuth();
+  const { currency: phoneCurrency } = useRegion();
   const onTabBarScroll = useTabBarScroll();
   const [activeTab, setActiveTab] = useState<TripTab>('upcoming');
   const [refreshing, setRefreshing] = useState(false);
@@ -46,9 +54,14 @@ export default function TripsScreen() {
     setRefreshing(false);
   };
 
-  const upcomingTrips = useMemo(() => trips.filter((t) => tripPhase(t) !== 'ended'), [trips]);
-  const pastTrips = useMemo(() => trips.filter((t) => tripPhase(t) === 'ended'), [trips]);
+  const pastTrips = useMemo(() => sortTrips(trips.filter((t) => tripPhase(t) === 'ended')), [trips]);
+  const upcomingTrips = useMemo(() => sortTrips(trips.filter((t) => tripPhase(t) !== 'ended')), [trips]);
   const visibleTrips = activeTab === 'upcoming' ? upcomingTrips : pastTrips;
+  const sections = (['ongoing', 'upcoming', 'undated', 'ended'] as const)
+    .map((phase) => ({ title: SECTIONS[phase], data: visibleTrips.filter((t) => tripPhase(t) === phase) }))
+    .filter((section) => section.data.length > 0);
+
+  const refreshControl = <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primaryInk} />;
 
   const renderCard = (item: Trip) => {
     const spent = item.budgetItems.reduce((sum, b) => sum + b.amount, 0);
@@ -56,7 +69,11 @@ export default function TripsScreen() {
     const budgetWarn = item.budgetTotal > 0 && spent > item.budgetTotal;
     const countdown = tripCountdownLabel(item);
     const hasDate = countdown !== null;
-    const extraMembers = Math.max(0, item.memberIds.length - 1);
+    const faces = [
+      ...item.memberIds.map((id) => item.members?.find((m) => m.id === id) ?? { id, name: '', avatarUrl: null }),
+      ...(item.people ?? []).map((p) => ({ id: p.id, name: p.name, avatarUrl: null })),
+    ].sort((a, b) => Number(b.id === profile?.id) - Number(a.id === profile?.id));
+    const symbol = tripCurrency(item, phoneCurrency).symbol;
     const checklistTotal = item.checklist.length;
     const checklistDone = item.checklist.filter((c) => c.done).length;
     const checklistRatio = checklistTotal > 0 ? checklistDone / checklistTotal : 0;
@@ -84,13 +101,17 @@ export default function TripsScreen() {
         <View style={styles.cardBody}>
           <View style={styles.facesRow}>
             <View style={styles.faces}>
-              {item.memberIds.slice(0, 3).map((id, i) => (
-                <View key={id} style={[styles.face, { backgroundColor: FACE_COLORS[i % FACE_COLORS.length] }]} />
+              {faces.slice(0, 4).map((person, i) => (
+                <PersonAvatar
+                  key={person.id}
+                  avatarUrl={person.avatarUrl}
+                  name={person.name}
+                  size={28}
+                  style={[styles.face, i > 0 && styles.faceOver]}
+                />
               ))}
             </View>
-            <Text style={styles.facesText}>
-              {extraMembers > 0 ? `أنت و${extraMembers} معك` : 'لحالك'}
-            </Text>
+            <Text style={styles.facesText}>{withYou(otherNames(item, profile?.id))}</Text>
           </View>
           {!hasDate ? (
             <TouchableOpacity
@@ -98,7 +119,7 @@ export default function TripsScreen() {
               activeOpacity={0.85}
               onPress={() => navigation.navigate('TripDetail', { tripId: item.id }, { pop: true })}
             >
-              <Text style={styles.datePromptText}>حدد التواريخ عشان نقترح لك أماكن وجدول</Text>
+              <Text style={styles.datePromptText}>{item.itinerary.length > 0 ? 'حدد التواريخ ويترتب الجدول عليها' : 'حدد التواريخ عشان نقترح لك أماكن وجدول'}</Text>
               <Ionicons name="chevron-back" size={iconSize.xs} color={colors.accentDark} />
             </TouchableOpacity>
           ) : null}
@@ -119,7 +140,7 @@ export default function TripsScreen() {
                 <View style={styles.progTop}>
                   <Text style={styles.progLabel}>الميزانية</Text>
                   <Text style={[styles.progValue, budgetWarn && styles.progValueWarn]}>
-                    {spent.toLocaleString('en-US')} من {item.budgetTotal.toLocaleString('en-US')}
+                    {spent.toLocaleString('en-US')} من {item.budgetTotal.toLocaleString('en-US')} {symbol}
                   </Text>
                 </View>
                 <View style={styles.progTrack}>
@@ -140,21 +161,22 @@ export default function TripsScreen() {
         <Text style={styles.headerTitle}>رحلاتي</Text>
         <View style={styles.headerActions}>
           <TouchableOpacity
+            style={[styles.newButton, styles.joinButton]}
+            activeOpacity={0.85}
+            accessibilityRole="button"
+            onPress={() => navigation.navigate('JoinTrip')}
+          >
+            <Text style={[styles.newButtonText, styles.joinButtonText]}>انضم برمز</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
             style={styles.newButton}
             activeOpacity={0.85}
+            accessibilityRole="button"
+            accessibilityLabel="رحلة جديدة"
             onPress={() => navigation.navigate('CreateTrip')}
           >
             <Ionicons name="add" size={iconSize.sm} color={colors.textOnPrimary} />
-            <Text style={styles.newButtonText}>رحلة جديدة</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={styles.iconButton}
-            activeOpacity={0.8}
-            onPress={() => navigation.navigate('JoinTrip')}
-            accessibilityLabel="الانضمام لرحلة برمز"
-            hitSlop={8}
-          >
-            <Ionicons name="ticket-outline" size={iconSize.md} color={colors.text} />
+            <Text style={styles.newButtonText}>جديدة</Text>
           </TouchableOpacity>
         </View>
       </View>
@@ -163,17 +185,33 @@ export default function TripsScreen() {
         <View style={styles.loadingWrap}>
           <ActivityIndicator color={colors.primaryInk} />
         </View>
+      ) : trips.length === 0 && tripsFailed ? (
+        <ScrollView contentContainerStyle={styles.failed} refreshControl={refreshControl}>
+          <EmptyState
+            icon="cloud-offline-outline"
+            title="ما قدرنا نحمّل رحلاتك"
+            subtitle="رحلاتك محفوظة. تأكد من الاتصال وحاول مرة ثانية."
+            actionLabel="إعادة المحاولة"
+            onAction={() => loadTrips()}
+          />
+        </ScrollView>
       ) : trips.length === 0 ? (
         // The tab bar floats over the bottom, so this scrolls clear of it.
-        <ScrollView contentContainerStyle={styles.emptyBody} showsVerticalScrollIndicator={false}>
-          <EmptyState
-            icon="airplane-outline"
-            title="ما عندك رحلات للحين"
-            subtitle="أنشئ رحلة وادعُ ربعك لها، ويطلع لكم جدولها وميزانيتها هنا."
-            actionLabel="خطط رحلة"
-            onAction={() => navigation.navigate('CreateTrip')}
-          />
-          <View style={{ paddingHorizontal: spacing.lg }}><ReadyTripsCard /></View>
+        <ScrollView contentContainerStyle={styles.emptyBody} showsVerticalScrollIndicator={false} refreshControl={refreshControl}>
+          <View style={styles.emptyText}>
+            <Text style={styles.emptyTitle}>ما عندك رحلات للحين</Text>
+            <Text style={styles.emptySubtitle}>اختر رحلة جاهزة ويوم تبدأ فيه، ويطلع لك جدولها كامل.</Text>
+          </View>
+          <ReadyTripsRow />
+          <View style={styles.emptyActions}>
+            <TouchableOpacity style={styles.startButton} activeOpacity={0.85} accessibilityRole="button" onPress={() => navigation.navigate('CreateTrip')}>
+              <Text style={styles.startText}>خطط من الصفر</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={[styles.startButton, styles.codeButton]} activeOpacity={0.85} accessibilityRole="button" onPress={() => navigation.navigate('JoinTrip')}>
+              <Text style={[styles.startText, styles.codeText]}>عندي رمز</Text>
+            </TouchableOpacity>
+            <ReadyTripsCard />
+          </View>
         </ScrollView>
       ) : (
         <>
@@ -188,29 +226,30 @@ export default function TripsScreen() {
             />
           </View>
 
-          {visibleTrips.length === 0 ? (
-            <EmptyState
-              icon={activeTab === 'upcoming' ? 'airplane-outline' : 'time-outline'}
-              title={activeTab === 'upcoming' ? 'ما عندك رحلة جاية' : 'ما عندك رحلات سابقة'}
-              subtitle={
-                activeTab === 'upcoming'
-                  ? 'خطط رحلتك الجاية وتطلع لك هنا.'
-                  : 'رحلاتك المنتهية بتظهر هنا بعد ما ينتهي تاريخها.'
-              }
-            />
-          ) : (
-            <FlatList
-              data={visibleTrips}
-              keyExtractor={(item) => item.id}
-              contentContainerStyle={styles.list}
-              showsVerticalScrollIndicator={false}
-              refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primaryInk} />}
-              onScroll={onTabBarScroll}
-              scrollEventThrottle={16}
-              renderItem={({ item }) => renderCard(item)}
-              ListFooterComponent={ReadyTripsCard}
-            />
-          )}
+          <SectionList
+            sections={sections}
+            keyExtractor={(item) => item.id}
+            contentContainerStyle={styles.list}
+            showsVerticalScrollIndicator={false}
+            stickySectionHeadersEnabled={false}
+            refreshControl={refreshControl}
+            onScroll={onTabBarScroll}
+            scrollEventThrottle={16}
+            renderSectionHeader={({ section }) =>
+              sections.length > 1 ? (
+                <Text style={styles.sectionTitle} accessibilityRole="header">{section.title}</Text>
+              ) : null
+            }
+            renderItem={({ item }) => renderCard(item)}
+            ListEmptyComponent={
+              <EmptyState
+                icon={activeTab === 'upcoming' ? 'airplane-outline' : 'time-outline'}
+                title={activeTab === 'upcoming' ? 'ما عندك رحلة جاية' : 'ما عندك رحلات سابقة'}
+                subtitle={activeTab === 'upcoming' ? 'خطط رحلتك الجاية وتطلع لك هنا.' : 'رحلاتك تنتقل هنا بعد ما تخلص.'}
+              />
+            }
+            ListFooterComponent={ReadyTripsCard}
+          />
         </>
       )}
     </SafeAreaView>
@@ -230,27 +269,41 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   },
   headerTitle: { color: colors.text, fontSize: fontSize.heading, fontWeight: '700' },
   headerActions: { flexDirection: 'row-reverse', alignItems: 'center', gap: spacing.sm },
-  iconButton: {
-    width: 38,
-    height: 38,
-    borderRadius: radius.pill,
-    backgroundColor: colors.surfaceAlt,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   newButton: {
     flexDirection: 'row-reverse',
     alignItems: 'center',
-    gap: 4,
+    gap: spacing.xs,
+    minHeight: 44,
     backgroundColor: colors.primary,
     borderRadius: radius.button,
+    borderWidth: 1,
+    borderColor: colors.primary,
     paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
   },
+  joinButton: { backgroundColor: colors.surface },
   newButtonText: { color: colors.textOnPrimary, fontSize: fontSize.base, fontWeight: '700' },
+  joinButtonText: { color: colors.primaryInk },
+  failed: { flexGrow: 1, justifyContent: 'center', paddingBottom: 140 },
+  sectionTitle: { color: colors.text, fontSize: fontSize.subtitle, fontWeight: '700', textAlign: 'right', marginBottom: spacing.sm },
   seg: { marginHorizontal: spacing.lg, marginBottom: spacing.lg },
   list: { paddingHorizontal: spacing.lg, paddingBottom: 140 },
-  emptyBody: { flexGrow: 1, gap: spacing.xl, paddingBottom: 140 },
+  emptyBody: { gap: spacing.xl, paddingTop: spacing.sm, paddingBottom: 140 },
+  emptyText: { paddingHorizontal: spacing.lg, gap: spacing.xs },
+  emptyTitle: { color: colors.text, fontSize: fontSize.title, fontWeight: '700', textAlign: 'right' },
+  emptySubtitle: { color: colors.textMuted, fontSize: fontSize.body, textAlign: 'right', lineHeight: 22 },
+  emptyActions: { paddingHorizontal: spacing.lg, gap: spacing.sm },
+  startButton: {
+    minHeight: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: radius.button,
+    borderWidth: 1,
+    borderColor: colors.primary,
+    backgroundColor: colors.primary,
+  },
+  startText: { color: colors.textOnPrimary, fontSize: fontSize.body, fontWeight: '700' },
+  codeButton: { backgroundColor: colors.surface, marginBottom: spacing.md },
+  codeText: { color: colors.primaryInk },
   card: {
     borderRadius: radius.lg,
     overflow: 'hidden',
@@ -279,9 +332,10 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   cardSubtitle: { color: 'rgba(255,255,255,0.85)', fontSize: fontSize.base, textAlign: 'right', marginTop: 2 },
   cardBody: { padding: spacing.md, gap: spacing.sm },
   facesRow: { flexDirection: 'row-reverse', alignItems: 'center', gap: spacing.sm },
-  faces: { flexDirection: 'row' },
-  face: { width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: colors.surface, marginLeft: -7 },
-  facesText: { color: colors.textMuted, fontSize: fontSize.base },
+  faces: { flexDirection: 'row-reverse' },
+  face: { borderWidth: 2, borderColor: colors.surface },
+  faceOver: { marginRight: -spacing.xs },
+  facesText: { flex: 1, textAlign: 'right', color: colors.textMuted, fontSize: fontSize.base },
   datePrompt: {
     flexDirection: 'row-reverse',
     alignItems: 'center',

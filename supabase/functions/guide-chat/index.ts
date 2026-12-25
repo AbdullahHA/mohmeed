@@ -15,6 +15,13 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
+// Nobody waits longer than this for an answer. A long plan takes most of the
+// first one; the second covers both requests and their retries together, and
+// stays under what the platform allows a function.
+const REQUEST_TIMEOUT_MS = 45_000;
+const ANSWER_TIMEOUT_MS = 90_000;
+const SEARCH_TIMEOUT_MS = 8_000;
+
 type DestinationContext = {
   name: string;
   whyVisit?: string;
@@ -166,6 +173,7 @@ async function searchPlaces(query: string): Promise<PlaceSearchResult[]> {
         "X-Goog-FieldMask": "places.displayName,places.formattedAddress,places.primaryType",
       },
       body: JSON.stringify({ textQuery: query, languageCode: "ar", regionCode: "SA" }),
+      signal: AbortSignal.timeout(SEARCH_TIMEOUT_MS),
     });
     if (!response.ok) {
       console.error("guide-chat search_places upstream error:", response.status, await response.text());
@@ -237,6 +245,7 @@ function failureCode(error: unknown): string {
   if (/credit balance|billing/i.test(String((error as Error | null)?.message ?? ""))) return "B1";
   const status = (error as { status?: unknown } | null)?.status;
   if (status === 401 || status === 403) return "K1";
+  if (error instanceof Anthropic.APIConnectionTimeoutError || error instanceof Anthropic.APIUserAbortError) return "T1";
   return typeof status === "number" ? `A${status}` : "S1";
 }
 
@@ -252,6 +261,9 @@ const NEW_ACCOUNTS_QUESTIONS_PER_DAY = 250;
 // Asking on and on after being told no: سند stops for that account until the
 // refusals are a day old.
 const REFUSALS_PER_DAY = 30;
+// A question that got no answer after the model started on it was still paid
+// for. This many a day are given back to a person, and the rest count.
+const REFUNDS_PER_DAY = 5;
 
 // Not "guide-chat": rows under that name include attempts that failed on our
 // side before failures were refunded, and would eat into the smaller limit.
@@ -259,6 +271,7 @@ const QUESTION_ENDPOINT = "guide-chat-question";
 const SEARCH_ENDPOINT = "guide-chat-search";
 const NEW_ACCOUNT_ENDPOINT = "guide-chat-new-account";
 const REFUSED_ENDPOINT = "guide-chat-refused";
+const REFUND_ENDPOINT = "guide-chat-refunded";
 
 const DAILY_LIMIT_REPLY = "وصلت الحد اليومي للأسئلة. ارجع لي بكرة وأكمل معك.";
 const APP_LIMIT_REPLY = "الأسئلة كثيرة علي اليوم ووصلت حدي. ارجع لي بكرة وأكمل معك.";
@@ -288,6 +301,18 @@ async function refusedTooOften(admin: any, profileId: string): Promise<boolean> 
   return (count ?? 0) >= REFUSALS_PER_DAY;
 }
 
+async function refundLeft(admin: any, profileId: string): Promise<boolean> {
+  const { count, error } = await admin
+    .from("api_call_log")
+    .select("id", { count: "exact", head: true })
+    .eq("profile_id", profileId)
+    .eq("endpoint", REFUND_ENDPOINT)
+    .gte("created_at", dayAgo());
+  if (error || count === null || count >= REFUNDS_PER_DAY) return false;
+  await logRow(admin, REFUND_ENDPOINT, profileId);
+  return true;
+}
+
 function isNewAccount(createdAt: string | undefined): boolean {
   return Date.now() - Date.parse(createdAt ?? "") < NEW_ACCOUNT_DAYS * 24 * 60 * 60 * 1000;
 }
@@ -306,7 +331,7 @@ async function reachedLimit(
   profileId: string,
   endpoint: string,
   limits: { user?: number; app: number },
-): Promise<{ reached: CallLimit | null; callId: number }> {
+): Promise<{ reached: CallLimit | null; callId: number; used: number }> {
   const { data: logged, error } = await admin
     .from("api_call_log")
     .insert({ profile_id: profileId, endpoint })
@@ -333,7 +358,7 @@ async function reachedLimit(
   const reached: CallLimit | null =
     limits.user !== undefined && own.count > limits.user ? "user" : all.count > limits.app ? "app" : null;
   if (reached) await uncountCall(admin, logged.id);
-  return { reached, callId: logged.id };
+  return { reached, callId: logged.id, used: own.count };
 }
 
 Deno.serve(async (req) => {
@@ -363,6 +388,10 @@ Deno.serve(async (req) => {
 
   // From here on a failure means سند didn't answer, not that the request was bad.
   let asking = false;
+  // Whether the model has answered at least once, so the question cost money.
+  let paidFor = false;
+  // What this question was counted under. Taken back when no answer comes out.
+  const callIds: number[] = [];
   try {
     const { messages, destinations, userContext } = await req.json();
 
@@ -409,7 +438,7 @@ Deno.serve(async (req) => {
     }
 
     // After the checks above, so a malformed request doesn't use up a question.
-    const { reached, callId } = await reachedLimit(admin, userData.user.id, QUESTION_ENDPOINT, {
+    const { reached, callId, used } = await reachedLimit(admin, userData.user.id, QUESTION_ENDPOINT, {
       user: USER_QUESTIONS_PER_DAY,
       app: APP_QUESTIONS_PER_DAY,
     });
@@ -421,13 +450,10 @@ Deno.serve(async (req) => {
       console.warn(`guide-chat app limit reached: ${APP_QUESTIONS_PER_DAY} questions in 24h`);
       return failureReply(APP_LIMIT_REPLY, "L2");
     }
-    const callIds = [callId];
+    callIds.push(callId);
     if (isNewAccount(userData.user.created_at)) {
       const share = await reachedLimit(admin, userData.user.id, NEW_ACCOUNT_ENDPOINT, {
         app: NEW_ACCOUNTS_QUESTIONS_PER_DAY,
-      }).catch(async (error: unknown) => {
-        await uncountCall(admin, callId);
-        throw error;
       });
       if (share.reached) {
         await uncountCall(admin, callId);
@@ -458,7 +484,8 @@ Deno.serve(async (req) => {
     const system = buildSystemPrompt(safeDestinations, canSearchPlaces, safeUserContext, !!firstName);
 
     asking = true;
-    const firstRequest = anthropic.messages.create({
+    const waiting = { timeout: REQUEST_TIMEOUT_MS, maxRetries: 1, signal: AbortSignal.timeout(ANSWER_TIMEOUT_MS) };
+    const firstResponse = await anthropic.messages.create({
       model: "claude-haiku-5-5",
       max_tokens: 4096,
       system,
@@ -467,12 +494,8 @@ Deno.serve(async (req) => {
       tool_choice: canSearchPlaces
         ? { type: "any", disable_parallel_tool_use: true }
         : { type: "tool", name: "respond", disable_parallel_tool_use: true },
-    });
-    // A question that never got through isn't the traveler's to pay for.
-    const firstResponse = await firstRequest.catch(async (error: unknown) => {
-      await uncountCall(admin, ...callIds);
-      throw error;
-    });
+    }, waiting);
+    paidFor = true;
 
     let finalToolUse = firstResponse.content.find((b) => b.type === "tool_use");
 
@@ -516,7 +539,7 @@ Deno.serve(async (req) => {
         ],
         tools: [SEARCH_TOOL, RESPOND_TOOL],
         tool_choice: { type: "tool", name: "respond", disable_parallel_tool_use: true },
-      });
+      }, waiting);
 
       finalToolUse = secondResponse.content.find((b) => b.type === "tool_use");
     }
@@ -537,13 +560,21 @@ Deno.serve(async (req) => {
     if (!reply.trim()) throw new Error("empty reply");
     await recordOutcome(admin, true);
 
-    return new Response(JSON.stringify({ reply, intro, days }), {
+    const remaining = Math.max(0, USER_QUESTIONS_PER_DAY - used);
+    return new Response(JSON.stringify({ reply, intro, days, remaining }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   } catch (error) {
     console.error("guide-chat error:", error);
     if (asking) await recordOutcome(admin, false);
     const code = failureCode(error);
-    return failureReply(`ما أقدر أجاوبك الحين، فيه عطل عندي ونشتغل عليه. جرّب بعد شوي. (رمز ${code})`, code);
+    const refunded = callIds.length > 0 && ((!paidFor && code !== "T1") || (await refundLeft(admin, userData.user.id)));
+    if (refunded) await uncountCall(admin, ...callIds);
+    return failureReply(
+      code === "T1"
+        ? `طوّلت عليك وما طلع معي جواب. أرسل سؤالك مرة ثانية${refunded ? "، وهذا ما انحسب عليك" : ""}.`
+        : `ما أقدر أجاوبك الحين، فيه عطل عندي ونشتغل عليه. جرّب بعد شوي${refunded ? "، وسؤالك هذا ما انحسب عليك" : ""}. (رمز ${code})`,
+      code,
+    );
   }
 });

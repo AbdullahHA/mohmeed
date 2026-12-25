@@ -32,15 +32,6 @@ export async function loadApprovedGuides(destinationId?: string): Promise<TourGu
   return (data ?? []) as TourGuideRow[];
 }
 
-/** How many approved guides there are, without downloading them. */
-export async function countApprovedGuides(): Promise<number> {
-  const { count } = await supabase
-    .from('tour_guides')
-    .select('id', { count: 'exact', head: true })
-    .eq('status', 'approved');
-  return count ?? 0;
-}
-
 export type GuideStatus = 'pending' | 'approved' | 'rejected' | 'suspended';
 
 export type MyGuideApplication = {
@@ -69,17 +60,6 @@ export async function loadMyGuideApplication(userId: string): Promise<MyGuideApp
 export async function loadGuide(guideId: string): Promise<TourGuideRow | null> {
   const { data, error } = await supabase.from('tour_guides').select(GUIDE_COLUMNS).eq('id', guideId).maybeSingle();
   if (error) throw error;
-  return data as TourGuideRow | null;
-}
-
-/** The approved listing of this user, if they are a guide. */
-export async function loadApprovedGuideOf(userId: string): Promise<TourGuideRow | null> {
-  const { data } = await supabase
-    .from('tour_guides')
-    .select(GUIDE_COLUMNS)
-    .eq('applicant_id', userId)
-    .eq('status', 'approved')
-    .maybeSingle();
   return data as TourGuideRow | null;
 }
 

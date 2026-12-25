@@ -8,8 +8,13 @@ import ImageSearchPicker from '../components/ImageSearchPicker';
 import StatusFlagEditor from '../components/StatusFlagEditor';
 import { friendlyDbError } from '../lib/friendlyError';
 import { missingFields } from '../lib/missingFields';
+import { answerSuggestion, type SuggestionState } from '../lib/placeSuggestions';
+import { useToast } from '../context/ToastContext';
 
 type Destination = { id: string; name: string };
+
+/** What another page fills the form with: Google Places, a traveler's suggestion, or words people searched for. */
+type Prefill = Partial<FormState> & { suggestion?: SuggestionState; searchedFor?: string };
 
 type FormState = {
   id: string;
@@ -50,8 +55,11 @@ export default function PlaceEdit() {
   const navigate = useNavigate();
   const confirm = useConfirm();
   const location = useLocation();
-  const importedState = isNew ? (location.state as Partial<FormState> | null) : null;
-  const [form, setForm] = useState<FormState>(importedState ? { ...EMPTY, ...importedState } : EMPTY);
+  const { suggestion, searchedFor, ...prefill } = (isNew ? (location.state as Prefill | null) : null) ?? {};
+  const { showToast } = useToast();
+  const [form, setForm] = useState<FormState>({ ...EMPTY, ...prefill });
+  // The new place was saved but its suggestion wasn't marked, so saving again must not add it twice.
+  const [inserted, setInserted] = useState(false);
   const [destinations, setDestinations] = useState<Destination[]>([]);
   const [loading, setLoading] = useState(!isNew);
   const [saving, setSaving] = useState(false);
@@ -121,16 +129,31 @@ export default function PlaceEdit() {
       longitude,
       ...(form.visible_to_all === null ? {} : { visible_to_all: form.visible_to_all }),
     };
-    const { error: saveError } = isNew
+    const adding = isNew && !inserted;
+    const { error: saveError } = adding
       ? await supabase.from('places').insert({ id: form.id.trim(), ...payload })
-      : await supabase.from('places').update(payload).eq('id', id);
-    setSaving(false);
+      : await supabase.from('places').update(payload).eq('id', isNew ? form.id.trim() : id);
     if (saveError) {
+      setSaving(false);
       setError(friendlyDbError(saveError));
       return;
     }
-    logAction({ type: 'content', action: isNew ? 'إضافة مكان' : 'تحديث مكان', target: payload.name });
-    navigate('/places');
+    logAction({ type: 'content', action: adding ? 'إضافة مكان' : 'تحديث مكان', target: payload.name });
+    if (!suggestion) {
+      setSaving(false);
+      navigate(searchedFor ? '/place-suggestions' : '/places');
+      return;
+    }
+    setInserted(true);
+    const answered = await answerSuggestion(suggestion.id, 'accepted');
+    setSaving(false);
+    if (typeof answered === 'object') {
+      setError(`انحفظ المكان، لكن الاقتراح باقي ينتظر: ${answered.error} اضغط حفظ مرة ثانية.`);
+      return;
+    }
+    if (answered === 'saved') logAction({ type: 'content', action: 'قبول اقتراح مكان', target: `${suggestion.name} — ${suggestion.city}` });
+    showToast('انضاف المكان وانقبل الاقتراح');
+    navigate('/place-suggestions');
   };
 
   const handleDelete = async () => {
@@ -149,7 +172,16 @@ export default function PlaceEdit() {
   return (
     <div className="max-w-xl">
       <h1 className="mb-2 text-xl font-bold text-foreground">{isNew ? 'مكان جديد' : form.name}</h1>
-      {importedState?.name ? (
+      {suggestion ? (
+        <div className="mb-4 rounded-md bg-secondary p-3 text-xs leading-5 text-foreground">
+          <strong>اقتراح من التطبيق.</strong> المدينة اللي كتبها: {suggestion.city}.
+          {prefill.destination_id ? '' : ' ما لقيناها في الوجهات، فأضفها وجهة أول أو اختر أقرب وحدة.'}
+          {suggestion.why ? <span className="block break-words">ليش يستاهل: {suggestion.why}</span> : null}
+          <span className="block text-muted-foreground">كمّل الباقي واحفظ. المكان يطلع للناس بعد الحفظ.</span>
+        </div>
+      ) : searchedFor ? (
+        <p className="mb-4 text-xs text-muted-foreground">الاسم مثل ما كتبه الناس في البحث. عدّله وكمّل الباقي.</p>
+      ) : prefill.name ? (
         <p className="mb-4 text-xs text-muted-foreground">
           الاسم والموقع والنوع مُعبّاة تلقائيًا من Google Places — راجعها، وأضف الصورة والوصف والسعر يدويًا.
         </p>
@@ -159,6 +191,7 @@ export default function PlaceEdit() {
           <Field label="المعرّف (بالإنجليزي، فريد)">
             <input
               value={form.id}
+              disabled={inserted}
               onChange={(e) => setForm({ ...form, id: e.target.value.trim().toLowerCase().replace(/\s+/g, '-') })}
               dir="ltr"
               className="input"

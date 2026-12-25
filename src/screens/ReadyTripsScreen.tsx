@@ -25,7 +25,7 @@ import { useRequireAccount } from '../hooks/useRequireAccount';
 import { supabase } from '../lib/supabase';
 import { countDays } from '../lib/tripDates';
 import { findDestinationByName, NEUTRAL_COVER } from '../lib/tripDestination';
-import { APP_TEAM } from '../data/tripTemplates';
+import { APP_TEAM, seasonLabel, teamPlansFor } from '../data/tripTemplates';
 import type { TripPackageRow } from '../types';
 import type { RootStackParamList } from '../navigation/types';
 
@@ -44,6 +44,7 @@ type Item = {
   title: string;
   subtitle: string;
   by: string;
+  season?: string | null;
   mine?: boolean;
   image: ImageSourcePropType;
   open: () => void;
@@ -92,14 +93,16 @@ export default function ReadyTripsScreen() {
 
   const join = (...parts: (string | null | undefined)[]) => parts.filter(Boolean).join('، ');
 
+  const now = new Date();
   const items: Item[] = [
-    ...tripTemplates.filter((t) => t.isMine || !isHiddenCity(t.destinationId)).map((t): Item => {
+    ...[...tripTemplates.filter((t) => t.isMine), ...teamPlansFor(now).filter((t) => !isHiddenCity(t.destinationId))].map((t): Item => {
       const city = cityOf(t.destinationId);
       return {
         key: `template-${t.id}`,
         from: t.isMine ? 'travelers' : 'team',
         title: t.title,
         subtitle: join(city?.name, countDays(t.days)),
+        season: seasonLabel(t, now),
         by: t.isMine ? 'من إنشائك' : t.authorName,
         mine: t.isMine,
         image: city?.image ?? NEUTRAL_COVER,
@@ -163,7 +166,7 @@ export default function ReadyTripsScreen() {
         ) : (
           <EmptyState
             icon="airplane-outline"
-            title={tab === 'travelers' ? 'ما فيه رحلات من المسافرين بعد' : 'ما فيه رحلات جاهزة بعد'}
+            title={tab === 'travelers' ? 'ما فيه رحلات من المسافرين للحين' : 'ما فيه رحلات جاهزة للحين'}
             subtitle={tab === 'travelers' ? 'أول ما ينشر أحد رحلته، تطلع لك هنا.' : 'أول ما نجهز رحلة، تطلع لك هنا.'}
           />
         )
@@ -178,6 +181,11 @@ export default function ReadyTripsScreen() {
               <View style={styles.image}>
                 <PlaceImage source={item.image} style={styles.photo} />
                 <View style={styles.shade} />
+                {item.season ? (
+                  <View style={styles.season}>
+                    <Text style={styles.seasonText}>{item.season}</Text>
+                  </View>
+                ) : null}
                 <View style={styles.text}>
                   <Text style={styles.title}>{item.title}</Text>
                   {item.subtitle ? <Text style={styles.subtitle}>{item.subtitle}</Text> : null}
@@ -238,6 +246,16 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   image: { minHeight: 150, justifyContent: 'flex-end' },
   photo: { ...StyleSheet.absoluteFill, width: '100%', height: '100%' },
   shade: { ...StyleSheet.absoluteFill, backgroundColor: colors.overlay },
+  season: {
+    position: 'absolute',
+    top: spacing.sm,
+    right: spacing.sm,
+    backgroundColor: colors.accentSoft,
+    borderRadius: radius.tag,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs,
+  },
+  seasonText: { color: colors.accentDark, fontSize: fontSize.small, fontWeight: '700' },
   text: { padding: spacing.md, gap: 2 },
   title: { color: '#fff', fontSize: fontSize.subtitle, fontWeight: '700', textAlign: 'right' },
   subtitle: { color: 'rgba(255,255,255,0.9)', fontSize: fontSize.small, textAlign: 'right' },

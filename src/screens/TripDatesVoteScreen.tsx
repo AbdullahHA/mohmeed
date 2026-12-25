@@ -1,5 +1,6 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ActivityIndicator,
   SafeAreaView,
   View,
   StyleSheet,
@@ -7,7 +8,7 @@ import {
   TouchableOpacity,
 } from 'react-native';
 import Text from '../components/Text';
-import BackButton, { HeaderSpacer } from '../components/BackButton';
+import BackButton, { HEADER_BUTTON_SIZE, HeaderSpacer } from '../components/BackButton';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -21,13 +22,19 @@ import { Alert } from '../lib/alert';
 import { logEvent } from '../lib/analytics';
 import { formatIsoDate } from '../components/DayPicker';
 import { countDays, formatTripDateRange } from '../lib/tripDates';
+import EmptyState from '../components/EmptyState';
+import { useTripMembers, type TripMember } from '../hooks/useTripMembers';
+import { countOf, PEOPLE } from '../lib/arabicCount';
+import { sendMessage } from '../lib/sendMessage';
+import { tripInviteLink, tripWebLink } from '../lib/shareLinks';
+import { shortName } from '../lib/tripPeople';
 import DaysStepper from '../components/DaysStepper';
 import type { RootStackParamList } from '../navigation/types';
 import { TripNotFound } from '../components/NotFound';
 
 type Route = RouteProp<RootStackParamList, 'TripDatesVote'>;
 type Nav = NativeStackNavigationProp<RootStackParamList>;
-type MemberProfile = { id: string; name: string };
+type Vote = { id?: string; userId: string; date: string };
 
 const WEEKDAY_SHORT = ['أحد', 'اثنين', 'ثلاثاء', 'أربعاء', 'خميس', 'جمعة', 'سبت'];
 const MONTH_NAMES = [
@@ -46,6 +53,20 @@ function buildMonthDays(year: number, month: number): (Date | null)[] {
 
 /** For a trip made before its length was asked. */
 const DEFAULT_DAYS = 3;
+
+/** How many months from this one to open on: where most of the coming votes are. */
+function busiestMonth(votes: Vote[]): number {
+  const now = new Date();
+  const today = formatIsoDate(now);
+  const counts = new Map<number, number>();
+  for (const { date } of votes) {
+    if (date < today) continue;
+    const [year, month] = date.split('-').map(Number);
+    const offset = (year - now.getFullYear()) * 12 + month - 1 - now.getMonth();
+    counts.set(offset, (counts.get(offset) ?? 0) + 1);
+  }
+  return [...counts].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0]?.[0] ?? 0;
+}
 
 type BestWindow = { start: string; end: string; count: number };
 
@@ -73,38 +94,40 @@ export default function TripDatesVoteScreen() {
   const route = useRoute<Route>();
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  const { trips, confirmTripDates, updateTripLength, refreshTripPeople } = useAppState();
+  const { trips, confirmTripDates, updateTripLength, refreshTrip } = useAppState();
   const { profile } = useAuth();
 
   const trip = trips.find((t) => t.id === route.params.tripId);
-  const [members, setMembers] = useState<MemberProfile[]>([]);
-  const [votes, setVotes] = useState<{ userId: string; date: string }[]>([]);
-  const [monthOffset, setMonthOffset] = useState(0);
+  const { members, nameOf } = useTripMembers(trip);
+  // Null until they arrive, so votes that didn't load never look like no votes.
+  const [votes, setVotes] = useState<Vote[] | null>(null);
+  const votesRef = useRef(votes);
+  votesRef.current = votes;
+  const [failed, setFailed] = useState(false);
+  const latestLoad = useRef(0);
+  const [monthOffset, setMonthOffset] = useState<number | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [savingDays, setSavingDays] = useState(false);
   const [remindedIds, setRemindedIds] = useState<string[]>([]);
 
-  useEffect(() => {
-    if (!trip) return;
-    supabase
-      .from('profiles')
-      .select('id,name')
-      .in('id', trip.memberIds)
-      .then(({ data }) => setMembers((data ?? []).map((r: any) => ({ id: r.id, name: r.name }))));
-  }, [trip?.memberIds.join(',')]);
-
   const hasWebPage = trip?.webOpen !== undefined;
   const loadVotes = async () => {
     if (!trip) return;
-    const [{ data }, web] = await Promise.all([
-      supabase.from('trip_date_votes').select('user_id,date').eq('trip_id', trip.id),
+    const run = ++latestLoad.current;
+    const [app, web] = await Promise.all([
+      supabase.from('trip_date_votes').select('id,user_id,date').eq('trip_id', trip.id),
       // Before 0095 there is no page in the browser to vote from.
-      hasWebPage ? supabase.from('trip_web_votes').select('person_id,date').eq('trip_id', trip.id) : { data: [] },
+      hasWebPage ? supabase.from('trip_web_votes').select('person_id,date').eq('trip_id', trip.id) : { data: [], error: null },
     ]);
-    setVotes([
-      ...(data ?? []).map((r: any) => ({ userId: r.user_id, date: r.date })),
+    if (run !== latestLoad.current) return;
+    setFailed(!!app.error || !!web.error);
+    if (app.error || web.error) return;
+    const all: Vote[] = [
+      ...(app.data ?? []).map((r: any) => ({ id: r.id, userId: r.user_id, date: r.date })),
       ...(web.data ?? []).map((r: any) => ({ userId: r.person_id, date: r.date })),
-    ]);
+    ];
+    setVotes(all);
+    setMonthOffset((current) => current ?? busiestMonth(all));
   };
 
   useEffect(() => {
@@ -112,11 +135,11 @@ export default function TripDatesVoteScreen() {
     if (!trip) return;
     const channel = supabase
       .channel(uniqueTopic(`trip-dates-${trip.id}`))
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'trip_date_votes', filter: `trip_id=eq.${trip.id}` },
-        () => loadVotes()
-      )
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'trip_date_votes', filter: `trip_id=eq.${trip.id}` }, () => loadVotes())
+      // Supabase can't filter deletions, so they are matched by id.
+      .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'trip_date_votes' }, ({ old }) => {
+        if (votesRef.current?.some((v) => v.id === old.id)) loadVotes();
+      })
       .subscribe();
     return () => {
       supabase.removeChannel(channel);
@@ -126,9 +149,9 @@ export default function TripDatesVoteScreen() {
   // Votes from the browser don't arrive on their own.
   useFocusEffect(
     useCallback(() => {
-      if (!trip || !hasWebPage) return;
-      refreshTripPeople(trip.id);
-      loadVotes();
+      if (!trip) return;
+      refreshTrip(trip.id);
+      if (hasWebPage) loadVotes();
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [trip?.id, hasWebPage])
   );
@@ -139,16 +162,17 @@ export default function TripDatesVoteScreen() {
 
   const today = new Date();
   const todayIso = formatIsoDate(today);
-  const baseMonth = new Date(today.getFullYear(), today.getMonth() + monthOffset, 1);
+  const shownMonth = monthOffset ?? 0;
+  const baseMonth = new Date(today.getFullYear(), today.getMonth() + shownMonth, 1);
   const cells = buildMonthDays(baseMonth.getFullYear(), baseMonth.getMonth());
 
   const votesByDate = new Map<string, Set<string>>();
-  for (const v of votes) {
+  for (const v of votes ?? []) {
     if (!votesByDate.has(v.date)) votesByDate.set(v.date, new Set());
     votesByDate.get(v.date)!.add(v.userId);
   }
 
-  const myVotedDates = new Set(votes.filter((v) => v.userId === profile.id).map((v) => v.date));
+  const myVotedDates = new Set((votes ?? []).filter((v) => v.userId === profile.id).map((v) => v.date));
 
   const toggleDay = async (date: Date) => {
     const iso = formatIsoDate(date);
@@ -178,7 +202,7 @@ export default function TripDatesVoteScreen() {
     const { error } = await confirmTripDates(trip.id, bestWindow.start, bestWindow.end);
     setConfirming(false);
     if (error) {
-      Alert.alert('تعذّر اعتماد المواعيد', 'حاول مرة ثانية.');
+      Alert.alert('ما قدرنا نعتمد الموعد', 'تأكد من الاتصال وحاول مرة ثانية.');
       return;
     }
     logEvent('trip_dates_confirmed', { tripId: trip.id });
@@ -193,18 +217,31 @@ export default function TripDatesVoteScreen() {
     if (error) Alert.alert('ما انحفظ عدد الأيام', 'تأكد من الاتصال وحاول مرة ثانية.');
   };
 
-  const handleRemind = async ({ id, name }: MemberProfile) => {
+  const handleRemind = async ({ id, name }: TripMember) => {
     const { error } = await supabase.from('trip_messages').insert({
       trip_id: trip.id,
       from_id: profile.id,
       text: `⏰ ${name}، باقي أيامك. حددها من «متى نسافر؟» عشان نعتمد موعد الرحلة`,
     });
     if (error) {
-      Alert.alert('تعذّر إرسال التذكير', 'حاول مرة ثانية.');
+      Alert.alert('ما انرسل التذكير', 'تأكد من الاتصال وحاول مرة ثانية.');
       return;
     }
     setRemindedIds((prev) => [...prev, id]);
   };
+
+  const daysOf = (id: string) => (votes ?? []).filter((v) => v.userId === id).length;
+  const waitingMembers = votes ? members.filter((m) => m.id !== profile.id && daysOf(m.id) === 0) : [];
+  const waitingGuests = votes ? webGuests.filter((g) => daysOf(g.id) === 0) : [];
+  const waiting = [...waitingMembers, ...waitingGuests].map((p) => shortName(p.name));
+
+  // Someone with an account opens the app; a guest votes from the browser.
+  const remindOnWhatsApp = () =>
+    sendMessage(
+      `باقي نعرف الأيام اللي تناسبك لرحلة «${trip.title}» عشان نعتمد الموعد.\n\nحددها من هنا:\n${
+        waitingMembers.length === 0 && trip.webOpen ? tripWebLink(trip.shareCode) : tripInviteLink(trip.shareCode)
+      }`
+    );
 
   return (
     <SafeAreaView style={styles.container}>
@@ -226,123 +263,154 @@ export default function TripDatesVoteScreen() {
           )}
         </View>
 
-        <View style={styles.monthRow}>
-          <TouchableOpacity
-            onPress={() => setMonthOffset((m) => Math.max(0, m - 1))}
-            hitSlop={12}
-            disabled={monthOffset === 0}
-            accessibilityLabel="الشهر السابق"
-          >
-            <Ionicons name="chevron-forward" size={iconSize.md} color={monthOffset === 0 ? colors.textFaint : colors.text} />
+        {failed && votes ? (
+          <TouchableOpacity style={styles.stale} activeOpacity={0.7} accessibilityRole="button" onPress={loadVotes}>
+            <Text style={styles.staleText}>ما قدرنا نحدّث الأيام. اضغط وحاول مرة ثانية</Text>
           </TouchableOpacity>
-          <Text style={styles.monthLabel}>{MONTH_NAMES[baseMonth.getMonth()]} {baseMonth.getFullYear()}</Text>
-          <TouchableOpacity onPress={() => setMonthOffset((m) => m + 1)} hitSlop={12} accessibilityLabel="الشهر التالي">
-            <Ionicons name="chevron-back" size={iconSize.md} color={colors.text} />
-          </TouchableOpacity>
-        </View>
+        ) : null}
 
-        <View style={styles.weekdayRow}>
-          {WEEKDAY_SHORT.map((w) => (
-            <Text key={w} style={styles.weekdayText}>{w}</Text>
-          ))}
-        </View>
-
-        <View style={styles.grid}>
-          {cells.map((date, idx) => {
-            if (!date) return <View key={idx} style={styles.dayCell} />;
-            const iso = formatIsoDate(date);
-            const count = votesByDate.get(iso)?.size ?? 0;
-            const ratio = members.length > 0 ? Math.min(1, count / (members.length + webGuests.length)) : 0;
-            const mine = myVotedDates.has(iso);
-            const past = iso < todayIso;
-            return (
+        {!votes ? (
+          failed ? (
+            <EmptyState
+              icon="cloud-offline-outline"
+              title="ما قدرنا نحمّل الأيام المختارة"
+              subtitle="اختياراتكم محفوظة. تأكد من الاتصال وحاول مرة ثانية."
+              actionLabel="إعادة المحاولة"
+              onAction={loadVotes}
+            />
+          ) : (
+            <ActivityIndicator style={styles.loading} color={colors.primaryInk} />
+          )
+        ) : (
+          <>
+            <View style={styles.monthRow}>
               <TouchableOpacity
-                key={idx}
-                style={[
-                  styles.dayCell,
-                  count > 0 && { backgroundColor: `rgba(31,157,99,${0.15 + ratio * 0.6})` },
-                  mine && styles.dayCellMine,
-                ]}
-                activeOpacity={0.7}
-                disabled={past}
-                onPress={() => toggleDay(date)}
+                style={styles.monthArrow}
+                onPress={() => setMonthOffset(Math.max(0, shownMonth - 1))}
+                disabled={shownMonth === 0}
+                accessibilityRole="button"
+                accessibilityLabel="الشهر السابق"
               >
-                <Text style={[styles.dayNumber, past && { color: colors.textFaint }]}>{date.getDate()}</Text>
-                {count > 0 ? <Text style={styles.dayCount}>{count}</Text> : null}
+                <Ionicons name="chevron-forward" size={iconSize.md} color={shownMonth === 0 ? colors.textFaint : colors.text} />
               </TouchableOpacity>
-            );
-          })}
-        </View>
-
-        {bestWindow ? (
-          <View style={styles.bestCard}>
-            <Ionicons name="sparkles" size={iconSize.sm} color={colors.accentDark} />
-            <View style={styles.bestTextWrap}>
-              <Text style={styles.bestTitle}>أفضل موعد</Text>
-              <Text style={styles.bestMeta}>{formatTripDateRange(bestWindow.start, bestWindow.end)} · يتفق عليه {bestWindow.count} من {memberCount}</Text>
+              <Text style={styles.monthLabel}>{MONTH_NAMES[baseMonth.getMonth()]} {baseMonth.getFullYear()}</Text>
+              <TouchableOpacity style={styles.monthArrow} onPress={() => setMonthOffset(shownMonth + 1)} accessibilityRole="button" accessibilityLabel="الشهر التالي">
+                <Ionicons name="chevron-back" size={iconSize.md} color={colors.text} />
+              </TouchableOpacity>
             </View>
-            {isOrganizer ? (
-              <TouchableOpacity style={styles.adoptButton} activeOpacity={0.85} onPress={handleConfirm} disabled={confirming}>
-                <Text style={styles.adoptButtonText}>{confirming ? '...' : 'اعتمد التواريخ'}</Text>
+
+            <View style={styles.weekdayRow}>
+              {WEEKDAY_SHORT.map((w) => (
+                <Text key={w} maxFontSizeMultiplier={1.2} style={styles.weekdayText}>{w}</Text>
+              ))}
+            </View>
+
+            <View style={styles.grid}>
+              {cells.map((date, idx) => {
+                if (!date) return <View key={idx} style={styles.dayCell} />;
+                const iso = formatIsoDate(date);
+                const count = votesByDate.get(iso)?.size ?? 0;
+                const ratio = Math.min(1, count / memberCount);
+                const mine = myVotedDates.has(iso);
+                const past = iso < todayIso;
+                return (
+                  <TouchableOpacity
+                    key={idx}
+                    style={[
+                      styles.dayCell,
+                      count > 0 && { backgroundColor: `rgba(31,157,99,${0.15 + ratio * 0.6})` },
+                      mine && styles.dayCellMine,
+                    ]}
+                    activeOpacity={0.7}
+                    disabled={past}
+                    onPress={() => toggleDay(date)}
+                  >
+                    <Text maxFontSizeMultiplier={1.2} style={[styles.dayNumber, past && { color: colors.textFaint }]}>{date.getDate()}</Text>
+                    {count > 0 ? <Text maxFontSizeMultiplier={1.2} style={styles.dayCount}>{count}</Text> : null}
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+
+            {bestWindow ? (
+              <View style={styles.bestCard}>
+                <Ionicons name="sparkles" size={iconSize.sm} color={colors.accentDark} />
+                <View style={styles.bestTextWrap}>
+                  <Text style={styles.bestTitle}>أفضل موعد</Text>
+                  <Text style={styles.bestMeta}>{formatTripDateRange(bestWindow.start, bestWindow.end)} · يتفق عليه {bestWindow.count} من {memberCount}</Text>
+                </View>
+                {isOrganizer ? (
+                  <TouchableOpacity style={styles.adoptButton} activeOpacity={0.85} onPress={handleConfirm} disabled={confirming}>
+                    <Text style={styles.adoptButtonText}>{confirming ? '...' : 'اعتمد التواريخ'}</Text>
+                  </TouchableOpacity>
+                ) : null}
+              </View>
+            ) : isAlone ? (
+              <TouchableOpacity
+                style={styles.note}
+                activeOpacity={0.8}
+                accessibilityRole="button"
+                onPress={() => navigation.navigate('TripMembers', { tripId: trip.id })}
+              >
+                <Ionicons name="person-add-outline" size={iconSize.sm} color={colors.textOnSoft} />
+                <Text style={styles.noteText}>ما فيه أحد معك في الرحلة للحين. نادِ ربعك عشان يصوّتون</Text>
+                <Ionicons name="chevron-back" size={iconSize.sm} color={colors.textOnSoft} />
+              </TouchableOpacity>
+            ) : (
+              <View style={styles.note}>
+                <Ionicons name="information-circle-outline" size={iconSize.sm} color={colors.textOnSoft} />
+                <Text style={styles.noteText}>
+                  {tripDays === 1 ? 'أول ما يتفق أكثر من نصكم على يوم' : `أول ما يتفق أكثر من نصكم على ${countDays(tripDays)} ورا بعض`}، يطلع لكم الموعد هنا
+                </Text>
+              </View>
+            )}
+
+            <Text style={styles.sectionLabel}>الأعضاء</Text>
+            <View style={styles.membersList}>
+              {members.map((m) => {
+                const count = daysOf(m.id);
+                return (
+                  <View key={m.id} style={styles.memberRow}>
+                    <Text style={styles.memberName}>{nameOf(m.id)}</Text>
+                    {count > 0 ? (
+                      <Text style={styles.memberCount}>حدد {countDays(count)}</Text>
+                    ) : m.id === profile.id ? (
+                      <Text style={styles.memberCount}>ما حددت للحين</Text>
+                    ) : remindedIds.includes(m.id) ? (
+                      <Text style={styles.memberCount}>انرسل التذكير</Text>
+                    ) : (
+                      <TouchableOpacity
+                        onPress={() => handleRemind(m)}
+                        hitSlop={12}
+                        accessibilityRole="button"
+                        accessibilityLabel={`أرسل تذكير باسم ${m.name}`}
+                      >
+                        <Text style={styles.remindText}>أرسل تذكير</Text>
+                      </TouchableOpacity>
+                    )}
+                  </View>
+                );
+              })}
+              {webGuests.map((guest) => {
+                const count = daysOf(guest.id);
+                return (
+                  <View key={guest.id} style={styles.memberRow}>
+                    <Text style={[styles.memberName, styles.guestName]}>{guest.name}</Text>
+                    <Text style={styles.memberCount}>من المتصفح · {count > 0 ? `حدد ${countDays(count)}` : 'ما حدد للحين'}</Text>
+                  </View>
+                );
+              })}
+            </View>
+            {waiting.length > 0 ? (
+              <TouchableOpacity style={styles.remindAll} activeOpacity={0.85} accessibilityRole="button" onPress={remindOnWhatsApp}>
+                <Ionicons name="logo-whatsapp" size={iconSize.md} color={colors.successDark} />
+                <Text style={styles.remindAllText}>
+                  ذكّر {waiting.length > 2 ? countOf(waiting.length, PEOPLE) : waiting.join(' و')} في الواتساب
+                </Text>
               </TouchableOpacity>
             ) : null}
-          </View>
-        ) : isAlone ? (
-          <TouchableOpacity
-            style={styles.note}
-            activeOpacity={0.8}
-            accessibilityRole="button"
-            onPress={() => navigation.navigate('TripMembers', { tripId: trip.id })}
-          >
-            <Ionicons name="person-add-outline" size={iconSize.sm} color={colors.textOnSoft} />
-            <Text style={styles.noteText}>ما فيه أحد معك في الرحلة بعد. نادِ أصدقاءك عشان يصوّتون</Text>
-            <Ionicons name="chevron-back" size={iconSize.sm} color={colors.textOnSoft} />
-          </TouchableOpacity>
-        ) : (
-          <View style={styles.note}>
-            <Ionicons name="information-circle-outline" size={iconSize.sm} color={colors.textOnSoft} />
-            <Text style={styles.noteText}>
-              {tripDays === 1 ? 'أول ما يتفق أكثر من نصكم على يوم' : `أول ما يتفق أكثر من نصكم على ${countDays(tripDays)} ورا بعض`}، يطلع لكم الموعد هنا
-            </Text>
-          </View>
+          </>
         )}
-
-        <Text style={styles.sectionLabel}>الأعضاء</Text>
-        <View style={styles.membersList}>
-          {members.map((m) => {
-            const count = votes.filter((v) => v.userId === m.id).length;
-            return (
-              <View key={m.id} style={styles.memberRow}>
-                <Text style={styles.memberName}>{m.id === profile.id ? 'أنت' : m.name}</Text>
-                {count > 0 ? (
-                  <Text style={styles.memberCount}>حدد {countDays(count)}</Text>
-                ) : m.id === profile.id ? (
-                  <Text style={styles.memberCount}>ما حددت بعد</Text>
-                ) : remindedIds.includes(m.id) ? (
-                  <Text style={styles.memberCount}>انرسل التذكير</Text>
-                ) : (
-                  <TouchableOpacity
-                    onPress={() => handleRemind(m)}
-                    hitSlop={12}
-                    accessibilityRole="button"
-                    accessibilityLabel={`أرسل تذكير باسم ${m.name}`}
-                  >
-                    <Text style={styles.remindText}>أرسل تذكير</Text>
-                  </TouchableOpacity>
-                )}
-              </View>
-            );
-          })}
-          {webGuests.map((guest) => {
-            const count = votes.filter((v) => v.userId === guest.id).length;
-            return (
-              <View key={guest.id} style={styles.memberRow}>
-                <Text style={[styles.memberName, styles.guestName]}>{guest.name}</Text>
-                <Text style={styles.memberCount}>من المتصفح · {count > 0 ? `حدد ${countDays(count)}` : 'ما حدد بعد'}</Text>
-              </View>
-            );
-          })}
-        </View>
       </ScrollView>
     </SafeAreaView>
   );
@@ -364,6 +432,24 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   hint: { color: colors.textMuted, fontSize: fontSize.body, textAlign: 'right', marginBottom: spacing.md, lineHeight: 18 },
   monthRow: { flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between', marginBottom: spacing.sm },
   monthLabel: { color: colors.text, fontSize: fontSize.bodyLg, fontWeight: '700' },
+  monthArrow: { width: HEADER_BUTTON_SIZE, height: HEADER_BUTTON_SIZE, alignItems: 'center', justifyContent: 'center' },
+  loading: { paddingVertical: spacing.xxl },
+  stale: { minHeight: 44, justifyContent: 'center', paddingHorizontal: spacing.md, borderRadius: radius.md, backgroundColor: colors.surfaceAlt },
+  staleText: { color: colors.textMuted, fontSize: fontSize.body, textAlign: 'right' },
+  remindAll: {
+    flexDirection: 'row-reverse',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.sm,
+    minHeight: 48,
+    marginTop: spacing.md,
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.button,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+  },
+  remindAllText: { flexShrink: 1, color: colors.text, fontSize: fontSize.body, fontWeight: '700', textAlign: 'center' },
   weekdayRow: { flexDirection: 'row-reverse', marginBottom: spacing.xs },
   weekdayText: { flex: 1, textAlign: 'center', color: colors.textFaint, fontSize: fontSize.tiny, fontWeight: '700' },
   grid: { flexDirection: 'row-reverse', flexWrap: 'wrap' },

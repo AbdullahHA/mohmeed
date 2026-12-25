@@ -15,13 +15,15 @@ export type RootStackParamList = {
   PlaceDetail: { placeId: string };
   DestinationDetail: { destinationId: string };
   Results: { title: string; category?: PlaceType; query?: string; destinationId?: string };
-  TripDetail: { tripId: string };
+  /** `tab`: the part to open on. */
+  TripDetail: { tripId: string; tab?: 'schedule' | 'checklist' | 'budget' };
   /** `sameGroupAs`: a trip whose people come along to the new one. */
   CreateTrip: { destinationId?: string; draft?: string; sameGroupAs?: string; startDate?: string; endDate?: string } | undefined;
   /** Shown once, right after creating a trip with others. */
   /** `guideQuestion` goes to سند when his step is tapped. */
   TripReady: { tripId: string; guideQuestion?: string };
-  TripMembers: { tripId: string };
+  /** `leave` asks right away about leaving the trip. */
+  TripMembers: { tripId: string; leave?: boolean };
   TripDatesVote: { tripId: string };
   TripSummary: { tripId: string };
   TripCard: { tripId: string };
@@ -37,7 +39,9 @@ export type RootStackParamList = {
   AddFriend: undefined;
   Friends: undefined;
   Notifications: undefined;
-  Events: undefined;
+  /** `city` is a city's name, to start with its events. */
+  Events: { city?: string } | undefined;
+  SuggestPlace: { name?: string; city?: string } | undefined;
   EventDetail: { eventId: string };
   Contact: undefined;
   Support: undefined;
@@ -48,7 +52,8 @@ export type RootStackParamList = {
   SavedPlaces: undefined;
   BlockedUsers: undefined;
   VisitedPrivacy: undefined;
-  FriendChat: { friendId: string };
+  /** `draft` waits in the message box, unsent. */
+  FriendChat: { friendId: string; draft?: string };
   LocationShare: { friendId: string };
   LocationView: { channel: string; friendId: string; expiresAtMs: number };
   EditProfile: undefined;

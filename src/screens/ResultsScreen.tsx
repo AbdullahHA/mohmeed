@@ -6,26 +6,28 @@ import {
   FlatList,
   TouchableOpacity,
   RefreshControl,
+  ActivityIndicator,
 } from 'react-native';
 import Text from '../components/Text';
-import BackButton, { HeaderButton } from '../components/BackButton';
+import BackButton, { HeaderButton, HeaderSpacer } from '../components/BackButton';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
-import { useAppState } from '../context/AppState';
-import { useRequireAccount } from '../hooks/useRequireAccount';
+import { useFriendRatings } from '../hooks/useFriendRatings';
 import { useUserLocation } from '../hooks/useUserLocation';
-import { haversineDistanceKm } from '../lib/geo';
+import { distanceFromCity, formatDistance, haversineDistanceKm } from '../lib/geo';
 import { PLACE_TYPE_LABELS, type Place } from '../data/places';
 import { useContent } from '../context/ContentContext';
-import { supabase } from '../lib/supabase';
+import CityRow from '../components/CityRow';
+import NothingFound from '../components/NothingFound';
+import PlaceRow from '../components/PlaceRow';
 import PlacesMapView from '../components/PlacesMapView';
-import EmptyState from '../components/EmptyState';
 import type { RootStackParamList } from '../navigation/types';
-import PlaceImage from '../components/PlaceImage';
-import { countOf, PLACES } from '../lib/arabicCount';
+import { countOf, PLACES, RESULTS } from '../lib/arabicCount';
+import { logMissedSearch, searchContent } from '../lib/search';
+import { inName } from '../lib/toName';
 
 type Route = RouteProp<RootStackParamList, 'Results'>;
 type Nav = NativeStackNavigationProp<RootStackParamList>;
@@ -35,17 +37,16 @@ type ViewMode = 'list' | 'map';
 export default function ResultsScreen() {
   const navigation = useNavigation<Nav>();
   const route = useRoute<Route>();
-  const { title, category, query, destinationId } = route.params;
+  const { title, category, destinationId } = route.params;
+  const query = route.params.query?.trim() ?? '';
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { places, destinations, refresh } = useContent();
-  const { recommendedPlaceIds, toggleRecommended, followingIds, sendGuideMessage } = useAppState();
-  const { requireAccount } = useRequireAccount();
-  const { status: locationStatus, coords, requestLocation } = useUserLocation();
+  const { locating, coords, requestLocation } = useUserLocation();
+  const friends = useFriendRatings();
 
   const [sort, setSort] = useState<SortMode>('default');
   const [viewMode, setViewMode] = useState<ViewMode>('list');
-  const [friendSignals, setFriendSignals] = useState<Record<string, string[]>>({});
   const [refreshing, setRefreshing] = useState(false);
 
   const onRefresh = async () => {
@@ -54,67 +55,36 @@ export default function ResultsScreen() {
     setRefreshing(false);
   };
 
-  const destinationName = (id: string) => destinations.find((d) => d.id === id)?.name;
+  const { cities, places: found } = useMemo(() => {
+    const listed = places.filter((p) => (!category || p.type === category) && (!destinationId || p.destinationId === destinationId));
+    return query ? searchContent(query, destinations, listed) : { cities: [], places: listed };
+  }, [places, destinations, category, destinationId, query]);
 
-  const baseResults = useMemo(() => {
-    return places.filter((p) => {
-      if (category && p.type !== category) return false;
-      if (destinationId && p.destinationId !== destinationId) return false;
-      if (query && query.trim()) {
-        const q = query.trim().toLowerCase();
-        if (!p.name.toLowerCase().includes(q) && !p.description.toLowerCase().includes(q)) return false;
-      }
-      return true;
-    });
-  }, [places, category, destinationId, query]);
-
-  const distanceFor = (place: Place) =>
-    coords ? haversineDistanceKm(coords, place.coordinate) : null;
-
-  const results = useMemo(() => {
-    if (sort === 'nearest' && coords) {
-      return [...baseResults].sort((a, b) => (distanceFor(a) ?? Infinity) - (distanceFor(b) ?? Infinity));
-    }
-    return baseResults;
-  }, [baseResults, sort, coords]);
+  const byDistance = sort === 'nearest' ? coords : null;
+  const results = useMemo(
+    () =>
+      byDistance
+        ? [...found].sort((a, b) => haversineDistanceKm(byDistance, a.coordinate) - haversineDistanceKm(byDistance, b.coordinate))
+        : found,
+    [found, byDistance]
+  );
+  const isEmpty = results.length + cities.length === 0;
 
   useEffect(() => {
-    if (followingIds.length === 0 || baseResults.length === 0) {
-      setFriendSignals({});
-      return;
-    }
-    let cancelled = false;
-    supabase
-      .from('recommended_places')
-      .select('place_id,profiles(name)')
-      .in('place_id', baseResults.map((p) => p.id))
-      .in('profile_id', followingIds)
-      .then(({ data }) => {
-        if (cancelled || !data) return;
-        const map: Record<string, string[]> = {};
-        for (const row of data as any[]) {
-          const name = row.profiles?.name;
-          if (!name) continue;
-          (map[row.place_id] ??= []).push(name);
-        }
-        setFriendSignals(map);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [baseResults, followingIds]);
+    if (query && isEmpty) logMissedSearch(query);
+  }, [query, isEmpty]);
 
-  const handleNearestToggle = () => {
-    if (sort === 'nearest') {
-      setSort('default');
-      return;
-    }
-    if (locationStatus === 'granted') {
-      setSort('nearest');
-    } else {
-      requestLocation();
-      setSort('nearest');
-    }
+  const city = destinations.find((d) => d.id === destinationId);
+  const whereIs = (place: Place) => {
+    const placeCity = city ?? destinations.find((d) => d.id === place.destinationId);
+    const distance = coords ? `${formatDistance(haversineDistanceKm(coords, place.coordinate))} منك` : null;
+    if (city) return distance ?? distanceFromCity(place.coordinate, city);
+    return [placeCity?.name, distance].filter(Boolean).join(' · ');
+  };
+
+  const handleNearestToggle = async () => {
+    if (sort === 'nearest') setSort('default');
+    else if (coords || (await requestLocation())) setSort('nearest');
   };
 
   return (
@@ -122,50 +92,60 @@ export default function ResultsScreen() {
       <View style={styles.header}>
         <BackButton onPress={() => navigation.goBack()} />
         <View style={styles.headerTextWrap}>
-          <Text style={styles.headerTitle}>{title}</Text>
-          <Text style={styles.headerCount}>{countOf(results.length, PLACES)}</Text>
+          <Text style={styles.headerTitle} numberOfLines={1}>{title}</Text>
+          {isEmpty ? null : (
+            <Text style={styles.headerCount}>
+              {cities.length > 0 ? countOf(results.length + cities.length, RESULTS) : countOf(results.length, PLACES)}
+            </Text>
+          )}
         </View>
-        <HeaderButton
-          icon={viewMode === 'list' ? 'map-outline' : 'list-outline'}
-          label={viewMode === 'list' ? 'عرض الخريطة' : 'عرض القائمة'}
-          onPress={() => setViewMode((m) => (m === 'list' ? 'map' : 'list'))}
-        />
-      </View>
-
-      <View style={styles.filterBar}>
-        <TouchableOpacity
-          style={[styles.filterChip, sort === 'nearest' && styles.filterChipActive]}
-          activeOpacity={0.8}
-          onPress={handleNearestToggle}
-        >
-          <Ionicons
-            name="navigate-outline"
-            size={iconSize.xs}
-            color={sort === 'nearest' ? colors.primaryInk : colors.text}
+        {results.length > 0 ? (
+          <HeaderButton
+            icon={viewMode === 'list' ? 'map-outline' : 'list-outline'}
+            label={viewMode === 'list' ? 'عرض الخريطة' : 'عرض القائمة'}
+            onPress={() => setViewMode((m) => (m === 'list' ? 'map' : 'list'))}
           />
-          <Text style={[styles.filterChipText, sort === 'nearest' && styles.filterChipTextActive]}>الأقرب</Text>
-        </TouchableOpacity>
+        ) : (
+          <HeaderSpacer />
+        )}
       </View>
 
-      {viewMode === 'map' ? (
+      {results.length > 1 ? (
+        <View style={styles.filterBar}>
+          <TouchableOpacity
+            style={[styles.filterChip, byDistance && styles.filterChipActive]}
+            activeOpacity={0.8}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityState={{ selected: !!byDistance }}
+            disabled={locating}
+            onPress={handleNearestToggle}
+          >
+            {locating ? (
+              <ActivityIndicator size="small" color={colors.primaryInk} />
+            ) : (
+              <Ionicons name="navigate-outline" size={iconSize.xs} color={byDistance ? colors.primaryInk : colors.text} />
+            )}
+            <Text style={[styles.filterChipText, byDistance && styles.filterChipTextActive]}>الأقرب</Text>
+          </TouchableOpacity>
+        </View>
+      ) : null}
+
+      {isEmpty ? (
+        <NothingFound
+          title={
+            query
+              ? `ما لقينا «${query}»`
+              : `ما فيه ${category ? PLACE_TYPE_LABELS[category] : 'أماكن'} ${city ? `${inName(city.name)} ` : ''}للحين`
+          }
+          subtitle={query ? 'جرّب اسم أقصر، أو اسأل سند، أو اقترحه علينا.' : 'اسأل سند، أو اقترح علينا مكان تعرفه.'}
+          question={query || `وش أفضل ${category ? PLACE_TYPE_LABELS[category] : 'أماكن'}${city ? ` ${inName(city.name)}` : ''}؟`}
+          suggest={{ name: query || undefined, city: city?.name }}
+        />
+      ) : viewMode === 'map' && results.length > 0 ? (
         <PlacesMapView
           places={results}
           onMarkerPress={(place) => navigation.navigate('PlaceDetail', { placeId: place.id })}
-        />
-      ) : results.length === 0 ? (
-        <EmptyState
-          icon="search-outline"
-          title={query?.trim() ? `ما لقينا «${query.trim()}»` : 'ما فيه أماكن هنا حاليًا'}
-          subtitle={query?.trim() ? 'جرّب اسم أقصر أو كلمة ثانية.' : 'نضيف أماكن جديدة باستمرار، جرّب تصنيف ثاني.'}
-          actionLabel={query?.trim() ? 'اسأل سند' : undefined}
-          onAction={
-            query?.trim()
-              ? () => {
-                  sendGuideMessage(query.trim());
-                  navigation.navigate('GuideChat');
-                }
-              : undefined
-          }
         />
       ) : (
         <FlatList
@@ -174,6 +154,7 @@ export default function ResultsScreen() {
           contentContainerStyle={styles.list}
           showsVerticalScrollIndicator={false}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primaryInk} />}
+          ListHeaderComponent={<>{cities.map((c) => <CityRow key={c.id} city={c} />)}</>}
           ListFooterComponent={
             category && destinationId ? (
               <TouchableOpacity
@@ -186,59 +167,7 @@ export default function ResultsScreen() {
               </TouchableOpacity>
             ) : undefined
           }
-          renderItem={({ item: place }) => {
-            const isRecommended = recommendedPlaceIds.includes(place.id);
-            const distance = distanceFor(place);
-            const friends = friendSignals[place.id] ?? [];
-            return (
-              <TouchableOpacity
-                style={styles.card}
-                activeOpacity={0.9}
-                onPress={() => navigation.navigate('PlaceDetail', { placeId: place.id })}
-              >
-                <View style={styles.cardImageWrap}>
-                  <PlaceImage source={place.image} placeType={place.type} style={styles.cardImage} />
-                  <TouchableOpacity
-                    style={styles.heartButton}
-                    hitSlop={8}
-                    activeOpacity={0.7}
-                    onPress={() => requireAccount('recommend', () => toggleRecommended(place.id))}
-                    accessibilityLabel={isRecommended ? 'إزالة من محفوظاتي' : 'احفظ في محفوظاتي'}
-                  >
-                    <Ionicons
-                      name={isRecommended ? 'heart' : 'heart-outline'}
-                      size={iconSize.sm}
-                      color={isRecommended ? colors.heart : '#fff'}
-                    />
-                  </TouchableOpacity>
-                </View>
-                <View style={styles.cardBody}>
-                  <View style={styles.cardMetaRow}>
-                    {place.rating > 0 ? (
-                      <View style={styles.ratingRow}>
-                        <Ionicons name="star" size={iconSize.xs} color={colors.accent} />
-                        <Text style={styles.ratingText}>{place.rating.toFixed(1)}</Text>
-                      </View>
-                    ) : null}
-                    <Text style={styles.cardMetaText}>
-                      {PLACE_TYPE_LABELS[place.type]}
-                      {distance !== null ? ` · ${distance < 1 ? Math.round(distance * 1000) + ' م' : distance.toFixed(1) + ' كم'}` : ''}
-                    </Text>
-                  </View>
-                  <Text style={styles.cardName}>{place.name}</Text>
-                  {destinationId ? null : (
-                    <Text style={styles.cardDestination}>{destinationName(place.destinationId)}</Text>
-                  )}
-                  {friends.length > 0 ? (
-                    <Text style={styles.friendsLine} numberOfLines={1}>
-                      {friends.slice(0, 2).join(' و')}
-                      {friends.length > 2 ? ` و${friends.length - 2} غيرهم` : ''} يعجبهم هالمكان
-                    </Text>
-                  ) : null}
-                </View>
-              </TouchableOpacity>
-            );
-          }}
+          renderItem={({ item }) => <PlaceRow place={item} where={whereIs(item)} friends={friends[item.id]} />}
         />
       )}
     </SafeAreaView>
@@ -276,29 +205,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   filterChipActive: { backgroundColor: colors.primarySoft, borderColor: colors.primary },
   filterChipText: { color: colors.text, fontSize: fontSize.base, fontWeight: '700' },
   filterChipTextActive: { color: colors.primaryInk },
-  list: { paddingHorizontal: spacing.lg, paddingBottom: spacing.xxl, gap: spacing.lg },
+  list: { paddingHorizontal: spacing.lg, paddingBottom: spacing.xxl },
   otherCities: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   otherCitiesText: { color: colors.primaryInk, fontSize: fontSize.body, fontWeight: '700' },
-  card: { borderRadius: radius.lg, overflow: 'hidden', backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
-  cardImageWrap: { width: '100%', height: 170 },
-  cardImage: { width: '100%', height: '100%' },
-  heartButton: {
-    position: 'absolute',
-    top: spacing.sm,
-    left: spacing.sm,
-    width: 30,
-    height: 30,
-    borderRadius: radius.pill,
-    backgroundColor: 'rgba(0,0,0,0.35)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  cardBody: { padding: spacing.md, gap: 3 },
-  cardMetaRow: { flexDirection: 'row-reverse', justifyContent: 'space-between', alignItems: 'center' },
-  ratingRow: { flexDirection: 'row-reverse', alignItems: 'center', gap: 3 },
-  ratingText: { color: colors.accentDark, fontSize: fontSize.body, fontWeight: '700' },
-  cardMetaText: { color: colors.textMuted, fontSize: fontSize.base },
-  cardName: { color: colors.text, fontSize: fontSize.subtitle, fontWeight: '700', textAlign: 'right' },
-  cardDestination: { color: colors.textFaint, fontSize: fontSize.base, textAlign: 'right' },
-  friendsLine: { color: colors.textOnSoft, fontSize: fontSize.base, fontWeight: '600', textAlign: 'right', marginTop: 2 },
 });

@@ -206,7 +206,7 @@ export default function CreateTripScreen() {
     });
     if (!trip) {
       setCreating(false);
-      Alert.alert('تعذّر إنشاء الرحلة', 'حاول مرة ثانية.');
+      Alert.alert('ما قدرنا ننشئ الرحلة', 'تأكد من الاتصال وحاول مرة ثانية.');
       return;
     }
     if (groupTrip && travelerType !== 'solo') {
@@ -557,7 +557,7 @@ export default function CreateTripScreen() {
                     {showInviteList ? (
                       <View style={styles.friendsList}>
                         {friends.length === 0 ? (
-                          <Text style={styles.emptyMuted}>ما عندك أصدقاء في التطبيق بعد. بعد ما تنشئ الرحلة نعطيك دعوة ترسلها لهم بالواتساب.</Text>
+                          <Text style={styles.emptyMuted}>ما عندك أصدقاء في التطبيق للحين. بعد ما تنشئ الرحلة نعطيك دعوة ترسلها لهم بالواتساب.</Text>
                         ) : (
                           friends.map((friend) => {
                             const selected = selectedFriendIds.includes(friend.id);
@@ -568,7 +568,7 @@ export default function CreateTripScreen() {
                                 activeOpacity={0.8}
                                 onPress={() => toggleFriend(friend.id)}
                               >
-                                <PersonAvatar avatarUrl={friend.avatarUrl} size={32} />
+                                <PersonAvatar avatarUrl={friend.avatarUrl} name={friend.name} size={32} />
                                 <Text style={styles.friendName}>{friend.name}</Text>
                                 <Ionicons
                                   name={selected ? 'checkmark-circle' : 'ellipse-outline'}

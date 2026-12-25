@@ -18,6 +18,7 @@ import {
 } from '../lib/prayerTimes';
 import type { Coordinate } from '../lib/geo';
 
+/** Without a `timezone` the times are by the phone's clock, and the card says so. */
 type Props = { coordinate: Coordinate; timezone?: string };
 
 const PRAYER_ORDER: PrayerName[] = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'];
@@ -58,6 +59,7 @@ export default function PrayerTimesCard({ coordinate, timezone }: Props) {
       <View style={styles.qiblaRow}>
         <Ionicons name="navigate" size={iconSize.xs} color={colors.textMuted} style={{ transform: [{ rotate: `${qibla}deg` }] }} />
         <Text style={styles.qiblaText}>اتجاه القبلة {Math.round(qibla)}° من الشمال</Text>
+        {timezone ? null : <Text style={styles.qiblaText}>· بتوقيت جوالك</Text>}
       </View>
     </View>
   );

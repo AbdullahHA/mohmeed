@@ -26,8 +26,3 @@ export function tripWebLink(code: string): string {
 export function placeLink(placeId: string): string {
   return `${OPEN_PAGE}#p=${encodeURIComponent(placeId)}`;
 }
-
-/** What a place looks like in WhatsApp: its name, where it is, and the link. */
-export function placeShareText(place: { id: string; name: string }, about: string): string {
-  return [place.name, about, `شفه في يلا نسافر: ${placeLink(place.id)}`].filter(Boolean).join('\n');
-}

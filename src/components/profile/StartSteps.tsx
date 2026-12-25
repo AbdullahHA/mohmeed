@@ -12,7 +12,7 @@ import { saveForAccount } from '../../lib/accountData';
 import { logEvent } from '../../lib/analytics';
 import type { RootStackParamList } from '../../navigation/types';
 
-type Props = { userId: string; hasCountries: boolean; hasTrip: boolean; hasPhoto: boolean };
+type Props = { userId: string; hasCountries: boolean; hasTrip: boolean; hasPhoto: boolean; hasBio: boolean };
 
 const stepsKey = (userId: string) => `yalla-nsafer:start-steps:${userId}`;
 // Kept on the phone: shown to someone without a country yet, or put away.
@@ -20,7 +20,7 @@ const stepsKey = (userId: string) => `yalla-nsafer:start-steps:${userId}`;
 type Saved = 'started' | 'closed';
 
 /** What someone new does first. It goes by itself once it's all done, or with the X. */
-export default function StartSteps({ userId, hasCountries, hasTrip, hasPhoto }: Props) {
+export default function StartSteps({ userId, hasCountries, hasTrip, hasPhoto, hasBio }: Props) {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
@@ -48,7 +48,13 @@ export default function StartSteps({ userId, hasCountries, hasTrip, hasPhoto }: 
       go: () => navigation.navigate('AddVisitedPlace'),
     },
     { key: 'trip', done: hasTrip, title: 'سوّ أول رحلة', note: 'وأرسل رابطها لربعك', go: () => navigation.navigate('CreateTrip') },
-    { key: 'photo', done: hasPhoto, title: 'أضف صورتك', note: 'عشان ربعك يعرفونك', go: () => navigation.navigate('EditProfile') },
+    {
+      key: 'photo',
+      done: hasPhoto && hasBio,
+      title: hasPhoto ? 'اكتب نبذة عنك' : hasBio ? 'أضف صورتك' : 'أضف صورتك ونبذة عنك',
+      note: 'عشان ربعك يعرفونك',
+      go: () => navigation.navigate('EditProfile'),
+    },
   ];
 
   const allDone = steps.every((s) => s.done);

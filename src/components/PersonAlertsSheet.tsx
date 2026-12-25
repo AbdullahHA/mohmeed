@@ -10,7 +10,7 @@ import { hasAlerts, type PersonAlerts } from '../lib/personAlerts';
 const ROWS: { key: keyof PersonAlerts; icon: keyof typeof Ionicons.glyphMap; label: string; hint: string }[] = [
   { key: 'posts', icon: 'image-outline', label: 'منشور جديد', hint: 'صورة من السفر' },
   { key: 'trips', icon: 'map-outline', label: 'رحلة منشورة', hint: 'جدول رحلة تقدر تنسخه' },
-  { key: 'visits', icon: 'location-outline', label: 'ختم جديد', hint: 'لما يضيف مدينة لجواز رحلاته' },
+  { key: 'visits', icon: 'location-outline', label: 'ختم جديد', hint: 'مدينة جديدة في جواز الرحلات' },
 ];
 
 type Props = {
@@ -23,7 +23,7 @@ type Props = {
   onSave: (alerts: PersonAlerts) => Promise<void>;
 };
 
-/** Opened by the bell on someone's profile: what to be told about them. */
+/** Opened from the options on someone's profile: what to be told about them. */
 export default function PersonAlertsSheet({ visible, name, alerts, visitsHidden, onClose, onSave }: Props) {
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
@@ -49,8 +49,7 @@ export default function PersonAlertsSheet({ visible, name, alerts, visitsHidden,
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessible={false} />
         <View style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, spacing.md) + spacing.md }]} accessibilityViewIsModal>
           <ScrollView style={styles.scroll} bounces={false} showsVerticalScrollIndicator={false}>
-            <Text style={styles.title}>نبهني عن {name}</Text>
-            <Text style={styles.subtitle}>اختر وش يوصلك إشعار عنه.</Text>
+            <Text style={styles.title}>وش تبي يوصلك من {name}؟</Text>
             {ROWS.filter((row) => !(visitsHidden && row.key === 'visits')).map((row, i) => (
               <View key={row.key} style={[styles.row, i > 0 && styles.rowLine]}>
                 <View style={styles.icon}>
@@ -92,8 +91,7 @@ const createStyles = (colors: ThemeColors) =>
       paddingHorizontal: spacing.xl,
     },
     scroll: { flexGrow: 0, flexShrink: 1 },
-    title: { color: colors.text, fontSize: fontSize.heading, fontWeight: '700', textAlign: 'center' },
-    subtitle: { color: colors.textMuted, fontSize: fontSize.subtitle, textAlign: 'center', marginTop: spacing.xs, marginBottom: spacing.md },
+    title: { color: colors.text, fontSize: fontSize.heading, fontWeight: '700', textAlign: 'center', marginBottom: spacing.md },
     row: { flexDirection: 'row-reverse', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.md },
     rowLine: { borderTopWidth: 1, borderTopColor: colors.border },
     icon: {

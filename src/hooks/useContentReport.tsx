@@ -26,7 +26,7 @@ export function useContentReport() {
   const { requireAccount } = useRequireAccount();
   const [target, setTarget] = useState<ReportTarget | null>(null);
 
-  const confirmBlock = (t: ReportTarget) =>
+  const block = (t: Pick<ReportTarget, 'userId' | 'name'>, onBlocked?: () => void) =>
     Alert.alert(`حظر ${t.name}؟`, 'ما بيقدر يتابعك أو يراسلك، وما راح يظهر لك محتواه.', [
       { text: 'إلغاء', style: 'cancel' },
       {
@@ -35,6 +35,7 @@ export function useContentReport() {
         onPress: async () => {
           const { error } = await blockUser(t.userId);
           Alert.alert(error ? 'صار خطأ' : 'تم الحظر', error ?? `ما راح يظهر لك محتوى ${t.name}.`);
+          if (!error) onBlocked?.();
         },
       },
     ]);
@@ -46,7 +47,7 @@ export function useContentReport() {
         { text: `إبلاغ عن ${t.label}`, onPress: () => setTarget(t) },
         ...(blockedUserIds.includes(t.userId)
           ? []
-          : [{ text: `حظر ${t.name}`, style: 'destructive' as const, onPress: () => confirmBlock(t) }]),
+          : [{ text: `حظر ${t.name}`, style: 'destructive' as const, onPress: () => block(t) }]),
         { text: 'إلغاء', style: 'cancel' },
       ])
     );
@@ -68,5 +69,12 @@ export function useContentReport() {
     />
   );
 
-  return { open, sheet, isBlocked: (userId?: string | null) => !!userId && blockedUserIds.includes(userId) };
+  return {
+    open,
+    /** The two choices of `open`, for a menu that has others in it. */
+    report: setTarget,
+    block,
+    sheet,
+    isBlocked: (userId?: string | null) => !!userId && blockedUserIds.includes(userId),
+  };
 }

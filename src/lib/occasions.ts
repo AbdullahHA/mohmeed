@@ -1,6 +1,6 @@
 import type { Ionicons } from '@expo/vector-icons';
 import type { ComponentProps } from 'react';
-import { DEFAULT_HOME_CARDS, type HomeCardSettings, type HomeCardTexts } from './homeCards';
+import type { HomeCardSettings, HomeCardTexts } from './homeCards';
 
 // The seasonal card on Home and the page it opens. Dates come from fixed
 // lists, so the same day gives the same occasion on every phone. The dashboard
@@ -27,7 +27,6 @@ export type Occasion = {
   /** 0 once the occasion has started. */
   daysUntil: number;
   month: number;
-  saudiOnly: boolean;
   /** Hijri dates are confirmed by moon sighting, so the page says so. */
   sighting: boolean;
 };
@@ -40,7 +39,8 @@ type Definition = {
   /** Used in "باقي 5 أيام على …". */
   name: (start: Date) => string;
   starts: (year: number) => string[];
-  saudiOnly?: boolean;
+  /** A Saudi day: what everyone else reads. Staff's words are for Saudis. */
+  abroad?: { name: string; before: Copy; during: Copy };
   sighting?: boolean;
   question: string;
   before: Copy;
@@ -60,7 +60,7 @@ const DEFINITIONS: Definition[] = [
     starts: (year) => [`${year}-01-01`],
     question: 'وين تنصحني أسافر في رأس السنة؟',
     before: {
-      title: 'ترقبوا السنة الجديدة',
+      title: 'السنة الجديدة قربت',
       headline: 'ابدأ السنة وأنت مسافر',
       body: 'خطط من الحين، وعِش أول ليلة في السنة في مكان ما تنساه.',
     },
@@ -133,7 +133,20 @@ const DEFINITIONS: Definition[] = [
     icon: 'business',
     name: () => 'يوم التأسيس',
     starts: (year) => [`${year}-02-22`],
-    saudiOnly: true,
+    abroad: {
+      name: 'يوم التأسيس السعودي',
+      before: {
+        title: 'يوم التأسيس السعودي قرّب',
+        headline: 'وقت حلو تزور الدرعية',
+        body: 'فعاليات تراثية في الدرعية وباقي المدن. رتب زيارتك من الحين.',
+      },
+      during: {
+        title: 'يوم التأسيس السعودي',
+        subtitle: '22 فبراير',
+        headline: 'يوم التأسيس السعودي',
+        body: 'فعاليات تراثية اليوم في الدرعية وباقي المدن.',
+      },
+    },
     question: 'وين أروح في السعودية يوم التأسيس؟',
     before: {
       title: 'يوم التأسيس قرّب',
@@ -152,7 +165,20 @@ const DEFINITIONS: Definition[] = [
     icon: 'flag',
     name: () => 'اليوم الوطني',
     starts: (year) => [`${year}-09-23`],
-    saudiOnly: true,
+    abroad: {
+      name: 'اليوم الوطني السعودي',
+      before: {
+        title: 'اليوم الوطني السعودي قرّب',
+        headline: 'وقت حلو تزور السعودية',
+        body: 'فعاليات وألعاب نارية في أغلب المدن. رتب زيارتك من الحين.',
+      },
+      during: {
+        title: 'اليوم الوطني السعودي',
+        subtitle: '23 سبتمبر',
+        headline: 'اليوم الوطني السعودي',
+        body: 'فعاليات وألعاب نارية اليوم في أغلب المدن.',
+      },
+    },
     question: 'وين أروح في السعودية في إجازة اليوم الوطني؟',
     before: {
       title: 'اليوم الوطني قرّب',
@@ -208,7 +234,7 @@ function withStaffWords(copy: Copy, texts: HomeCardTexts, when: 'before' | 'duri
 }
 
 /** The occasion to show at `now`: one that is on today, else the nearest one coming. */
-export function getActiveOccasion(now: Date = new Date(), cards: HomeCardSettings = DEFAULT_HOME_CARDS): Occasion | null {
+export function getActiveOccasion(now: Date, cards: HomeCardSettings, saudi: boolean): Occasion | null {
   let best: { definition: Definition; iso: string; start: Date; days: number } | null = null;
   for (const definition of DEFINITIONS) {
     const { enabled, leadDays, lastsDays, startOn } = cards[definition.id];
@@ -224,21 +250,20 @@ export function getActiveOccasion(now: Date = new Date(), cards: HomeCardSetting
   if (!best) return null;
   const { definition, start } = best;
   const daysUntil = Math.max(best.days, 0);
-  const { texts } = cards[definition.id];
-  const copy =
-    daysUntil > 0 ? withStaffWords(definition.before, texts, 'before') : withStaffWords(definition.during, texts, 'during');
+  const when = daysUntil > 0 ? 'before' : 'during';
+  const abroad = saudi ? undefined : definition.abroad;
+  const copy = abroad ? abroad[when] : withStaffWords(definition[when], cards[definition.id].texts, when);
   return {
     id: definition.id,
     start: best.iso,
     icon: definition.icon,
     title: copy.title,
-    subtitle: daysUntil > 0 ? countdown(daysUntil, definition.name(start)) : copy.subtitle ?? '',
+    subtitle: daysUntil > 0 ? countdown(daysUntil, abroad?.name ?? definition.name(start)) : copy.subtitle ?? '',
     headline: copy.headline,
     body: copy.body,
     question: definition.question,
     daysUntil,
     month: start.getMonth() + 1,
-    saudiOnly: definition.saudiOnly ?? false,
     sighting: daysUntil > 0 && (definition.sighting ?? false),
   };
 }

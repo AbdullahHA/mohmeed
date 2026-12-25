@@ -19,6 +19,32 @@ export function haversineDistanceKm(a: Coordinate, b: Coordinate): number {
   return EARTH_RADIUS_KM * 2 * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h));
 }
 
+type Located = { latitude?: number; longitude?: number };
+
+/** The city closest to where someone is, among those with coordinates. */
+export function nearestCity<T extends Located>(from: Coordinate, cities: T[]): T | null {
+  let best: { city: T; km: number } | null = null;
+  for (const city of cities) {
+    if (city.latitude == null || city.longitude == null) continue;
+    const km = haversineDistanceKm(from, { latitude: city.latitude, longitude: city.longitude });
+    if (!best || km < best.km) best = { city, km };
+  }
+  return best?.city ?? null;
+}
+
+/** "800 م", "3.5 كم", "22 كم" */
+export function formatDistance(km: number): string {
+  if (km < 1) return `${Math.round(km * 100) * 10} م`;
+  return `${km < 10 ? Number(km.toFixed(1)) : Math.round(km)} كم`;
+}
+
+/** How far a place is from the middle of its city, or null for a city without coordinates. */
+export function distanceFromCity(place: Coordinate, city: (Located & { name: string }) | null | undefined): string | null {
+  if (!city || city.latitude == null || city.longitude == null) return null;
+  const km = haversineDistanceKm(place, { latitude: city.latitude, longitude: city.longitude });
+  return km < 1 ? `وسط ${city.name}` : `${formatDistance(km)} عن وسط ${city.name}`;
+}
+
 // No flight-schedule API is wired up, so this is never shown as an exact
 // duration — just a straight-line-distance estimate (avg cruise speed +
 // fixed taxi/climb/descent overhead), always labeled "تقريبًا" by callers.

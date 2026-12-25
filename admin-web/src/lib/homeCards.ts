@@ -39,10 +39,10 @@ export const CARDS: { key: HomeCardKey; title: string; desc: string; starts?: (y
   { key: 'new-year', title: 'السنة الجديدة', desc: 'عد تنازلي للسنة الجديدة، ثم تهنئة في أول يوم', starts: everyYear('01-01') },
   { key: 'year-wrapped', title: 'سنتك في السفر', desc: 'ملخص رحلات السنة، يطلع للي سافر فيها بس', starts: everyYear('01-01') },
   { key: 'ramadan', title: 'رمضان', desc: 'عد تنازلي لرمضان، ثم تهنئة من أول يوم', starts: () => RAMADAN },
-  { key: 'founding-day', title: 'يوم التأسيس', desc: 'عد تنازلي ليوم 22 فبراير، ثم تهنئة في يومها', starts: everyYear('02-22') },
+  { key: 'founding-day', title: 'يوم التأسيس', desc: 'عد تنازلي ليوم 22 فبراير، ثم تهنئة في يومها. كلماتك تطلع للسعوديين، وغيرهم يشوفون نص يناسب الزائر', starts: everyYear('02-22') },
   { key: 'eid-fitr', title: 'عيد الفطر', desc: 'عد تنازلي للعيد، ثم تهنئة من أول يوم', starts: () => EID_FITR },
   { key: 'eid-adha', title: 'عيد الأضحى', desc: 'عد تنازلي للعيد، ثم تهنئة من أول يوم', starts: () => EID_ADHA },
-  { key: 'national-day', title: 'اليوم الوطني', desc: 'عد تنازلي ليوم 23 سبتمبر، ثم تهنئة في يومها', starts: everyYear('09-23') },
+  { key: 'national-day', title: 'اليوم الوطني', desc: 'عد تنازلي ليوم 23 سبتمبر، ثم تهنئة في يومها. كلماتك تطلع للسعوديين، وغيرهم يشوفون نص يناسب الزائر', starts: everyYear('09-23') },
   { key: 'birthday', title: 'عيد ميلاد المستخدم', desc: 'يطلع له في يوم ميلاده بس' },
   { key: 'trip-return', title: 'كيف كانت رحلتك؟', desc: 'يطلع بعد ما تخلص رحلته' },
 ];
@@ -73,7 +73,7 @@ export const OCCASIONS: Partial<Record<HomeCardKey, Occasion>> = {
     name: (start) => start.slice(0, 4),
     sighting: false,
     texts: {
-      beforeTitle: 'ترقبوا السنة الجديدة',
+      beforeTitle: 'السنة الجديدة قربت',
       beforeHeadline: 'ابدأ السنة وأنت مسافر',
       beforeBody: 'خطط من الحين، وعِش أول ليلة في السنة في مكان ما تنساه.',
       duringTitle: 'سنة جديدة سعيدة',

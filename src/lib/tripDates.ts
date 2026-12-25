@@ -53,6 +53,28 @@ export function parseIsoDate(isoDate: string | null | undefined): Date | null {
 
 const WEEKDAYS_AR = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
 
+/** The ISO day `days` after another one. */
+export function dateAfter(isoDate: string, days: number): string {
+  const d = parseIsoDate(isoDate);
+  return d ? toIsoDate(new Date(d.getFullYear(), d.getMonth(), d.getDate() + days)) : isoDate;
+}
+
+export function weekdayOf(isoDate: string): string {
+  return WEEKDAYS_AR[parseIsoDate(isoDate)?.getDay() ?? 0];
+}
+
+/** The written day of a schedule item. Its date says which day it is; without
+ * dates it's the day's number in the plan. */
+export function itemDayName(itemDate: string | null, dayNumber?: number | null): string {
+  if (itemDate) return weekdayOf(itemDate);
+  return dayNumber ? `اليوم ${dayNumber}` : 'غير محدد';
+}
+
+/** How many days a plan covers, from the days its items are on. 0 when none has a day. */
+export function planLength(items: { dayNumber?: number | null }[]): number {
+  return items.reduce((last, item) => Math.max(last, item.dayNumber ?? 0), 0);
+}
+
 /** Whole days from one ISO day to another; negative when the second is earlier. */
 export function daysBetween(fromIso: string, toIso: string): number {
   return Math.round((Date.parse(toIso) - Date.parse(fromIso)) / 86400000);
@@ -90,6 +112,17 @@ export function tripPhase(trip: Dated, now = new Date()): TripPhase {
   return today > trip.endDate ? 'ended' : 'ongoing';
 }
 
+/** The one going on now, then the nearest, and those without dates last. */
+export function sortTrips<T extends Dated>(trips: T[]): T[] {
+  const order: Record<TripPhase, number> = { ongoing: 0, upcoming: 1, undated: 2, ended: 3 };
+  return [...trips].sort((a, b) => {
+    const [first, second] = [tripPhase(a), tripPhase(b)];
+    if (first !== second) return order[first] - order[second];
+    if (first === 'undated') return 0;
+    return first === 'ended' ? b.endDate.localeCompare(a.endDate) : a.startDate.localeCompare(b.startDate);
+  });
+}
+
 /** يوم واحد، يومين، 3 أيام، 11 يوم */
 export function countDays(n: number): string {
   if (n === 1) return 'يوم واحد';
@@ -103,7 +136,6 @@ export function tripCountdownLabel(trip: Dated, now = new Date()): string | null
   if (phase === 'undated') return null;
   if (phase === 'ended') return 'انتهت';
   const days = daysUntilTrip(trip, now) ?? 0;
-  if (days === 0) return 'تبدأ اليوم';
-  if (phase === 'ongoing') return 'جارية الآن';
-  return days === 1 ? 'تبدأ بكرة' : `بعد ${countDays(days)}`;
+  if (phase === 'ongoing') return trip.startDate === trip.endDate ? 'اليوم' : `اليوم ${1 - days} من ${daysBetween(trip.startDate, trip.endDate) + 1}`;
+  return days === 1 ? 'بكرة' : `بعد ${countDays(days)}`;
 }

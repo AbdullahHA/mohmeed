@@ -27,7 +27,10 @@ type Row = {
 type City = { key: string; name: string; destinationId: string | null; asked: number; types: Map<string, number> };
 
 type Tab = Status | 'all';
-type Reply = { id: number; question_id: number; reply: string; source: 'ai' | 'app'; created_at: string };
+type Reply = { id: number; question_id: number; reply: string; source: 'ai' | 'app'; created_at: string; liked: number; disliked: number };
+type Votes = { liked: number; disliked: number };
+
+const REPLY_COLUMNS = 'id,question_id,reply,source,created_at,liked,disliked';
 
 const SOURCE_LABELS: Record<Reply['source'], string> = { ai: 'ذكاء اصطناعي', app: 'من بيانات التطبيق' };
 
@@ -71,6 +74,23 @@ function groupByCity(rows: Row[]): City[] {
   return [...cities.values()].sort((a, b) => b.asked - a.asked);
 }
 
+/** The thumbs on سند's replies, added up for each question. Null when they can't be read. */
+async function readVotes(): Promise<Map<number, Votes> | null> {
+  try {
+    const rated = await fetchAll<Votes & { question_id: number }>((from, to) =>
+      supabase.from('guide_replies').select('question_id,liked,disliked').or('liked.gt.0,disliked.gt.0').order('id').range(from, to)
+    );
+    const votes = new Map<number, Votes>();
+    for (const r of rated) {
+      const sum = votes.get(r.question_id) ?? { liked: 0, disliked: 0 };
+      votes.set(r.question_id, { liked: sum.liked + r.liked, disliked: sum.disliked + r.disliked });
+    }
+    return votes;
+  } catch {
+    return null;
+  }
+}
+
 export default function GuideQuestions() {
   const navigate = useNavigate();
   const confirm = useConfirm();
@@ -85,10 +105,12 @@ export default function GuideQuestions() {
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [replies, setReplies] = useState<Reply[]>([]);
+  const [votes, setVotes] = useState<Map<number, Votes> | null>(null);
   const [exporting, setExporting] = useState(false);
 
   const load = useCallback(async () => {
     setError(null);
+    readVotes().then(setVotes);
     try {
       setRows(
         await fetchAll<Row>((from, to) =>
@@ -111,10 +133,12 @@ export default function GuideQuestions() {
 
   const inTab = useMemo(() => rows?.filter((r) => tab === 'all' || r.status === tab) ?? null, [rows, tab]);
   const cities = useMemo(() => groupByCity(inTab ?? []), [inTab]);
-  const visible = useMemo(
-    () => (city === null ? inTab : inTab?.filter((r) => cityKey(r) === city) ?? null),
-    [inTab, city]
-  );
+  // What people disliked comes first. The rest keep the most asked first.
+  const visible = useMemo(() => {
+    const shown = (city === null ? inTab : inTab?.filter((r) => cityKey(r) === city)) ?? null;
+    const disliked = (r: Row) => votes?.get(r.id)?.disliked ?? 0;
+    return shown && [...shown].sort((a, b) => disliked(b) - disliked(a));
+  }, [inTab, city, votes]);
   const close = useCallback(() => setSelected(null), []);
 
   const openRow = (r: Row) => {
@@ -130,8 +154,9 @@ export default function GuideQuestions() {
     let active = true;
     supabase
       .from('guide_replies')
-      .select('id,question_id,reply,source,created_at')
+      .select(REPLY_COLUMNS)
       .eq('question_id', selectedId)
+      .order('disliked', { ascending: false })
       .order('id', { ascending: false })
       .then(({ data }) => {
         if (active) setReplies((data ?? []) as Reply[]);
@@ -146,7 +171,7 @@ export default function GuideQuestions() {
     setExporting(true);
     try {
       const all = await fetchAll<Reply>((from, to) =>
-        supabase.from('guide_replies').select('id,question_id,reply,source,created_at').order('id').range(from, to)
+        supabase.from('guide_replies').select(REPLY_COLUMNS).order('id').range(from, to)
       ).catch((e: Error) => {
         // Before the replies table exists, the file still holds the questions.
         if (/guide_replies/.test(e.message)) return [];
@@ -168,8 +193,8 @@ export default function GuideQuestions() {
           };
           const kept = byQuestion.get(q.id);
           return kept
-            ? kept.map((r) => ({ ...base, reply: r.reply, source: SOURCE_LABELS[r.source], at: day(r.created_at) }))
-            : [{ ...base, reply: '', source: '', at: '' }];
+            ? kept.map((r) => ({ ...base, reply: r.reply, source: SOURCE_LABELS[r.source], at: day(r.created_at), liked: String(r.liked), disliked: String(r.disliked) }))
+            : [{ ...base, reply: '', source: '', at: '', liked: '', disliked: '' }];
         }),
         [
           { key: 'question', label: 'السؤال' },
@@ -181,6 +206,8 @@ export default function GuideQuestions() {
           { key: 'reply', label: 'رد سند' },
           { key: 'source', label: 'مصدر الرد' },
           { key: 'at', label: 'تاريخ الرد' },
+          { key: 'liked', label: 'عجبت' },
+          { key: 'disliked', label: 'ما عجبت' },
         ]
       );
       logAction({ type: 'content', action: 'تنزيل أسئلة سند وأجوبتها', target: `${rows.length} سؤال` });
@@ -221,6 +248,17 @@ export default function GuideQuestions() {
     { key: 'city', label: 'المدينة أو الدولة', render: (r) => r.city ?? '—' },
     { key: 'type', label: 'النوع', render: (r) => (r.place_type ? TYPE_LABELS[r.place_type] ?? r.place_type : '—') },
     { key: 'asked', label: 'كم مرة انسأل', className: 'num', sortValue: (r) => r.asked_count, render: (r) => r.asked_count },
+    ...(['disliked', 'liked'] as const).map((key) => ({
+      key,
+      label: key === 'disliked' ? 'ما عجبت' : 'عجبت',
+      className: 'num',
+      sortValue: (r: Row) => votes?.get(r.id)?.[key] ?? 0,
+      render: (r: Row) => {
+        const count = votes?.get(r.id)?.[key] ?? 0;
+        if (!votes) return '—';
+        return key === 'disliked' && count > 0 ? <span className="badge bg-destructive-soft text-destructive-ink">{count}</span> : count;
+      },
+    })),
     {
       key: 'last',
       label: 'آخر مرة',
@@ -239,7 +277,7 @@ export default function GuideQuestions() {
         </SmallButton>
       </div>
       <p className="mb-6 mt-1 max-w-2xl text-sm text-muted-foreground">
-        هنا اللي يسأل عنه الناس، ومعه رد سند عليهم. اضغط السؤال وتقدر تعتمد رد سند أو تعدله، ويصير جواب محفوظ يطلع للكل. الأسئلة محفوظة بدون اسم اللي سألها.
+        هنا اللي يسأل عنه الناس، ومعه رد سند عليهم. اضغط السؤال وتقدر تعتمد رد سند أو تعدله، ويصير جواب محفوظ يطلع للكل. اللي ردوده ما عجبت الناس يطلع أول. الأسئلة محفوظة بدون اسم اللي سألها.
       </p>
 
       {error ? (
@@ -373,6 +411,12 @@ export default function GuideQuestions() {
                       <span className="num">{new Date(r.created_at).toLocaleDateString('ar-SA-u-ca-gregory-nu-latn')}</span>
                     </div>
                     <p className="whitespace-pre-line text-sm text-foreground">{r.reply}</p>
+                    {r.liked + r.disliked > 0 ? (
+                      <div className="mt-2 flex flex-wrap gap-2 text-xs">
+                        {r.disliked > 0 ? <span className="num badge bg-destructive-soft text-destructive-ink">ما عجبت {r.disliked}</span> : null}
+                        {r.liked > 0 ? <span className="num badge bg-success-soft text-success-ink">عجبت {r.liked}</span> : null}
+                      </div>
+                    ) : null}
                     {r.source === 'ai' ? (
                       <div className="mt-3">
                         <SmallButton

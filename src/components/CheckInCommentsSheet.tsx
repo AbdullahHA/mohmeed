@@ -122,7 +122,7 @@ export default function CheckInCommentsSheet({ visible, checkInId, meId, onClose
               style={styles.list}
               renderItem={({ item }) => (
                 <View style={styles.commentRow}>
-                  <PersonAvatar avatarUrl={item.user?.avatarUrl} size={32} />
+                  <PersonAvatar avatarUrl={item.user?.avatarUrl} name={item.user?.name} size={32} />
                   <View style={styles.commentTextWrap}>
                     <PersonName userId={item.user?.id} style={styles.commentName}>{item.user?.name ?? 'مستخدم'}</PersonName>
                     <Text style={styles.commentText}>{item.text}</Text>

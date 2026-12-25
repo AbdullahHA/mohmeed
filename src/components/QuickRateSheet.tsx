@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Modal,
   Pressable,
@@ -17,31 +17,37 @@ import { QUICK_RATE_TAGS, type QuickRateTag } from '../types';
 type Props = {
   visible: boolean;
   placeName: string;
+  /** What they wrote before, to start from. */
+  mine?: { stars: number; tags: QuickRateTag[]; note: string | null } | null;
   onClose: () => void;
-  onSubmit: (stars: number, tags: QuickRateTag[], note: string) => void;
+  onSubmit: (stars: number, tags: QuickRateTag[], note: string) => Promise<void>;
 };
 
-export default function QuickRateSheet({ visible, placeName, onClose, onSubmit }: Props) {
+export default function QuickRateSheet({ visible, placeName, mine, onClose, onSubmit }: Props) {
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const [stars, setStars] = useState(0);
   const [tags, setTags] = useState<QuickRateTag[]>([]);
   const [note, setNote] = useState('');
 
-  const reset = () => {
-    setStars(0);
-    setTags([]);
-    setNote('');
-  };
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (!visible) return;
+    setStars(mine?.stars ?? 0);
+    setTags(mine?.tags ?? []);
+    setNote(mine?.note ?? '');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visible]);
 
   const toggleTag = (tag: QuickRateTag) => {
     setTags((prev) => (prev.includes(tag) ? prev.filter((t) => t !== tag) : [...prev, tag]));
   };
 
-  const handleSubmit = () => {
-    if (stars === 0) return;
-    onSubmit(stars, tags, note.trim());
-    reset();
+  const handleSubmit = async () => {
+    setSaving(true);
+    await onSubmit(stars, tags, note.trim());
+    setSaving(false);
   };
 
   return (
@@ -79,8 +85,8 @@ export default function QuickRateSheet({ visible, placeName, onClose, onSubmit }
             textAlign="right"
           />
 
-          <Pressable style={[styles.submitButton, stars === 0 && styles.submitDisabled]} disabled={stars === 0} onPress={handleSubmit}>
-            <Text style={styles.submitText}>تم</Text>
+          <Pressable style={[styles.submitButton, (stars === 0 || saving) && styles.submitDisabled]} disabled={stars === 0 || saving} onPress={handleSubmit}>
+            <Text style={styles.submitText}>{mine ? 'احفظ التعديل' : 'تم'}</Text>
           </Pressable>
           </Pressable>
         </Pressable>

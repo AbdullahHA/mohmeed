@@ -26,10 +26,10 @@ export default function AddedToast({ tripTitle, onUndo, onViewSchedule }: Props)
         <Text style={styles.text} numberOfLines={1}>انضاف إلى {tripTitle}</Text>
       </View>
       <View style={styles.actions}>
-        <TouchableOpacity onPress={onUndo} activeOpacity={0.7}>
+        <TouchableOpacity hitSlop={12} accessibilityRole="button" onPress={onUndo} activeOpacity={0.7}>
           <Text style={styles.undoText}>تراجع</Text>
         </TouchableOpacity>
-        <TouchableOpacity onPress={onViewSchedule} activeOpacity={0.7}>
+        <TouchableOpacity hitSlop={12} accessibilityRole="button" onPress={onViewSchedule} activeOpacity={0.7}>
           <Text style={styles.viewText}>شوف الجدول</Text>
         </TouchableOpacity>
       </View>

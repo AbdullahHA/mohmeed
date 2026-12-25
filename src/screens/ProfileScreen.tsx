@@ -26,11 +26,13 @@ import { useAppState } from '../context/AppState';
 import { useAuth } from '../context/AuthContext';
 import { useContent } from '../context/ContentContext';
 import { useTabBarScroll } from '../context/TabBarScrollContext';
+import { useGuestProfileOffer } from '../hooks/useGuestProfileOffer';
 import { useRequireAccount } from '../hooks/useRequireAccount';
 import { useMyTravelStats } from '../hooks/useTravelStats';
 import { Alert } from '../lib/alert';
 import { logEvent } from '../lib/analytics';
 import { pickAndUploadCoverPhoto } from '../lib/coverPhoto';
+import { COUNTRIES, FOLLOWERS, FRIENDS, unitOf } from '../lib/arabicCount';
 import { localExpertCity } from '../lib/localExpert';
 import { profileLink } from '../lib/shareLinks';
 import { supabase } from '../lib/supabase';
@@ -81,8 +83,10 @@ function Profile() {
   const { allPlaces, cityOf, refresh } = useContent();
   const { profile, exitGuestMode, updateProfile, refreshProfile } = useAuth();
   const { requireAccount } = useRequireAccount();
-  const topImage = useTopImage(130, profile?.coverUrl ? 'photo' : 'desert', onTabBarScroll);
+  const offerGuestProfile = useGuestProfileOffer();
   const stats = useMyTravelStats();
+  const cover = profile?.coverUrl ? { uri: profile.coverUrl } : stats.stamps.find((s) => s.image)?.image;
+  const topImage = useTopImage(130, cover ? 'photo' : 'desert', onTabBarScroll);
 
   const [tab, setTab] = useState<Tab>('posts');
   const [openPost, setOpenPost] = useState<TravelPost | null>(null);
@@ -152,9 +156,11 @@ function Profile() {
 
   const handleShare = () => {
     logEvent('profile_shared');
-    Share.share({
-      message: `تابعني على يلا نسافر: @${currentUser.username}\n${profileLink(currentUser.username)}`,
-    }).catch(() => {});
+    void offerGuestProfile(() =>
+      void Share.share({
+        message: `تابعني على يلا نسافر: @${currentUser.username}\n${profileLink(currentUser.username)}`,
+      }).catch(() => {})
+    );
   };
 
   const addStamp = () => requireAccount('visitedPlace', () => navigation.navigate('AddVisitedPlace'));
@@ -182,7 +188,7 @@ function Profile() {
           }
           {...topImage.scrollProps}
         >
-          <DesertHero style={topImage.imageStyle} imageUri={profile?.coverUrl} dark={!!profile?.coverUrl}>
+          <DesertHero style={topImage.imageStyle} image={cover}>
             {profile ? (
               <TouchableOpacity
                 style={[styles.heroButton, { left: spacing.lg }, topImage.buttonsStyle]}
@@ -219,10 +225,10 @@ function Profile() {
             stats={
               profile && !isEmpty
                 ? [
-                    { value: stats.countriesCount, label: 'دول', onPress: () => navigation.navigate('Passport') },
-                    { value: followersCount, label: 'متابعين', onPress: () => navigation.navigate('FollowList', { userId: profile.id, mode: 'followers' }) },
+                    { value: stats.countriesCount, label: unitOf(stats.countriesCount, COUNTRIES), onPress: () => navigation.navigate('Passport') },
+                    { value: followersCount, label: unitOf(followersCount, FOLLOWERS), onPress: () => navigation.navigate('FollowList', { userId: profile.id, mode: 'followers' }) },
                     { value: followingCount, label: 'أتابعهم', onPress: () => navigation.navigate('FollowList', { userId: profile.id, mode: 'following' }) },
-                    { value: friends.length, label: 'أصدقاء', onPress: () => navigation.navigate('Friends') },
+                    { value: friends.length, label: unitOf(friends.length, FRIENDS), onPress: () => navigation.navigate('Friends') },
                   ]
                 : []
             }
@@ -262,6 +268,7 @@ function Profile() {
                 hasCountries={stats.countriesCount > 0}
                 hasTrip={trips.length > 0}
                 hasPhoto={!!profile.avatarUrl}
+                hasBio={!!profile.bio}
               />
             ) : null}
             {isNew ? null : (
@@ -295,13 +302,11 @@ function Profile() {
                     onPress={() => navigation.navigate('AddTravelPost')}
                   >
                     <Ionicons name="add" size={iconSize.sm} color={colors.primaryInk} />
-                    <Text style={styles.addPostText}>انشر صورة</Text>
+                    <Text style={styles.addPostText}>{listsHere && myPosts.length === 0 ? 'انشر أول صورة' : 'انشر صورة'}</Text>
                   </TouchableOpacity>
                   {myPosts.length > 0 ? (
                     <PostsGrid posts={myPosts} onOpen={setOpenPost} />
-                  ) : myPostsLoading ? null : (
-                    <Text style={styles.emptyMuted}>شارك صور رحلاتك مع متابعينك. أول صورة تنشرها تطلع هنا</Text>
-                  )}
+                  ) : null}
                 </>
               ) : (
                 <MyReviews ratings={ratings} onRetry={loadRatings} />
@@ -377,13 +382,5 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     paddingHorizontal: spacing.lg,
   },
   addPostText: { color: colors.primaryInk, fontSize: fontSize.body, fontWeight: '700' },
-  emptyMuted: {
-    color: colors.textMuted,
-    fontSize: fontSize.base,
-    lineHeight: 20,
-    textAlign: 'center',
-    paddingVertical: spacing.lg,
-    paddingHorizontal: spacing.xl,
-  },
   feedbackWrap: { paddingHorizontal: spacing.lg },
 });

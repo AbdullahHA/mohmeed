@@ -100,6 +100,7 @@ function mapResult(raw: any): GooglePlaceResult {
  * Text-search Google Places, biased to a circle around `center` (meant to be
  * the current destination's coordinates) so results stay relevant to the
  * trip the user is planning rather than returning global matches.
+ * Throws when it couldn't search, which isn't the same as finding nothing.
  */
 export async function searchGooglePlaces(
   query: string,
@@ -125,7 +126,7 @@ export async function searchGooglePlaces(
       },
     }),
   });
-  if (!response.ok) return [];
+  if (!response.ok) throw new Error(`place search: ${response.status}`);
   const data = await response.json();
   return ((data.places ?? []) as any[]).map(mapResult);
 }
@@ -133,8 +134,7 @@ export async function searchGooglePlaces(
 /**
  * Type-filtered nearby search (Google's `places:searchNearby`), unlike
  * `searchGooglePlaces` which is free-text and can surface loosely-related
- * results (e.g. a dental clinic for "مستشفى"). Used for طوارئ's "أقرب
- * مستشفى" in Today Mode, where the result needs to actually be a hospital.
+ * results (e.g. a dental clinic for "مستشفى"). Throws when it couldn't search.
  */
 export async function searchNearbyPlaces(
   includedType: string,
@@ -159,7 +159,7 @@ export async function searchNearbyPlaces(
       },
     }),
   });
-  if (!response.ok) return [];
+  if (!response.ok) throw new Error(`place search: ${response.status}`);
   const data = await response.json();
   return ((data.places ?? []) as any[]).map(mapResult);
 }

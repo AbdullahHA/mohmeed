@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { SafeAreaView, View, StyleSheet, ScrollView, TouchableOpacity, RefreshControl } from 'react-native';
+import { ActivityIndicator, SafeAreaView, View, StyleSheet, ScrollView, TouchableOpacity, RefreshControl } from 'react-native';
 import Text from '../components/Text';
 import OfflineBar from '../components/OfflineBar';
 import SegmentedTabs from '../components/SegmentedTabs';
@@ -58,8 +58,10 @@ const FRIEND_TYPES: NotificationType[] = ['friend_request', 'friend_request_acce
 const TRIP_TYPES: NotificationType[] = ['trip_joined', 'trip_added', 'trip_message'];
 
 function iconOf({ type, data }: AppNotification): keyof typeof Ionicons.glyphMap {
-  // A trip's new dates come as `trip_added`, which older versions know too.
-  if ((data as { kind?: string } | null)?.kind === 'dates') return 'calendar-outline';
+  // These come as `trip_added`, which older versions know too.
+  const kind = (data as { kind?: string } | null)?.kind;
+  if (kind === 'dates') return 'calendar-outline';
+  if (kind === 'settled') return 'wallet-outline';
   return NOTIFICATION_ICONS[type] ?? 'notifications-outline';
 }
 
@@ -81,12 +83,14 @@ export default function NotificationsScreen() {
   const styles = useMemo(() => createStyles(colors), [colors]);
   const {
     notifications,
+    notificationsState,
     markNotificationRead,
     markAllNotificationsRead,
     acceptFriendRequest,
     declineFriendRequest,
     incomingRequests,
     loadNotifications,
+    loadFriendRequests,
   } = useAppState();
   const [filter, setFilter] = useState<Filter>('all');
   const [respondingId, setRespondingId] = useState<string | null>(null);
@@ -94,7 +98,7 @@ export default function NotificationsScreen() {
 
   const onRefresh = async () => {
     setRefreshing(true);
-    await loadNotifications();
+    await Promise.all([loadNotifications(), loadFriendRequests()]).catch(() => {});
     setRefreshing(false);
   };
   const [handledIds, setHandledIds] = useState<Set<string>>(new Set());
@@ -163,79 +167,91 @@ export default function NotificationsScreen() {
         />
       </View>
 
-      {visible.length === 0 ? (
-        <EmptyState
-          icon="notifications-outline"
-          title={filter === 'trips' ? 'ما فيه إشعارات عن رحلاتك' : filter === 'friends' ? 'ما فيه إشعارات من أصدقائك' : 'ما فيه إشعارات بعد'}
-          subtitle={
-            filter === 'trips'
-              ? 'إذا أحد انضم لرحلتك أو أضافك لرحلة، يطلع لك هنا.'
-              : filter === 'friends'
-                ? 'طلبات الصداقة ورسائل أصدقائك تطلع لك هنا.'
-                : 'طلبات الأصدقاء وأخبار رحلاتك تطلع لك هنا أول ما تصير.'
-          }
-        />
-      ) : (
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.list}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primaryInk} />}
       >
-          {groups.map((group) => (
-            <View key={group.label}>
-              <Text style={styles.groupHeading}>{group.label}</Text>
-              {group.items.map((item) => (
-                <TouchableOpacity
-                  key={item.id}
-                  style={[styles.row, !item.read && styles.rowUnread]}
-                  activeOpacity={0.8}
-                  onPress={() => handlePress(item)}
-                >
-                  <View style={styles.iconColWrap}>
-                    <View style={[styles.iconCircle, { backgroundColor: NOTIFICATION_COLORS[item.type] ?? '#2a55d8' }]}>
-                      <Ionicons name={iconOf(item)} size={iconSize.md} color="#fff" />
+        {notificationsState === 'failed' ? (
+          <View style={styles.failed} accessibilityRole="alert">
+            <Text style={styles.failedText}>ما قدرنا نحمّل إشعاراتك</Text>
+            <TouchableOpacity style={styles.retry} activeOpacity={0.7} accessibilityRole="button" onPress={onRefresh}>
+              <Text style={styles.retryText}>حاول مرة ثانية</Text>
+            </TouchableOpacity>
+          </View>
+        ) : null}
+        {visible.length === 0 && notificationsState === 'loading' ? (
+          <ActivityIndicator style={styles.loading} color={colors.primary} />
+        ) : null}
+        {visible.length === 0 && notificationsState === 'ready' ? (
+          <EmptyState
+            icon="notifications-outline"
+            title={filter === 'trips' ? 'ما فيه إشعارات عن رحلاتك' : filter === 'friends' ? 'ما فيه إشعارات من أصدقائك' : 'ما فيه إشعارات للحين'}
+            subtitle={
+              filter === 'trips'
+                ? 'إذا أحد انضم لرحلتك أو أضافك لرحلة، يطلع لك هنا.'
+                : filter === 'friends'
+                  ? 'طلبات الصداقة ورسائل أصدقائك تطلع لك هنا.'
+                  : 'طلبات الأصدقاء وأخبار رحلاتك تطلع لك هنا أول ما تصير.'
+            }
+          />
+        ) : null}
+        {groups.map((group) => (
+          <View key={group.label}>
+            <Text style={styles.groupHeading}>{group.label}</Text>
+            {group.items.map((item) => (
+              <TouchableOpacity
+                key={item.id}
+                style={[styles.row, !item.read && styles.rowUnread]}
+                activeOpacity={0.8}
+                onPress={() => handlePress(item)}
+              >
+                <View style={styles.iconColWrap}>
+                  <View style={[styles.iconCircle, { backgroundColor: NOTIFICATION_COLORS[item.type] ?? '#2a55d8' }]}>
+                    <Ionicons name={iconOf(item)} size={iconSize.md} color="#fff" />
+                  </View>
+                  {!item.read ? <View style={styles.unreadDot} /> : null}
+                </View>
+                <View style={styles.textWrap}>
+                  <Text style={styles.title}>{item.title}</Text>
+                  {item.body ? <Text style={styles.body}>{item.body}</Text> : null}
+                  <Text style={styles.time}>{timeAgo(item.createdAt)}</Text>
+                  {item.type === 'friend_request' &&
+                  !handledIds.has(item.id) &&
+                  incomingRequests.some((f) => f.id === (item.data as { senderId?: string } | null)?.senderId) ? (
+                    <View style={styles.actionsRow}>
+                      <TouchableOpacity
+                        style={styles.acceptButton}
+                        activeOpacity={0.85}
+                        disabled={respondingId === item.id}
+                        accessibilityRole="button"
+                        onPress={(e) => {
+                          e.stopPropagation();
+                          handleRespond(item, true);
+                        }}
+                      >
+                        <Text style={styles.acceptButtonText}>قبول</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        style={styles.declineButton}
+                        activeOpacity={0.85}
+                        disabled={respondingId === item.id}
+                        accessibilityRole="button"
+                        onPress={(e) => {
+                          e.stopPropagation();
+                          handleRespond(item, false);
+                        }}
+                      >
+                        <Text style={styles.declineButtonText}>حذف</Text>
+                      </TouchableOpacity>
                     </View>
-                    {!item.read ? <View style={styles.unreadDot} /> : null}
-                  </View>
-                  <View style={styles.textWrap}>
-                    <Text style={styles.title}>{item.title}</Text>
-                    {item.body ? <Text style={styles.body}>{item.body}</Text> : null}
-                    <Text style={styles.time}>{timeAgo(item.createdAt)}</Text>
-                    {item.type === 'friend_request' &&
-                    !handledIds.has(item.id) &&
-                    incomingRequests.some((f) => f.id === (item.data as { senderId?: string } | null)?.senderId) ? (
-                      <View style={styles.actionsRow}>
-                        <TouchableOpacity
-                          style={styles.acceptButton}
-                          activeOpacity={0.85}
-                          disabled={respondingId === item.id}
-                          onPress={(e) => {
-                            e.stopPropagation();
-                            handleRespond(item, true);
-                          }}
-                        >
-                          <Text style={styles.acceptButtonText}>قبول</Text>
-                        </TouchableOpacity>
-                        <TouchableOpacity
-                          style={styles.declineButton}
-                          activeOpacity={0.85}
-                          disabled={respondingId === item.id}
-                          onPress={(e) => {
-                            e.stopPropagation();
-                            handleRespond(item, false);
-                          }}
-                        >
-                          <Text style={styles.declineButtonText}>رفض</Text>
-                        </TouchableOpacity>
-                      </View>
-                    ) : null}
-                  </View>
-                </TouchableOpacity>
-              ))}
-            </View>
-          ))}
+                  ) : null}
+                </View>
+              </TouchableOpacity>
+            ))}
+          </View>
+        ))}
       </ScrollView>
-      )}
     </SafeAreaView>
   );
 }
@@ -255,6 +271,11 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   markAllText: { color: colors.primaryInk, fontSize: fontSize.body, fontWeight: '700' },
   filterRow: { padding: spacing.lg },
   list: { padding: spacing.lg, paddingTop: 0, paddingBottom: spacing.xxl },
+  loading: { marginTop: spacing.xxl },
+  failed: { flexDirection: 'row-reverse', alignItems: 'center', gap: spacing.sm },
+  failedText: { flex: 1, color: colors.textMuted, fontSize: fontSize.body, textAlign: 'right' },
+  retry: { minHeight: 44, justifyContent: 'center' },
+  retryText: { color: colors.primaryInk, fontSize: fontSize.body, fontWeight: '700' },
   groupHeading: { color: colors.textMuted, fontSize: fontSize.base, fontWeight: '700', textAlign: 'right', marginTop: spacing.md, marginBottom: spacing.sm },
   row: {
     flexDirection: 'row-reverse',
@@ -292,8 +313,8 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   body: { color: colors.textMuted, fontSize: fontSize.base, textAlign: 'right', lineHeight: 18 },
   time: { color: colors.textMuted, fontSize: fontSize.small, textAlign: 'right', marginTop: 2 },
   actionsRow: { flexDirection: 'row-reverse', gap: spacing.sm, marginTop: spacing.sm },
-  acceptButton: { backgroundColor: colors.primary, borderRadius: radius.tag, paddingHorizontal: spacing.lg, paddingVertical: spacing.xs },
+  acceptButton: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primary, borderRadius: radius.button, paddingHorizontal: spacing.sm },
   acceptButtonText: { color: colors.textOnPrimary, fontSize: fontSize.body, fontWeight: '700' },
-  declineButton: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: radius.tag, paddingHorizontal: spacing.lg, paddingVertical: spacing.xs },
-  declineButtonText: { color: colors.textMuted, fontSize: fontSize.body, fontWeight: '700' },
+  declineButton: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: radius.button, paddingHorizontal: spacing.sm },
+  declineButtonText: { color: colors.text, fontSize: fontSize.body, fontWeight: '700' },
 });

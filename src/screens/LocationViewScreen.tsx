@@ -74,7 +74,7 @@ export default function LocationViewScreen() {
         ) : connectionError ? (
           <>
             <Ionicons name="alert-circle-outline" size={40} color={colors.red} />
-            <Text style={styles.title}>تعذّر الاتصال بموقع {friend?.name ?? 'صديقك'}</Text>
+            <Text style={styles.title}>ما قدرنا نوصل لموقع {friend?.name ?? 'صديقك'}</Text>
             <TouchableOpacity
               style={styles.openMapsButton}
               activeOpacity={0.85}

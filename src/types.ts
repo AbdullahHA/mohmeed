@@ -18,6 +18,9 @@ export type BudgetItem = {
   amount: number;
   paidBy: string | null;
   splitBetween: string[];
+  /** The day it was paid, when someone wrote it. */
+  spentOn?: string | null;
+  createdAt?: string | null;
 };
 
 /** One person paid another back for what they shared. */
@@ -38,6 +41,8 @@ export type ItineraryItem = {
   title: string;
   note?: string;
   itemDate: string | null;
+  /** Its day in a plan without dates, from 1. Cleared once it has a date. */
+  dayNumber?: number | null;
   slot: ItinerarySlot | null;
   addedBy: string | null;
   placeId: string | null;
@@ -45,8 +50,9 @@ export type ItineraryItem = {
   done: boolean;
 };
 
-/** What editing a schedule item can change. */
-export type ItineraryItemChange = Pick<ItineraryItem, 'title' | 'day' | 'itemDate' | 'time' | 'slot'>;
+/** What editing a schedule item can change. Its written day follows the date or the number. */
+export type ItineraryItemChange = Pick<ItineraryItem, 'title' | 'itemDate' | 'dayNumber' | 'slot'> & { time?: string | null };
+export type NewItineraryItem = ItineraryItemChange & Pick<ItineraryItem, 'placeId' | 'kind' | 'note'>;
 
 export type ChecklistGroup = 'الحجوزات' | 'الشنطة' | 'الأوراق' | 'أخرى';
 
@@ -72,12 +78,17 @@ export type ChatMessage = {
   text: string;
   at: number;
   planDays?: GuidePlanDay[];
+  /** The city the plan is for, when it's known. */
+  planCity?: string | null;
   /** Places from the app shown as cards under سند's reply. */
   placeIds?: string[];
   /** Events, packages and guides, kept as they were when سند showed them. */
   cards?: GuideCard[];
   /** سند's answer to a guest, with a button to make an account under it. */
   needsAccount?: boolean;
+  /** Kept for the team to review, so it can be rated: from the AI, or from the app's own lists. */
+  logged?: 'ai' | 'app';
+  rated?: 'good' | 'bad';
 };
 
 export type GuideCard = {
@@ -127,6 +138,9 @@ export type TripDateVote = {
   date: string;
 };
 
+export type TripMemberRole = 'organizer' | 'member' | 'viewer';
+export type TripMemberInfo = { id: string; name: string; avatarUrl: string | null; role: TripMemberRole };
+
 export type Trip = {
   id: string;
   ownerId: string;
@@ -136,6 +150,8 @@ export type Trip = {
   startDate: string;
   endDate: string;
   memberIds: string[];
+  /** Everyone on the trip with a readable profile, as last loaded. */
+  members?: TripMemberInfo[];
   budgetTotal: number;
   /** ISO code all the trip's amounts are in. Null until someone picks it, and
    * missing before the database has the column (0093). */
@@ -205,17 +221,6 @@ export const BUDGET_CATEGORY_LABELS: Record<BudgetCategory, string> = {
   other: 'أخرى',
 };
 
-export type CommunityMessage = {
-  id: string;
-  communityId: string;
-  fromId: string;
-  text: string;
-  at: number;
-  /** In the private community-chat bucket. `text` is then just the word صورة. */
-  imagePath: string | null;
-  replyTo: string | null;
-};
-
 export type CommunityRole = 'moderator' | 'member';
 
 export type Community = {
@@ -224,10 +229,12 @@ export type Community = {
   tagline: string;
   emoji: string;
   color: string;
-  /** The city the group is about, if it's about one. */
+  /** The city the community is about, if it's about one. */
   destinationId: string | null;
-  /** Folder of the group's photos. Null until 0086_communities.sql is run: no photos or replies yet. */
+  /** Folder of the community's photos. */
   mediaKey: string | null;
+  /** The team's question of the week, pinned on top of the chat. */
+  question: string | null;
   memberCount: number;
   joined: boolean;
   myRole: CommunityRole | null;
@@ -260,6 +267,10 @@ export type TripTemplateItem = {
   id: string;
   category: BudgetCategory;
   label: string;
+  /** Which day of the trip it's on, from 1. The ones people write have none. */
+  day?: number;
+  slot?: ItinerarySlot;
+  placeId?: string;
 };
 
 export type TripTemplate = {
@@ -269,13 +280,30 @@ export type TripTemplate = {
   authorName: string;
   isMine: boolean;
   days: number;
+  /** Shown first, with this label, until its last day passes. */
+  season?: { label: string; until: string };
   items: TripTemplateItem[];
+};
+
+/** A whole plan about to become a trip. */
+export type TripPlan = {
+  title: string;
+  destination: string;
+  coverImage: ImageSourcePropType;
+  days: number;
+  items: Pick<ItineraryItem, 'title' | 'time' | 'slot' | 'placeId' | 'kind' | 'dayNumber'>[];
+  checklist?: Pick<ChecklistItem, 'group' | 'title'>[];
+  memberIds?: string[];
+  travelerType?: TravelerType | null;
+  needs?: TripNeed[];
 };
 
 export type TripPackageStep = {
   title: string;
   description?: string | null;
   time?: string | null;
+  /** From 1. Missing in plans written without days. */
+  day?: number | null;
 };
 
 /** A plan the team wrote in the dashboard. */
@@ -323,22 +351,6 @@ export type PersonalDocument = {
   title: string;
   expiryDate: string;
   notes: string | null;
-};
-
-export type DirectMessage = {
-  id: string;
-  senderId: string;
-  recipientId: string;
-  text: string;
-  at: number;
-};
-
-export type TripMessage = {
-  id: string;
-  tripId: string;
-  fromId: string;
-  text: string;
-  at: number;
 };
 
 export type TripMessagePoll = {
@@ -401,25 +413,33 @@ export type TravelPost = {
   createdAt: number;
 };
 
-// A travel post from someone the current user follows, for the home
-// screen's "من مجتمعك" feed.
+// A travel post from someone the current user follows, for Home.
 export type FeedPost = {
   post: TravelPost;
   author: { id: string; name: string; username: string; avatarUrl: string | null };
 };
 
-// Minimal public profile info for the other-user ("كما يشوفه غيري") view.
-export type PublicProfile = {
+/** The top of anyone's page, in one answer from the server. */
+export type ProfileHead = {
   id: string;
   name: string;
   username: string;
-  emoji: string;
-  color: string;
-  avatarUrl?: string | null;
-  coverUrl?: string | null;
-  bio?: string | null;
+  avatarUrl: string | null;
+  coverUrl: string | null;
+  bio: string | null;
   interests: string[];
+  followers: number;
+  following: number;
+  points: number;
+  /** Null when they keep their cities private. The newest first. */
+  visits: { stamps: VisitedStamp[]; manual: ManualVisitedPlace[] } | null;
+  /** The approved guide listing behind them. */
+  guideId: string | null;
+  mutualFriends: { id: string; name: string; avatarUrl: string | null }[];
+  mutualCommunities: string[];
 };
+
+export type FollowPerson = { id: string; name: string; username: string; avatarUrl: string | null; isFriend: boolean };
 
 // A lightweight mirror of a local trip's destination + dates, used only to
 // find genuine overlaps with people you follow ("نلتقي؟"). Full trip

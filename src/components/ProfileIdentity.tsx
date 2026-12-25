@@ -57,7 +57,7 @@ export default function ProfileIdentity({
         end={{ x: 1, y: 1 }}
         style={styles.avatarRing}
       >
-        <PersonAvatar avatarUrl={avatarUrl} size={80} style={styles.avatarInner} />
+        <PersonAvatar avatarUrl={avatarUrl} name={name} size={80} style={styles.avatarInner} />
       </LinearGradient>
 
       <View style={styles.nameRow}>
@@ -66,6 +66,8 @@ export default function ProfileIdentity({
         <RoleBadge isGuide={isGuide} level={level} />
       </View>
       {username ? <CopyProfileLink username={username} style={styles.usernameRow} /> : null}
+
+      {bio ? <Text style={styles.bio}>{bio}</Text> : null}
 
       {expertCity || interests.length > 0 ? (
         <View style={styles.chipsRow}>
@@ -82,8 +84,6 @@ export default function ProfileIdentity({
           ))}
         </View>
       ) : null}
-
-      {bio ? <Text style={styles.bio}>{bio}</Text> : null}
 
       {meta.length > 0 ? (
         <View style={styles.metaRow}>

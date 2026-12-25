@@ -21,6 +21,7 @@ import { useContent } from '../context/ContentContext';
 import { supabase } from '../lib/supabase';
 import { formatAmount, ownShare, tripCurrency } from '../lib/tripExpenses';
 import { findDestinationByName } from '../lib/tripDestination';
+import { ACTIVITIES, DAYS, STAMPS, wordFor } from '../lib/arabicCount';
 import { getTripStats } from '../lib/tripStats';
 import type { RootStackParamList } from '../navigation/types';
 import { TripNotFound } from '../components/NotFound';
@@ -55,14 +56,20 @@ export default function TripSummaryScreen() {
       .eq('profile_id', profile.id)
       .gte('visited_at', `${trip.startDate}T00:00:00`)
       .lte('visited_at', `${trip.endDate}T23:59:59`)
-      .then(({ count }) => setNewStamps(count ?? 0));
+      .then(({ count }) => setNewStamps(count));
   }, [trip?.id, profile?.id]);
 
   if (!trip) {
     return <TripNotFound />;
   }
 
-  const { dayCount, placeCount, km: totalKm } = getTripStats(trip, allPlaces);
+  const { dayCount, activityCount, km } = getTripStats(trip, allPlaces);
+  const figures = [
+    { value: dayCount, label: wordFor(dayCount, DAYS) },
+    { value: activityCount, label: `${wordFor(activityCount, ACTIVITIES)} بالجدول` },
+    { value: Math.round(km), label: 'كم بين الأماكن' },
+    { value: newStamps ?? 0, label: wordFor(newStamps ?? 0, STAMPS) },
+  ].filter((f) => f.value > 0);
   const total = trip.budgetItems.reduce((sum, b) => sum + b.amount, 0);
   const currency = tripCurrency(trip, phoneCurrency);
   const myShare = profile ? ownShare(trip, profile.id) : 0;
@@ -76,7 +83,7 @@ export default function TripSummaryScreen() {
     setPublishing(true);
     const { error } = await publishTrip(trip.id, !trip.isPublished);
     setPublishing(false);
-    if (error) Alert.alert('صار خطأ', error);
+    if (error) Alert.alert(trip.isPublished ? 'ما انلغى النشر' : 'ما انتشر الجدول', error);
   };
 
   const handleWriteBlog = () => {
@@ -98,30 +105,22 @@ export default function TripSummaryScreen() {
         <Text style={styles.heroTitle}>كيف كانت {trip.destination}؟</Text>
         <Text style={styles.heroSubtitle}>{trip.title}</Text>
 
-        <View style={styles.statsGrid}>
-          <View style={styles.statCard}>
-            <Text style={styles.statValue}>{dayCount > 0 ? dayCount : '—'}</Text>
-            <Text style={styles.statLabel}>أيام</Text>
+        {figures.length > 0 ? (
+          <View style={styles.statsGrid}>
+            {figures.map((f) => (
+              <View key={f.label} style={styles.statCard}>
+                <Text style={styles.statValue}>{f.value.toLocaleString('en-US')}</Text>
+                <Text style={styles.statLabel}>{f.label}</Text>
+              </View>
+            ))}
           </View>
-          <View style={styles.statCard}>
-            <Text style={styles.statValue}>{placeCount}</Text>
-            <Text style={styles.statLabel}>مكان بالجدول</Text>
-          </View>
-          <View style={styles.statCard}>
-            <Text style={styles.statValue}>{totalKm > 0 ? totalKm.toFixed(0) : '—'}</Text>
-            <Text style={styles.statLabel}>كم بين الأماكن</Text>
-          </View>
-          <View style={styles.statCard}>
-            <Text style={styles.statValue}>{newStamps !== null ? newStamps : '—'}</Text>
-            <Text style={styles.statLabel}>ختم جديد</Text>
-          </View>
-        </View>
+        ) : null}
 
         {total > 0 ? (
           <View style={styles.budgetCard}>
             <Ionicons name="wallet-outline" size={iconSize.sm} color={colors.textMuted} />
             <Text style={styles.budgetText}>
-              حصتك {formatAmount(myShare)} {currency.symbol}
+              نصيبك {formatAmount(myShare)} {currency.symbol}
               {formatAmount(total) !== formatAmount(myShare) ? ` من مصاريف الرحلة (${formatAmount(total)})` : ''}
             </Text>
           </View>
@@ -184,9 +183,11 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   body: { padding: spacing.xl, paddingBottom: spacing.xxl },
   heroTitle: { color: colors.text, fontSize: fontSize.heading, fontWeight: '700', textAlign: 'center' },
   heroSubtitle: { color: colors.textMuted, fontSize: fontSize.body, textAlign: 'center', marginTop: spacing.xs, marginBottom: spacing.xl },
-  statsGrid: { flexDirection: 'row-reverse', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: spacing.sm },
+  statsGrid: { flexDirection: 'row-reverse', flexWrap: 'wrap', gap: spacing.sm },
   statCard: {
-    width: '48.5%',
+    // Two in a row, and the last one alone takes the whole row.
+    flexGrow: 1,
+    flexBasis: '45%',
     backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.border,

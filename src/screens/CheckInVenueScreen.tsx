@@ -197,7 +197,7 @@ export default function CheckInVenueScreen() {
                     onPress={() => toggleTag(f.id)}
                   >
                     <View style={[styles.friendAvatarWrap, tagged && styles.friendAvatarWrapActive]}>
-                      <PersonAvatar avatarUrl={f.avatarUrl} size={48} />
+                      <PersonAvatar avatarUrl={f.avatarUrl} name={f.name} size={48} />
                       {tagged ? (
                         <View style={styles.friendCheckBadge}>
                           <Ionicons name="checkmark" size={iconSize.xs} color={colors.textOnPrimary} />
@@ -221,7 +221,7 @@ export default function CheckInVenueScreen() {
           <View style={styles.peersList}>
             {peers.map((peer) => (
               <View key={peer.id} style={styles.peerRow}>
-                <PersonAvatar avatarUrl={peer.user?.avatarUrl} size={36} />
+                <PersonAvatar avatarUrl={peer.user?.avatarUrl} name={peer.user?.name} size={36} />
                 <View style={styles.peerTextWrap}>
                   <Text style={styles.peerName}>{peer.user?.name ?? 'مستخدم'}</Text>
                   {peer.note ? <Text style={styles.peerNote} numberOfLines={1}>{peer.note}</Text> : null}

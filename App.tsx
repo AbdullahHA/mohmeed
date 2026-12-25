@@ -21,6 +21,7 @@ import {
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import RootNavigator from './src/navigation/RootNavigator';
 import { AppStateProvider } from './src/context/AppState';
+import { ChatsProvider } from './src/context/ChatsContext';
 import { ContentProvider } from './src/context/ContentContext';
 import { AuthProvider, useAuth } from './src/context/AuthContext';
 import { ThemeProvider, useTheme } from './src/context/ThemeContext';
@@ -56,8 +57,26 @@ import {
   storePendingPlaceId,
 } from './src/lib/pendingDeepLink';
 
-function showInvalidProfileLinkAlert() {
-  Alert.alert('الرابط غير صالح', 'هذا الحساب غير موجود، أو الرابط منتهي.');
+/** Whose link this is. Null once the person was told why it doesn't open;
+ * trying again from there opens the page itself. */
+async function ownerOfProfileLink(username: string): Promise<string | null> {
+  try {
+    const userId = await resolveUsernameToUserId(username);
+    if (!userId) Alert.alert('هذا الحساب غير متاح', 'ممكن انحذف، أو الرابط قديم.');
+    return userId;
+  } catch {
+    Alert.alert('ما قدرنا نفتحه، تأكد من النت', undefined, [
+      { text: 'مو الحين', style: 'cancel' },
+      {
+        text: 'حاول مرة ثانية',
+        onPress: async () => {
+          const userId = await ownerOfProfileLink(username);
+          if (userId) navigationRef.navigate('UserProfile', { userId });
+        },
+      },
+    ]);
+    return null;
+  }
 }
 
 // The link shapes wired up: a place link (yallansafer://place/<id>), a
@@ -92,12 +111,11 @@ const linking: LinkingOptions<RootStackParamList> = {
     if (pendingCode) return `yallansafer://join/${pendingCode}`;
     const pendingUsername = await consumePendingProfileUsername();
     if (pendingUsername) {
-      const userId = await resolveUsernameToUserId(pendingUsername);
+      const userId = await ownerOfProfileLink(pendingUsername);
       if (userId) {
         logEvent('profile_link_after_sign_in');
         return `yallansafer://user-id/${userId}`;
       }
-      showInvalidProfileLinkAlert();
     }
     const pendingUserId = await consumePendingProfileId();
     if (pendingUserId) {
@@ -114,8 +132,7 @@ const linking: LinkingOptions<RootStackParamList> = {
     if (!url) return undefined;
     const liveUsername = extractProfileUsername(url);
     if (liveUsername) {
-      const userId = await resolveUsernameToUserId(liveUsername);
-      if (!userId) showInvalidProfileLinkAlert();
+      const userId = await ownerOfProfileLink(liveUsername);
       return userId ? `yallansafer://user-id/${userId}` : undefined;
     }
     return url;
@@ -124,9 +141,8 @@ const linking: LinkingOptions<RootStackParamList> = {
     const sub = Linking.addEventListener('url', ({ url }) => {
       const username = extractProfileUsername(url);
       if (username) {
-        resolveUsernameToUserId(username).then((userId) => {
+        void ownerOfProfileLink(username).then((userId) => {
           if (userId) whenUnlocked(() => listener(`yallansafer://user-id/${userId}`));
-          else showInvalidProfileLinkAlert();
         });
         return;
       }
@@ -282,16 +298,18 @@ function Gate() {
     <CrashBoundary>
       <ContentProvider>
         <AppStateProvider>
-          <NavigationContainer
-            ref={navigationRef}
-            theme={navigationTheme}
-            linking={linking}
-            onReady={() => setNavigationReady(true)}
-          >
-            <RootNavigator />
-          </NavigationContainer>
-          {navigationReady && Platform.OS !== 'web' ? <NotificationTapHandler navigationRef={navigationRef} /> : null}
-          {navigationReady ? <UpdateNotice /> : null}
+          <ChatsProvider>
+            <NavigationContainer
+              ref={navigationRef}
+              theme={navigationTheme}
+              linking={linking}
+              onReady={() => setNavigationReady(true)}
+            >
+              <RootNavigator />
+            </NavigationContainer>
+            {navigationReady && Platform.OS !== 'web' ? <NotificationTapHandler navigationRef={navigationRef} /> : null}
+            {navigationReady ? <UpdateNotice /> : null}
+          </ChatsProvider>
         </AppStateProvider>
       </ContentProvider>
     </CrashBoundary>

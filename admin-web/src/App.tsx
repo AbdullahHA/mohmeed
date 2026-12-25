@@ -12,6 +12,7 @@ import CountryInfo from './pages/CountryInfo';
 import DestinationEdit from './pages/DestinationEdit';
 import Places from './pages/Places';
 import PlaceEdit from './pages/PlaceEdit';
+import PlaceSuggestions from './pages/PlaceSuggestions';
 import GuideQuestions from './pages/GuideQuestions';
 import Communities from './pages/Communities';
 import CommunityRequests from './pages/CommunityRequests';
@@ -108,6 +109,7 @@ function Router() {
         <Route path="country-info" element={<RequireRole page="/country-info"><CountryInfo /></RequireRole>} />
         <Route path="places" element={<RequireRole page="/places"><Places /></RequireRole>} />
         <Route path="places/:id" element={<RequireRole page="/places"><PlaceEdit /></RequireRole>} />
+        <Route path="place-suggestions" element={<RequireRole page="/place-suggestions"><PlaceSuggestions /></RequireRole>} />
         <Route path="guide-questions" element={<RequireRole page="/guide-questions"><GuideQuestions /></RequireRole>} />
         <Route path="communities" element={<RequireRole page="/communities"><Communities /></RequireRole>} />
         <Route path="community-requests" element={<RequireRole page="/community-requests"><CommunityRequests /></RequireRole>} />
