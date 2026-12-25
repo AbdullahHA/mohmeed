@@ -9,7 +9,7 @@ import ImportFromGooglePlaces from '../components/ImportFromGooglePlaces';
 import PlacePhoto from '../components/PlacePhoto';
 import { fetchAll } from '../lib/fetchAll';
 import { findDuplicates, mergePlaces, type DupPair } from '../lib/placeDuplicates';
-import { STATUS_FLAG_LABELS, STATUS_BADGE_CLASS, type FlagStatus } from '../components/StatusFlagEditor';
+import { StatusBadge, type FlagStatus } from '../components/StatusFlagEditor';
 import { friendlyDbError } from '../lib/friendlyError';
 
 type Row = {
@@ -25,6 +25,7 @@ type Row = {
   /** Missing until 0090_release_102.sql is run. */
   visible_to_all?: boolean;
   status?: FlagStatus;
+  statusEnds?: string | null;
 };
 
 const TYPE_LABELS: Record<string, string> = {
@@ -59,14 +60,14 @@ export default function Places() {
           .range(from, to)
       ),
       supabase.from('destinations').select('id,name'),
-      supabase.from('place_status_flags').select('place_id,status').not('place_id', 'is', null),
+      supabase.from('place_status_flags').select('place_id,status,expires_at').not('place_id', 'is', null),
     ]);
     const names: Record<string, string> = {};
     (destinations ?? []).forEach((d: any) => (names[d.id] = d.name));
     setDestNames(names);
-    const statusByPlace: Record<string, FlagStatus> = {};
-    (flags ?? []).forEach((f: any) => (statusByPlace[f.place_id] = f.status));
-    setRows(data.map((p) => ({ ...p, status: statusByPlace[p.id] })));
+    const flagByPlace: Record<string, { status: FlagStatus; expires_at: string | null }> = {};
+    (flags ?? []).forEach((f) => (flagByPlace[f.place_id] = f));
+    setRows(data.map((p) => ({ ...p, status: flagByPlace[p.id]?.status, statusEnds: flagByPlace[p.id]?.expires_at })));
   };
 
   useEffect(() => {
@@ -127,9 +128,7 @@ export default function Places() {
       label: 'الحالة',
       render: (p) =>
         p.status ? (
-          <span className={`badge ${STATUS_BADGE_CLASS[p.status]}`}>
-            {STATUS_FLAG_LABELS[p.status]}
-          </span>
+          <StatusBadge status={p.status} expiresAt={p.statusEnds ?? null} />
         ) : (
           <span className="text-xs text-muted-foreground">—</span>
         ),
