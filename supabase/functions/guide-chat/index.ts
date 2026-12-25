@@ -15,6 +15,13 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
+// Nobody waits longer than this for an answer. A long plan takes most of the
+// first one; the second covers both requests and their retries together, and
+// stays under what the platform allows a function.
+const REQUEST_TIMEOUT_MS = 45_000;
+const ANSWER_TIMEOUT_MS = 90_000;
+const SEARCH_TIMEOUT_MS = 8_000;
+
 type DestinationContext = {
   name: string;
   whyVisit?: string;
@@ -166,6 +173,7 @@ async function searchPlaces(query: string): Promise<PlaceSearchResult[]> {
         "X-Goog-FieldMask": "places.displayName,places.formattedAddress,places.primaryType",
       },
       body: JSON.stringify({ textQuery: query, languageCode: "ar", regionCode: "SA" }),
+      signal: AbortSignal.timeout(SEARCH_TIMEOUT_MS),
     });
     if (!response.ok) {
       console.error("guide-chat search_places upstream error:", response.status, await response.text());
@@ -237,6 +245,7 @@ function failureCode(error: unknown): string {
   if (/credit balance|billing/i.test(String((error as Error | null)?.message ?? ""))) return "B1";
   const status = (error as { status?: unknown } | null)?.status;
   if (status === 401 || status === 403) return "K1";
+  if (error instanceof Anthropic.APIConnectionTimeoutError || error instanceof Anthropic.APIUserAbortError) return "T1";
   return typeof status === "number" ? `A${status}` : "S1";
 }
 
@@ -306,7 +315,7 @@ async function reachedLimit(
   profileId: string,
   endpoint: string,
   limits: { user?: number; app: number },
-): Promise<{ reached: CallLimit | null; callId: number }> {
+): Promise<{ reached: CallLimit | null; callId: number; used: number }> {
   const { data: logged, error } = await admin
     .from("api_call_log")
     .insert({ profile_id: profileId, endpoint })
@@ -333,7 +342,7 @@ async function reachedLimit(
   const reached: CallLimit | null =
     limits.user !== undefined && own.count > limits.user ? "user" : all.count > limits.app ? "app" : null;
   if (reached) await uncountCall(admin, logged.id);
-  return { reached, callId: logged.id };
+  return { reached, callId: logged.id, used: own.count };
 }
 
 Deno.serve(async (req) => {
@@ -363,6 +372,8 @@ Deno.serve(async (req) => {
 
   // From here on a failure means سند didn't answer, not that the request was bad.
   let asking = false;
+  // What this question was counted under. Taken back when no answer comes out.
+  const callIds: number[] = [];
   try {
     const { messages, destinations, userContext } = await req.json();
 
@@ -409,7 +420,7 @@ Deno.serve(async (req) => {
     }
 
     // After the checks above, so a malformed request doesn't use up a question.
-    const { reached, callId } = await reachedLimit(admin, userData.user.id, QUESTION_ENDPOINT, {
+    const { reached, callId, used } = await reachedLimit(admin, userData.user.id, QUESTION_ENDPOINT, {
       user: USER_QUESTIONS_PER_DAY,
       app: APP_QUESTIONS_PER_DAY,
     });
@@ -421,13 +432,10 @@ Deno.serve(async (req) => {
       console.warn(`guide-chat app limit reached: ${APP_QUESTIONS_PER_DAY} questions in 24h`);
       return failureReply(APP_LIMIT_REPLY, "L2");
     }
-    const callIds = [callId];
+    callIds.push(callId);
     if (isNewAccount(userData.user.created_at)) {
       const share = await reachedLimit(admin, userData.user.id, NEW_ACCOUNT_ENDPOINT, {
         app: NEW_ACCOUNTS_QUESTIONS_PER_DAY,
-      }).catch(async (error: unknown) => {
-        await uncountCall(admin, callId);
-        throw error;
       });
       if (share.reached) {
         await uncountCall(admin, callId);
@@ -458,7 +466,8 @@ Deno.serve(async (req) => {
     const system = buildSystemPrompt(safeDestinations, canSearchPlaces, safeUserContext, !!firstName);
 
     asking = true;
-    const firstRequest = anthropic.messages.create({
+    const waiting = { timeout: REQUEST_TIMEOUT_MS, maxRetries: 1, signal: AbortSignal.timeout(ANSWER_TIMEOUT_MS) };
+    const firstResponse = await anthropic.messages.create({
       model: "claude-haiku-5-5",
       max_tokens: 4096,
       system,
@@ -467,12 +476,7 @@ Deno.serve(async (req) => {
       tool_choice: canSearchPlaces
         ? { type: "any", disable_parallel_tool_use: true }
         : { type: "tool", name: "respond", disable_parallel_tool_use: true },
-    });
-    // A question that never got through isn't the traveler's to pay for.
-    const firstResponse = await firstRequest.catch(async (error: unknown) => {
-      await uncountCall(admin, ...callIds);
-      throw error;
-    });
+    }, waiting);
 
     let finalToolUse = firstResponse.content.find((b) => b.type === "tool_use");
 
@@ -516,7 +520,7 @@ Deno.serve(async (req) => {
         ],
         tools: [SEARCH_TOOL, RESPOND_TOOL],
         tool_choice: { type: "tool", name: "respond", disable_parallel_tool_use: true },
-      });
+      }, waiting);
 
       finalToolUse = secondResponse.content.find((b) => b.type === "tool_use");
     }
@@ -537,13 +541,20 @@ Deno.serve(async (req) => {
     if (!reply.trim()) throw new Error("empty reply");
     await recordOutcome(admin, true);
 
-    return new Response(JSON.stringify({ reply, intro, days }), {
+    const remaining = Math.max(0, USER_QUESTIONS_PER_DAY - used);
+    return new Response(JSON.stringify({ reply, intro, days, remaining }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   } catch (error) {
     console.error("guide-chat error:", error);
+    if (callIds.length > 0) await uncountCall(admin, ...callIds);
     if (asking) await recordOutcome(admin, false);
     const code = failureCode(error);
-    return failureReply(`ما أقدر أجاوبك الحين، فيه عطل عندي ونشتغل عليه. جرّب بعد شوي. (رمز ${code})`, code);
+    return failureReply(
+      code === "T1"
+        ? "طوّلت عليك وما طلع معي جواب. أرسل سؤالك مرة ثانية، وهذا ما انحسب عليك."
+        : `ما أقدر أجاوبك الحين، فيه عطل عندي ونشتغل عليه. جرّب بعد شوي، وسؤالك هذا ما انحسب عليك. (رمز ${code})`,
+      code,
+    );
   }
 });
