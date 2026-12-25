@@ -41,6 +41,8 @@ export type RootStackParamList = {
   Notifications: undefined;
   /** `city` is a city's name, to start with its events. */
   Events: { city?: string } | undefined;
+  /** What suits this month: its cities, seasons and events. */
+  Month: undefined;
   SuggestPlace: { name?: string; city?: string } | undefined;
   EventDetail: { eventId: string };
   Contact: undefined;

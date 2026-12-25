@@ -30,6 +30,7 @@ import AddFriendScreen from '../screens/AddFriendScreen';
 import FriendsScreen from '../screens/FriendsScreen';
 import NotificationsScreen from '../screens/NotificationsScreen';
 import EventsScreen from '../screens/EventsScreen';
+import MonthScreen from '../screens/MonthScreen';
 import EventDetailScreen from '../screens/EventDetailScreen';
 import SuggestPlaceScreen from '../screens/SuggestPlaceScreen';
 import ContactScreen from '../screens/ContactScreen';
@@ -156,6 +157,7 @@ export default function RootNavigator() {
       <Stack.Screen name="Friends" component={FriendsScreen} />
       <Stack.Screen name="Notifications" component={NotificationsScreen} />
       <Stack.Screen name="Events" component={EventsScreen} />
+      <Stack.Screen name="Month" component={MonthScreen} />
       <Stack.Screen name="EventDetail" component={EventDetailScreen} />
       <Stack.Screen name="SuggestPlace" component={SuggestPlaceScreen} />
       <Stack.Screen name="Contact" component={ContactScreen} />
