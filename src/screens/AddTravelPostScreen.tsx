@@ -23,6 +23,7 @@ import FormFooter from '../components/FormFooter';
 import { useAppState } from '../context/AppState';
 import { useAuth } from '../context/AuthContext';
 import { useContent } from '../context/ContentContext';
+import { useUnsavedChanges } from '../hooks/useUnsavedChanges';
 import { pickAndUploadTravelPostImage } from '../lib/travelPosts';
 import RtlScrollRow from '../components/RtlScrollRow';
 import type { RootStackParamList } from '../navigation/types';
@@ -57,36 +58,29 @@ export default function AddTravelPostScreen() {
     }
   };
 
-  const hasUnsavedInput = Boolean(imageUrl || caption.trim());
-
-  const handleClose = () => {
-    if (!hasUnsavedInput) {
-      navigation.goBack();
-      return;
-    }
-    Alert.alert('تجاهل المدونة؟', 'بتفقد الصورة والنص اللي كتبته.', [
-      { text: 'إلغاء', style: 'cancel' },
-      { text: 'تجاهل', style: 'destructive', onPress: () => navigation.goBack() },
-    ]);
-  };
+  const saved = useUnsavedChanges(
+    Boolean(imageUrl || uploading || caption.trim() !== (route.params?.caption ?? '').trim()),
+    'الصورة والكلام اللي كتبته ما انتشر، ولو طلعت بيروح.'
+  );
 
   const handleSubmit = async () => {
-    if (!imageUrl || submitting) return;
+    if (!imageUrl || submitting || uploading) return;
     setSubmitting(true);
     const { error } = await addTravelPost(imageUrl, caption, destinationId);
     setSubmitting(false);
     if (error) {
-      Alert.alert('تعذّر النشر', error);
+      Alert.alert('ما انتشرت', error);
       return;
     }
+    saved();
     navigation.goBack();
   };
 
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
-        <BackButton onPress={handleClose} />
-        <Text style={styles.headerTitle}>مدونة جديدة</Text>
+        <BackButton onPress={() => navigation.goBack()} />
+        <Text style={styles.headerTitle}>انشر صورة</Text>
         <HeaderSpacer />
       </View>
 
@@ -95,6 +89,8 @@ export default function AddTravelPostScreen() {
         <TouchableOpacity
           style={styles.imagePicker}
           activeOpacity={0.85}
+          accessibilityRole="button"
+          accessibilityLabel={imageUrl ? 'غيّر الصورة' : 'اختر صورة من رحلاتك'}
           onPress={handlePickImage}
           disabled={uploading}
         >
@@ -122,11 +118,13 @@ export default function AddTravelPostScreen() {
           textAlign="right"
         />
 
-        <Text style={styles.label}>ربطها بوجهة (اختياري)</Text>
+        <Text style={styles.label}>عن أي مدينة؟ (اختياري)</Text>
         <RtlScrollRow contentContainerStyle={styles.destRow}>
           <TouchableOpacity
             style={[styles.destChip, destinationId === null && styles.destChipActive]}
             activeOpacity={0.8}
+            accessibilityRole="button"
+            accessibilityState={{ selected: destinationId === null }}
             onPress={() => setDestinationId(null)}
           >
             <Text style={[styles.destChipText, destinationId === null && styles.destChipTextActive]}>بدون</Text>
@@ -136,6 +134,8 @@ export default function AddTravelPostScreen() {
               key={d.id}
               style={[styles.destChip, destinationId === d.id && styles.destChipActive]}
               activeOpacity={0.8}
+              accessibilityRole="button"
+              accessibilityState={{ selected: destinationId === d.id }}
               onPress={() => setDestinationId(d.id)}
             >
               <Text style={[styles.destChipText, destinationId === d.id && styles.destChipTextActive]}>
@@ -146,7 +146,7 @@ export default function AddTravelPostScreen() {
         </RtlScrollRow>
       </ScrollView>
 
-      <FormFooter label="نشر" loading={submitting} disabled={!imageUrl} onPress={handleSubmit} />
+      <FormFooter label="نشر" loading={submitting} disabled={!imageUrl || uploading} onPress={handleSubmit} />
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
@@ -207,7 +207,8 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     borderColor: colors.border,
     borderRadius: radius.button,
     paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.sm,
+    minHeight: 44,
+    justifyContent: 'center',
   },
   destChipActive: { backgroundColor: colors.primarySoft, borderColor: colors.primary },
   destChipText: { color: colors.text, fontSize: fontSize.base, fontWeight: '600' },

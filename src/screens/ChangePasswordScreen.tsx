@@ -17,6 +17,8 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { fontSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/AuthContext';
+import { Alert } from '../lib/alert';
+import { friendlyAuthError, MIN_PASSWORD, PASSWORD_HINT } from '../lib/authErrors';
 import type { RootStackParamList } from '../navigation/types';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
@@ -25,7 +27,8 @@ export default function ChangePasswordScreen() {
   const navigation = useNavigation<Nav>();
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  const { changePassword } = useAuth();
+  const { changePassword, requestPasswordReset, session, profile } = useAuth();
+  const email = session?.user?.email ?? profile?.email ?? null;
 
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -34,17 +37,17 @@ export default function ChangePasswordScreen() {
   const [error, setError] = useState<string | null>(null);
   const [savedTick, setSavedTick] = useState(false);
 
-  const canSubmit = currentPassword.length > 0 && newPassword.length >= 6 && newPassword === confirmPassword;
+  const canSubmit = currentPassword.length > 0 && newPassword.length >= MIN_PASSWORD && newPassword === confirmPassword;
 
   const handleSubmit = async () => {
     if (!canSubmit || saving) return;
     setSaving(true);
     setError(null);
     setSavedTick(false);
-    const { error: changeError } = await changePassword(currentPassword, newPassword);
+    const result = await changePassword(currentPassword, newPassword);
     setSaving(false);
-    if (changeError) {
-      setError(changeError === 'كلمة المرور الحالية غير صحيحة.' ? changeError : 'تعذّر تغيير كلمة المرور، حاول مرة ثانية');
+    if (result.error) {
+      setError(friendlyAuthError(result, 'ما تغيّرت كلمة المرور، حاول مرة ثانية.'));
       return;
     }
     setCurrentPassword('');
@@ -53,16 +56,37 @@ export default function ChangePasswordScreen() {
     setSavedTick(true);
   };
 
+  // The reset itself is on the sign-in page: a code comes by email and is
+  // written there.
+  const forgot = () => {
+    if (!email) return;
+    Alert.alert('نسيت كلمة المرور؟', `نرسل لك رمز على ${email}. سجّل خروجك، واضغط «نسيت كلمة المرور» في صفحة الدخول، واكتب الرمز.`, [
+      { text: 'إلغاء', style: 'cancel' },
+      {
+        text: 'أرسل الرمز',
+        onPress: async () => {
+          const result = await requestPasswordReset(email);
+          if (result.error) Alert.alert('ما انرسل الرمز', friendlyAuthError(result, 'حاول مرة ثانية بعد شوي.'));
+          else Alert.alert('انرسل الرمز', `شيّك بريدك ${email}، وشوف البريد غير المرغوب بعد.`);
+        },
+      },
+    ]);
+  };
+
   return (
     <SafeAreaView style={styles.container}>
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View style={styles.header}>
           <BackButton onPress={() => navigation.goBack()} />
-          <Text style={styles.headerTitle}>تغيير كلمة المرور</Text>
+          <Text style={styles.headerTitle}>الإيميل وكلمة المرور</Text>
           <HeaderSpacer />
         </View>
 
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
+          <Text style={styles.label}>إيميلك</Text>
+          <Text style={styles.email}>{email ?? ''}</Text>
+
+          <Text style={styles.sectionTitle}>غيّر كلمة المرور</Text>
           <Text style={styles.label}>كلمة المرور الحالية</Text>
           <TextInput
             style={styles.input}
@@ -74,10 +98,14 @@ export default function ChangePasswordScreen() {
             autoCapitalize="none"
           />
 
+          <TouchableOpacity style={styles.forgot} activeOpacity={0.7} accessibilityRole="button" onPress={forgot}>
+            <Text style={styles.forgotText}>نسيت كلمة المرور؟</Text>
+          </TouchableOpacity>
+
           <Text style={styles.label}>كلمة المرور الجديدة</Text>
           <TextInput
             style={styles.input}
-            placeholder="٦ أحرف على الأقل"
+            placeholder={PASSWORD_HINT}
             placeholderTextColor={colors.textFaint}
             value={newPassword}
             onChangeText={setNewPassword}
@@ -97,7 +125,7 @@ export default function ChangePasswordScreen() {
             autoCapitalize="none"
           />
           {newPassword.length > 0 && confirmPassword.length > 0 && newPassword !== confirmPassword ? (
-            <Text style={styles.error}>كلمتا المرور غير متطابقتين</Text>
+            <Text style={styles.error}>الكلمتين مو متطابقة</Text>
           ) : null}
 
           {error ? <Text style={styles.error}>{error}</Text> : null}
@@ -154,6 +182,10 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     fontSize: fontSize.bodyLg,
     textAlign: 'right',
   },
+  email: { color: colors.text, fontSize: fontSize.bodyLg, textAlign: 'right' },
+  sectionTitle: { color: colors.text, fontSize: fontSize.subtitle, fontWeight: '700', textAlign: 'right', marginTop: spacing.xl },
+  forgot: { alignSelf: 'flex-end', minHeight: 44, justifyContent: 'center' },
+  forgotText: { color: colors.primaryInk, fontSize: fontSize.body, fontWeight: '700' },
   error: { color: colors.redDark, fontSize: fontSize.base, textAlign: 'right', marginTop: spacing.md },
   savedText: { color: colors.successDark, fontSize: fontSize.base, fontWeight: '700', textAlign: 'right', marginTop: spacing.md },
   saveButton: {

@@ -6,9 +6,9 @@ import Text from './Text';
 import { fontSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import { openLink } from '../lib/openLink';
+import { STORE_URL } from '../lib/shareLinks';
 import { supabase } from '../lib/supabase';
 
-const STORE_URL = 'https://apps.apple.com/sa/app/id6828879673';
 const LATER_KEY = 'yalla-nsafer:update-notice-later';
 const QUIET_MS = 3 * 24 * 3600 * 1000;
 

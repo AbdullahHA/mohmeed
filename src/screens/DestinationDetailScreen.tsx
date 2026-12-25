@@ -29,6 +29,7 @@ import TourGuideCard from '../components/TourGuideCard';
 import PlaceCard from '../components/PlaceCard';
 import { countOf, MEMBERS } from '../lib/arabicCount';
 import IconTile from '../components/IconTile';
+import PostThumb from '../components/PostThumb';
 import PersonAvatar from '../components/PersonAvatar';
 import PrayerTimesCard from '../components/PrayerTimesCard';
 import RtlScrollRow from '../components/RtlScrollRow';
@@ -42,6 +43,7 @@ import { searchGooglePlaces, cacheGooglePlace, getPlacePhotoUrl, type GooglePlac
 import { fetchDestinationStatusFlag, type PlaceStatusFlag } from '../lib/placeStatus';
 import { loadApprovedGuides, type TourGuideRow } from '../lib/tourGuides';
 import { fetchWeatherNow, type WeatherNow } from '../lib/weather';
+import { STORE_URL } from '../lib/shareLinks';
 import { estimateFlightMinutes, formatFlightDuration } from '../lib/geo';
 import type { RootStackParamList } from '../navigation/types';
 import type { TravelPost } from '../types';
@@ -238,7 +240,7 @@ export default function DestinationDetailScreen() {
   const currentMonth = new Date().getMonth() + 1;
 
   const handleShare = () => {
-    Share.share({ message: `${destination.name}: ${destination.tagline}\nشوفها في يلا نسافر: https://apps.apple.com/sa/app/id6828879673` });
+    Share.share({ message: `${destination.name}: ${destination.tagline}\nشوفها في يلا نسافر: ${STORE_URL}` });
   };
 
   return (
@@ -378,7 +380,7 @@ export default function DestinationDetailScreen() {
               activeOpacity={0.8}
               onPress={() => setActiveTab('posts')}
             >
-              <Text style={[styles.tabText, activeTab === 'posts' && styles.tabTextActive]}>مدونات</Text>
+              <Text style={[styles.tabText, activeTab === 'posts' && styles.tabTextActive]}>صور المسافرين</Text>
             </TouchableOpacity>
           </View>
 
@@ -489,7 +491,7 @@ export default function DestinationDetailScreen() {
               )}
             </>
           ) : postsLoading ? null : shownPosts.length === 0 ? (
-            <Text style={styles.emptyPlacesText}>لسا ما فيه مدونات عن {destination.name}</Text>
+            <Text style={styles.emptyPlacesText}>ما فيه صور من {destination.name} للحين</Text>
           ) : (
             <View style={styles.postsGrid}>
               {shownPosts.map((post) => (
@@ -498,10 +500,10 @@ export default function DestinationDetailScreen() {
                   style={[styles.postTile, { width: postWidth }]}
                   activeOpacity={0.85}
                   accessibilityRole="button"
-                  accessibilityLabel={`مدونة ${post.authorName}`}
+                  accessibilityLabel={`صورة ${post.authorName}`}
                   onPress={() => setOpenPost(post)}
                 >
-                  <Image source={{ uri: post.imageUrl }} style={styles.postImage} />
+                  <PostThumb uri={post.imageUrl} style={styles.postImage} />
                   <View style={styles.postAuthorRow}>
                     <PersonAvatar avatarUrl={post.authorAvatarUrl ?? undefined} size={18} />
                     <PersonName userId={post.userId} style={styles.postAuthorName} numberOfLines={1}>{post.authorName}</PersonName>

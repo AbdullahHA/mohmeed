@@ -68,7 +68,7 @@ export async function registerForPushNotifications(
 // good. Shows a short explainer first, only the very first time (status
 // "undetermined"); a returning user who already decided isn't interrupted
 // again.
-export async function maybeRequestPushPermission(profileId: string, message: string) {
+export async function maybeRequestPushPermission(profileId: string, message: string, onAllowed?: () => void) {
   if (Platform.OS === 'web') return;
   const { status } = await Notifications.getPermissionsAsync();
   if (status === 'granted') {
@@ -79,7 +79,13 @@ export async function maybeRequestPushPermission(profileId: string, message: str
 
   Alert.alert('فعّل الإشعارات؟', message, [
     { text: 'لاحقًا', style: 'cancel' },
-    { text: 'تفعيل', onPress: () => registerForPushNotifications(profileId) },
+    {
+      text: 'تفعيل',
+      onPress: async () => {
+        const { granted } = await registerForPushNotifications(profileId);
+        if (granted) onAllowed?.();
+      },
+    },
   ]);
 }
 
@@ -95,6 +101,20 @@ export async function removePushToken(): Promise<void> {
   if (!projectId) return;
   const { data: token } = await Notifications.getExpoPushTokenAsync({ projectId });
   await supabase.from('push_tokens').delete().eq('expo_push_token', token);
+}
+
+/** After a new password: the phones signed out by it stop getting the
+ * account's messages too. Only this phone stays. */
+export async function removeOtherPushTokens(profileId: string): Promise<void> {
+  const projectId = Constants.expoConfig?.extra?.eas?.projectId;
+  let mine: string | null = null;
+  if (projectId && (await getNotificationPermissionStatus()) === 'granted') {
+    mine = await Notifications.getExpoPushTokenAsync({ projectId }).then((t) => t.data, () => null);
+  }
+  const others = supabase.from('push_tokens').delete().eq('profile_id', profileId);
+  await (mine ? others.neq('expo_push_token', mine) : others);
+  // This phone's own, in case its token couldn't be read just now.
+  if (!mine) await refreshPushToken(profileId);
 }
 
 let deliveryListenersAttached = false;

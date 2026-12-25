@@ -1,160 +1,145 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import {
-  View,
-  StyleSheet,
-  ScrollView,
-  TouchableOpacity,
-  Switch,
-  ActivityIndicator,
-} from 'react-native';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { ActivityIndicator, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import Text from '../components/Text';
 import BackButton, { HeaderSpacer } from '../components/BackButton';
-import ListRow, { ROW_MIN_HEIGHT, RowDivider } from '../components/ListRow';
-import { Alert } from '../lib/alert';
-import { Ionicons } from '@expo/vector-icons';
-import { useNavigation } from '@react-navigation/native';
-import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { fontSize, iconSize, radius, spacing, cardShadow, type ThemeColors } from '../theme/colors';
+import DangerButton from '../components/DangerButton';
+import ListRow, { RowDivider } from '../components/ListRow';
+import SwitchRow from '../components/SwitchRow';
+import ProfileUnavailable from '../components/profile/ProfileUnavailable';
+import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme, type ThemeMode } from '../context/ThemeContext';
-import useSavedItems from '../hooks/useSavedItems';
-import { visitChoice } from '../lib/visitPrivacy';
-import { useRegion } from '../context/RegionContext';
 import { useAuth } from '../context/AuthContext';
-import { useAppState } from '../context/AppState';
-import { INTEREST_TAGS } from '../data/destinations';
-import PersonAvatar from '../components/PersonAvatar';
-import { PreviewCard } from './AppearanceSettingScreen';
-import {
-  authenticateWithBiometrics,
-  getBiometricLockEnabled,
-  isBiometricAvailable,
-  setBiometricLockEnabled,
-} from '../lib/biometric';
-import { maybeRequestPushPermission } from '../lib/pushNotifications';
-import { getHijriDateEnabled, setHijriDateEnabled } from '../lib/hijriSetting';
-import {
-  getReminderSettings,
-  setReminderEnabled,
-  REMINDER_TYPE_LABELS,
-  type ReminderType,
-} from '../lib/smartReminders';
-import {
-  getMarketingConsent,
-  setMarketingConsent,
-  DEFAULT_MARKETING_CONSENT,
-  type MarketingConsent,
-  type MarketingChannel,
-} from '../lib/marketingConsent';
-import type { RootStackParamList } from '../navigation/types';
+import { useRegion } from '../context/RegionContext';
+import { useSignOut } from '../hooks/useSignOut';
 import { ensureAiConsent, getAiConsent, setAiConsent } from '../lib/aiConsent';
+import { Alert } from '../lib/alert';
+import { authenticateWithBiometrics, getBiometricLockEnabled, isBiometricAvailable, setBiometricLockEnabled } from '../lib/biometric';
+import { getHijriDateEnabled, setHijriDateEnabled } from '../lib/hijriSetting';
+import { getMarketingConsent, type MarketingConsent } from '../lib/marketingConsent';
+import { shareMyData } from '../lib/myData';
+import { alertNotSaved } from '../lib/notSaved';
+import { openLink } from '../lib/openLink';
+import { getNotificationPermissionStatus } from '../lib/pushNotifications';
+import { STORE_URL } from '../lib/shareLinks';
+import { visitChoice } from '../lib/visitPrivacy';
+import type { RootStackParamList } from '../navigation/types';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 
-const APPEARANCE_OPTIONS: Array<{ value: ThemeMode; label: string }> = [
-  { value: 'system', label: 'تلقائي' },
-  { value: 'light', label: 'فاتح' },
-  { value: 'dark', label: 'داكن' },
-];
+const APPEARANCE: Record<ThemeMode, string> = { system: 'تلقائي', light: 'فاتح', dark: 'داكن' };
 
-type MarketingChannelConfig = {
-  key: MarketingChannel;
-  icon: keyof typeof Ionicons.glyphMap;
-  label: string;
-  hint: string;
-};
-
-const MARKETING_CHANNELS: MarketingChannelConfig[] = [
-  { key: 'email', icon: 'mail-outline', label: 'نشرات بريدية', hint: 'عروض وأخبار «يلا نسافر» عبر بريدك الإلكتروني' },
-  {
-    key: 'smsWhatsapp',
-    icon: 'chatbubble-ellipses-outline',
-    label: 'رسائل SMS / واتساب',
-    hint: 'تنبيهات وعروض عبر رسالة نصية أو واتساب',
-  },
-];
+/** A titled card of rows, with a line between each two. */
+function Group({ title, children }: { title: string; children: React.ReactNode }) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
+  const rows = React.Children.toArray(children);
+  return (
+    <>
+      <Text style={styles.sectionTitle} accessibilityRole="header">{title}</Text>
+      <View style={styles.card}>
+        {rows.map((row, i) => (
+          <React.Fragment key={i}>
+            {i > 0 ? <RowDivider /> : null}
+            {row}
+          </React.Fragment>
+        ))}
+      </View>
+    </>
+  );
+}
 
 export default function SettingsScreen() {
   const navigation = useNavigation<Nav>();
-  const { colors, mode, setMode } = useTheme();
+  const { colors, mode } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { profile, session, deleteAccount, exitGuestMode } = useAuth();
-  const canChangePassword = (session?.user?.app_metadata?.provider ?? 'email') === 'email';
   const { country, currency } = useRegion();
-  const { followersCount } = useAppState();
-  const savedCount = useSavedItems().length;
-  const [deleting, setDeleting] = useState(false);
+  const confirmSignOut = useSignOut();
+  const hasPassword = (session?.user?.app_metadata?.provider ?? 'email') === 'email';
+  const userId = profile?.id;
 
-  const [biometricAvailable, setBiometricAvailable] = useState(false);
-  const [biometricEnabled, setBiometricEnabled] = useState(false);
-  const [biometricLoading, setBiometricLoading] = useState(true);
-  const [hijriEnabled, setHijriEnabledState] = useState(false);
-  const [reminderSettings, setReminderSettingsState] = useState<Record<ReminderType, boolean> | null>(null);
-  const [marketingConsent, setMarketingConsentState] = useState<MarketingConsent>(DEFAULT_MARKETING_CONSENT);
-  const [marketingLoading, setMarketingLoading] = useState(true);
-  const [aiConsent, setAiConsentState] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [preparingData, setPreparingData] = useState(false);
+  // Null until the phone answers.
+  const [lock, setLock] = useState<{ available: boolean; on: boolean } | null>(null);
+  const [hijri, setHijri] = useState(false);
+  const [aiConsent, setAiConsentShown] = useState(false);
+  const [notifications, setNotifications] = useState<string | null>(null);
+  const [marketing, setMarketing] = useState<MarketingConsent | null>(null);
 
   useEffect(() => {
-    (async () => {
-      const [available, enabled] = await Promise.all([isBiometricAvailable(), getBiometricLockEnabled()]);
-      setBiometricAvailable(available);
-      setBiometricEnabled(available && enabled);
-      setBiometricLoading(false);
-    })();
-    getHijriDateEnabled().then(setHijriEnabledState);
-    getReminderSettings().then(setReminderSettingsState);
+    Promise.all([isBiometricAvailable(), getBiometricLockEnabled()]).then(([available, enabled]) =>
+      setLock({ available, on: available && enabled })
+    );
+    getHijriDateEnabled().then(setHijri);
   }, []);
 
-  useEffect(() => {
-    if (!profile) {
-      setMarketingLoading(false);
+  // These are changed on their own pages, so they're read again on the way back.
+  useFocusEffect(
+    useCallback(() => {
+      if (!userId) return;
+      let active = true;
+      getNotificationPermissionStatus().then((s) => active && setNotifications(s)).catch(() => {});
+      getMarketingConsent(userId).then((c) => active && setMarketing(c));
+      getAiConsent(userId).then((c) => active && setAiConsentShown(c));
+      return () => {
+        active = false;
+      };
+    }, [userId])
+  );
+
+  const toggleLock = async (on: boolean) => {
+    // Off too: whoever holds an open phone shouldn't be able to remove the lock.
+    if (!(await authenticateWithBiometrics(on ? 'فعّل قفل التطبيق' : 'أكّد إنك صاحب الحساب'))) return;
+    try {
+      await setBiometricLockEnabled(on);
+      setLock((now) => now && { ...now, on });
+    } catch {
+      alertNotSaved();
+    }
+  };
+
+  const toggleHijri = async (on: boolean) => {
+    setHijri(on);
+    try {
+      await setHijriDateEnabled(on);
+    } catch {
+      setHijri(!on);
+      alertNotSaved();
+    }
+  };
+
+  const toggleAi = async (on: boolean) => {
+    if (!userId) return;
+    if (on) {
+      setAiConsentShown(await ensureAiConsent(userId));
       return;
     }
-    setMarketingLoading(true);
-    getMarketingConsent(profile.id).then((consent) => {
-      setMarketingConsentState(consent);
-      setMarketingLoading(false);
-    });
-  }, [profile?.id]);
-
-  useEffect(() => {
-    if (profile) getAiConsent(profile.id).then(setAiConsentState);
-    else setAiConsentState(false);
-  }, [profile?.id]);
-
-  const handleToggleAi = async (value: boolean) => {
-    if (!profile) return;
-    if (value) {
-      setAiConsentState(await ensureAiConsent(profile.id));
-      return;
-    }
-    setAiConsentState(false);
-    await setAiConsent(profile.id, false);
+    setAiConsentShown(false);
+    await setAiConsent(userId, false);
   };
 
-  const handleToggleBiometric = async (value: boolean) => {
-    setBiometricEnabled(value);
-    await setBiometricLockEnabled(value);
+  const askForMyData = () => {
+    if (preparingData) return;
+    Alert.alert('نسخة من بياناتي', 'نجهز لك ملف فيه كل اللي حفظته بحسابك: ملفك، رحلاتك، محفوظاتك، أختامك ورسائلك. الملف خاص فيك، فاحفظه بمكان آمن.', [
+      { text: 'إلغاء', style: 'cancel' },
+      {
+        text: 'جهّز الملف',
+        onPress: async () => {
+          setPreparingData(true);
+          const error = await shareMyData();
+          setPreparingData(false);
+          if (error) Alert.alert('ما قدرنا نجهز الملف', error);
+        },
+      },
+    ]);
   };
 
-  const handleToggleHijri = async (value: boolean) => {
-    setHijriEnabledState(value);
-    await setHijriDateEnabled(value);
-  };
-
-  const handleToggleReminder = async (type: ReminderType, value: boolean) => {
-    setReminderSettingsState((prev) => (prev ? { ...prev, [type]: value } : prev));
-    await setReminderEnabled(type, value);
-    if (value && profile) void maybeRequestPushPermission(profile.id, 'انحفظ اختيارك. فعّل الإشعارات عشان يوصلك التذكير على جوالك.');
-  };
-
-  const handleToggleMarketing = async (channel: MarketingChannel, value: boolean) => {
-    if (!profile) return;
-    setMarketingConsentState((prev) => ({ ...prev, [channel]: value }));
-    await setMarketingConsent(profile.id, channel, value);
-  };
-
-  const handleDeleteAccount = () => {
+  const askToDeleteAccount = () => {
     Alert.alert(
       'حذف الحساب نهائيًا؟',
       'بيُحذف حسابك وكل بياناتك (رحلاتك، تقييماتك، اهتماماتك، صداقاتك، محادثاتك، مستنداتك الشخصية، صورك) بشكل نهائي ولا يمكن التراجع عنه.',
@@ -164,293 +149,130 @@ export default function SettingsScreen() {
           text: 'حذف الحساب',
           style: 'destructive',
           onPress: async () => {
-            // Require a second factor beyond a single system alert tap: if
-            // someone else is holding an unlocked phone, confirm it's really
-            // the account owner before this irreversible action runs. Only
-            // gated when biometrics/passcode are actually set up on the
-            // device — otherwise this would lock out users with no way to
-            // confirm at all.
-            if (await isBiometricAvailable()) {
-              const confirmed = await authenticateWithBiometrics('أكّد حذف حسابك نهائيًا');
-              if (!confirmed) return;
-            }
+            // Someone else may be holding an open phone. A phone without a
+            // passcode has nothing to ask for, and mustn't trap its owner.
+            if ((await isBiometricAvailable()) && !(await authenticateWithBiometrics('أكّد حذف حسابك نهائيًا'))) return;
             setDeleting(true);
-            const { error: deleteError } = await deleteAccount();
+            const { error } = await deleteAccount();
             setDeleting(false);
-            if (deleteError) {
-              Alert.alert('صار خطأ', 'تعذّر حذف الحساب، حاول مرة ثانية لاحقًا.');
-            }
+            if (error) Alert.alert('ما انحذف الحساب', 'تأكد من اتصالك بالإنترنت وحاول مرة ثانية.');
           },
         },
       ]
     );
   };
 
+  const header = (
+    <View style={styles.header}>
+      <BackButton onPress={() => navigation.goBack()} />
+      <Text style={styles.headerTitle}>الإعدادات</Text>
+      <HeaderSpacer />
+    </View>
+  );
+
+  if (session && !profile) {
+    return (
+      <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
+        {header}
+        <ProfileUnavailable />
+      </SafeAreaView>
+    );
+  }
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
-      <View style={styles.header}>
-        <BackButton onPress={() => navigation.goBack()} />
-        <Text style={styles.headerTitle}>الإعدادات</Text>
-        <HeaderSpacer />
-      </View>
-
+      {header}
       <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
         {profile ? (
-          <>
-            <TouchableOpacity
-              style={styles.profileCard}
-              activeOpacity={0.85}
-              onPress={() => navigation.navigate('EditProfile')}
-            >
-              <PersonAvatar avatarUrl={profile.avatarUrl} size={52} />
-              <View style={styles.profileTextWrap}>
-                <Text style={styles.profileName} numberOfLines={1}>{profile.name}</Text>
-                <Text style={styles.profileMeta} numberOfLines={1}>تعديل الملف · @{profile.username}</Text>
-              </View>
-              <Ionicons name="chevron-back" size={iconSize.md} color={colors.primaryInk} />
-            </TouchableOpacity>
-
-            <Text style={styles.sectionTitle}>الحساب</Text>
-            <View style={styles.tileRow}>
-              <TouchableOpacity style={styles.tile} activeOpacity={0.85} onPress={() => navigation.navigate('SavedPlaces')}>
-                <View style={[styles.tileIconWrap, { backgroundColor: colors.accentSoft }]}>
-                  <Ionicons name="heart-outline" size={iconSize.md} color={colors.accentDark} />
-                </View>
-                <Text style={styles.tileValue}>{savedCount}</Text>
-                <Text style={styles.tileLabel}>محفوظاتي</Text>
-              </TouchableOpacity>
-              <TouchableOpacity style={styles.tile} activeOpacity={0.85} onPress={() => navigation.navigate('TravelPreferences')}>
-                <View style={[styles.tileIconWrap, { backgroundColor: colors.primarySoft }]}>
-                  <Ionicons name="options-outline" size={iconSize.md} color={colors.primaryInk} />
-                </View>
-                <Text style={styles.tileValue}>{profile.interests.length} من {INTEREST_TAGS.length}</Text>
-                <Text style={styles.tileLabel}>تفضيلات السفر</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={styles.tile}
-                activeOpacity={0.85}
-                onPress={() => navigation.navigate('FollowList', { userId: profile.id, mode: 'followers' })}
-              >
-                <View style={[styles.tileIconWrap, { backgroundColor: colors.successSoft }]}>
-                  <Ionicons name="eye-outline" size={iconSize.md} color={colors.successDark} />
-                </View>
-                <Text style={styles.tileValue}>{followersCount}</Text>
-                <Text style={styles.tileLabel}>متابعيني</Text>
-              </TouchableOpacity>
-            </View>
-
-            <Text style={styles.sectionTitle}>المظهر</Text>
-            <View style={styles.appearanceRow}>
-              {APPEARANCE_OPTIONS.map((option) => {
-                const active = mode === option.value;
-                return (
-                  <TouchableOpacity
-                    key={option.value}
-                    style={styles.appearanceOption}
-                    activeOpacity={0.85}
-                    onPress={() => setMode(option.value)}
-                  >
-                    <View style={[styles.appearanceFrame, active && styles.appearanceFrameActive]}>
-                      <PreviewCard style={option.value} />
-                    </View>
-                    <Text style={[styles.appearanceLabel, active && styles.appearanceLabelActive]}>{option.label}</Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
-
-            <Text style={styles.sectionTitle}>إدارة الحساب</Text>
-            <View style={styles.card}>
-              <ListRow icon="person-outline" label="البيانات الشخصية" onPress={() => navigation.navigate('PersonalInfo')} />
-              <RowDivider />
-              <ListRow icon="people-outline" label="أصدقائي" onPress={() => navigation.navigate('Friends')} />
-              <RowDivider />
-              <ListRow icon="ban-outline" label="المحظورين" onPress={() => navigation.navigate('BlockedUsers')} />
-              <RowDivider />
-              <ListRow icon="wallet-outline" label="محفظتي" onPress={() => navigation.navigate('Wallet')} />
-              <RowDivider />
-              <ListRow
-                icon="document-text-outline"
-                label="وثائقي الشخصية"
-                onPress={() => navigation.navigate('PersonalDocuments')}
-              />
-            </View>
-
-
-            <Text style={styles.sectionTitle}>الأمان</Text>
-            <View style={styles.card}>
-              {canChangePassword ? (
-                <>
-                  <ListRow
-                    icon="key-outline"
-                    label="تغيير كلمة المرور"
-                    onPress={() => navigation.navigate('ChangePassword')}
-                  />
-                  <RowDivider />
-                </>
-              ) : null}
-              <View style={styles.switchRow}>
-                <Ionicons name="lock-closed-outline" size={iconSize.lg} color={colors.text} />
-                <View style={styles.switchTextWrap}>
-                  <Text style={styles.switchLabel}>تفعيل بصمة الوجه / الإصبع</Text>
-                  {!biometricLoading && !biometricAvailable ? (
-                    <Text style={styles.switchHint}>جهازك ما يدعم بصمة الوجه أو الإصبع، أو ما فيه بصمة مسجّلة</Text>
-                  ) : (
-                    <Text style={styles.switchHint}>يطلب فتح قفل جهازك كل ما تفتح التطبيق</Text>
-                  )}
-                </View>
-                <Switch
-                  value={biometricEnabled}
-                  onValueChange={handleToggleBiometric}
-                  disabled={biometricLoading || !biometricAvailable}
-                  trackColor={{ false: colors.border, true: colors.primary }}
-                />
-              </View>
-            </View>
-          </>
+          <Group title="حسابي">
+            <ListRow icon="person-outline" label="بياناتي" onPress={() => navigation.navigate('PersonalInfo')} />
+            {hasPassword ? (
+              <ListRow icon="key-outline" label="الإيميل وكلمة المرور" onPress={() => navigation.navigate('ChangePassword')} />
+            ) : null}
+            <SwitchRow
+              icon="lock-closed-outline"
+              label="قفل التطبيق ببصمة الوجه"
+              hint={lock && !lock.available ? 'جوالك ما فيه بصمة وجه أو إصبع مسجّلة' : undefined}
+              value={!!lock?.on}
+              disabled={!lock?.available}
+              onChange={toggleLock}
+            />
+          </Group>
         ) : (
-          <TouchableOpacity style={styles.guestCard} activeOpacity={0.85} onPress={() => exitGuestMode()}>
-            <Ionicons name="log-in-outline" size={iconSize.md} color={colors.primaryInk} />
-            <View style={styles.guestCardTextWrap}>
-              <Text style={styles.guestCardTitle}>سجّل دخول أو أنشئ حساب</Text>
-              <Text style={styles.guestCardSubtitle}>عشان تقدر تعدّل معلومات حسابك وتحفظ بياناتك</Text>
+          <TouchableOpacity style={styles.guestCard} activeOpacity={0.85} accessibilityRole="button" onPress={() => exitGuestMode()}>
+            <Ionicons name="log-in-outline" size={iconSize.lg} color={colors.primaryInk} />
+            <View style={styles.guestText}>
+              <Text style={styles.guestTitle}>سجّل دخول أو أنشئ حساب</Text>
+              <Text style={styles.guestSubtitle}>عشان تنحفظ رحلاتك وتوصلك إشعاراتها</Text>
             </View>
-            <Ionicons name="chevron-back" size={iconSize.sm} color={colors.primaryInk} />
+            <Ionicons name="chevron-back" size={iconSize.md} color={colors.primaryInk} />
           </TouchableOpacity>
         )}
 
-        <Text style={styles.sectionTitle}>التفضيلات</Text>
-        <View style={styles.card}>
-          <ListRow
-            icon="earth-outline"
-            label="البلد"
-            value={country.name}
-            onPress={() => navigation.navigate('CountrySetting')}
-          />
-          <RowDivider />
-          <ListRow
-            icon="cash-outline"
-            label="عرض العملة"
-            value={`${currency.flag} ${currency.code}`}
-            onPress={() => navigation.navigate('CurrencySetting')}
-          />
-          <RowDivider />
-          <View style={styles.switchRow}>
-            <Ionicons name="moon-outline" size={iconSize.lg} color={colors.text} />
-            <View style={styles.switchTextWrap}>
-              <Text style={styles.switchLabel}>التاريخ الهجري</Text>
-              <Text style={styles.switchHint}>يظهر جنب التاريخ الميلادي في تفاصيل الرحلة</Text>
-            </View>
-            <Switch
-              value={hijriEnabled}
-              onValueChange={handleToggleHijri}
-              trackColor={{ false: colors.border, true: colors.primary }}
+        <Group title="التطبيق">
+          {profile ? (
+            <ListRow
+              icon="notifications-outline"
+              label="الإشعارات والتذكيرات"
+              value={notifications === 'granted' ? 'شغالة' : notifications === 'denied' || notifications === 'undetermined' ? 'مقفلة' : undefined}
+              onPress={() => navigation.navigate('Reminders')}
             />
-          </View>
-        </View>
-
-        {profile && reminderSettings ? (
-          <>
-            <Text style={styles.sectionTitle}>التذكيرات الذكية</Text>
-            <View style={styles.card}>
-              {(Object.keys(REMINDER_TYPE_LABELS) as ReminderType[]).map((type, index, arr) => (
-                <React.Fragment key={type}>
-                  <View style={styles.switchRow}>
-                    <View style={styles.switchTextWrap}>
-                      <Text style={styles.switchLabel}>{REMINDER_TYPE_LABELS[type]}</Text>
-                    </View>
-                    <Switch
-                      value={reminderSettings[type]}
-                      onValueChange={(v) => handleToggleReminder(type, v)}
-                      trackColor={{ false: colors.border, true: colors.primary }}
-                    />
-                  </View>
-                  {index < arr.length - 1 ? <RowDivider full /> : null}
-                </React.Fragment>
-              ))}
-            </View>
-          </>
-        ) : null}
+          ) : null}
+          <ListRow icon="contrast-outline" label="المظهر" value={APPEARANCE[mode]} onPress={() => navigation.navigate('AppearanceSetting')} />
+          <ListRow icon="cash-outline" label="العملة" value={currency.symbol} onPress={() => navigation.navigate('CurrencySetting')} />
+          <ListRow icon="earth-outline" label="البلد" value={country.name} onPress={() => navigation.navigate('CountrySetting')} />
+          <SwitchRow icon="moon-outline" label="التاريخ الهجري" hint="جنب الميلادي في رحلاتك" value={hijri} onChange={toggleHijri} />
+        </Group>
 
         {profile ? (
-          <>
-            <Text style={styles.sectionTitle}>التسويق والعروض</Text>
-            <View style={styles.card}>
-              <Text style={styles.marketingIntro}>
-                اختر القنوات اللي تحب نتواصل فيها معك بعروض وأخبار «يلا نسافر». كل قناة اختيارية تمامًا ومنفصلة عن غيرها، وتقدر توقفها في أي وقت من هنا.
-              </Text>
-              <RowDivider full />
-              {MARKETING_CHANNELS.map((channel, index, arr) => (
-                <React.Fragment key={channel.key}>
-                  <View style={styles.switchRow}>
-                    <Ionicons name={channel.icon} size={iconSize.lg} color={colors.text} />
-                    <View style={styles.switchTextWrap}>
-                      <Text style={styles.switchLabel}>{channel.label}</Text>
-                      <Text style={styles.switchHint}>{channel.hint}</Text>
-                    </View>
-                    <Switch
-                      value={marketingConsent[channel.key]}
-                      onValueChange={(v) => handleToggleMarketing(channel.key, v)}
-                      disabled={marketingLoading}
-                      trackColor={{ false: colors.border, true: colors.primary }}
-                    />
-                  </View>
-                  {index < arr.length - 1 ? <RowDivider /> : null}
-                </React.Fragment>
-              ))}
-            </View>
-          </>
+          <Group title="الخصوصية">
+            {profile.visitedVisibility ? (
+              <ListRow
+                icon="eye-outline"
+                label="مين يشوف المدن اللي زرتها"
+                value={visitChoice(profile.visitedVisibility).label}
+                onPress={() => navigation.navigate('VisitedPrivacy')}
+              />
+            ) : null}
+            <ListRow icon="ban-outline" label="المحظورين" onPress={() => navigation.navigate('BlockedUsers')} />
+            <SwitchRow
+              icon="sparkles-outline"
+              label="موافقة سند"
+              hint="نرسل اللي تكتبه له إلى شركة Anthropic عشان يجاوبك"
+              value={aiConsent}
+              onChange={toggleAi}
+            />
+            <ListRow
+              icon="megaphone-outline"
+              label="العروض والأخبار"
+              value={marketing ? (marketing.email || marketing.smsWhatsapp ? 'مفعّلة' : 'مقفلة') : undefined}
+              onPress={() => navigation.navigate('Marketing')}
+            />
+            <ListRow
+              icon="download-outline"
+              label="نسخة من بياناتي"
+              value={preparingData ? 'نجهزها...' : undefined}
+              onPress={askForMyData}
+            />
+          </Group>
         ) : null}
 
-        <Text style={styles.sectionTitle}>معلومات ومساعدة</Text>
-        <View style={styles.card}>
+        <Group title="المساعدة">
           <ListRow icon="chatbubbles-outline" label="تواصل معنا" onPress={() => navigation.navigate('Contact')} />
-          <RowDivider />
-          <ListRow icon="information-circle-outline" label="من نحن" onPress={() => navigation.navigate('About')} />
-          <RowDivider />
-          <ListRow icon="document-text-outline" label="الشروط والأحكام" onPress={() => navigation.navigate('Terms')} />
-          <RowDivider />
+          <ListRow icon="star-outline" label="قيّم التطبيق" onPress={() => openLink(`${STORE_URL}?action=write-review`)} />
           <ListRow icon="shield-checkmark-outline" label="سياسة الخصوصية" onPress={() => navigation.navigate('PrivacyPolicy')} />
-        </View>
+          <ListRow icon="information-circle-outline" label="من نحن والشروط" onPress={() => navigation.navigate('About')} />
+        </Group>
 
         {profile ? (
-          <>
-            <Text style={styles.sectionTitle}>الخصوصية والأمور القانونية</Text>
-            <View style={styles.card}>
-              {profile.visitedVisibility ? (
-                <>
-                  <ListRow
-                    icon="earth-outline"
-                    label="مين يشوف المدن اللي زرتها؟"
-                    value={visitChoice(profile.visitedVisibility).label}
-                    onPress={() => navigation.navigate('VisitedPrivacy')}
-                  />
-                  <RowDivider />
-                </>
-              ) : null}
-              <View style={styles.switchRow}>
-                <Ionicons name="sparkles-outline" size={iconSize.lg} color={colors.text} />
-                <View style={styles.switchTextWrap}>
-                  <Text style={styles.switchLabel}>سند بالذكاء الاصطناعي</Text>
-                  <Text style={styles.switchHint}>إرسال اللي تكتبه له إلى شركة Anthropic عشان يجاوبك</Text>
-                </View>
-                <Switch
-                  value={aiConsent}
-                  onValueChange={handleToggleAi}
-                  trackColor={{ false: colors.border, true: colors.primary }}
-                />
-              </View>
-              <RowDivider />
-              {deleting ? (
-                <View style={styles.deletingRow}>
-                  <ActivityIndicator color={colors.red} />
-                </View>
-              ) : (
-                <ListRow icon="trash-outline" label="حذف الحساب نهائيًا" danger onPress={handleDeleteAccount} />
-              )}
-            </View>
-          </>
+          <View style={styles.leave}>
+            <DangerButton label="تسجيل الخروج" icon="log-out-outline" onPress={confirmSignOut} />
+            {deleting ? (
+              <ActivityIndicator color={colors.red} style={styles.deleting} />
+            ) : (
+              <DangerButton label="حذف الحساب نهائيًا" icon="trash-outline" compact onPress={askToDeleteAccount} />
+            )}
+          </View>
         ) : null}
       </ScrollView>
     </SafeAreaView>
@@ -469,97 +291,28 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     borderBottomColor: colors.border,
   },
   headerTitle: { color: colors.text, fontSize: fontSize.subtitle, fontWeight: '700' },
-  body: { padding: spacing.lg, paddingBottom: spacing.xxl * 2 },
-  profileCard: {
-    flexDirection: 'row-reverse',
-    alignItems: 'center',
-    gap: spacing.md,
-    backgroundColor: colors.surface,
-    borderRadius: radius.md,
-    padding: spacing.lg,
-    marginBottom: spacing.xl,
-    ...cardShadow,
-  },
-  profileTextWrap: { flex: 1, alignItems: 'flex-end' },
-  profileName: { color: colors.text, fontSize: fontSize.subtitle, fontWeight: '700', textAlign: 'right' },
-  profileMeta: { color: colors.textMuted, fontSize: fontSize.base, textAlign: 'right', marginTop: 2 },
+  body: { paddingHorizontal: spacing.lg, paddingBottom: spacing.xxl * 2 },
   guestCard: {
     flexDirection: 'row-reverse',
     alignItems: 'center',
     gap: spacing.md,
     backgroundColor: colors.primarySoft,
-    borderRadius: radius.md,
+    borderRadius: radius.lg,
     padding: spacing.lg,
-    marginBottom: spacing.xl,
+    marginTop: spacing.lg,
   },
-  guestCardTextWrap: { flex: 1, alignItems: 'flex-end' },
-  guestCardTitle: { color: colors.text, fontSize: fontSize.bodyLg, fontWeight: '700', textAlign: 'right' },
-  guestCardSubtitle: { color: colors.textMuted, fontSize: fontSize.base, textAlign: 'right', marginTop: 2, lineHeight: 16 },
-  appearanceRow: { flexDirection: 'row-reverse', gap: spacing.sm, marginBottom: spacing.xl },
-  appearanceOption: { flex: 1, alignItems: 'center', gap: spacing.xs },
-  appearanceFrame: {
-    width: '100%',
-    aspectRatio: 1,
-    borderRadius: radius.md,
-    borderWidth: 2,
-    borderColor: colors.border,
-    overflow: 'hidden',
-    padding: 3,
-  },
-  appearanceFrameActive: { borderColor: colors.primary },
-  appearanceLabel: { color: colors.textMuted, fontSize: fontSize.base, fontWeight: '600' },
-  appearanceLabelActive: { color: colors.primaryInk, fontWeight: '700' },
-  tileRow: { flexDirection: 'row-reverse', gap: spacing.sm, marginBottom: spacing.xl },
-  tile: {
-    flex: 1,
-    alignItems: 'center',
-    gap: spacing.xs,
-    backgroundColor: colors.surface,
-    borderRadius: radius.md,
-    paddingVertical: spacing.md,
-    ...cardShadow,
-  },
-  tileIconWrap: {
-    width: 34,
-    height: 34,
-    borderRadius: radius.pill,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 2,
-  },
-  tileValue: { color: colors.text, fontSize: fontSize.body, fontWeight: '700' },
-  tileLabel: { color: colors.textMuted, fontSize: fontSize.small, fontWeight: '600', textAlign: 'center' },
+  guestText: { flex: 1, gap: 2 },
+  guestTitle: { color: colors.text, fontSize: fontSize.bodyLg, fontWeight: '700', textAlign: 'right' },
+  guestSubtitle: { color: colors.textMuted, fontSize: fontSize.base, lineHeight: 20, textAlign: 'right' },
   sectionTitle: {
     color: colors.text,
-    fontSize: fontSize.subtitle,
+    fontSize: fontSize.bodyLg,
     fontWeight: '700',
     textAlign: 'right',
-    marginBottom: spacing.md,
-    marginTop: spacing.xxl,
+    marginTop: spacing.xl,
+    marginBottom: spacing.sm,
   },
-  card: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.md,
-    overflow: 'hidden',
-    ...cardShadow,
-  },
-  deletingRow: { minHeight: ROW_MIN_HEIGHT, justifyContent: 'center' },
-  switchRow: {
-    flexDirection: 'row-reverse',
-    alignItems: 'center',
-    gap: spacing.lg,
-    minHeight: ROW_MIN_HEIGHT,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
-  },
-  switchTextWrap: { flex: 1 },
-  switchLabel: { color: colors.text, fontSize: fontSize.subtitle, fontWeight: '500', textAlign: 'right' },
-  switchHint: { color: colors.textMuted, fontSize: fontSize.body, textAlign: 'right', marginTop: 2, lineHeight: 20 },
-  marketingIntro: {
-    color: colors.textMuted,
-    fontSize: fontSize.body,
-    lineHeight: 20,
-    textAlign: 'right',
-    padding: spacing.lg,
-  },
+  card: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg, overflow: 'hidden' },
+  leave: { gap: spacing.lg, marginTop: spacing.xxl },
+  deleting: { minHeight: 44 },
 });

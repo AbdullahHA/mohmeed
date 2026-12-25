@@ -5,6 +5,7 @@ import Text from './Text';
 import { PersonName } from './TeamBadge';
 import BackButton, { HeaderButton } from './BackButton';
 import { useContentReport } from '../hooks/useContentReport';
+import { Alert } from '../lib/alert';
 import { fontSize, spacing } from '../theme/colors';
 import type { TravelPost } from '../types';
 
@@ -13,11 +14,13 @@ type Props = {
   /** Who posted it. Left out for the user's own posts. */
   author?: { id: string; name: string };
   onAuthorPress?: () => void;
+  /** On your own posts. */
+  onDelete?: (post: TravelPost) => void;
   onClose: () => void;
 };
 
 /** One travel post, full screen: the photo with its caption and date. */
-export default function PostViewer({ post, author, onAuthorPress, onClose }: Props) {
+export default function PostViewer({ post, author, onAuthorPress, onDelete, onClose }: Props) {
   const insets = useSafeAreaInsets();
   const report = useContentReport();
   return (
@@ -54,9 +57,23 @@ export default function PostViewer({ post, author, onAuthorPress, onClose }: Pro
               report.open({
                 userId: author.id,
                 name: author.name,
-                label: 'المدونة',
+                label: 'المنشور',
                 content: { kind: 'post', id: post.id, text: post.caption },
               })
+            }
+          />
+        ) : null}
+        {post && onDelete ? (
+          <HeaderButton
+            variant="overlay"
+            icon="trash-outline"
+            label="حذف المنشور"
+            style={[styles.options, { top: insets.top + spacing.md }]}
+            onPress={() =>
+              Alert.alert('حذف المنشور؟', 'بتنحذف الصورة وكلامها من ملفك نهائيًا.', [
+                { text: 'إلغاء', style: 'cancel' },
+                { text: 'حذف', style: 'destructive', onPress: () => onDelete(post) },
+              ])
             }
           />
         ) : null}

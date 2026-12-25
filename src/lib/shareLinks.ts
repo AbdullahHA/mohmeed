@@ -4,6 +4,8 @@
 // Store. What's after the # stays on the phone and never reaches the server.
 const OPEN_PAGE = 'https://abdullahha.github.io/mohmeed/go/';
 
+export const STORE_URL = 'https://apps.apple.com/sa/app/id6828879673';
+
 export function profileLink(username: string): string {
   return `${OPEN_PAGE}#u=${username}`;
 }

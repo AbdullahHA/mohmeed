@@ -8,6 +8,8 @@ const SIZES = {
   avatar: { shortSide: 512, quality: 0.8 },
   cover: { shortSide: 900, quality: 0.8 },
   photo: { shortSide: 1200, quality: 0.8 },
+  // For a grid of three across.
+  small: { shortSide: 400, quality: 0.75 },
   // Small print on a ticket or a passport has to stay clear.
   document: { shortSide: 1800, quality: 0.88 },
 } as const;
@@ -57,3 +59,7 @@ export async function uploadPhoto(
   if (error) throw error;
   return fullPath;
 }
+
+/** Where a post's small copy sits, from the path or the link of the photo.
+ * One posted before 1.0.5 has none. */
+export const smallCopy = (path: string): string => path.replace(/\.jpg(?=$|\?)/, '_s.jpg');

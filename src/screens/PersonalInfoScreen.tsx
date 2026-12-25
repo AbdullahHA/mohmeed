@@ -5,7 +5,6 @@ import {
   StyleSheet,
   ScrollView,
   TouchableOpacity,
-  TextInput,
   Platform,
   KeyboardAvoidingView,
 } from 'react-native';
@@ -18,15 +17,27 @@ import { fontSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import FormFooter from '../components/FormFooter';
 import { useAuth } from '../context/AuthContext';
+import { useUnsavedChanges } from '../hooks/useUnsavedChanges';
 import CountryPickerModal from '../components/CountryPickerModal';
 import { parseIsoDate, toIsoDate as formatDate } from '../lib/tripDates';
 import type { RootStackParamList } from '../navigation/types';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 
-const TITLE_OPTIONS = ['السيد', 'السيدة'];
 const GENDER_OPTIONS = ['ذكر', 'أنثى'];
 const MARITAL_OPTIONS = ['أعزب', 'متزوج', 'مطلّق', 'أرمل'];
+
+/** Every field says what it is for, so nobody fills one in for nothing. */
+function FieldLabel({ label, why }: { label: string; why: string }) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
+  return (
+    <>
+      <Text style={styles.label}>{label} (اختياري)</Text>
+      <Text style={styles.why}>{why}</Text>
+    </>
+  );
+}
 
 export default function PersonalInfoScreen() {
   const navigation = useNavigation<Nav>();
@@ -34,18 +45,13 @@ export default function PersonalInfoScreen() {
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { profile, updateProfile } = useAuth();
 
-  const [phone, setPhone] = useState(profile?.phone ?? '');
-  const [title, setTitle] = useState(profile?.title ?? '');
-  const [firstName, setFirstName] = useState(profile?.firstName ?? '');
-  const [lastName, setLastName] = useState(profile?.lastName ?? '');
   const [gender, setGender] = useState(profile?.gender ?? '');
   const [birthDate, setBirthDate] = useState<Date | null>(
     parseIsoDate(profile?.birthDate)
   );
   const [showDatePicker, setShowDatePicker] = useState(false);
   const [nationality, setNationality] = useState(profile?.nationality ?? '');
-  const [countryOfResidence, setCountryOfResidence] = useState(profile?.countryOfResidence ?? '');
-  const [pickerOpen, setPickerOpen] = useState<'nationality' | 'residence' | null>(null);
+  const [pickerOpen, setPickerOpen] = useState(false);
   const [maritalStatus, setMaritalStatus] = useState(profile?.maritalStatus ?? '');
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -54,7 +60,16 @@ export default function PersonalInfoScreen() {
   // The save bar is always on screen, so its ✓ has to go once something changes.
   useEffect(() => {
     setSavedTick(false);
-  }, [phone, title, firstName, lastName, gender, birthDate, nationality, countryOfResidence, maritalStatus]);
+  }, [gender, birthDate, nationality, maritalStatus]);
+
+  const birthDay = birthDate ? formatDate(birthDate) : '';
+  const dirty =
+    !!profile &&
+    (gender !== (profile.gender ?? '') ||
+      birthDay !== (profile.birthDate ?? '') ||
+      nationality !== (profile.nationality ?? '') ||
+      maritalStatus !== (profile.maritalStatus ?? ''));
+  useUnsavedChanges(dirty);
 
   const handleSaveInfo = async () => {
     if (!profile || saving) return;
@@ -62,19 +77,14 @@ export default function PersonalInfoScreen() {
     setSaveError(null);
     setSavedTick(false);
     const { error } = await updateProfile({
-      phone: phone.trim() || null,
-      title: title || null,
-      first_name: firstName.trim() || null,
-      last_name: lastName.trim() || null,
       gender: gender || null,
-      birth_date: birthDate ? formatDate(birthDate) : null,
+      birth_date: birthDay || null,
       nationality: nationality.trim() || null,
-      country_of_residence: countryOfResidence.trim() || null,
       marital_status: maritalStatus || null,
     });
     setSaving(false);
     if (error) {
-      setSaveError('تعذّر الحفظ، حاول مرة ثانية');
+      setSaveError('ما انحفظ. تأكد من اتصالك وحاول مرة ثانية');
       return;
     }
     setSavedTick(true);
@@ -85,70 +95,27 @@ export default function PersonalInfoScreen() {
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <View style={styles.header}>
         <BackButton onPress={() => navigation.goBack()} />
-        <Text style={styles.headerTitle}>البيانات الشخصية</Text>
+        <Text style={styles.headerTitle}>بياناتي</Text>
         <HeaderSpacer />
       </View>
 
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
-        <Text style={styles.sectionHint}>
-          تساعدنا هذي المعلومات نخصّص تجربتك وتسهّل عليك الحجوزات والخدمات المستقبلية.
-        </Text>
+        <Text style={styles.sectionHint}>كلها اختيارية، وتشوفها أنت بس. عبّ اللي يفيدك منها.</Text>
 
         <Text style={styles.label}>البريد الإلكتروني</Text>
         <View style={styles.readonlyRow}>
           <Text style={styles.readonlyText}>{profile?.email ?? '—'}</Text>
         </View>
 
-        <Text style={styles.label}>رقم الجوال</Text>
-        <TextInput
-          style={styles.input}
-          placeholder="05xxxxxxxx"
-          placeholderTextColor={colors.textFaint}
-          value={phone}
-          onChangeText={setPhone}
-          keyboardType="phone-pad"
-          textAlign="right"
-        />
-
-        <Text style={styles.label}>اللقب</Text>
-        <View style={styles.chipsRow}>
-          {TITLE_OPTIONS.map((option) => (
-            <TouchableOpacity
-              key={option}
-              style={[styles.chip, title === option && styles.chipActive]}
-              activeOpacity={0.8}
-              onPress={() => setTitle(title === option ? '' : option)}
-            >
-              <Text style={[styles.chipText, title === option && styles.chipTextActive]}>{option}</Text>
-            </TouchableOpacity>
-          ))}
-        </View>
-
-        <Text style={styles.label}>الاسم الأول</Text>
-        <TextInput
-          style={styles.input}
-          placeholderTextColor={colors.textFaint}
-          value={firstName}
-          onChangeText={setFirstName}
-          textAlign="right"
-        />
-
-        <Text style={styles.label}>اسم العائلة</Text>
-        <TextInput
-          style={styles.input}
-          placeholderTextColor={colors.textFaint}
-          value={lastName}
-          onChangeText={setLastName}
-          textAlign="right"
-        />
-
-        <Text style={styles.label}>الجنس</Text>
+        <FieldLabel label="الجنس" why="عشان يخاطبك سند صح" />
         <View style={styles.chipsRow}>
           {GENDER_OPTIONS.map((option) => (
             <TouchableOpacity
               key={option}
               style={[styles.chip, gender === option && styles.chipActive]}
               activeOpacity={0.8}
+              accessibilityRole="button"
+              accessibilityState={{ selected: gender === option }}
               onPress={() => setGender(gender === option ? '' : option)}
             >
               <Text style={[styles.chipText, gender === option && styles.chipTextActive]}>{option}</Text>
@@ -156,10 +123,10 @@ export default function PersonalInfoScreen() {
           ))}
         </View>
 
-        <Text style={styles.label}>تاريخ الميلاد</Text>
-        <TouchableOpacity style={styles.input} activeOpacity={0.8} onPress={() => setShowDatePicker(true)}>
+        <FieldLabel label="تاريخ الميلاد" why="نهنيك بيومك، ونقترح لك اللي يناسب عمرك" />
+        <TouchableOpacity style={styles.input} activeOpacity={0.8} accessibilityRole="button" accessibilityLabel={`تاريخ الميلاد، ${birthDay || 'اختر التاريخ'}`} onPress={() => setShowDatePicker(true)}>
           <Text style={birthDate ? styles.dateValue : styles.datePlaceholder}>
-            {birthDate ? formatDate(birthDate) : 'اختر التاريخ'}
+            {birthDay || 'اختر التاريخ'}
           </Text>
         </TouchableOpacity>
         {showDatePicker ? (
@@ -189,27 +156,22 @@ export default function PersonalInfoScreen() {
           </TouchableOpacity>
         ) : null}
 
-        <Text style={styles.label}>الجنسية</Text>
-        <TouchableOpacity style={styles.input} activeOpacity={0.8} onPress={() => setPickerOpen('nationality')}>
+        <FieldLabel label="الجنسية" why="عشان يجاوبك سند عن التأشيرات صح" />
+        <TouchableOpacity style={styles.input} activeOpacity={0.8} accessibilityRole="button" accessibilityLabel={`الجنسية، ${nationality || 'اختر الجنسية'}`} onPress={() => setPickerOpen(true)}>
           <Text style={nationality ? styles.dateValue : styles.datePlaceholder}>
             {nationality || 'اختر الجنسية'}
           </Text>
         </TouchableOpacity>
 
-        <Text style={styles.label}>بلد الإقامة</Text>
-        <TouchableOpacity style={styles.input} activeOpacity={0.8} onPress={() => setPickerOpen('residence')}>
-          <Text style={countryOfResidence ? styles.dateValue : styles.datePlaceholder}>
-            {countryOfResidence || 'اختر بلد الإقامة'}
-          </Text>
-        </TouchableOpacity>
-
-        <Text style={styles.label}>الحالة الاجتماعية</Text>
+        <FieldLabel label="الحالة الاجتماعية" why="نقترح وجهات تناسب العايلة أو الشلة" />
         <View style={styles.chipsRow}>
           {MARITAL_OPTIONS.map((option) => (
             <TouchableOpacity
               key={option}
               style={[styles.chip, maritalStatus === option && styles.chipActive]}
               activeOpacity={0.8}
+              accessibilityRole="button"
+              accessibilityState={{ selected: maritalStatus === option }}
               onPress={() => setMaritalStatus(maritalStatus === option ? '' : option)}
             >
               <Text style={[styles.chipText, maritalStatus === option && styles.chipTextActive]}>
@@ -221,7 +183,8 @@ export default function PersonalInfoScreen() {
       </ScrollView>
 
       <FormFooter
-        label="حفظ المعلومات"
+        label="حفظ"
+        disabled={!dirty}
         loading={saving}
         error={saveError}
         success={savedTick ? 'تم الحفظ ✓' : null}
@@ -229,13 +192,10 @@ export default function PersonalInfoScreen() {
       />
 
       <CountryPickerModal
-        visible={pickerOpen !== null}
-        title={pickerOpen === 'nationality' ? 'اختر الجنسية' : 'اختر بلد الإقامة'}
-        onSelect={(country) => {
-          if (pickerOpen === 'nationality') setNationality(country);
-          else if (pickerOpen === 'residence') setCountryOfResidence(country);
-        }}
-        onClose={() => setPickerOpen(null)}
+        visible={pickerOpen}
+        title="اختر الجنسية"
+        onSelect={setNationality}
+        onClose={() => setPickerOpen(false)}
       />
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -263,13 +223,14 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     marginBottom: spacing.sm,
   },
   label: {
-    color: colors.textMuted,
+    color: colors.text,
     fontSize: fontSize.body,
-    fontWeight: '600',
+    fontWeight: '700',
     textAlign: 'right',
     marginBottom: spacing.xs,
-    marginTop: spacing.md,
+    marginTop: spacing.xl,
   },
+  why: { color: colors.textMuted, fontSize: fontSize.base, lineHeight: 20, textAlign: 'right', marginBottom: spacing.sm },
   input: {
     backgroundColor: colors.surface,
     borderWidth: 1,
@@ -298,7 +259,8 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     borderColor: colors.border,
     borderRadius: radius.button,
     paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.sm,
+    minHeight: 44,
+    justifyContent: 'center',
   },
   chipActive: { backgroundColor: colors.primarySoft, borderColor: colors.primary },
   chipText: { color: colors.text, fontSize: fontSize.body, fontWeight: '600' },

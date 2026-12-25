@@ -18,8 +18,8 @@ type Props = {
   onSubmit: (feedback: Feedback) => Promise<{ error: string | null }>;
 };
 
-const POSITIVE_REASONS = ['سرعة تجاوب التطبيق', 'الأداء العام', 'تجربة المستخدم', 'المحتوى', 'التنقل بين الصفحات', 'أخرى'];
-const NEGATIVE_REASONS = ['واجهت أخطاء', 'ينقصه ميزات أحتاجها', 'مربك للاستخدام', 'تعطّل عندي', 'غير جذاب بصريًا', 'أخرى'];
+const POSITIVE_REASONS = ['سريع', 'سهل', 'شكله', 'المدن والأماكن', 'التخطيط مع الشلة', 'شي ثاني'];
+const NEGATIVE_REASONS = ['طلعت لي أخطاء', 'ناقصه أشياء أحتاجها', 'ما فهمت كيف أستخدمه', 'يعلّق أو يقفل', 'شكله', 'شي ثاني'];
 
 export default function FeedbackCard({ feedback, onSubmit }: Props) {
   const { colors } = useTheme();
@@ -34,9 +34,9 @@ export default function FeedbackCard({ feedback, onSubmit }: Props) {
   const reasonOptions = isPositive ? POSITIVE_REASONS : NEGATIVE_REASONS;
 
   const selectRating = (value: number) => {
+    // The reasons are different for a good and a bad rating; what was written stays.
+    if (value >= 3 !== isPositive || rating === 0) setReasons([]);
     setRating(value);
-    setReasons([]);
-    setNote('');
     setSubmitted(false);
   };
 
@@ -53,7 +53,7 @@ export default function FeedbackCard({ feedback, onSubmit }: Props) {
       Alert.alert('ما وصل تقييمك', error);
       return;
     }
-    Alert.alert('شكرًا لك', 'وصل تقييمك لفريقنا.');
+    Alert.alert('شكرًا، وصلنا تقييمك', 'يقراه فريقنا ونحسّن التطبيق على أساسه.');
     setSubmitted(true);
     // A happy user telling us so, in the app, is exactly the moment Apple's
     // own guidance recommends asking for an App Store rating — the native
@@ -79,7 +79,9 @@ export default function FeedbackCard({ feedback, onSubmit }: Props) {
               key={value}
               activeOpacity={0.7}
               onPress={() => selectRating(value)}
-              hitSlop={6}
+              style={styles.star}
+              accessibilityRole="button"
+              accessibilityState={{ selected: value === rating }}
               accessibilityLabel={`تقييم ${value} من 5 نجوم`}
             >
               <Ionicons
@@ -96,8 +98,7 @@ export default function FeedbackCard({ feedback, onSubmit }: Props) {
         <Text style={styles.subtitle}>يوصل لفريقنا ونحسّن التطبيق على أساسه</Text>
       ) : (
         <>
-          {rating >= 4 ? <Text style={styles.subtitle}>أنت رائع! 🎉</Text> : null}
-          <Text style={styles.question}>{isPositive ? 'ما الذي أعجبك أكثر؟' : 'ما الذي يمكن تحسينه؟'}</Text>
+          <Text style={styles.question}>{isPositive ? 'وش أكثر شي عجبك؟' : 'وش نحسّن؟'}</Text>
           <View style={styles.reasonsWrap}>
             {reasonOptions.map((reason) => {
               const selected = reasons.includes(reason);
@@ -106,6 +107,8 @@ export default function FeedbackCard({ feedback, onSubmit }: Props) {
                   key={reason}
                   style={[styles.reasonChip, selected && styles.reasonChipSelected]}
                   activeOpacity={0.7}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected }}
                   onPress={() => toggleReason(reason)}
                 >
                   <Text style={[styles.reasonText, selected && styles.reasonTextSelected]}>{reason}</Text>
@@ -115,7 +118,7 @@ export default function FeedbackCard({ feedback, onSubmit }: Props) {
           </View>
           <TextInput
             style={styles.noteInput}
-            placeholder="اوصف أكثر (اختياري)..."
+            placeholder="اكتب لنا أكثر (اختياري)..."
             placeholderTextColor={colors.textFaint}
             value={note}
             onChangeText={setNote}
@@ -143,9 +146,10 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     marginTop: spacing.lg,
   },
   title: { color: colors.text, fontSize: fontSize.bodyLg, fontWeight: '700', textAlign: 'center' },
-  starsRow: { flexDirection: 'row-reverse', gap: spacing.sm, marginTop: spacing.md, marginBottom: spacing.sm },
+  starsRow: { flexDirection: 'row-reverse', marginVertical: spacing.xs },
+  star: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
   subtitle: {
-    color: colors.textFaint,
+    color: colors.textMuted,
     fontSize: fontSize.base,
     textAlign: 'center',
   },
@@ -169,7 +173,8 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     borderColor: colors.border,
     borderRadius: radius.button,
     paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
+    minHeight: 44,
+    justifyContent: 'center',
   },
   reasonChipSelected: {
     borderColor: colors.primary,

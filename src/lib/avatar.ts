@@ -2,24 +2,28 @@ import * as ImagePicker from 'expo-image-picker';
 import { uploadPhoto } from './photoUpload';
 import { supabase } from './supabase';
 
-/**
- * Opens the device photo library, uploads the chosen image to the user's
- * own folder in the `avatars` storage bucket (overwriting any previous
- * photo), and returns its public URL. Returns null if the user cancelled or
- * the upload failed.
- */
-export async function pickAndUploadAvatar(userId: string): Promise<string | null> {
+/** A square photo from the phone's library, or null when nothing was picked.
+ * It stays on the phone until uploadAvatar. */
+export async function pickAvatar(): Promise<ImagePicker.ImagePickerAsset | null> {
   const result = await ImagePicker.launchImageLibraryAsync({
     mediaTypes: ['images'],
     allowsEditing: true,
     aspect: [1, 1],
     quality: 1,
   });
-  if (result.canceled || !result.assets?.[0]) return null;
+  return result.canceled ? null : (result.assets?.[0] ?? null);
+}
 
-  const path = await uploadPhoto('avatars', `${userId}/avatar`, result.assets[0], 'avatar', true);
-
+/** Puts the photo in the user's own folder, over the one before it, and
+ * returns its public link. Throws when it couldn't. */
+export async function uploadAvatar(userId: string, asset: ImagePicker.ImagePickerAsset): Promise<string> {
+  const path = await uploadPhoto('avatars', `${userId}/avatar`, asset, 'avatar', true);
   const { data } = supabase.storage.from('avatars').getPublicUrl(path);
   // Bust any cached copy of the previous photo at this same path.
   return `${data.publicUrl}?v=${Date.now()}`;
+}
+
+/** After the photo is off the profile, so its old link stops opening too. */
+export async function deleteAvatarFile(userId: string): Promise<void> {
+  await supabase.storage.from('avatars').remove([`${userId}/avatar.jpg`]).catch(() => {});
 }

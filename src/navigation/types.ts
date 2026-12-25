@@ -52,10 +52,11 @@ export type RootStackParamList = {
   LocationShare: { friendId: string };
   LocationView: { channel: string; friendId: string; expiresAtMs: number };
   EditProfile: undefined;
-  TravelPreferences: undefined;
   Interests: undefined;
   FavoriteDestinations: undefined;
   Passport: undefined;
+  /** «سفراتي», a picture of your countries to post. */
+  TravelsCard: undefined;
   PersonalInfo: undefined;
   ChangePassword: undefined;
   YearWrapped: undefined;
@@ -73,6 +74,8 @@ export type RootStackParamList = {
   AddTravelPost: { destinationId?: string; caption?: string } | undefined;
   Wallet: undefined;
   Settings: undefined;
+  Reminders: undefined;
+  Marketing: undefined;
   OnboardingQuiz: undefined;
   CountrySetting: undefined;
   CurrencySetting: undefined;

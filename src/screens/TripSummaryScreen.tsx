@@ -149,7 +149,7 @@ export default function TripSummaryScreen() {
 
         <TouchableOpacity style={styles.secondaryButton} activeOpacity={0.85} onPress={handleWriteBlog}>
           <Ionicons name="create-outline" size={iconSize.sm} color={colors.text} />
-          <Text style={styles.secondaryButtonText}>اكتب مدونة عن الرحلة</Text>
+          <Text style={styles.secondaryButtonText}>انشر صورة من الرحلة</Text>
         </TouchableOpacity>
 
         {isOwner ? (

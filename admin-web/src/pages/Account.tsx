@@ -14,7 +14,7 @@ export default function Account() {
   const provider = session?.user.app_metadata?.provider;
   const signInMethod = provider === 'google' ? 'جوجل (Google)' : 'بريد إلكتروني وكلمة مرور';
 
-  const canSubmit = newPassword.length >= 6 && newPassword === confirmPassword && !saving;
+  const canSubmit = newPassword.length >= 8 && newPassword === confirmPassword && !saving;
 
   const handleChangePassword = async () => {
     if (!canSubmit) return;
@@ -62,7 +62,7 @@ export default function Account() {
                 onChange={(e) => setNewPassword(e.target.value)}
                 dir="ltr"
                 className="input"
-                placeholder="على الأقل 6 أحرف"
+                placeholder="على الأقل 8 أحرف"
               />
             </div>
             <div>

@@ -391,7 +391,7 @@ export type CheckInRecord = {
   };
 };
 
-// A public photo post on someone's profile ("مدونات").
+// A public photo post on someone's profile.
 export type TravelPost = {
   id: string;
   userId: string;

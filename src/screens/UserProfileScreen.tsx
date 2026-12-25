@@ -4,7 +4,6 @@ import {
   StyleSheet,
   TouchableOpacity,
   ScrollView,
-  Image,
   ActivityIndicator,
   Share,
 } from 'react-native';
@@ -22,9 +21,11 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import { toName } from '../lib/toName';
-import { useAppState } from '../context/AppState';
-import type { Destination } from '../data/destinations';
+import { POSTS_PAGE, useAppState } from '../context/AppState';
 import { useContent } from '../context/ContentContext';
+import PostsGrid from '../components/profile/PostsGrid';
+import { localExpertCity } from '../lib/localExpert';
+import { buildTravelStats } from '../lib/travelStats';
 import { canSeeVisits } from '../lib/visitPrivacy';
 import { useAuth } from '../context/AuthContext';
 import { useRequireAccount } from '../hooks/useRequireAccount';
@@ -43,7 +44,6 @@ import EmptyState from '../components/EmptyState';
 import DesertHero from '../components/DesertHero';
 import type { PublicProfile, TravelPost } from '../types';
 import type { RootStackParamList } from '../navigation/types';
-import { useColumnWidth } from '../lib/columns';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 type Route = RouteProp<RootStackParamList, 'UserProfile'>;
@@ -108,11 +108,10 @@ export function UserProfile({ userId, postId }: { userId: string; postId?: strin
     reportUser,
     loadPublicProfile,
     loadUserVisitedPlaces,
-    loadFollowers,
-    loadFollowing,
+    loadFollowCountsOf,
     loadUserPosts,
   } = useAppState();
-  const { cityOf } = useContent();
+  const { allPlaces, cityOf } = useContent();
   const { profile: me, exitGuestMode } = useAuth();
   const { isGuest, requireAccount } = useRequireAccount();
 
@@ -123,6 +122,9 @@ export function UserProfile({ userId, postId }: { userId: string; postId?: strin
   const [guide, setGuide] = useState<TourGuideRow | null>(null);
   const [level, setLevel] = useState<string | null>(null);
   const { starting: startingChat, openGuideChat } = useGuideChat();
+  // Posts come thirty at a time.
+  const [morePosts, setMorePosts] = useState<'none' | 'some' | 'loading'>('none');
+  const [ratedPlaceIds, setRatedPlaceIds] = useState<string[]>([]);
   const [followersCount, setFollowersCount] = useState(0);
   const [followingCount, setFollowingCount] = useState(0);
   // Null when they keep it private.
@@ -136,7 +138,10 @@ export function UserProfile({ userId, postId }: { userId: string; postId?: strin
   const [alerts, setAlerts] = useState<PersonAlerts | null>(null);
   const [alertsOpen, setAlertsOpen] = useState(false);
 
-  const tile = useColumnWidth(3, spacing.sm, spacing.lg);
+  const expertCity = useMemo(
+    () => localExpertCity(ratedPlaceIds, posts, allPlaces, cityOf),
+    [ratedPlaceIds, posts, allPlaces, cityOf]
+  );
   const isFollowing = followingIds.includes(userId);
   const isMe = me?.id === userId;
   const isBlocked = blockedUserIds.includes(userId);
@@ -158,8 +163,7 @@ export function UserProfile({ userId, postId }: { userId: string; postId?: strin
     Promise.all([
       loadPublicProfile(userId),
       loadUserPosts(userId),
-      loadFollowers(userId),
-      loadFollowing(userId),
+      loadFollowCountsOf(userId),
       loadUserVisitedPlaces(userId),
       supabase.rpc('list_published_trips', { _owner_id: userId }),
       loadApprovedGuideOf(userId),
@@ -167,23 +171,18 @@ export function UserProfile({ userId, postId }: { userId: string; postId?: strin
       // True as well when I blocked them, and then their page stays, to unblock.
       supabase.rpc('blocked_with_me', { _other: userId }),
       canSeeVisits(userId),
-    ]).then(([p, userPosts, followers, following, visited, publishedTripsResult, approvedGuide, points, blocked, visitsShown]) => {
+      supabase.from('place_quick_ratings').select('place_id').eq('user_id', userId),
+    ]).then(([p, userPosts, follows, visited, publishedTripsResult, approvedGuide, points, blocked, visitsShown, ratings]) => {
       if (request !== requestRef.current) return;
       setGuide(approvedGuide);
       setLevel(typeof points.data === 'number' ? computeTravelerLevel(points.data).label : null);
       setProfile(blocked.data === true && !blockedIdsRef.current.includes(userId) ? null : p);
       setPosts(userPosts);
-      setFollowersCount(followers.length);
-      setFollowingCount(following.length);
-      const visitedDestinations = visited.stamps
-        .map((stamp) => cityOf(stamp.destinationId))
-        .filter((d): d is Destination => Boolean(d));
-      const countrySet = new Set<string>(visitedDestinations.map((d) => d.country).filter(Boolean));
-      for (const place of visited.manual) {
-        const country = place.kind === 'country' ? place.name : place.country;
-        if (country) countrySet.add(country);
-      }
-      setCountriesVisited(visitsShown ? countrySet.size : null);
+      setMorePosts(userPosts.length === POSTS_PAGE ? 'some' : 'none');
+      setRatedPlaceIds((ratings.data ?? []).map((r: { place_id: string }) => r.place_id));
+      setFollowersCount(follows.followers);
+      setFollowingCount(follows.following);
+      setCountriesVisited(visitsShown ? buildTravelStats(visited.stamps, visited.manual, cityOf).countriesCount : null);
       setPublishedTrips((publishedTripsResult.data ?? []) as { id: string; title: string; destination: string }[]);
       setLoading(false);
     }).catch(() => {
@@ -227,6 +226,22 @@ export function UserProfile({ userId, postId }: { userId: string; postId?: strin
     openedPostRef.current = postId;
     setOpenPost(post);
   }, [postId, posts]);
+
+  const loadMorePosts = async () => {
+    const last = posts[posts.length - 1];
+    if (!last || morePosts !== 'some') return;
+    const request = requestRef.current;
+    setMorePosts('loading');
+    try {
+      const older = await loadUserPosts(userId, last.createdAt);
+      if (request !== requestRef.current) return;
+      setPosts((shown) => [...shown, ...older.filter((p) => !shown.some((s) => s.id === p.id))]);
+      setMorePosts(older.length === POSTS_PAGE ? 'some' : 'none');
+    } catch {
+      if (request === requestRef.current) setMorePosts('some');
+      Alert.alert('ما قدرنا نحمّل الباقي', 'تأكد من اتصالك بالإنترنت وحاول مرة ثانية.');
+    }
+  };
 
   const saveAlerts = async (next: PersonAlerts) => {
     if (!myId) return;
@@ -315,7 +330,7 @@ export function UserProfile({ userId, postId }: { userId: string; postId?: strin
     requireAccount('block', () => {
       Alert.alert(
         `حظر ${profile.name}؟`,
-        'ما بيقدر يتابعك أو يراسلك أو يشوف ملفك مرة ثانية.',
+        'ما تطلعون لبعض في التطبيق، وما تقدرون تتراسلون أو تتابعون بعض. تقدر تلغي الحظر من الإعدادات.',
         [
           { text: 'إلغاء', style: 'cancel' },
           {
@@ -450,18 +465,18 @@ export function UserProfile({ userId, postId }: { userId: string; postId?: strin
           username={profile.username}
           isGuide={!!guide}
           level={level}
+          expertCity={expertCity}
           interests={profile.interests}
           bio={profile.bio}
           stats={[
             {
               value: countriesVisited,
-              label: 'دولة',
+              label: 'دول',
               onPress:
                 countriesVisited !== 0 ? () => navigation.navigate('UserPassport', { userId, name: profile.name }) : undefined,
             },
-            { value: posts.length, label: 'مدونة' },
-            { value: followersCount, label: 'متابع', onPress: () => navigation.navigate('FollowList', { userId, mode: 'followers' }) },
-            { value: followingCount, label: 'يتابع', onPress: () => navigation.navigate('FollowList', { userId, mode: 'following' }) },
+            { value: followersCount, label: 'متابعين', onPress: () => navigation.navigate('FollowList', { userId, mode: 'followers' }) },
+            { value: followingCount, label: 'يتابعهم', onPress: () => navigation.navigate('FollowList', { userId, mode: 'following' }) },
           ]}
         >
           {isMe ? (
@@ -541,22 +556,28 @@ export function UserProfile({ userId, postId }: { userId: string; postId?: strin
           </>
         ) : null}
 
-        <Text style={styles.sectionTitle}>المدونات</Text>
+        <Text style={styles.sectionTitle}>المنشورات</Text>
         {posts.length === 0 ? (
-          <Text style={styles.emptyMuted}>ما نشر أي مدونة سفر بعد</Text>
+          <Text style={styles.emptyMuted}>ما فيه منشورات للحين</Text>
         ) : (
-          <View style={styles.grid}>
-            {posts.map((item) => (
+          <>
+            <PostsGrid posts={posts} onOpen={setOpenPost} />
+            {morePosts === 'none' ? null : (
               <TouchableOpacity
-                key={item.id}
-                activeOpacity={0.85}
-                accessibilityLabel={item.caption || 'مدونة'}
-                onPress={() => setOpenPost(item)}
+                style={styles.more}
+                activeOpacity={0.8}
+                accessibilityRole="button"
+                disabled={morePosts === 'loading'}
+                onPress={loadMorePosts}
               >
-                <Image source={{ uri: item.imageUrl }} style={[styles.gridImage, { width: tile, height: tile }]} />
+                {morePosts === 'loading' ? (
+                  <ActivityIndicator color={colors.primaryInk} />
+                ) : (
+                  <Text style={styles.moreText}>المزيد</Text>
+                )}
               </TouchableOpacity>
-            ))}
-          </View>
+            )}
+          </>
         )}
       </ScrollView>
       {topImage.statusBar}
@@ -622,8 +643,10 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     marginTop: spacing.xl,
     marginBottom: spacing.sm,
   },
+  more: { alignSelf: 'center', minHeight: 44, paddingHorizontal: spacing.xl, alignItems: 'center', justifyContent: 'center', marginVertical: spacing.sm },
+  moreText: { color: colors.primaryInk, fontSize: fontSize.body, fontWeight: '700' },
   emptyMuted: {
-    color: colors.textFaint,
+    color: colors.textMuted,
     fontSize: fontSize.base,
     textAlign: 'center',
     paddingVertical: spacing.xl,
@@ -639,6 +662,4 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   },
   publishedTitle: { color: colors.text, fontSize: fontSize.body, fontWeight: '700', textAlign: 'right' },
   publishedDestination: { color: colors.textMuted, fontSize: fontSize.small, textAlign: 'right', marginTop: 2 },
-  grid: { flexDirection: 'row-reverse', flexWrap: 'wrap', gap: spacing.sm, paddingHorizontal: spacing.lg, paddingBottom: spacing.xl },
-  gridImage: { borderRadius: radius.sm },
 });

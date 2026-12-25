@@ -23,18 +23,23 @@ export default function CountrySettingScreen() {
   const navigation = useNavigation<Nav>();
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  const { country, setCountryCode } = useRegion();
+  const { country, setCountryCode, setCurrencyCode } = useRegion();
   const [selected, setSelected] = useState(country.code);
 
   const handleSave = () => {
-    setCountryCode(selected);
+    const chosen = REGION_COUNTRIES.find((c) => c.code === selected);
+    // Saving the same country again leaves a currency picked by hand as it is.
+    if (chosen && chosen.code !== country.code) {
+      setCountryCode(chosen.code);
+      setCurrencyCode(chosen.currency);
+    }
     navigation.goBack();
   };
 
   const renderItem = ({ item }: { item: RegionCountry }) => {
     const active = item.code === selected;
     return (
-      <TouchableOpacity style={styles.row} activeOpacity={0.7} onPress={() => setSelected(item.code)}>
+      <TouchableOpacity style={styles.row} activeOpacity={0.7} accessibilityRole="radio" accessibilityState={{ checked: active }} accessibilityLabel={item.name} onPress={() => setSelected(item.code)}>
         <View style={[styles.radio, active && styles.radioActive]}>{active ? <View style={styles.radioDot} /> : null}</View>
         <Text style={styles.rowName}>{item.name}</Text>
         <Text style={styles.rowFlag}>{item.flag}</Text>
@@ -46,13 +51,13 @@ export default function CountrySettingScreen() {
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
         <BackButton onPress={() => navigation.goBack()} />
-        <Text style={styles.headerTitle}>الرجاء اختيار دولتك</Text>
+        <Text style={styles.headerTitle}>وين تسكن؟</Text>
         <HeaderSpacer />
       </View>
 
       <View style={styles.infoBox}>
         <Ionicons name="information-circle-outline" size={iconSize.md} color={colors.primaryInk} />
-        <Text style={styles.infoText}>نستخدم هذا لعرض عملتك الافتراضية بميزانيات رحلاتك، بدون تحويل أسعار فعلي</Text>
+        <Text style={styles.infoText}>نضبط عليه عملتك في ميزانيات الرحلات. وتقدر تغيّر العملة لحالها من الإعدادات.</Text>
       </View>
 
       <FlatList
@@ -62,7 +67,7 @@ export default function CountrySettingScreen() {
         contentContainerStyle={styles.list}
       />
 
-      <TouchableOpacity style={styles.saveButton} activeOpacity={0.85} onPress={handleSave}>
+      <TouchableOpacity style={styles.saveButton} activeOpacity={0.85} accessibilityRole="button" onPress={handleSave}>
         <Text style={styles.saveButtonText}>حفظ</Text>
       </TouchableOpacity>
     </SafeAreaView>

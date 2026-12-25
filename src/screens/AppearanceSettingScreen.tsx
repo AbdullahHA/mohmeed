@@ -72,6 +72,9 @@ export default function AppearanceSettingScreen() {
                 key={option.value}
                 style={styles.optionWrap}
                 activeOpacity={0.85}
+                accessibilityRole="radio"
+                accessibilityState={{ checked: active }}
+                accessibilityLabel={option.label}
                 onPress={() => setMode(option.value)}
               >
                 <View style={[styles.cardFrame, active && styles.cardFrameActive]}>

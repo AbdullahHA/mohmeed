@@ -44,7 +44,9 @@ import FriendChatScreen from '../screens/FriendChatScreen';
 import LocationShareScreen from '../screens/LocationShareScreen';
 import LocationViewScreen from '../screens/LocationViewScreen';
 import EditProfileScreen from '../screens/EditProfileScreen';
-import TravelPreferencesScreen from '../screens/TravelPreferencesScreen';
+import TravelsCardScreen from '../screens/TravelsCardScreen';
+import RemindersScreen from '../screens/RemindersScreen';
+import MarketingScreen from '../screens/MarketingScreen';
 import InterestsScreen from '../screens/InterestsScreen';
 import FavoriteDestinationsScreen from '../screens/FavoriteDestinationsScreen';
 import PassportScreen from '../screens/PassportScreen';
@@ -167,7 +169,9 @@ export default function RootNavigator() {
       <Stack.Screen name="LocationShare" component={LocationShareScreen} />
       <Stack.Screen name="LocationView" component={LocationViewScreen} />
       <Stack.Screen name="EditProfile" component={EditProfileScreen} />
-      <Stack.Screen name="TravelPreferences" component={TravelPreferencesScreen} />
+      <Stack.Screen name="TravelsCard" component={TravelsCardScreen} />
+      <Stack.Screen name="Reminders" component={RemindersScreen} />
+      <Stack.Screen name="Marketing" component={MarketingScreen} />
       <Stack.Screen name="Interests" component={InterestsScreen} />
       <Stack.Screen name="FavoriteDestinations" component={FavoriteDestinationsScreen} />
       <Stack.Screen name="Passport" component={PassportScreen} />

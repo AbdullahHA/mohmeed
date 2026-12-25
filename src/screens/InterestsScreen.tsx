@@ -22,6 +22,7 @@ export default function InterestsScreen() {
   const { requireAccount } = useRequireAccount();
   const [interests, setInterests] = useState<string[]>(profile?.interests ?? []);
   const [saving, setSaving] = useState(false);
+  const [failed, setFailed] = useState(false);
 
   const changed = JSON.stringify([...interests].sort()) !== JSON.stringify([...(profile?.interests ?? [])].sort());
 
@@ -34,9 +35,11 @@ export default function InterestsScreen() {
   const handleSave = async () => {
     if (!changed || saving) return;
     setSaving(true);
-    await updateInterests(interests);
+    setFailed(false);
+    const { error } = await updateInterests(interests);
     setSaving(false);
-    navigation.goBack();
+    if (error) setFailed(true);
+    else navigation.goBack();
   };
 
   return (
@@ -58,6 +61,8 @@ export default function InterestsScreen() {
                 style={[styles.chip, active && styles.chipActive]}
                 activeOpacity={0.85}
                 onPress={() => toggleInterest(tag)}
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: active }}
               >
                 <Text style={[styles.chipText, active && styles.chipTextActive]}>{tag}</Text>
               </TouchableOpacity>
@@ -66,7 +71,9 @@ export default function InterestsScreen() {
         </View>
       </ScrollView>
 
-      <FormFooter label="حفظ" loading={saving} disabled={!changed} onPress={handleSave} />
+      <FormFooter
+        error={failed ? 'ما انحفظت اختياراتك. تأكد من الاتصال وحاول مرة ثانية.' : null}
+        label="حفظ" loading={saving} disabled={!changed} onPress={handleSave} />
     </SafeAreaView>
   );
 }
@@ -87,6 +94,8 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   subtitle: { color: colors.textMuted, fontSize: fontSize.body, textAlign: 'right', lineHeight: 20, marginBottom: spacing.xl },
   chipsWrap: { flexDirection: 'row-reverse', flexWrap: 'wrap', gap: spacing.sm },
   chip: {
+    minHeight: 44,
+    justifyContent: 'center',
     borderWidth: 1,
     borderColor: colors.border,
     backgroundColor: colors.surface,

@@ -11,12 +11,6 @@ export type MarketingConsent = {
   adTargeting: boolean;
 };
 
-export const DEFAULT_MARKETING_CONSENT: MarketingConsent = {
-  email: false,
-  smsWhatsapp: false,
-  adTargeting: false,
-};
-
 // Bumped whenever the opt-in copy/scope changes meaningfully, so a stored
 // consent timestamp can be matched back to the policy text the user
 // actually saw when they opted in.
@@ -49,17 +43,18 @@ const CHANNEL_COLUMNS: Record<
   adTargeting: { optIn: 'ad_audience_opt_in', at: 'ad_audience_consented_at', version: 'ad_audience_policy_version' },
 };
 
-export async function getMarketingConsent(profileId: string): Promise<MarketingConsent> {
+/** Null when it couldn't be read: an unread answer must not look like a «no». */
+export async function getMarketingConsent(profileId: string): Promise<MarketingConsent | null> {
   const { data, error } = await supabase
     .from('marketing_consent')
     .select('email_opt_in, sms_opt_in, ad_audience_opt_in')
     .eq('profile_id', profileId)
     .maybeSingle();
-  if (error || !data) return DEFAULT_MARKETING_CONSENT;
+  if (error) return null;
   return {
-    email: !!data.email_opt_in,
-    smsWhatsapp: !!data.sms_opt_in,
-    adTargeting: !!data.ad_audience_opt_in,
+    email: !!data?.email_opt_in,
+    smsWhatsapp: !!data?.sms_opt_in,
+    adTargeting: !!data?.ad_audience_opt_in,
   };
 }
 

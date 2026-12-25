@@ -37,6 +37,7 @@ import type { RootStackParamList } from './src/navigation/types';
 import { Alert } from './src/lib/alert';
 import { whenUnlocked } from './src/lib/appLock';
 import { hasTripDraft } from './src/lib/tripDraft';
+import { logEvent } from './src/lib/analytics';
 import {
   extractJoinCode,
   storePendingJoinCode,
@@ -92,11 +93,17 @@ const linking: LinkingOptions<RootStackParamList> = {
     const pendingUsername = await consumePendingProfileUsername();
     if (pendingUsername) {
       const userId = await resolveUsernameToUserId(pendingUsername);
-      if (userId) return `yallansafer://user-id/${userId}`;
+      if (userId) {
+        logEvent('profile_link_after_sign_in');
+        return `yallansafer://user-id/${userId}`;
+      }
       showInvalidProfileLinkAlert();
     }
     const pendingUserId = await consumePendingProfileId();
-    if (pendingUserId) return `yallansafer://user-id/${pendingUserId}`;
+    if (pendingUserId) {
+      logEvent('profile_link_after_sign_in');
+      return `yallansafer://user-id/${pendingUserId}`;
+    }
     const pendingCommunityId = await consumePendingCommunityId();
     if (pendingCommunityId) return `yallansafer://community/${encodeURIComponent(pendingCommunityId)}`;
     const pendingPlaceId = await consumePendingPlaceId();

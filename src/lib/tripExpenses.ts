@@ -35,6 +35,23 @@ export function ownShare(trip: Trip, personId: string): number {
   );
 }
 
+/** What each trip still owes `meId`, above zero, or is owed by them, below it. */
+export function walletBalances(trips: Trip[], meId: string | undefined, phoneCurrency: Currency) {
+  if (!meId) return [];
+  return trips
+    .map((trip) => ({ trip, currency: tripCurrency(trip, phoneCurrency), net: openBalances(trip, meId).reduce((sum, b) => sum + b.net, 0) }))
+    .filter((b) => Math.abs(b.net) >= 0.05);
+}
+
+/** One total for each currency: riyals and liras don't add up. */
+export function walletTotals(trips: Trip[], meId: string | undefined, phoneCurrency: Currency): { currency: Currency; net: number }[] {
+  const byCode = new Map<string, { currency: Currency; net: number }>();
+  for (const { currency, net } of walletBalances(trips, meId, phoneCurrency)) {
+    byCode.set(currency.code, { currency, net: (byCode.get(currency.code)?.net ?? 0) + net });
+  }
+  return [...byCode.values()].filter((total) => Math.abs(total.net) >= 0.05);
+}
+
 /** Everyone `meId` still has something to settle with, people who left the trip
  * included. `net` above zero is owed to me, below zero is owed by me. */
 export function openBalances(trip: Trip, meId: string): { personId: string; net: number }[] {

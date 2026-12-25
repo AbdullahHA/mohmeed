@@ -3,6 +3,7 @@ import { ActivityIndicator, View, AppState as RNAppState, type ImageSourcePropTy
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Crypto from 'expo-crypto';
 import { Alert } from '../lib/alert';
+import { alertNotSaved } from '../lib/notSaved';
 import { seedTripTemplates } from '../data/tripTemplates';
 import { useContent } from './ContentContext';
 import { useAuth } from './AuthContext';
@@ -16,11 +17,15 @@ import { describeGuideQuestion, destinationsForGuide, guideMessageText, searchAp
 import { logGuideQuestion, logGuideReply } from '../lib/guideQuestions';
 import { answerFromCatalog, readCatalogQuestion } from '../lib/guideCatalog';
 import { moveItemDay } from '../lib/tripDates';
+import { tripDocumentsAnywhere } from '../lib/tripDocuments';
+import { tripsAbroad } from '../lib/personalDocuments';
 import { forgetTripDocuments, keepDocumentsOnlyOf } from '../lib/savedTripDocuments';
-import { cancelTripReminders, refreshTripReminders } from '../lib/smartReminders';
+import { cancelTripReminders, refreshDocumentReminders, refreshTripReminders } from '../lib/smartReminders';
 import { answerForGuest } from '../lib/guestGuide';
 import { findDestinationByName, NEUTRAL_COVER } from '../lib/tripDestination';
-import { parseIsoDate } from '../lib/tripDates';
+import { parseIsoDate, toIsoDate } from '../lib/tripDates';
+import { canonicalCountry } from '../data/countryFlags';
+import { smallCopy } from '../lib/photoUpload';
 import { colors } from '../theme/colors';
 import { useTheme } from './ThemeContext';
 import type {
@@ -136,6 +141,8 @@ type AppStateValue = {
   /** There's no connection, so the lists are the copy saved on the phone. */
   showingSavedCopy: boolean;
   reloadAll: () => void;
+  /** After a kind of reminder was turned on, or notifications were allowed. */
+  refreshReminders: () => Promise<void>;
   pendingTripWritesCount: number;
   /** Right now, without waiting to see if they arrive: for signing out. */
   countUnsentChanges: () => number;
@@ -241,6 +248,8 @@ type AppStateValue = {
   addPersonalDocument: (input: Omit<PersonalDocument, 'id'>) => Promise<boolean>;
   updatePersonalDocument: (id: string, input: Omit<PersonalDocument, 'id'>) => Promise<boolean>;
   removePersonalDocument: (id: string) => Promise<void>;
+  /** Several countries at once. */
+  addVisitedCountries: (names: string[]) => Promise<boolean>;
   addManualVisitedPlace: (name: string, kind: 'country' | 'city', country: string | null) => Promise<boolean>;
   removeManualVisitedPlace: (id: string) => Promise<void>;
   addTripTemplate: (input: NewTripTemplateInput) => TripTemplate;
@@ -270,14 +279,18 @@ type AppStateValue = {
   unfollowUser: (userId: string) => Promise<{ error: string | null }>;
   /** Null when there is no such user; throws when it couldn't be loaded. */
   loadPublicProfile: (userId: string) => Promise<PublicProfile | null>;
+  /** Throws when it couldn't be loaded. */
   loadUserVisitedPlaces: (userId: string) => Promise<{ stamps: VisitedStamp[]; manual: ManualVisitedPlace[] }>;
+  /** These throw when they couldn't be loaded. */
   loadFollowers: (userId: string) => Promise<Friend[]>;
   loadFollowing: (userId: string) => Promise<Friend[]>;
+  loadFollowCountsOf: (userId: string) => Promise<{ followers: number; following: number }>;
   myPosts: TravelPost[];
   myPostsLoading: boolean;
   addTravelPost: (imageUrl: string, caption: string, destinationId: string | null) => Promise<{ error: string | null }>;
   removeTravelPost: (id: string) => Promise<{ error: string | null }>;
-  loadUserPosts: (userId: string) => Promise<TravelPost[]>;
+  /** Newest first, one page at a time: `before` is the last one's createdAt. Throws when it couldn't be loaded. */
+  loadUserPosts: (userId: string, before?: number) => Promise<TravelPost[]>;
   loadFollowingFeed: (limit?: number) => Promise<FeedPost[]>;
   meetupMatches: MeetupMatch[];
 };
@@ -377,9 +390,8 @@ function withItem<T extends { id: string }>(list: T[], item: T): T[] {
   return list.some((i) => i.id === item.id) ? list.map((i) => (i.id === item.id ? item : i)) : [...list, item];
 }
 
-function alertNotSaved() {
-  Alert.alert('ما انحفظ التغيير', 'رجّعناه مثل ما كان. تأكد من الاتصال وحاول مرة ثانية.');
-}
+/** How many posts someone else's profile loads at a time. */
+export const POSTS_PAGE = 30;
 
 const AppStateContext = createContext<AppStateValue | undefined>(undefined);
 
@@ -404,7 +416,6 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   const [myCheckIns, setMyCheckIns] = useState<CheckInRecord[]>([]);
   const [myCheckInsLoading, setMyCheckInsLoading] = useState(true);
   const [followersCount, setFollowersCount] = useState(0);
-  const [followingCount, setFollowingCount] = useState(0);
   const [followingIds, setFollowingIds] = useState<string[]>([]);
   const [myPosts, setMyPosts] = useState<TravelPost[]>([]);
   const [myPostsLoading, setMyPostsLoading] = useState(true);
@@ -543,6 +554,9 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     return !error;
   };
 
+  // The lists that are loaded together under one name.
+  const LOADED_WITH: Record<string, string> = { incoming: 'requests', outgoing: 'requests', following: 'follows' };
+
   const showAccountCopy = async (userId: string) => {
     let copy: Record<string, any> = {};
     try {
@@ -552,7 +566,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     }
     if (currentUserRef.current !== userId) return;
     const show = (list: string, set: (items: any[]) => void) => {
-      if (!answeredListsRef.current.has(list)) set(copy[list] ?? []);
+      if (!answeredListsRef.current.has(LOADED_WITH[list] ?? list)) set(copy[list] ?? []);
     };
     show('friends', setFriends);
     show('checkIns', setMyCheckIns);
@@ -564,6 +578,12 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     show('wishlist', setWishlist);
     show('documents', setPersonalDocuments);
     show('notifications', setNotifications);
+    show('incoming', setIncomingRequests);
+    show('outgoing', setOutgoingRequests);
+    show('posts', setMyPosts);
+    show('following', setFollowingIds);
+    if (!answeredListsRef.current.has('follows')) setFollowersCount(copy.followers ?? 0);
+    if ((copy.posts ?? []).length > 0) setMyPostsLoading(false);
     if ((copy.friends ?? []).length > 0) setFriendsLoading(false);
     accountCopyForRef.current = userId;
   };
@@ -574,7 +594,8 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       setFriendsLoading(false);
       return;
     }
-    setFriendsLoading(true);
+    // A refresh keeps the list on screen.
+    if (!answeredListsRef.current.has('friends')) setFriendsLoading(true);
     try {
       const [outgoing, incoming] = await Promise.all([
         supabase
@@ -664,6 +685,14 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     setBlockedUserIds((data ?? []).map((r: any) => r.blocked_id));
   };
 
+  const mapVisitedPlaceRow = (row: any): ManualVisitedPlace => ({
+    id: row.id,
+    name: row.name,
+    country: row.country ?? null,
+    kind: row.kind === 'country' ? 'country' : 'city',
+    visitedAt: new Date(row.visited_at).getTime(),
+  });
+
   const loadVisitedPlaces = async () => {
     if (!profile) {
       setVisitedStamps([]);
@@ -681,13 +710,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       }))
     );
     if (listArrived('visited', manualRes.error)) setManualVisitedPlaces(
-      (manualRes.data ?? []).map((r: any) => ({
-        id: r.id,
-        name: r.name,
-        country: r.country ?? null,
-        kind: r.kind === 'country' ? 'country' : 'city',
-        visitedAt: new Date(r.visited_at).getTime(),
-      }))
+      (manualRes.data ?? []).map(mapVisitedPlaceRow)
     );
   };
 
@@ -868,17 +891,12 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       supabase.from('visited_stamps').select('destination_id,visited_at').eq('profile_id', userId),
       supabase.from('manual_visited_places').select('id,name,country,kind,visited_at').eq('profile_id', userId),
     ]);
+    if (stampsRes.error ?? manualRes.error) throw stampsRes.error ?? manualRes.error;
     const stamps: VisitedStamp[] = (stampsRes.data ?? []).map((r: any) => ({
       destinationId: r.destination_id,
       visitedAt: new Date(r.visited_at).getTime(),
     }));
-    const manual: ManualVisitedPlace[] = (manualRes.data ?? []).map((r: any) => ({
-      id: r.id,
-      name: r.name,
-      country: r.country ?? null,
-      kind: r.kind === 'country' ? 'country' : 'city',
-      visitedAt: new Date(r.visited_at).getTime(),
-    }));
+    const manual: ManualVisitedPlace[] = (manualRes.data ?? []).map(mapVisitedPlaceRow);
     return { stamps, manual };
   };
 
@@ -903,8 +921,10 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         .select('recipient:profiles!friend_requests_recipient_id_fkey(id,name,username,emoji,color,avatar_url)')
         .eq('sender_id', profile.id),
     ]);
-    setIncomingRequests(((incoming.data ?? []) as any[]).map((r) => mapRequestRow(r, 'sender')));
-    setOutgoingRequests(((outgoing.data ?? []) as any[]).map((r) => mapRequestRow(r, 'recipient')));
+    if (!listArrived('requests', incoming.error ?? outgoing.error)) return;
+    // Someone who can't be seen any more, blocked or gone, has no profile here.
+    setIncomingRequests(((incoming.data ?? []) as any[]).filter((r) => r.sender).map((r) => mapRequestRow(r, 'sender')));
+    setOutgoingRequests(((outgoing.data ?? []) as any[]).filter((r) => r.recipient).map((r) => mapRequestRow(r, 'recipient')));
   };
 
   const mapNotificationRow = (row: any): AppNotification => ({
@@ -969,7 +989,6 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   const loadFollowCounts = async () => {
     if (!profile) {
       setFollowersCount(0);
-      setFollowingCount(0);
       setFollowingIds([]);
       return;
     }
@@ -977,10 +996,9 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       supabase.from('follows').select('follower_id', { count: 'exact', head: true }).eq('following_id', profile.id),
       supabase.from('follows').select('following_id').eq('follower_id', profile.id),
     ]);
+    if (!listArrived('follows', followers.error ?? following.error)) return;
     setFollowersCount(followers.count ?? 0);
-    const ids = (following.data ?? []).map((r: any) => r.following_id as string);
-    setFollowingCount(ids.length);
-    setFollowingIds(ids);
+    setFollowingIds((following.data ?? []).map((r: any) => r.following_id as string));
   };
 
   const followUser = async (userId: string): Promise<{ error: string | null }> => {
@@ -988,7 +1006,6 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     const { error } = await supabase.from('follows').insert({ follower_id: profile.id, following_id: userId });
     if (error) return { error: 'تعذّرت المتابعة، حاول مرة ثانية' };
     setFollowingIds((prev) => [...prev, userId]);
-    setFollowingCount((prev) => prev + 1);
     logEvent('user_followed', { userId });
     return { error: null };
   };
@@ -1002,7 +1019,6 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       .eq('following_id', userId);
     if (error) return { error: 'تعذّر إلغاء المتابعة' };
     setFollowingIds((prev) => prev.filter((id) => id !== userId));
-    setFollowingCount((prev) => Math.max(0, prev - 1));
     return { error: null };
   };
 
@@ -1028,19 +1044,30 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   };
 
   const loadFollowers = async (userId: string) => {
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from('follows')
       .select('follower:profiles!follows_follower_id_fkey(id,name,username,emoji,color,avatar_url)')
       .eq('following_id', userId);
-    return ((data ?? []) as any[]).map((r) => mapProfileToFriend(r.follower)).filter(Boolean);
+    if (error) throw error;
+    return ((data ?? []) as any[]).filter((r) => r.follower).map((r) => mapProfileToFriend(r.follower));
   };
 
   const loadFollowing = async (userId: string) => {
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from('follows')
       .select('following:profiles!follows_following_id_fkey(id,name,username,emoji,color,avatar_url)')
       .eq('follower_id', userId);
-    return ((data ?? []) as any[]).map((r) => mapProfileToFriend(r.following)).filter(Boolean);
+    if (error) throw error;
+    return ((data ?? []) as any[]).filter((r) => r.following).map((r) => mapProfileToFriend(r.following));
+  };
+
+  const loadFollowCountsOf = async (userId: string) => {
+    const [followers, following] = await Promise.all([
+      supabase.from('follows').select('follower_id', { count: 'exact', head: true }).eq('following_id', userId),
+      supabase.from('follows').select('following_id', { count: 'exact', head: true }).eq('follower_id', userId),
+    ]);
+    if (followers.error ?? following.error) throw followers.error ?? following.error;
+    return { followers: followers.count ?? 0, following: following.count ?? 0 };
   };
 
   const mapPostRow = (row: any): TravelPost => ({
@@ -1058,14 +1085,14 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       setMyPostsLoading(false);
       return;
     }
-    setMyPostsLoading(true);
+    if (!answeredListsRef.current.has('posts')) setMyPostsLoading(true);
     try {
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from('travel_posts')
         .select('id,user_id,image_url,caption,destination_id,created_at')
         .eq('user_id', profile.id)
         .order('created_at', { ascending: false });
-      setMyPosts((data ?? []).map(mapPostRow));
+      if (listArrived('posts', error)) setMyPosts((data ?? []).map(mapPostRow));
     } catch {
       // keep whatever we had
     } finally {
@@ -1084,14 +1111,14 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       .insert({ user_id: profile.id, image_url: imageUrl, caption: caption.trim(), destination_id: destinationId })
       .select('id,user_id,image_url,caption,destination_id,created_at')
       .single();
-    if (error || !data) return { error: limitMessage(error) ?? 'تعذّر نشر المدونة، حاول مرة ثانية' };
+    if (error || !data) return { error: limitMessage(error) ?? 'ما انتشرت الصورة، حاول مرة ثانية' };
     setMyPosts((prev) => [mapPostRow(data), ...prev]);
     return { error: null };
   };
 
   const removeTravelPost = async (id: string): Promise<{ error: string | null }> => {
     const { data, error } = await supabase.from('travel_posts').delete().eq('id', id).select('image_url');
-    if (error || !data?.length) return { error: 'تعذّر حذف المدونة. تأكد من الاتصال وحاول مرة ثانية.' };
+    if (error || !data?.length) return { error: 'تأكد من الاتصال وحاول مرة ثانية.' };
     setMyPosts((prev) => prev.filter((p) => p.id !== id));
     await removeOwnPhoto('travel-posts', data[0].image_url);
     return { error: null };
@@ -1101,15 +1128,19 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   const removeOwnPhoto = async (bucket: 'travel-posts' | 'check-in-photos', url: string | null) => {
     const path = url?.split(`/${bucket}/`)[1]?.split('?')[0];
     if (!path || !profile || !path.startsWith(`${profile.id}/`)) return;
-    await supabase.storage.from(bucket).remove([path]).catch(() => {});
+    await supabase.storage.from(bucket).remove([path, smallCopy(path)]).catch(() => {});
   };
 
-  const loadUserPosts = async (userId: string) => {
-    const { data } = await supabase
+  const loadUserPosts = async (userId: string, before?: number) => {
+    let query = supabase
       .from('travel_posts')
       .select('id,user_id,image_url,caption,destination_id,created_at')
       .eq('user_id', userId)
-      .order('created_at', { ascending: false });
+      .order('created_at', { ascending: false })
+      .limit(POSTS_PAGE);
+    if (before) query = query.lt('created_at', new Date(before).toISOString());
+    const { data, error } = await query;
+    if (error) throw error;
     return (data ?? []).map(mapPostRow);
   };
 
@@ -1296,6 +1327,26 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
 
   // `quiet` refreshes what is already on screen: no spinner, and without a
   // connection everything stays as it was.
+  const coordinateOfTrip = (trip: Trip) => {
+    const city = findDestinationByName(allDestinations, trip.destination);
+    return city?.latitude != null && city.longitude != null ? { latitude: city.latitude, longitude: city.longitude } : null;
+  };
+
+  const refreshReminders = async () => {
+    if (!profile) return;
+    const flightsOf = async (trip: Trip) =>
+      (await tripDocumentsAnywhere(profile.id, trip.id))?.filter((d) => d.kind === 'flight') ?? null;
+    await refreshTripReminders(trips, coordinateOfTrip, flightsOf).catch(() => {});
+    await refreshDocumentReminders(personalDocuments, tripsAbroad(trips, allDestinations)).catch(() => {});
+  };
+
+  useEffect(() => {
+    // Not from an empty list that is only still loading.
+    if (!profile || !answeredListsRef.current.has('documents')) return;
+    refreshDocumentReminders(personalDocuments, tripsAbroad(trips, allDestinations)).catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [profile?.id, personalDocuments, trips]);
+
   const loadTrips = async ({ quiet = false }: { quiet?: boolean } = {}) => {
     if (!profile) {
       tripsLoadedForRef.current = null;
@@ -1356,10 +1407,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         )
       );
       setTripsOffline(false);
-      refreshTripReminders(mapped, (trip) => {
-        const city = findDestinationByName(allDestinations, trip.destination);
-        return city?.latitude != null && city.longitude != null ? { latitude: city.latitude, longitude: city.longitude } : null;
-      }).catch(() => {});
+      refreshTripReminders(mapped, coordinateOfTrip).catch(() => {});
       keepDocumentsOnlyOf(profile.id, mapped.map((t) => t.id));
       tripsLoadedForRef.current = profile.id;
       flushPendingMutations();
@@ -1569,10 +1617,13 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       setMeetupMatches([]);
       return;
     }
-    const { data } = await supabase
+    // A trip that ended has nobody left to meet.
+    const { data, error } = await supabase
       .from('trip_windows')
-      .select('id,local_trip_id,title,destination_id,start_date,end_date,user_id,user:profiles!trip_windows_user_id_fkey(id,name,username,emoji,color,avatar_url)');
-    const rows = (data ?? []) as any[];
+      .select('id,local_trip_id,title,destination_id,start_date,end_date,user_id,user:profiles!trip_windows_user_id_fkey(id,name,username,emoji,color,avatar_url)')
+      .gte('end_date', toIsoDate(new Date()));
+    if (error) return;
+    const rows = ((data ?? []) as any[]).filter((r) => r.user);
     const mine = rows.filter((r) => r.user_id === profile.id && r.destination_id && r.start_date && r.end_date);
     const theirs = rows.filter((r) => r.user_id !== profile.id && r.destination_id && r.start_date && r.end_date);
 
@@ -1599,7 +1650,9 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         });
       });
     });
-    setMeetupMatches(matches);
+    // Each person once, whoever travels first at the top.
+    matches.sort((a, b) => (a.theirTrip.startDate ?? '').localeCompare(b.theirTrip.startDate ?? ''));
+    setMeetupMatches(matches.filter((m, i) => matches.findIndex((other) => other.user.id === m.user.id) === i));
   };
 
   const loadAccountLists = () => {
@@ -1611,11 +1664,14 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     loadFriendRequests();
     loadNotifications();
     loadMyCheckIns();
+    loadFollowCounts();
+    loadMyPosts();
   };
 
   const reloadAll = () => {
     if (!profile) return;
     loadAccountLists();
+    loadMeetupMatches();
     loadTrips();
   };
 
@@ -1642,6 +1698,11 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       wishlist,
       documents: personalDocuments,
       notifications: notifications.slice(0, 50),
+      incoming: incomingRequests,
+      outgoing: outgoingRequests,
+      posts: myPosts.slice(0, 60),
+      following: followingIds,
+      followers: followersCount,
     };
     saveForAccount(profile.id, accountCopyKey(profile.id), JSON.stringify(copy)).catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1656,6 +1717,11 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     wishlist,
     personalDocuments,
     notifications,
+    incomingRequests,
+    outgoingRequests,
+    myPosts,
+    followingIds,
+    followersCount,
   ]);
 
   const currentUserRef = useRef<string | null>(null);
@@ -1668,8 +1734,6 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     loadAccountLists();
     if (profile) logEvent('app_opened');
     if (profile) refreshPushToken(profile.id).catch(() => {});
-    loadFollowCounts();
-    loadMyPosts();
     loadMeetupMatches();
     loadTrips();
     loadCommunities();
@@ -1758,7 +1822,8 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     const { error: insertError } = await supabase
       .from('friendships')
       .insert({ user_id: requesterId, friend_id: profile.id });
-    if (insertError) return { error: 'تعذّر قبول الطلب، حاول مرة ثانية' };
+    // Already friends: accepted a moment ago, or on another phone.
+    if (insertError && insertError.code !== '23505') return { error: 'تعذّر قبول الطلب، حاول مرة ثانية' };
     await supabase
       .from('friend_requests')
       .delete()
@@ -2965,32 +3030,27 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  const addManualVisitedPlace = async (
-    name: string,
-    kind: 'country' | 'city',
-    country: string | null
-  ): Promise<boolean> => {
-    if (!profile) return false;
-    const trimmed = name.trim();
-    if (!trimmed) return false;
+  const addVisited = async (rows: Pick<ManualVisitedPlace, 'name' | 'kind' | 'country'>[]): Promise<boolean> => {
+    if (!profile || rows.length === 0) return false;
+    // One insert: friends who follow this get one alert, not one per country.
     const { data, error } = await supabase
       .from('manual_visited_places')
-      .insert({ profile_id: profile.id, name: trimmed, kind, country })
-      .select('id,name,country,kind,visited_at')
-      .single();
+      .insert(rows.map((row) => ({ profile_id: profile.id, ...row })))
+      .select('id,name,country,kind,visited_at');
     if (error || !data) return false;
-    setManualVisitedPlaces((prev) => [
-      {
-        id: data.id,
-        name: data.name,
-        country: data.country ?? null,
-        kind: data.kind === 'country' ? 'country' : 'city',
-        visitedAt: new Date(data.visited_at).getTime(),
-      },
-      ...prev,
-    ]);
+    setManualVisitedPlaces((prev) => [...(data as any[]).map(mapVisitedPlaceRow), ...prev]);
     return true;
   };
+
+  const addManualVisitedPlace = async (name: string, kind: 'country' | 'city', country: string | null) => {
+    const trimmed = name.trim();
+    if (!trimmed) return false;
+    const listed = canonicalCountry(country);
+    return addVisited([{ name: kind === 'country' ? listed ?? trimmed : trimmed, kind, country: listed }]);
+  };
+
+  const addVisitedCountries = (names: string[]) =>
+    addVisited(names.map((name) => ({ name, kind: 'country' as const, country: name })));
 
   const removeManualVisitedPlace = async (id: string) => {
     if (!profile) return;
@@ -3208,6 +3268,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       tripsOffline,
       showingSavedCopy: tripsOffline || listsOffline,
       reloadAll,
+      refreshReminders,
       pendingTripWritesCount,
       countUnsentChanges: () => pendingTripMutationsRef.current.length,
       guideMessages,
@@ -3285,6 +3346,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       updatePersonalDocument,
       removePersonalDocument,
       addManualVisitedPlace,
+      addVisitedCountries,
       removeManualVisitedPlace,
       addTripTemplate,
       removeTripTemplate,
@@ -3303,13 +3365,14 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       loadFriendRequests,
       loadNotifications,
       followersCount,
-      followingCount,
+      followingCount: followingIds.length,
       followingIds,
       followUser,
       unfollowUser,
       loadPublicProfile,
       loadUserVisitedPlaces,
       loadFollowers,
+      loadFollowCountsOf,
       loadFollowing,
       myPosts,
       myPostsLoading,
@@ -3350,7 +3413,6 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       myCheckIns,
       myCheckInsLoading,
       followersCount,
-      followingCount,
       followingIds,
       myPosts,
       myPostsLoading,

@@ -23,6 +23,8 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import { useAppState } from '../context/AppState';
+import { useAuth } from '../context/AuthContext';
+import { maybeRequestPushPermission } from '../lib/pushNotifications';
 import { useRequireAccount } from '../hooks/useRequireAccount';
 import EmptyState from '../components/EmptyState';
 import {
@@ -69,7 +71,8 @@ export default function PersonalDocumentsScreen() {
   const navigation = useNavigation<Nav>();
   const { colors, scheme } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  const { personalDocuments, addPersonalDocument, updatePersonalDocument, removePersonalDocument } = useAppState();
+  const { personalDocuments, addPersonalDocument, updatePersonalDocument, removePersonalDocument, refreshReminders } = useAppState();
+  const { profile } = useAuth();
   const { requireAccount } = useRequireAccount();
 
   const [formVisible, setFormVisible] = useState(false);
@@ -117,6 +120,9 @@ export default function PersonalDocumentsScreen() {
       return;
     }
     setFormVisible(false);
+    if (!editingId && profile) {
+      void maybeRequestPushPermission(profile.id, 'انحفظت الوثيقة. فعّل الإشعارات عشان نذكّرك قبل ما تنتهي.', refreshReminders);
+    }
   };
 
   const handleDelete = (doc: PersonalDocument) => {

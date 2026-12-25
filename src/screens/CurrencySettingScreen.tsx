@@ -32,7 +32,7 @@ export default function CurrencySettingScreen() {
   const renderItem = ({ item }: { item: Currency }) => {
     const active = item.code === currency.code;
     return (
-      <TouchableOpacity style={styles.row} activeOpacity={0.7} onPress={() => handleSelect(item.code)}>
+      <TouchableOpacity style={styles.row} activeOpacity={0.7} accessibilityRole="radio" accessibilityState={{ checked: active }} accessibilityLabel={item.name} onPress={() => handleSelect(item.code)}>
         <View style={[styles.radio, active && styles.radioActive]}>{active ? <View style={styles.radioDot} /> : null}</View>
         <Text style={styles.rowCode}>{item.code}</Text>
         <Text style={styles.rowName}>{item.name}</Text>

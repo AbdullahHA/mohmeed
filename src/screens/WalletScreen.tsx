@@ -21,8 +21,7 @@ import { useAuth } from '../context/AuthContext';
 import { useRegion } from '../context/RegionContext';
 import { useRequireAccount } from '../hooks/useRequireAccount';
 import EmptyState from '../components/EmptyState';
-import { formatAmount, openBalances, tripCurrency } from '../lib/tripExpenses';
-import type { Currency } from '../data/currencies';
+import { formatAmount, walletBalances, walletTotals } from '../lib/tripExpenses';
 import type { RootStackParamList } from '../navigation/types';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
@@ -51,21 +50,8 @@ export default function WalletScreen() {
   };
 
   // The same balances the trip's budget page shows, added up per trip.
-  const tripBalances = useMemo(() => {
-    if (!profile) return [];
-    return trips
-      .map((trip) => ({ trip, currency: tripCurrency(trip, phoneCurrency), net: openBalances(trip, profile.id).reduce((sum, b) => sum + b.net, 0) }))
-      .filter((b) => Math.abs(b.net) >= 0.05);
-  }, [trips, profile?.id, phoneCurrency]);
-
-  // One total for each currency: riyals and liras don't add up.
-  const totals = useMemo(() => {
-    const byCode = new Map<string, { currency: Currency; net: number }>();
-    for (const { currency, net } of tripBalances) {
-      byCode.set(currency.code, { currency, net: (byCode.get(currency.code)?.net ?? 0) + net });
-    }
-    return [...byCode.values()].filter((total) => Math.abs(total.net) >= 0.05);
-  }, [tripBalances]);
+  const tripBalances = useMemo(() => walletBalances(trips, profile?.id, phoneCurrency), [trips, profile?.id, phoneCurrency]);
+  const totals = useMemo(() => walletTotals(trips, profile?.id, phoneCurrency), [trips, profile?.id, phoneCurrency]);
 
   return (
     <SafeAreaView style={styles.container}>

@@ -1,219 +1,154 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  View,
-  StyleSheet,
-  ScrollView,
-  TouchableOpacity,
-  Image,
-  Share,
-  KeyboardAvoidingView,
-  Platform,
-} from 'react-native';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { KeyboardAvoidingView, Platform, RefreshControl, ScrollView, Share, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Text from '../components/Text';
-import DangerButton from '../components/DangerButton';
-import RtlScrollRow from '../components/RtlScrollRow';
-import { Alert } from '../lib/alert';
-import { CHANGES, countOf, FRIENDS } from '../lib/arabicCount';
-import { logEvent } from '../lib/analytics';
-import { supabase } from '../lib/supabase';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import Text from '../components/Text';
 import DesertHero from '../components/DesertHero';
-import { useTopImage } from '../components/useTopImage';
-import CircularProgress from '../components/CircularProgress';
 import FeedbackCard from '../components/FeedbackCard';
-import ReadyTripsCard from '../components/ReadyTripsCard';
+import OfflineBar from '../components/OfflineBar';
 import PostViewer from '../components/PostViewer';
-import type { TravelPost } from '../types';
 import ProfileIdentity from '../components/ProfileIdentity';
-import { useTravelerPoints } from '../hooks/useTravelerPoints';
-import { loadApprovedGuideId } from '../lib/tourGuides';
-import { profileLink } from '../lib/shareLinks';
-import PersonAvatar from '../components/PersonAvatar';
-import { fontSize, iconSize, radius, spacing, fixedColors, type ThemeColors } from '../theme/colors';
+import SegmentedTabs from '../components/SegmentedTabs';
+import InviteRow from '../components/profile/InviteRow';
+import MeetupCard from '../components/profile/MeetupCard';
+import MyReviews, { type Rating } from '../components/profile/MyReviews';
+import PassportCard from '../components/profile/PassportCard';
+import PostsGrid from '../components/profile/PostsGrid';
+import ProfileTiles from '../components/profile/ProfileTiles';
+import ProfileUnavailable from '../components/profile/ProfileUnavailable';
+import StartSteps from '../components/profile/StartSteps';
+import { useTopImage } from '../components/useTopImage';
+import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
-import { useColumnWidth } from '../lib/columns';
-import SavedItems from '../components/SavedItems';
 import { useAppState } from '../context/AppState';
-import type { Destination } from '../data/destinations';
-import { useContent } from '../context/ContentContext';
 import { useAuth } from '../context/AuthContext';
+import { useContent } from '../context/ContentContext';
 import { useTabBarScroll } from '../context/TabBarScrollContext';
 import { useRequireAccount } from '../hooks/useRequireAccount';
-import { computeXp, computeTravelerLevel, nextLevelThreshold } from '../utils/travelerStats';
+import { useMyTravelStats } from '../hooks/useTravelStats';
+import { Alert } from '../lib/alert';
+import { logEvent } from '../lib/analytics';
 import { pickAndUploadCoverPhoto } from '../lib/coverPhoto';
-import { formatTripDate, formatTripDateRange, tripCountdownLabel, tripPhase } from '../lib/tripDates';
+import { localExpertCity } from '../lib/localExpert';
+import { profileLink } from '../lib/shareLinks';
+import { supabase } from '../lib/supabase';
+import { loadApprovedGuideId } from '../lib/tourGuides';
+import type { TravelPost } from '../types';
 import type { RootStackParamList } from '../navigation/types';
-import { countDays } from '../lib/tripDates';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 
-const STAMP_MONTH_NAMES = [
-  'يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو',
-  'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر',
-];
-
-function formatStampDate(timestamp: number) {
-  const date = new Date(timestamp);
-  return `${STAMP_MONTH_NAMES[date.getMonth()]} ${date.getFullYear()}`;
-}
-
-const WORLD_COUNTRIES = 195;
-
-type ProfileTab = 'trips' | 'posts' | 'reviews' | 'saved';
-
-const PROFILE_TABS: { key: ProfileTab; label: string; icon: keyof typeof Ionicons.glyphMap }[] = [
-  { key: 'trips', label: 'رحلاتي', icon: 'briefcase-outline' },
-  { key: 'posts', label: 'مدوناتي', icon: 'book-outline' },
-  { key: 'reviews', label: 'تقييماتي', icon: 'star-outline' },
-  { key: 'saved', label: 'محفوظاتي', icon: 'heart-outline' },
-];
+const TABS = [
+  { key: 'posts', label: 'منشوراتي' },
+  { key: 'reviews', label: 'تقييماتي' },
+] as const;
+type Tab = (typeof TABS)[number]['key'];
 
 export default function ProfileScreen() {
+  const { session, profile, loading } = useAuth();
+  const { colors } = useTheme();
+  if (session && !profile && !loading) {
+    return (
+      <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
+        <ProfileUnavailable />
+      </SafeAreaView>
+    );
+  }
+  return <Profile />;
+}
+
+function Profile() {
   const navigation = useNavigation<Nav>();
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  const postWidth = useColumnWidth(3, 2, spacing.lg);
-  const scrollRef = useRef<React.ElementRef<typeof ScrollView>>(null);
   const onTabBarScroll = useTabBarScroll();
-  const [activeTab, setActiveTab] = useState<ProfileTab>('trips');
-  const [openPost, setOpenPost] = useState<TravelPost | null>(null);
-
-  // null while loading.
-  const [myRatings, setMyRatings] = useState<{ placeId: string; stars: number }[] | 'failed' | null>(null);
-
   const {
     currentUser,
     friends,
     trips,
+    tripsLoading,
     feedback,
     sendFeedback,
-    visitedStamps,
-    recommendedPlaceIds,
-    manualVisitedPlaces,
-    removeManualVisitedPlace,
-    tripTemplates,
     followersCount,
     followingCount,
     myPosts,
     myPostsLoading,
     removeTravelPost,
-    meetupMatches,
-    countUnsentChanges,
+    reloadAll,
   } = useAppState();
-  const { allDestinations, allPlaces, cityOf } = useContent();
-  const { profile, session, signOut, exitGuestMode, updateProfile } = useAuth();
-  const topImage = useTopImage(130, profile?.coverUrl ? 'photo' : 'desert', onTabBarScroll);
+  const { allPlaces, cityOf, refresh } = useContent();
+  const { profile, exitGuestMode, updateProfile, refreshProfile } = useAuth();
   const { requireAccount } = useRequireAccount();
-  const points = useTravelerPoints(profile?.id);
+  const topImage = useTopImage(130, profile?.coverUrl ? 'photo' : 'desert', onTabBarScroll);
+  const stats = useMyTravelStats();
+
+  const [tab, setTab] = useState<Tab>('posts');
+  const [openPost, setOpenPost] = useState<TravelPost | null>(null);
+  // null while loading.
+  const [ratings, setRatings] = useState<Rating[] | 'failed' | null>(null);
   const [isGuide, setIsGuide] = useState(false);
   const [coverUploading, setCoverUploading] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const profileId = profile?.id;
 
-  const loadMyRatings = async () => {
-    if (!profile) return;
+  const loadRatings = useCallback(async () => {
+    if (!profileId) return;
     const { data, error } = await supabase
       .from('place_quick_ratings')
       .select('place_id,stars')
-      .eq('user_id', profile.id)
+      .eq('user_id', profileId)
       .order('created_at', { ascending: false });
     // Keep what's already showing if a refresh fails.
-    if (error) setMyRatings((current) => (Array.isArray(current) ? current : 'failed'));
-    else setMyRatings((data ?? []).map((r: any) => ({ placeId: r.place_id, stars: r.stars })));
-  };
+    if (error) setRatings((current) => (Array.isArray(current) ? current : 'failed'));
+    else setRatings((data ?? []).map((r: { place_id: string; stars: number }) => ({ placeId: r.place_id, stars: r.stars })));
+  }, [profileId]);
 
   useEffect(() => {
-    setMyRatings(null);
+    setRatings(null);
     setIsGuide(false);
-    if (!profile?.id) return;
+    if (!profileId) return;
     let active = true;
-    loadApprovedGuideId(profile.id).then((id) => {
+    loadApprovedGuideId(profileId).then((id) => {
       if (active) setIsGuide(!!id);
     });
     return () => {
       active = false;
     };
-  }, [profile?.id]);
+  }, [profileId]);
 
   useFocusEffect(
     useCallback(() => {
-      if (activeTab === 'reviews') loadMyRatings();
-      // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [activeTab, profile?.id])
+      void loadRatings();
+    }, [loadRatings])
   );
+
+  const expertCity = useMemo(
+    () => localExpertCity(Array.isArray(ratings) ? ratings.map((r) => r.placeId) : [], myPosts, allPlaces, cityOf),
+    [ratings, myPosts, allPlaces, cityOf]
+  );
+
+  const onRefresh = async () => {
+    setRefreshing(true);
+    reloadAll();
+    refresh();
+    await Promise.all([refreshProfile(), loadRatings()]);
+    setRefreshing(false);
+  };
 
   const handlePickCover = async () => {
     if (!profile || coverUploading) return;
     setCoverUploading(true);
     try {
       const url = await pickAndUploadCoverPhoto(profile.id);
-      if (url) await updateProfile({ cover_url: url });
+      if (url && (await updateProfile({ cover_url: url })).error) throw new Error('not saved');
     } catch {
-      Alert.alert('تعذّر رفع صورة الغلاف', 'حاول مرة ثانية.');
+      Alert.alert('ما تغيّرت صورة الغلاف', 'تأكد من اتصالك بالإنترنت وحاول مرة ثانية.');
     } finally {
       setCoverUploading(false);
     }
   };
-
-  const visitedDestinations = visitedStamps
-    .map((stamp) => {
-      const destination = cityOf(stamp.destinationId);
-      return destination ? { destination, visitedAt: stamp.visitedAt } : null;
-    })
-    .filter((entry): entry is { destination: Destination; visitedAt: number } => Boolean(entry));
-
-  const recommendedPlaces = allPlaces.filter((p) => recommendedPlaceIds.includes(p.id));
-  const recommendedByCity = allDestinations
-    .map((destination) => ({
-      destination,
-      places: recommendedPlaces.filter((p) => p.destinationId === destination.id),
-    }))
-    .filter((group) => group.places.length > 0);
-
-  const myTemplates = tripTemplates.filter((t) => t.isMine);
-
-  // Real countries only (destinations tagged with a country, plus manually
-  // added country/city stamps) — never a made-up figure.
-  const countriesVisited = useMemo(() => {
-    const set = new Set<string>(visitedDestinations.map((v) => v.destination.country).filter(Boolean));
-    for (const place of manualVisitedPlaces) {
-      const country = place.kind === 'country' ? place.name : place.country;
-      if (country) set.add(country);
-    }
-    return set.size;
-  }, [visitedDestinations, manualVisitedPlaces]);
-  const worldPercent = Math.round((countriesVisited / WORLD_COUNTRIES) * 100);
-
-  // XP = رحلة +100، دولة جديدة +150، مدونة +80، تقييم +20 (SPEC §18) — summed
-  // from real counts only.
-  const xp = points ?? computeXp({
-    tripsCount: trips.length,
-    countriesCount: countriesVisited,
-    postsCount: myPosts.length,
-  });
-  const travelerLevel = computeTravelerLevel(xp);
-  const nextLevel = nextLevelThreshold(xp);
-  const levelProgress = nextLevel ? Math.min(1, xp / (xp + nextLevel.remaining)) : 1;
-
-  // "خبير محلي": ≥10 ratings or ≥3 posts about the same city (SPEC §18).
-  const localExpertCity = useMemo(() => {
-    const byRatings = recommendedByCity.find((g) => g.places.length >= 10);
-    if (byRatings) return byRatings.destination.name;
-    const postCounts = new Map<string, number>();
-    myPosts.forEach((p) => {
-      if (p.destinationId) postCounts.set(p.destinationId, (postCounts.get(p.destinationId) ?? 0) + 1);
-    });
-    for (const [destId, count] of postCounts) {
-      if (count >= 3) {
-        const d = cityOf(destId);
-        if (d) return d.name;
-      }
-    }
-    return null;
-  }, [recommendedByCity, myPosts, cityOf]);
-
-  const memberSinceYear = session ? new Date(session.user.created_at).getFullYear() : null;
 
   const handleShare = () => {
     logEvent('profile_shared');
@@ -222,494 +157,164 @@ export default function ProfileScreen() {
     }).catch(() => {});
   };
 
-  type CombinedStamp = {
-    id: string;
-    name: string;
-    dateLabel: string;
-    image?: (typeof visitedDestinations)[number]['destination']['image'];
-    color: string;
-    onPress?: () => void;
-    onLongPress?: () => void;
+  const addStamp = () => requireAccount('visitedPlace', () => navigation.navigate('AddVisitedPlace'));
+
+  const deletePost = async (post: TravelPost) => {
+    const { error } = await removeTravelPost(post.id);
+    if (error) Alert.alert('ما انحذف المنشور', error);
+    else setOpenPost(null);
   };
 
-  const combinedStamps: CombinedStamp[] = [
-    ...visitedDestinations.map((entry, index) => ({
-      id: `d-${entry.destination.id}`,
-      name: entry.destination.name,
-      dateLabel: formatStampDate(entry.visitedAt),
-      image: entry.destination.image,
-      color: fixedColors.stamps[index % fixedColors.stamps.length],
-      onPress: () => navigation.navigate('DestinationDetail', { destinationId: entry.destination.id }),
-    })),
-    ...manualVisitedPlaces.map((place, index) => ({
-      id: `m-${place.id}`,
-      name: place.name,
-      dateLabel: formatStampDate(place.visitedAt),
-      color: fixedColors.stamps[(visitedDestinations.length + index) % fixedColors.stamps.length],
-      onLongPress: () =>
-        Alert.alert('حذف الختم؟', `بيُحذف "${place.name}" من أختامك.`, [
-          { text: 'إلغاء', style: 'cancel' },
-          { text: 'حذف', style: 'destructive', onPress: () => removeManualVisitedPlace(place.id) },
-        ]),
-    })),
-  ];
-
+  // Someone who just joined: a page of zeros tells them nothing, so only what
+  // to start with shows. The lists have to arrive first.
+  const listsHere = !tripsLoading && !myPostsLoading;
+  const isNew = !!profile && listsHere && stats.stamps.length === 0 && trips.length === 0;
+  const isEmpty = isNew && myPosts.length === 0 && !(Array.isArray(ratings) && ratings.length > 0);
 
   return (
     <SafeAreaView style={styles.container} edges={['left', 'right']}>
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <ScrollView
-        ref={scrollRef}
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.scrollContent}
-        {...topImage.scrollProps}
-      >
-        <DesertHero style={topImage.imageStyle} imageUri={profile?.coverUrl} dark={!!profile?.coverUrl}>
-          {profile ? (
-            <TouchableOpacity
-              style={[styles.editHeroButton, topImage.buttonsStyle]}
-              activeOpacity={0.8}
-              onPress={handlePickCover}
-              disabled={coverUploading}
-              hitSlop={8}
-              accessibilityLabel="تغيير صورة الغلاف"
-            >
-              <Ionicons name={coverUploading ? 'hourglass-outline' : 'camera-outline'} size={iconSize.sm} color="#fff" />
-            </TouchableOpacity>
-          ) : null}
-          <TouchableOpacity
-            style={[styles.settingsButton, topImage.buttonsStyle]}
-            activeOpacity={0.8}
-            onPress={() => navigation.navigate('Settings')}
-           accessibilityLabel="الإعدادات"
-            hitSlop={8}>
-            <Ionicons name="settings-outline" size={iconSize.sm} color="#fff" />
-          </TouchableOpacity>
-        </DesertHero>
-
-        <ProfileIdentity
-          userId={profile?.id}
-          avatarUrl={currentUser.avatarUrl}
-          name={currentUser.name}
-          username={profile?.username}
-          isGuide={isGuide}
-          level={profile ? travelerLevel.label : null}
-          expertCity={localExpertCity}
-          interests={profile?.interests.slice(0, 2)}
-          bio={profile?.bio}
-          meta={[
-            ...(profile?.countryOfResidence ? [{ icon: 'location-outline' as const, text: profile.countryOfResidence }] : []),
-            ...(memberSinceYear ? [{ icon: 'calendar-outline' as const, text: `عضو منذ ${memberSinceYear}` }] : []),
-          ]}
-          stats={
-            profile
-              ? [
-                  { value: countriesVisited, label: 'دولة', onPress: () => navigation.navigate('Passport') },
-                  { value: trips.length, label: 'رحلة', onPress: () => navigation.navigate('MainTabs', { screen: 'Trips' }) },
-                  { value: followersCount, label: 'متابع', onPress: () => navigation.navigate('FollowList', { userId: profile.id, mode: 'followers' }) },
-                  { value: followingCount, label: 'يتابع', onPress: () => navigation.navigate('FollowList', { userId: profile.id, mode: 'following' }) },
-                ]
-              : []
+        <ScrollView
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={styles.scrollContent}
+          refreshControl={
+            profile ? <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primaryInk} /> : undefined
           }
+          {...topImage.scrollProps}
         >
-          {profile ? (
-            <View style={styles.actionsRow}>
+          <DesertHero style={topImage.imageStyle} imageUri={profile?.coverUrl} dark={!!profile?.coverUrl}>
+            {profile ? (
               <TouchableOpacity
-                style={[styles.btn, styles.btnPrimary]}
-                activeOpacity={0.85}
-                onPress={() => navigation.navigate('EditProfile')}
-              >
-                <Ionicons name="pencil-outline" size={iconSize.xs} color={colors.textOnPrimary} />
-                <Text style={styles.btnPrimaryText}>تعديل الملف</Text>
-              </TouchableOpacity>
-              <TouchableOpacity style={[styles.btn, styles.btnGhost]} activeOpacity={0.85} onPress={handleShare}>
-                <Ionicons name="share-outline" size={iconSize.xs} color={colors.text} />
-                <Text style={styles.btnGhostText}>مشاركة</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[styles.btn, styles.btnGhost, styles.btnIconOnly]}
-                activeOpacity={0.85}
-                onPress={() => requireAccount('friend', () => navigation.navigate('AddFriend'))}
-                hitSlop={8}
-                accessibilityLabel="إضافة صديق"
-              >
-                <Ionicons name="person-add-outline" size={iconSize.sm} color={colors.text} />
-              </TouchableOpacity>
-            </View>
-          ) : (
-            <View style={styles.guestBanner}>
-              <Text style={styles.guestBannerTitle}>أنت تتصفح كضيف</Text>
-              <Text style={styles.guestBannerText}>بحساب مجاني تخطط رحلاتك مع ربعك وتبقى محفوظة لك.</Text>
-              <TouchableOpacity style={styles.guestButton} activeOpacity={0.85} accessibilityRole="button" onPress={() => exitGuestMode()}>
-                <Text style={styles.guestButtonText}>أنشئ حساب أو سجّل دخولك</Text>
-              </TouchableOpacity>
-            </View>
-          )}
-        </ProfileIdentity>
-
-        {combinedStamps.length > 0 ? (
-          <RtlScrollRow contentContainerStyle={styles.highlights}>
-            <TouchableOpacity
-              style={styles.highlightItem}
-              activeOpacity={0.8}
-              onPress={() => requireAccount('visitedPlace', () => navigation.navigate('AddVisitedPlace'))}
-            >
-              <View style={styles.highlightAdd}>
-                <Ionicons name="add" size={iconSize.lg} color={colors.textMuted} />
-              </View>
-              <Text style={styles.highlightLabel}>جديد</Text>
-            </TouchableOpacity>
-            {visitedDestinations.map((entry) => (
-              <TouchableOpacity
-                key={entry.destination.id}
-                style={styles.highlightItem}
-                activeOpacity={0.85}
-                onPress={() => navigation.navigate('DestinationDetail', { destinationId: entry.destination.id })}
-              >
-                <Image source={entry.destination.image} style={styles.highlightImage} />
-                <Text style={styles.highlightLabel} numberOfLines={1}>{entry.destination.name}</Text>
-              </TouchableOpacity>
-            ))}
-          </RtlScrollRow>
-        ) : null}
-
-        <TouchableOpacity style={styles.passportCard} activeOpacity={0.9} onPress={() => navigation.navigate('Passport')}>
-          <CircularProgress size={66} strokeWidth={6} progress={worldPercent / 100} color={colors.accent} trackColor="rgba(255,255,255,0.18)">
-            <Text style={styles.ringPercent}>{worldPercent}%</Text>
-            <Text style={styles.ringCaption}>من العالم</Text>
-          </CircularProgress>
-          <View style={styles.passportTextWrap}>
-            <Text style={styles.passportKicker}>YALLA NSAFER · PASSPORT</Text>
-            <Text style={styles.passportTitle}>جواز رحلاتي</Text>
-            <View style={styles.xpTrack}>
-              <View style={[styles.xpFill, { width: `${Math.round(levelProgress * 100)}%` }]} />
-            </View>
-            <Text style={styles.passportCaption}>
-              {nextLevel
-                ? `باقي ${nextLevel.remaining} نقطة عشان تصير "${nextLevel.label}"`
-                : 'وصلت لأعلى مستوى 🏆'}
-            </Text>
-          </View>
-          <Ionicons name="chevron-back" size={iconSize.sm} color="rgba(255,255,255,0.8)" />
-        </TouchableOpacity>
-
-        <View style={[styles.sectionHeaderRow, styles.sectionHeaderRowTight]}>
-          <Text style={styles.sectionTitle}>أختامي</Text>
-          <TouchableOpacity style={styles.linkButton} hitSlop={12} activeOpacity={0.85} onPress={() => navigation.navigate('Passport')}>
-            <Text style={styles.linkButtonText}>الكل ({combinedStamps.length})</Text>
-          </TouchableOpacity>
-        </View>
-        {combinedStamps.length === 0 ? (
-          <Text style={styles.emptyMuted}>
-            ما سجلت أي مكان للحين. افتح أي وجهة واضغط «أضفها لأماكن زرتها»، أو أضف ختم بنفسك عشان يبدأ جوازك.
-          </Text>
-        ) : (
-          <View style={styles.stampGrid}>
-            {combinedStamps.slice(0, 3).map((stamp) => (
-              <TouchableOpacity
-                key={stamp.id}
-                style={styles.stampCell}
-                activeOpacity={0.85}
-                onPress={stamp.onPress}
-                onLongPress={stamp.onLongPress}
-              >
-                <View style={[styles.stampRing, { borderColor: stamp.color }]}>
-                  {stamp.image ? (
-                    <Image source={stamp.image} style={styles.stampImage} />
-                  ) : (
-                    <Ionicons name="location" size={iconSize.md} color={stamp.color} />
-                  )}
-                </View>
-                <Text style={styles.stampName} numberOfLines={1}>{stamp.name}</Text>
-                <Text style={styles.stampDate}>{stamp.dateLabel}</Text>
-              </TouchableOpacity>
-            ))}
-            <TouchableOpacity
-              style={styles.stampCell}
-              activeOpacity={0.85}
-              onPress={() => requireAccount('visitedPlace', () => navigation.navigate('AddVisitedPlace'))}
-            >
-              <View style={[styles.stampRing, styles.stampRingAdd]}>
-                <Ionicons name="add" size={iconSize.md} color={colors.textMuted} />
-              </View>
-              <Text style={styles.stampName} numberOfLines={1}>ختم جديد</Text>
-            </TouchableOpacity>
-          </View>
-        )}
-
-        {meetupMatches.length > 0 ? (
-          <TouchableOpacity
-            style={styles.meetupCard}
-            activeOpacity={0.9}
-            onPress={() => navigation.navigate('UserProfile', { userId: meetupMatches[0].user.id })}
-          >
-            <View style={styles.meetupRow}>
-              <View style={styles.meetupIcon}>
-                <Ionicons name="airplane" size={iconSize.sm} color={colors.textOnPrimary} />
-              </View>
-              <View style={styles.meetupTextWrap}>
-                <Text style={styles.meetupTitle}>
-                  رايح {cityOf(meetupMatches[0].destinationId)?.name ?? 'نفس الوجهة'}{' '}
-                  {meetupMatches[0].theirTrip.startDate ? formatTripDate(meetupMatches[0].theirTrip.startDate) : ''}
-                </Text>
-                <Text style={styles.meetupSubtitle}>
-                  {meetupMatches.length} {meetupMatches.length === 1 ? 'شخص تتابعه بيكون هناك بنفس الأيام' : 'من اللي تتابعهم بيكونون هناك بنفس الأيام'}
-                </Text>
-              </View>
-            </View>
-            <View style={styles.meetupBottomRow}>
-              <Text style={styles.meetupGo}>نلتقي؟</Text>
-              <Ionicons name="chevron-back" size={iconSize.xs} color={colors.primaryInk} />
-            </View>
-          </TouchableOpacity>
-        ) : null}
-
-        <View style={styles.ltabs}>
-          {PROFILE_TABS.map((tab) => {
-            const active = activeTab === tab.key;
-            return (
-              <TouchableOpacity
-                key={tab.key}
-                style={styles.ltab}
+                style={[styles.heroButton, { left: spacing.lg }, topImage.buttonsStyle]}
                 activeOpacity={0.8}
-                onPress={() => setActiveTab(tab.key)}
+                onPress={handlePickCover}
+                disabled={coverUploading}
+                accessibilityRole="button"
+                accessibilityState={{ busy: coverUploading }}
+                accessibilityLabel="تغيير صورة الغلاف"
               >
-                <Ionicons name={tab.icon} size={iconSize.sm} color={active ? colors.text : colors.textMuted} />
-                <Text style={[styles.ltabText, active && styles.ltabTextActive]}>{tab.label}</Text>
-                <View style={[styles.ltabIndicator, active && styles.ltabIndicatorActive]} />
+                <Ionicons name={coverUploading ? 'hourglass-outline' : 'camera-outline'} size={iconSize.md} color="#fff" />
               </TouchableOpacity>
-            );
-          })}
-        </View>
-
-        {activeTab === 'trips' && (
-          <>
-            {trips.length === 0 ? (
-              <Text style={styles.emptyMuted}>ما عندك رحلات للحين</Text>
-            ) : (
-              trips.map((trip) => {
-                const countdown = tripCountdownLabel(trip);
-                const ended = tripPhase(trip) === 'ended';
-                return (
-                  <TouchableOpacity
-                    key={trip.id}
-                    style={styles.upcomingCard}
-                    activeOpacity={0.85}
-                    onPress={() => navigation.navigate('TripDetail', { tripId: trip.id }, { pop: true })}
-                  >
-                    <View style={styles.upcomingThumb}>
-                      <Ionicons name="airplane-outline" size={iconSize.lg} color={colors.primaryInk} />
-                    </View>
-                    <View style={styles.upcomingBody}>
-                      <Text style={styles.upcomingTitle} numberOfLines={1}>{trip.title}</Text>
-                      <Text style={styles.upcomingDates}>
-                        {trip.startDate && trip.startDate !== '—' ? formatTripDateRange(trip.startDate, trip.endDate) : 'بدون تاريخ'}
-                      </Text>
-                      {ended ? (
-                        <View style={styles.upcomingChip}>
-                          <Ionicons name="create-outline" size={iconSize.xs} color={colors.primaryInk} />
-                          <Text style={styles.upcomingChipText}>اكتب عنها مدونة</Text>
-                        </View>
-                      ) : countdown ? (
-                        <View style={styles.upcomingCount}>
-                          <Ionicons name="time-outline" size={iconSize.xs} color={colors.successDark} />
-                          <Text style={styles.upcomingCountText}>{countdown}</Text>
-                        </View>
-                      ) : null}
-                    </View>
-                  </TouchableOpacity>
-                );
-              })
-            )}
-
-            <View style={styles.sectionHeaderRow}>
-              <Text style={styles.sectionTitle}>قوالب رحلاتي</Text>
-            </View>
-            {myTemplates.length === 0 ? (
-              <TouchableOpacity
-                style={styles.ctaCard}
-                activeOpacity={0.85}
-                onPress={() => requireAccount('template', () => navigation.navigate('CreateTripTemplate'))}
-              >
-                <Ionicons name="document-text-outline" size={iconSize.md} color={colors.primaryInk} />
-                <Text style={styles.ctaCardText}>أنشئ قالب رحلة كامل وشاركه مع الآخرين</Text>
-              </TouchableOpacity>
-            ) : (
-              myTemplates.map((template) => {
-                const destination = cityOf(template.destinationId);
-                return (
-                  <TouchableOpacity
-                    key={template.id}
-                    style={styles.tripRow}
-                    activeOpacity={0.8}
-                    onPress={() => navigation.navigate('TripTemplateDetail', { templateId: template.id })}
-                  >
-                    <Ionicons name="document-text-outline" size={iconSize.md} color={colors.primaryInk} />
-                    <View style={styles.tripTextWrap}>
-                      <Text style={styles.tripTitle}>{template.title}</Text>
-                      <Text style={styles.tripSubtitle}>
-                        {[destination?.name, countDays(template.days)].filter(Boolean).join(' · ')}
-                      </Text>
-                    </View>
-                    <Ionicons name="chevron-back" size={iconSize.md} color={colors.primaryInk} />
-                  </TouchableOpacity>
-                );
-              })
-            )}
-            <View style={styles.readyTrips}>
-              <ReadyTripsCard />
-            </View>
-          </>
-        )}
-
-        {activeTab === 'posts' && profile && (
-          <>
-            <View style={styles.sectionHeaderRow}>
-              <Text style={styles.sectionTitle}>مدوناتي</Text>
-              <TouchableOpacity
-                style={styles.linkButton}
-hitSlop={12}
-                activeOpacity={0.85}
-                onPress={() => requireAccount('travelPost', () => navigation.navigate('AddTravelPost'))}
-              >
-                <Ionicons name="add" size={iconSize.xs} color={colors.primaryInk} />
-                <Text style={styles.linkButtonText}>أضف مدونة</Text>
-              </TouchableOpacity>
-            </View>
-            {myPostsLoading ? null : myPosts.length === 0 ? (
-              <Text style={styles.emptyMuted}>شارك صور رحلاتك مع متابعينك. أول مدونة تنشرها تطلع هنا</Text>
-            ) : (
-              <View style={styles.postsGrid}>
-                {myPosts.map((post) => (
-                  <TouchableOpacity
-                    key={post.id}
-                    style={[styles.postTile, { width: postWidth }]}
-                    activeOpacity={0.85}
-                    accessibilityLabel={post.caption || 'مدونة'}
-                    onPress={() => setOpenPost(post)}
-                    onLongPress={() =>
-                      Alert.alert('حذف المدونة؟', 'بتُحذف هذي الصورة من مدوناتك نهائيًا.', [
-                        { text: 'إلغاء', style: 'cancel' },
-                        { text: 'حذف', style: 'destructive', onPress: async () => {
-                          const { error } = await removeTravelPost(post.id);
-                          if (error) Alert.alert('ما انحذفت المدونة', error);
-                        } },
-                      ])
-                    }
-                  >
-                    <Image source={{ uri: post.imageUrl }} style={styles.postImage} />
-                  </TouchableOpacity>
-                ))}
-              </View>
-            )}
-          </>
-        )}
-
-        {activeTab === 'reviews' && (
-          <>
-            {!profile ? (
-              <Text style={styles.emptyMuted}>سجّل دخولك عشان تقيّم الأماكن وتشوف تقييماتك هنا</Text>
-            ) : myRatings === 'failed' ? (
-              <TouchableOpacity activeOpacity={0.8} onPress={loadMyRatings}>
-                <Text style={styles.emptyMuted}>تعذّر تحميل تقييماتك. اضغط هنا للمحاولة مرة ثانية</Text>
-              </TouchableOpacity>
-            ) : myRatings === null ? (
-              <Text style={styles.emptyMuted}>جاري التحميل...</Text>
-            ) : myRatings.length === 0 ? (
-              <Text style={styles.emptyMuted}>ما قيّمت أي مكان بعد. افتح صفحة أي مكان زرته وقيّمه</Text>
-            ) : (
-              <View style={[styles.recommendGroup, styles.ratingsGroup]}>
-                {myRatings.map((rating) => (
-                  <TouchableOpacity
-                    key={rating.placeId}
-                    style={styles.recommendRow}
-                    activeOpacity={0.8}
-                    onPress={() => navigation.navigate('PlaceDetail', { placeId: rating.placeId })}
-                  >
-                    <Ionicons name="star" size={iconSize.xs} color={colors.accent} />
-                    <Text style={styles.recommendName}>{allPlaces.find((p) => p.id === rating.placeId)?.name ?? 'مكان'}</Text>
-                    <Text style={styles.recommendCity}>{rating.stars} من 5</Text>
-                  </TouchableOpacity>
-                ))}
-              </View>
-            )}
-          </>
-        )}
-
-        {activeTab === 'saved' && (
-          <View style={styles.savedWrap}>
+            ) : null}
             <TouchableOpacity
-              style={styles.linkButton}
-              hitSlop={12}
-              activeOpacity={0.85}
-              onPress={() => requireAccount('favoriteDestination', () => navigation.navigate('FavoriteDestinations'))}
+              style={[styles.heroButton, { right: spacing.lg }, topImage.buttonsStyle]}
+              activeOpacity={0.8}
+              onPress={() => navigation.navigate('Settings')}
+              accessibilityRole="button"
+              accessibilityLabel="الإعدادات"
             >
-              <Ionicons name="add" size={iconSize.xs} color={colors.primaryInk} />
-              <Text style={styles.linkButtonText}>أضف مدينة</Text>
+              <Ionicons name="settings-outline" size={iconSize.md} color="#fff" />
             </TouchableOpacity>
-            <SavedItems />
-          </View>
-        )}
+          </DesertHero>
 
-        <View style={styles.sectionHeaderRow}>
-          <Text style={styles.sectionTitle}>أصدقائي</Text>
-          <TouchableOpacity
-            style={styles.addFriendButton}
-            activeOpacity={0.85}
-            onPress={() => requireAccount('friend', () => navigation.navigate('AddFriend'))}
+          <ProfileIdentity
+            userId={profile?.id}
+            avatarUrl={currentUser.avatarUrl}
+            name={currentUser.name}
+            username={profile?.username}
+            isGuide={isGuide}
+            level={profile ? stats.level.label : null}
+            expertCity={expertCity}
+            bio={profile?.bio}
+            stats={
+              profile && !isEmpty
+                ? [
+                    { value: stats.countriesCount, label: 'دول', onPress: () => navigation.navigate('Passport') },
+                    { value: followersCount, label: 'متابعين', onPress: () => navigation.navigate('FollowList', { userId: profile.id, mode: 'followers' }) },
+                    { value: followingCount, label: 'أتابعهم', onPress: () => navigation.navigate('FollowList', { userId: profile.id, mode: 'following' }) },
+                    { value: friends.length, label: 'أصدقاء', onPress: () => navigation.navigate('Friends') },
+                  ]
+                : []
+            }
           >
-            <Ionicons name="person-add-outline" size={iconSize.xs} color={colors.textOnPrimary} />
-            <Text style={styles.addFriendText}>إضافة صديق</Text>
-          </TouchableOpacity>
-        </View>
-        {friends.length === 0 ? (
-          <Text style={styles.emptyMuted}>ما ضفت أصدقاء بعد</Text>
-        ) : (
-          <TouchableOpacity
-            style={styles.friendsSummaryRow}
-            activeOpacity={0.85}
-            onPress={() => navigation.navigate('Friends')}
-          >
-            <View style={styles.friendsAvatarsRow}>
-              {friends.slice(0, 5).map((friend) => (
-                <PersonAvatar key={friend.id} avatarUrl={friend.avatarUrl} size={32} style={styles.friendsAvatarOverlap} />
-              ))}
-            </View>
-            <Text style={styles.friendsSummaryText}>
-              {countOf(friends.length, FRIENDS)}، شوفهم وراسلهم
-            </Text>
-            <Ionicons name="chevron-back" size={iconSize.md} color={colors.primaryInk} />
-          </TouchableOpacity>
-        )}
+            {profile ? (
+              <View style={styles.actionsRow}>
+                <TouchableOpacity
+                  style={[styles.btn, styles.btnPrimary]}
+                  activeOpacity={0.85}
+                  accessibilityRole="button"
+                  onPress={() => navigation.navigate('EditProfile')}
+                >
+                  <Ionicons name="pencil-outline" size={iconSize.xs} color={colors.textOnPrimary} />
+                  <Text style={styles.btnPrimaryText}>تعديل الملف</Text>
+                </TouchableOpacity>
+                <TouchableOpacity style={[styles.btn, styles.btnGhost]} activeOpacity={0.85} accessibilityRole="button" onPress={handleShare}>
+                  <Ionicons name="share-outline" size={iconSize.xs} color={colors.text} />
+                  <Text style={styles.btnGhostText}>مشاركة</Text>
+                </TouchableOpacity>
+              </View>
+            ) : (
+              <View style={styles.guestBanner}>
+                <Text style={styles.guestBannerTitle}>أنت تتصفح كضيف</Text>
+                <Text style={styles.guestBannerText}>بحساب مجاني تخطط رحلاتك مع ربعك وتبقى محفوظة لك.</Text>
+                <TouchableOpacity style={styles.guestButton} activeOpacity={0.85} accessibilityRole="button" onPress={() => exitGuestMode()}>
+                  <Text style={styles.btnPrimaryText}>أنشئ حساب أو سجّل دخولك</Text>
+                </TouchableOpacity>
+              </View>
+            )}
+          </ProfileIdentity>
 
-        {profile ? (
-          <View style={styles.feedbackWrap}>
-            <FeedbackCard feedback={feedback} onSubmit={sendFeedback} />
+          <OfflineBar style={{ marginTop: spacing.lg }} />
+          <View style={styles.blocks}>
+            {profile && listsHere ? (
+              <StartSteps
+                userId={profile.id}
+                hasCountries={stats.countriesCount > 0}
+                hasTrip={trips.length > 0}
+                hasPhoto={!!profile.avatarUrl}
+              />
+            ) : null}
+            {isNew ? null : (
+              <PassportCard
+                stats={stats}
+                onOpen={() => navigation.navigate('Passport')}
+                onAdd={addStamp}
+                onDestination={(destinationId) => navigation.navigate('DestinationDetail', { destinationId })}
+              />
+            )}
+            {profile ? (
+              <>
+                <ProfileTiles />
+                <MeetupCard />
+                <InviteRow username={profile.username} from="profile" />
+              </>
+            ) : null}
           </View>
-        ) : null}
 
-        {profile ? (
-          <DangerButton
-            label="تسجيل الخروج"
-            icon="log-out-outline"
-            style={{ marginTop: spacing.lg }}
-            onPress={() => {
-              const unsent = countUnsentChanges();
-              const message =
-                unsent > 0
-                  ? `باقي ما انرفع لحسابك: ${countOf(unsent, CHANGES)} من المصاريف أو التجهيزات. لو سجّلت خروج الحين، بينحذف نهائيًا.`
-                  : 'بترجع تحتاج تسجّل دخولك مرة ثانية.';
-              Alert.alert('تسجيل الخروج؟', message, [
-                { text: unsent > 0 ? 'ارجع' : 'إلغاء', style: 'cancel' },
-                { text: unsent > 0 ? 'سجّل خروج' : 'تسجيل الخروج', style: 'destructive', onPress: () => signOut() },
-              ]);
-            }}
-          />
-        ) : null}
-      </ScrollView>
-      {topImage.statusBar}
+          {profile && !isEmpty ? (
+            <>
+              <View style={styles.tabs}>
+                <SegmentedTabs tabs={TABS} value={tab} onChange={setTab} />
+              </View>
+              {tab === 'posts' ? (
+                <>
+                  <TouchableOpacity
+                    style={styles.addPost}
+                    activeOpacity={0.85}
+                    accessibilityRole="button"
+                    onPress={() => navigation.navigate('AddTravelPost')}
+                  >
+                    <Ionicons name="add" size={iconSize.sm} color={colors.primaryInk} />
+                    <Text style={styles.addPostText}>انشر صورة</Text>
+                  </TouchableOpacity>
+                  {myPosts.length > 0 ? (
+                    <PostsGrid posts={myPosts} onOpen={setOpenPost} />
+                  ) : myPostsLoading ? null : (
+                    <Text style={styles.emptyMuted}>شارك صور رحلاتك مع متابعينك. أول صورة تنشرها تطلع هنا</Text>
+                  )}
+                </>
+              ) : (
+                <MyReviews ratings={ratings} onRetry={loadRatings} />
+              )}
+              <View style={styles.feedbackWrap}>
+                <FeedbackCard feedback={feedback} onSubmit={sendFeedback} />
+              </View>
+            </>
+          ) : null}
+        </ScrollView>
+        {topImage.statusBar}
       </KeyboardAvoidingView>
-      <PostViewer post={openPost} onClose={() => setOpenPost(null)} />
+      <PostViewer post={openPost} onDelete={deletePost} onClose={() => setOpenPost(null)} />
     </SafeAreaView>
   );
 }
@@ -718,297 +323,67 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
   flex: { flex: 1 },
   scrollContent: { paddingBottom: 140 },
-  settingsButton: {
+  heroButton: {
     position: 'absolute',
-    top: spacing.md,
-    right: spacing.lg,
-    width: 34,
-    height: 34,
+    width: 44,
+    height: 44,
     borderRadius: radius.pill,
-    backgroundColor: 'rgba(255,255,255,0.22)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  editHeroButton: {
-    position: 'absolute',
-    top: spacing.md,
-    left: spacing.lg,
-    width: 34,
-    height: 34,
-    borderRadius: radius.pill,
-    backgroundColor: 'rgba(255,255,255,0.22)',
+    backgroundColor: 'rgba(8,10,20,0.45)',
     alignItems: 'center',
     justifyContent: 'center',
   },
   actionsRow: { flexDirection: 'row-reverse', gap: spacing.sm, marginTop: spacing.md },
   btn: {
+    flex: 1,
     flexDirection: 'row-reverse',
     alignItems: 'center',
     justifyContent: 'center',
     gap: spacing.xs,
     borderRadius: radius.button,
-    minHeight: 44,
+    minHeight: 46,
     paddingHorizontal: spacing.sm,
   },
-  btnPrimary: { flex: 1, backgroundColor: colors.primary },
+  btnPrimary: { backgroundColor: colors.primary },
   btnPrimaryText: { color: colors.textOnPrimary, fontSize: fontSize.body, fontWeight: '700' },
-  btnGhost: { flex: 1, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
+  btnGhost: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
   btnGhostText: { color: colors.text, fontSize: fontSize.body, fontWeight: '700' },
-  btnIconOnly: {
-    flexGrow: 0,
-    flexShrink: 0,
-    flexBasis: 44,
-    width: 44,
-    paddingHorizontal: 0,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
   guestBanner: {
     gap: spacing.xs,
     backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.border,
-    borderRadius: radius.card,
-    padding: spacing.lg,
-    marginTop: spacing.md,
-  },
-  guestBannerTitle: { color: colors.text, fontSize: fontSize.subtitle, fontWeight: '700', textAlign: 'right' },
-  guestBannerText: { color: colors.textMuted, fontSize: fontSize.body, textAlign: 'right' },
-  guestButton: {
-    minHeight: 48,
-    marginTop: spacing.sm,
-    paddingHorizontal: spacing.lg,
-    borderRadius: radius.button,
-    backgroundColor: colors.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  guestButtonText: { color: colors.textOnPrimary, fontSize: fontSize.body, fontWeight: '700', textAlign: 'center' },
-  highlights: { flexDirection: 'row-reverse', gap: spacing.md, paddingHorizontal: spacing.lg, paddingTop: spacing.lg },
-  highlightItem: { alignItems: 'center', gap: spacing.xs, width: 64 },
-  highlightImage: { width: 60, height: 60, borderRadius: 30, borderWidth: 2, borderColor: colors.surface },
-  highlightAdd: {
-    width: 60,
-    height: 60,
-    borderRadius: 30,
-    borderWidth: 1.5,
-    borderColor: colors.border,
-    borderStyle: 'dashed',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  highlightLabel: { color: colors.textMuted, fontSize: fontSize.small, textAlign: 'center' },
-  passportCard: {
-    flexDirection: 'row-reverse',
-    alignItems: 'center',
-    gap: spacing.md,
-    backgroundColor: colors.primaryDark,
     borderRadius: radius.lg,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
-    marginHorizontal: spacing.lg,
+    padding: spacing.lg,
     marginTop: spacing.lg,
   },
-  ringPercent: { color: colors.textOnPrimary, fontSize: fontSize.subtitle, fontWeight: '700' },
-  ringCaption: { color: 'rgba(255,255,255,0.75)', fontSize: fontSize.tiny },
-  passportTextWrap: { flex: 1, gap: spacing.xs },
-  passportKicker: { color: 'rgba(255,255,255,0.6)', fontSize: fontSize.tiny, letterSpacing: 1, textAlign: 'right' },
-  passportTitle: { color: colors.textOnPrimary, fontSize: fontSize.subtitle, fontWeight: '700', textAlign: 'right' },
-  xpTrack: { height: 6, borderRadius: radius.pill, backgroundColor: 'rgba(255,255,255,0.18)', overflow: 'hidden', marginTop: 2 },
-  xpFill: { height: '100%', borderRadius: radius.pill, backgroundColor: colors.accent },
-  passportCaption: { color: 'rgba(255,255,255,0.75)', fontSize: fontSize.small, fontWeight: '600', textAlign: 'right' },
-  sectionHeaderRow: {
-    flexDirection: 'row-reverse',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginHorizontal: spacing.lg,
-    marginBottom: spacing.md,
-    marginTop: spacing.xl,
-  },
-  sectionHeaderRowTight: { marginTop: spacing.lg },
-  sectionTitle: { color: colors.text, fontSize: fontSize.subtitle, fontWeight: '700' },
-  emptyMuted: {
-    color: colors.textFaint,
-    fontSize: fontSize.base,
-    textAlign: 'center',
-    paddingVertical: spacing.md,
-    lineHeight: 18,
-    marginHorizontal: spacing.lg,
-  },
-  linkButton: { flexDirection: 'row-reverse', alignItems: 'center', gap: 2 },
-  linkButtonText: { color: colors.primaryInk, fontSize: fontSize.base, fontWeight: '700' },
-  stampGrid: {
-    flexDirection: 'row-reverse',
-    flexWrap: 'wrap',
-    gap: spacing.md,
-    paddingHorizontal: spacing.lg,
-  },
-  stampCell: { width: 72, alignItems: 'center' },
-  stampRing: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    borderWidth: 2,
+  guestBannerTitle: { color: colors.text, fontSize: fontSize.bodyLg, fontWeight: '700', textAlign: 'right' },
+  guestBannerText: { color: colors.textMuted, fontSize: fontSize.base, lineHeight: 20, textAlign: 'right' },
+  guestButton: {
+    minHeight: 48,
     alignItems: 'center',
     justifyContent: 'center',
-    overflow: 'hidden',
-    backgroundColor: colors.surfaceAlt,
-  },
-  stampRingAdd: { borderWidth: 1.5, borderStyle: 'dashed', borderColor: colors.border },
-  stampImage: { width: '100%', height: '100%' },
-  stampName: { color: colors.text, fontSize: fontSize.small, fontWeight: '700', textAlign: 'center', marginTop: spacing.xs },
-  stampDate: { color: colors.textFaint, fontSize: fontSize.tiny, fontWeight: '600', textAlign: 'center' },
-  meetupCard: {
-    backgroundColor: colors.primarySoft,
-    borderRadius: radius.md,
-    padding: spacing.md,
-    marginHorizontal: spacing.lg,
-    marginTop: spacing.xl,
-    gap: spacing.sm,
-  },
-  meetupRow: { flexDirection: 'row-reverse', alignItems: 'center', gap: spacing.sm },
-  meetupIcon: {
-    width: 38,
-    height: 38,
-    borderRadius: radius.md,
     backgroundColor: colors.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  meetupTextWrap: { flex: 1 },
-  meetupTitle: { color: colors.text, fontSize: fontSize.body, fontWeight: '700', textAlign: 'right' },
-  meetupSubtitle: { color: colors.textMuted, fontSize: fontSize.small, textAlign: 'right', marginTop: 2 },
-  meetupBottomRow: { flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'flex-end', gap: 4 },
-  meetupGo: { color: colors.primaryInk, fontSize: fontSize.base, fontWeight: '700' },
-  postsGrid: { flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 2, paddingHorizontal: spacing.lg },
-  postTile: { aspectRatio: 1 },
-  postImage: { width: '100%', height: '100%', borderRadius: radius.sm },
-  ctaCard: {
-    flexDirection: 'row-reverse',
-    alignItems: 'center',
-    gap: spacing.sm,
-    backgroundColor: colors.primarySoft,
-    borderWidth: 1,
-    borderColor: colors.primary,
-    borderStyle: 'dashed',
-    borderRadius: radius.md,
-    padding: spacing.md,
-    marginHorizontal: spacing.lg,
-  },
-  readyTrips: { marginHorizontal: spacing.lg, marginTop: spacing.sm },
-  ctaCardText: { color: colors.textOnSoft, fontSize: fontSize.body, fontWeight: '600', flex: 1, textAlign: 'right' },
-  ltabs: {
-    flexDirection: 'row-reverse',
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
-    marginHorizontal: spacing.lg,
-    marginTop: spacing.xl,
-  },
-  ltab: { flex: 1, alignItems: 'center', gap: 3, paddingVertical: spacing.sm },
-  ltabText: { color: colors.textMuted, fontSize: fontSize.small },
-  ltabTextActive: { color: colors.text, fontWeight: '700' },
-  ltabIndicator: { height: 2, width: '100%', backgroundColor: 'transparent', marginTop: 2 },
-  ltabIndicatorActive: { backgroundColor: colors.primary },
-  upcomingCard: {
-    flexDirection: 'row-reverse',
-    alignItems: 'center',
-    gap: spacing.md,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.md,
-    padding: spacing.md,
-    marginHorizontal: spacing.lg,
+    borderRadius: radius.button,
     marginTop: spacing.md,
   },
-  upcomingThumb: {
-    width: 56,
-    height: 56,
-    borderRadius: radius.md,
-    backgroundColor: colors.primarySoft,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  upcomingBody: { flex: 1, gap: 3 },
-  upcomingTitle: { color: colors.text, fontSize: fontSize.bodyLg, fontWeight: '700', textAlign: 'right' },
-  upcomingDates: { color: colors.textMuted, fontSize: fontSize.base, textAlign: 'right' },
-  upcomingCount: {
-    flexDirection: 'row-reverse',
+  blocks: { gap: spacing.md, paddingHorizontal: spacing.lg, marginTop: spacing.lg },
+  tabs: { marginTop: spacing.xl, marginBottom: spacing.md, paddingHorizontal: spacing.lg },
+  addPost: {
     alignSelf: 'flex-end',
-    alignItems: 'center',
-    gap: 3,
-    backgroundColor: colors.successSoft,
-    borderRadius: radius.tag,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 2,
-  },
-  upcomingCountText: { color: colors.successDark, fontSize: fontSize.small, fontWeight: '700' },
-  upcomingChip: {
-    flexDirection: 'row-reverse',
-    alignSelf: 'flex-end',
-    alignItems: 'center',
-    gap: 3,
-    backgroundColor: colors.primarySoft,
-    borderRadius: radius.tag,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 2,
-  },
-  upcomingChipText: { color: colors.primaryInk, fontSize: fontSize.small, fontWeight: '700' },
-  tripRow: {
-    flexDirection: 'row-reverse',
-    alignItems: 'center',
-    gap: spacing.sm,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.md,
-    padding: spacing.md,
-    marginHorizontal: spacing.lg,
-    marginBottom: spacing.sm,
-  },
-  tripTextWrap: { flex: 1 },
-  tripTitle: { color: colors.text, fontSize: fontSize.body, fontWeight: '700', textAlign: 'right' },
-  tripSubtitle: { color: colors.textFaint, fontSize: fontSize.small, textAlign: 'right', marginTop: 2 },
-  feedbackWrap: { paddingHorizontal: spacing.lg },
-  ratingsGroup: { marginTop: spacing.md },
-  recommendGroup: { marginBottom: spacing.md, paddingHorizontal: spacing.lg },
-  recommendCity: { color: colors.textMuted, fontSize: fontSize.base, fontWeight: '700', textAlign: 'right', marginBottom: spacing.xs },
-  recommendRow: {
-    flexDirection: 'row-reverse',
-    alignItems: 'center',
-    gap: spacing.sm,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.md,
-    padding: spacing.sm,
-    marginBottom: spacing.xs,
-  },
-  recommendName: { color: colors.text, fontSize: fontSize.body, fontWeight: '600', textAlign: 'right', flex: 1 },
-  savedWrap: { paddingHorizontal: spacing.lg, marginTop: spacing.lg, gap: spacing.md },
-  addFriendButton: {
     flexDirection: 'row-reverse',
     alignItems: 'center',
     gap: spacing.xs,
-    backgroundColor: colors.primary,
-    borderRadius: radius.tag,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs,
+    minHeight: 44,
+    paddingHorizontal: spacing.lg,
   },
-  addFriendText: { color: colors.textOnPrimary, fontSize: fontSize.small, fontWeight: '700' },
-  friendsSummaryRow: {
-    flexDirection: 'row-reverse',
-    alignItems: 'center',
-    gap: spacing.sm,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.md,
-    padding: spacing.md,
-    marginHorizontal: spacing.lg,
+  addPostText: { color: colors.primaryInk, fontSize: fontSize.body, fontWeight: '700' },
+  emptyMuted: {
+    color: colors.textMuted,
+    fontSize: fontSize.base,
+    lineHeight: 20,
+    textAlign: 'center',
+    paddingVertical: spacing.lg,
+    paddingHorizontal: spacing.xl,
   },
-  friendsAvatarsRow: { flexDirection: 'row-reverse' },
-  friendsAvatarOverlap: { marginRight: -10, borderWidth: 2, borderColor: colors.surface },
-  friendsSummaryText: { flex: 1, color: colors.text, fontSize: fontSize.body, fontWeight: '600', textAlign: 'right' },
+  feedbackWrap: { paddingHorizontal: spacing.lg },
 });

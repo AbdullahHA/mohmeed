@@ -1,5 +1,7 @@
 import type { Ionicons } from '@expo/vector-icons';
 
+// Named apart from the levels in utils/travelerStats.ts: «مستكشف» next to
+// «سائح» on the same page read as two answers to one question.
 export type PassportBadgeContext = {
   stampsCount: number;
   countriesVisited: number;
@@ -32,7 +34,7 @@ export const PASSPORT_BADGES: PassportBadge[] = [
   },
   {
     id: 'explorer',
-    label: 'مستكشف',
+    label: 'جامع الأختام',
     description: '5 أختام سفر',
     icon: 'compass-outline',
     isUnlocked: (ctx) => ctx.stampsCount >= 5,
@@ -46,7 +48,7 @@ export const PASSPORT_BADGES: PassportBadge[] = [
   },
   {
     id: 'traveler',
-    label: 'رحّالة',
+    label: 'جواز مليان',
     description: '15 ختم سفر',
     icon: 'map-outline',
     isUnlocked: (ctx) => ctx.stampsCount >= 15,
@@ -59,17 +61,17 @@ export const PASSPORT_BADGES: PassportBadge[] = [
     isUnlocked: (ctx) => ctx.countriesVisited >= 10,
   },
   {
-    id: 'world-quarter',
-    label: 'ربع العالم',
-    description: '25% من دول العالم',
-    icon: 'planet-outline',
-    isUnlocked: (ctx) => ctx.worldPercent >= 25,
-  },
-  {
     id: 'legend',
     label: 'أسطورة السفر',
     description: '20 دولة مختلفة',
     icon: 'trophy-outline',
     isUnlocked: (ctx) => ctx.countriesVisited >= 20,
+  },
+  {
+    id: 'world-quarter',
+    label: 'ربع العالم',
+    description: '25% من دول العالم',
+    icon: 'planet-outline',
+    isUnlocked: (ctx) => ctx.worldPercent >= 25,
   },
 ];

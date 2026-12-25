@@ -26,7 +26,7 @@ import { useTheme } from '../context/ThemeContext';
 import { forgetJoiningTrip, readJoiningTrip, storePendingInvitePage } from '../lib/pendingDeepLink';
 import { useAuth } from '../context/AuthContext';
 import { countGuest } from '../lib/analytics';
-import { friendlyAuthError, RESERVED_NAME_MESSAGE } from '../lib/authErrors';
+import { MIN_PASSWORD, PASSWORD_HINT, friendlyAuthError, RESERVED_NAME_MESSAGE } from '../lib/authErrors';
 import { EMAIL_CODE_SIGN_IN } from '../lib/emailCode';
 import LegalConsent from '../components/LegalConsent';
 import EmailCodeSignIn from '../components/EmailCodeSignIn';
@@ -90,7 +90,7 @@ export default function AuthGateScreen({ startAtEntry = false }: { startAtEntry?
 
   const canSubmit =
     email.trim().length > 3 &&
-    password.length >= 6 &&
+    password.length >= (mode === 'signIn' ? 6 : MIN_PASSWORD) &&
     (mode === 'signIn' || (name.trim().length > 0 && email.includes('@')));
 
   const resetFeedback = () => {
@@ -141,7 +141,7 @@ export default function AuthGateScreen({ startAtEntry = false }: { startAtEntry?
   };
 
   const handleConfirmReset = async () => {
-    if (resetCode.trim().length < 4 || newPassword.length < 6) return;
+    if (resetCode.trim().length < 4 || newPassword.length < MIN_PASSWORD) return;
     resetFeedback();
     setLoading(true);
     const result = await confirmPasswordReset(email.trim(), resetCode.trim(), newPassword);
@@ -410,7 +410,7 @@ export default function AuthGateScreen({ startAtEntry = false }: { startAtEntry?
                 <View style={styles.passwordRow}>
                   <TextInput
                     style={[styles.input, styles.passwordInput]}
-                    placeholder="كلمة المرور"
+                    placeholder={PASSWORD_HINT}
                     placeholderTextColor={colors.textFaint}
                     value={newPassword}
                     onChangeText={setNewPassword}
@@ -443,13 +443,13 @@ export default function AuthGateScreen({ startAtEntry = false }: { startAtEntry?
               style={[
                 styles.submitButton,
                 (loading ||
-                  (resetStep === 'request' ? email.trim().length < 4 : resetCode.trim().length < 4 || newPassword.length < 6)) &&
+                  (resetStep === 'request' ? email.trim().length < 4 : resetCode.trim().length < 4 || newPassword.length < MIN_PASSWORD)) &&
                   styles.submitDisabled,
               ]}
               activeOpacity={0.85}
               disabled={
                 loading ||
-                (resetStep === 'request' ? email.trim().length < 4 : resetCode.trim().length < 4 || newPassword.length < 6)
+                (resetStep === 'request' ? email.trim().length < 4 : resetCode.trim().length < 4 || newPassword.length < MIN_PASSWORD)
               }
               onPress={resetStep === 'request' ? handleRequestReset : handleConfirmReset}
             >
@@ -551,7 +551,7 @@ export default function AuthGateScreen({ startAtEntry = false }: { startAtEntry?
             <TextInput
               ref={passwordRef}
               style={[styles.input, styles.passwordInput]}
-              placeholder="كلمة المرور"
+              placeholder={mode === 'signIn' ? 'كلمة المرور' : PASSWORD_HINT}
               // The name was typed on the page before.
               autoFocus={mode === 'signIn' && email.trim().length > 0}
               placeholderTextColor={colors.textFaint}

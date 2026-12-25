@@ -101,7 +101,14 @@ export default function ProfileIdentity({
           {stats.map((s, i) => (
             <React.Fragment key={s.label}>
               {i > 0 ? <View style={styles.statDivider} /> : null}
-              <TouchableOpacity style={styles.statCell} activeOpacity={0.7} disabled={!s.onPress} onPress={s.onPress}>
+              <TouchableOpacity
+                style={styles.statCell}
+                activeOpacity={0.7}
+                disabled={!s.onPress}
+                accessibilityRole={s.onPress ? 'button' : 'text'}
+                accessibilityLabel={`${s.label}: ${s.value ?? 'خاص'}`}
+                onPress={s.onPress}
+              >
                 {s.value === null ? (
                   <View style={styles.statLock} accessible accessibilityLabel="خاص">
                     <Ionicons name="lock-closed" size={iconSize.md} color={colors.textMuted} />
@@ -134,7 +141,8 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   },
   avatarInner: { borderWidth: 3, borderColor: colors.background },
   nameRow: { flexDirection: 'row-reverse', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm, marginTop: spacing.sm },
-  name: { flexShrink: 1, color: colors.text, fontSize: fontSize.title, fontWeight: '700', textAlign: 'right' },
+  // A long name takes a line of its own before it breaks between letters.
+  name: { maxWidth: '100%', color: colors.text, fontSize: fontSize.title, fontWeight: '700', textAlign: 'right' },
   usernameRow: { alignSelf: 'flex-end', marginTop: 2 },
   chipsRow: { flexDirection: 'row-reverse', flexWrap: 'wrap', gap: spacing.xs, marginTop: spacing.sm },
   chip: {
@@ -160,9 +168,9 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     borderColor: colors.border,
     borderRadius: radius.lg,
     marginTop: spacing.lg,
-    paddingVertical: spacing.md,
+    paddingVertical: spacing.sm,
   },
-  statCell: { flex: 1, alignItems: 'center', gap: 2 },
+  statCell: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', gap: 2 },
   statDivider: { width: 1, backgroundColor: colors.border, marginVertical: spacing.xs },
   statLock: { minHeight: 26, justifyContent: 'center' },
   statValue: { color: colors.text, fontSize: fontSize.subtitle, fontWeight: '700' },

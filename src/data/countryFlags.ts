@@ -1,3 +1,4 @@
+import { foldArabic } from '../lib/arabic';
 import { COUNTRIES } from './countries';
 
 // Flag emoji are two Unicode regional-indicator symbols, one per ISO
@@ -17,7 +18,7 @@ const COUNTRY_CODES: Record<string, string> = {
   'أرمينيا': 'AM',
   'أروغواي': 'UY',
   'أستراليا': 'AU',
-  'أسبانيا': 'ES',
+  'إسبانيا': 'ES',
   'إستونيا': 'EE',
   'أفغانستان': 'AF',
   'ألبانيا': 'AL',
@@ -174,6 +175,43 @@ const COUNTRY_CODES: Record<string, string> = {
   'هونغ كونغ': 'HK',
   'إيرلندا': 'IE',
   'آيسلندا': 'IS',
+  'المالديف': 'MV',
+  'إثيوبيا': 'ET',
+  'إريتريا': 'ER',
+  'أنغولا': 'AO',
+  'أندورا': 'AD',
+  'الباهاما': 'BS',
+  'الرأس الأخضر': 'CV',
+  'الفاتيكان': 'VA',
+  'الكونغو الديمقراطية': 'CD',
+  'إسواتيني': 'SZ',
+  'أفريقيا الوسطى': 'CF',
+  'أنتيغوا وباربودا': 'AG',
+  'بابوا غينيا الجديدة': 'PG',
+  'بالاو': 'PW',
+  'باربادوس': 'BB',
+  'بروناي': 'BN',
+  'بليز': 'BZ',
+  'بنين': 'BJ',
+  'تيمور الشرقية': 'TL',
+  'توفالو': 'TV',
+  'تونغا': 'TO',
+  'جزر القمر': 'KM',
+  'جزر سليمان': 'SB',
+  'جزر مارشال': 'MH',
+  'دومينيكا': 'DM',
+  'ساموا': 'WS',
+  'سان مارينو': 'SM',
+  'سانت فنسنت والغرينادين': 'VC',
+  'سانت كيتس ونيفيس': 'KN',
+  'ساو تومي وبرينسيب': 'ST',
+  'سورينام': 'SR',
+  'طاجيكستان': 'TJ',
+  'غرينادا': 'GD',
+  'كيريباتي': 'KI',
+  'ماكاو': 'MO',
+  'ميكرونيزيا': 'FM',
+  'ناورو': 'NR',
 };
 
 export type CountryOption = { name: string; code: string; flag: string };
@@ -187,16 +225,72 @@ export const FLAG_BY_NAME: Record<string, string> = Object.fromEntries(
   COUNTRY_OPTIONS.map((c) => [c.name, c.flag])
 );
 
-// `region` is often "State، Country" (e.g. "تكساس، الولايات المتحدة") and
-// sometimes shortens a country's name (no "الأمريكية" suffix) relative to
-// our own list — so check the last comma segment against both directions
-// of containment, not just an exact/full match.
+const nameKey = (name: string) => foldArabic(name).replace(/\s+/g, ' ').trim();
+
+const BY_KEY = new Map(COUNTRY_OPTIONS.map((c) => [nameKey(c.name), c.name]));
+
+// Other names people and Google use for a country on our list. The same list,
+// folded, is in public.country_key (migration 0098).
+const OTHER_NAMES: Record<string, string> = {
+  'المملكة العربية السعودية': 'السعودية',
+  'الولايات المتحدة': 'الولايات المتحدة الأمريكية',
+  أمريكا: 'الولايات المتحدة الأمريكية',
+  الإمارات: 'الإمارات العربية المتحدة',
+  بريطانيا: 'المملكة المتحدة',
+  إنجلترا: 'المملكة المتحدة',
+  'سلطنة عمان': 'عمان',
+  البوسنة: 'البوسنة والهرسك',
+  'جمهورية التشيك': 'التشيك',
+  تشيكيا: 'التشيك',
+  'جزر المالديف': 'المالديف',
+  السيشل: 'سيشل',
+  'جزر سيشل': 'سيشل',
+  قرغيزستان: 'قيرغيزستان',
+  قيرغيستان: 'قيرغيزستان',
+  'ساحل العاج': 'كوت ديفوار',
+  غرينلاند: 'جرينلاند',
+  الغابون: 'غابون',
+  'جمهورية الكونغو الديمقراطية': 'الكونغو الديمقراطية',
+  'جمهورية الكونغو': 'الكونغو',
+  'جمهورية أفريقيا الوسطى': 'أفريقيا الوسطى',
+  'جزر البهاما': 'الباهاما',
+  'كاب فيردي': 'الرأس الأخضر',
+  'مدينة الفاتيكان': 'الفاتيكان',
+  موريشيس: 'موريشيوس',
+  بيلاروس: 'بيلاروسيا',
+  كوريا: 'كوريا الجنوبية',
+};
+for (const [other, name] of Object.entries(OTHER_NAMES)) BY_KEY.set(nameKey(other), name);
+
+const lastPart = (region: string) => region.split(/[،,]/).pop()?.trim() ?? '';
+
+/** The country on our list that `region` names, or null. Google writes it as
+ * «تكساس، الولايات المتحدة» and a person as «اسبانيا»: both are one country
+ * whichever way it was added. */
+function listedCountry(region: string | null | undefined): string | null {
+  if (!region?.trim()) return null;
+  const last = nameKey(lastPart(region));
+  const exact = BY_KEY.get(last) ?? BY_KEY.get(nameKey(region));
+  if (exact) return exact;
+  // «جمهورية تركيا»: the longest name found as whole words.
+  let best: string | null = null;
+  let length = 0;
+  for (const [key, name] of BY_KEY) {
+    if (key.length > length && ` ${last} `.includes(` ${key} `)) {
+      best = name;
+      length = key.length;
+    }
+  }
+  return best;
+}
+
+/** One spelling for a country, to save and to count by. A name that isn't on
+ * the list stays as it was written. */
+export function canonicalCountry(region: string | null | undefined): string | null {
+  return listedCountry(region) ?? (lastPart(region ?? '') || null);
+}
+
 export function flagForRegion(region: string): string | null {
-  if (!region) return null;
-  if (FLAG_BY_NAME[region]) return FLAG_BY_NAME[region];
-  const lastSegment = region.split(/[،,]/).pop()?.trim() ?? region;
-  const match = COUNTRY_OPTIONS.find(
-    (c) => region.includes(c.name) || c.name.includes(lastSegment) || lastSegment.includes(c.name)
-  );
-  return match ? match.flag : null;
+  const name = listedCountry(region);
+  return name ? FLAG_BY_NAME[name] : null;
 }

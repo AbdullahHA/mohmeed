@@ -53,7 +53,7 @@ export default function BlockedUsersScreen() {
   }, []);
 
   const handleUnblock = (user: BlockedUser) => {
-    Alert.alert(`إلغاء حظر ${user.name}؟`, 'بيقدر يشوف حسابك ويرسل لك طلب صداقة. ما يرجع صديقك تلقائيًا.', [
+    Alert.alert(`إلغاء حظر ${user.name}؟`, 'بترجعون تشوفون ملفات بعض، وتقدرون تضيفون بعض من جديد. الصداقة ما ترجع لحالها.', [
       { text: 'رجوع', style: 'cancel' },
       {
         text: 'إلغاء الحظر',

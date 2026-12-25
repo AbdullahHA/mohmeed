@@ -140,7 +140,7 @@ export default function YearWrappedScreen() {
               {summary}
               <View style={styles.brand}>
                 <Image source={require('../../assets/logo.png')} style={styles.logo} resizeMode="contain" />
-                <Text style={styles.brandText}>يلا نسافر</Text>
+                <Text style={styles.brandText}>يلا نسافر على App Store</Text>
               </View>
             </LinearGradient>
           </View>

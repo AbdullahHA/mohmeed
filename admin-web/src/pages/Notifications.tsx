@@ -190,7 +190,10 @@ export default function Notifications() {
         </div>
         <div>
           <label className="mb-1 block text-xs font-semibold text-muted-foreground">العنوان</label>
-          <input value={title} onChange={(e) => setTitle(e.target.value)} className="input" placeholder="مثال: عرض جديد في العلا" />
+          <input value={title} onChange={(e) => setTitle(e.target.value)} className="input" placeholder="مثال: خدمة سند ترجع اليوم الساعة 9 مساءً" />
+          <p className="mt-1 text-xs text-muted-foreground">
+            إشعارات خدمة فقط، بدون عروض أو إعلانات. العروض ما تروح إلا للي وافق عليها، وهذي الصفحة ترسل للكل.
+          </p>
         </div>
         <div>
           <label className="mb-1 block text-xs font-semibold text-muted-foreground">نص الإشعار</label>

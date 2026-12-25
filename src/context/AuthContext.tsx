@@ -10,7 +10,8 @@ import * as AppleAuthentication from 'expo-apple-authentication';
 import * as Crypto from 'expo-crypto';
 import * as Notifications from 'expo-notifications';
 import { hasStoredSession, readStoredSession, removeStoredSession, supabase } from '../lib/supabase';
-import { removePushToken } from '../lib/pushNotifications';
+import { removeOtherPushTokens, removePushToken } from '../lib/pushNotifications';
+import { setBiometricLockEnabled } from '../lib/biometric';
 import { logEvent } from '../lib/analytics';
 import { Alert } from '../lib/alert';
 
@@ -98,6 +99,8 @@ type AuthState = {
 export type AuthResult = {
   error: string | null;
   errorKind?: 'network' | 'auth';
+  /** What the sign-in server calls the error, such as weak_password. */
+  code?: string;
   /** The field that holds a name kept for the team. */
   reserved?: 'name' | 'username';
 };
@@ -190,6 +193,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     showSession(null);
     setProfile(null);
     await cancelAllTripReminders().catch(() => {});
+    // The lock was theirs. It would ask the next person for a face it doesn't know.
+    await setBiometricLockEnabled(false).catch(() => {});
     await forgetOtherAccounts(deletedUserId);
   };
 
@@ -486,11 +491,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             ? 'الكلمة سهلة التخمين. اختر كلمة أقوى، واطلب رمز جديد من «نسيت كلمة المرور؟».'
             : 'تأكد من اتصالك بالإنترنت، واطلب رمز جديد من «نسيت كلمة المرور؟».'
         );
+      } else {
+        await signOutElsewhere();
       }
       return { error: null };
     } catch (e: any) {
       return { error: e?.message ?? 'network error', errorKind: 'network' };
     }
+  };
+
+  // Whoever knew the old password shouldn't stay signed in on another phone,
+  // or keep getting the account's messages there.
+  const signOutElsewhere = async () => {
+    await supabase.auth.signOut({ scope: 'others' }).catch(() => {});
+    const userId = currentAccount();
+    if (userId) await removeOtherPushTokens(userId).catch(() => {});
   };
 
   const codeResult = (error: { name: string; message: string } | null): AuthResult => ({
@@ -528,12 +543,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         // Only a rejected login means a wrong password; a dropped connection or
         // rate limit comes back here too.
         const wrongPassword = verifyError.code === 'invalid_credentials' || verifyError.status === 400;
-        return { error: wrongPassword ? 'كلمة المرور الحالية غير صحيحة.' : verifyError.message, errorKind: wrongPassword ? 'auth' : 'network' };
+        return { error: verifyError.message, code: wrongPassword ? 'wrong_password' : verifyError.code, errorKind: wrongPassword || verifyError.status ? 'auth' : 'network' };
       }
       const { error: updateError } = await supabase.auth.updateUser({ password: newPassword });
-      // Whoever knew the old password shouldn't stay signed in elsewhere.
-      if (!updateError) await supabase.auth.signOut({ scope: 'others' }).catch(() => {});
-      return { error: updateError?.message ?? null, errorKind: 'auth' };
+      if (updateError) {
+        return { error: updateError.message, code: updateError.code, errorKind: updateError.name === 'AuthRetryableFetchError' ? 'network' : 'auth' };
+      }
+      await signOutElsewhere();
+      return { error: null };
     } catch (e: any) {
       return { error: e?.message ?? 'network error', errorKind: 'network' };
     }

@@ -174,6 +174,7 @@ export type CitySuggestion = {
  * Autocompletes city/locality names worldwide (not biased to any location),
  * used by the travel-passport "add a city stamp" flow. Excludes any result
  * whose region text names Israel — this app never lists it as a place.
+ * Throws when it couldn't search, which isn't the same as finding nothing.
  */
 export async function searchCities(query: string): Promise<CitySuggestion[]> {
   if (!API_KEY) return [];
@@ -192,7 +193,7 @@ export async function searchCities(query: string): Promise<CitySuggestion[]> {
       languageCode: 'ar',
     }),
   });
-  if (!response.ok) return [];
+  if (!response.ok) throw new Error(`city search: ${response.status}`);
   const data = await response.json();
   const suggestions = (data.suggestions ?? []) as any[];
   return suggestions

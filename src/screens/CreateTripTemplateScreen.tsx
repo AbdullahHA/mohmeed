@@ -18,6 +18,7 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import FormFooter from '../components/FormFooter';
+import { useUnsavedChanges } from '../hooks/useUnsavedChanges';
 import { parseNumber } from '../lib/parseNumber';
 import { useAppState } from '../context/AppState';
 import { useContent } from '../context/ContentContext';
@@ -46,6 +47,8 @@ export default function CreateTripTemplateScreen() {
 
   const canSubmit = title.trim().length > 0 && items.length > 0;
 
+  const saved = useUnsavedChanges(title.trim().length > 0 || items.length > 0 || itemLabel.trim().length > 0);
+
   const addItem = () => {
     if (!itemLabel.trim()) return;
     setItems((prev) => [...prev, { id: `draft-${Date.now()}`, category: itemCategory, label: itemLabel.trim() }]);
@@ -56,7 +59,7 @@ export default function CreateTripTemplateScreen() {
     setItems((prev) => prev.filter((i) => i.id !== id));
   };
 
-  const handlePublish = () => {
+  const handleSave = () => {
     if (!canSubmit) return;
     const template = addTripTemplate({
       title: title.trim(),
@@ -64,6 +67,7 @@ export default function CreateTripTemplateScreen() {
       days: Math.max(1, Math.round(parseNumber(days) ?? 1)),
       items: items.map(({ category, label }) => ({ category, label })),
     });
+    saved();
     navigation.replace('TripTemplateDetail', { templateId: template.id });
   };
 
@@ -152,10 +156,10 @@ export default function CreateTripTemplateScreen() {
       </ScrollView>
 
       <FormFooter
-        label="نشر القالب"
+        label="احفظ القالب"
         disabled={!canSubmit}
-        hint={canSubmit ? null : 'أضف عنوان وعنصر واحد على الأقل عشان تقدر تنشر'}
-        onPress={handlePublish}
+        hint={canSubmit ? null : 'أضف عنوان وعنصر واحد على الأقل عشان تحفظه'}
+        onPress={handleSave}
       />
       </KeyboardAvoidingView>
     </SafeAreaView>

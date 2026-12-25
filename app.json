@@ -2,7 +2,7 @@
   "expo": {
     "name": "يلا نسافر",
     "slug": "yalla-nsafer",
-    "version": "1.0.4",
+    "version": "1.0.5",
     "runtimeVersion": {
       "policy": "fingerprint"
     },

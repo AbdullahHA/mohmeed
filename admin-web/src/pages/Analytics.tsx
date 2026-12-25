@@ -54,6 +54,13 @@ const EVENT_LABELS: Record<string, string> = {
   personal_document_added: 'إضافة مستند شخصي',
   personal_document_updated: 'تعديل مستند شخصي',
   personal_document_removed: 'حذف مستند شخصي',
+  app_invite: 'إرسال دعوة للتطبيق',
+  profile_link_after_sign_in: 'فتح ملف شخص بعد التسجيل من رابطه',
+  start_step: 'فتح خطوة من خطوات البداية',
+  start_steps_done: 'إكمال خطوات البداية',
+  start_steps_closed: 'إخفاء خطوات البداية',
+  travels_card_shared: 'مشاركة بطاقة السفرات',
+  my_data_exported: 'أخذ نسخة من بياناته',
 };
 
 // Rough "which screens do people visit" proxy: there's no screen_viewed event

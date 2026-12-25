@@ -42,7 +42,7 @@ import { nextOfDay } from '../lib/itineraryTime';
 import { openLink } from '../lib/openLink';
 import { formatAmount, ownShare, tripCurrency } from '../lib/tripExpenses';
 import { getMapsUrl } from '../utils/place';
-import { getUrgentPersonalDocuments } from '../lib/personalDocuments';
+import { documentWarning, getUrgentPersonalDocuments, tripsAbroad } from '../lib/personalDocuments';
 import { getYearWrappedStats, isBirthdayToday, isWrappedSeason } from '../lib/yearWrapped';
 import { getActiveOccasion } from '../lib/occasions';
 import type { HomeCardKey } from '../lib/homeCards';
@@ -88,7 +88,7 @@ export default function HomeScreen() {
   const { trips, tripsLoading, sendGuideMessage, currentUser, loadFollowingFeed, followingIds, notifications, personalDocuments } =
     useAppState();
   const { country, currency } = useRegion();
-  const { destinations, allPlaces, isHiddenCity } = useContent();
+  const { destinations, allDestinations, allPlaces, isHiddenCity } = useContent();
   const { profile } = useAuth();
   const currentHour = useCurrentHour();
   const cards = useHomeCards(currentHour);
@@ -183,7 +183,8 @@ export default function HomeScreen() {
   // same 90-day threshold PersonalDocumentsScreen's status badge uses
   // (lib/personalDocuments.ts), so a document never shows "سارية" there
   // while this banner still warns about it.
-  const urgentDocument = useMemo(() => getUrgentPersonalDocuments(personalDocuments)[0] ?? null, [personalDocuments]);
+  const abroad = useMemo(() => tripsAbroad(trips, allDestinations), [trips, allDestinations]);
+  const urgentDocument = useMemo(() => getUrgentPersonalDocuments(personalDocuments, abroad)[0] ?? null, [personalDocuments, abroad]);
 
 
   // Today's occasion theming (New Year's countdown, يوم التأسيس, ...) — see
@@ -429,9 +430,7 @@ export default function HomeScreen() {
           >
             <Ionicons name="alert-circle-outline" size={iconSize.md} color={colors.red} />
             <Text style={styles.documentBannerText}>
-              {new Date(`${urgentDocument.expiryDate}T00:00:00`).getTime() < Date.now()
-                ? `${urgentDocument.title} منتهية الصلاحية`
-                : `${urgentDocument.title} تنتهي صلاحيتها قريبًا`}
+              {documentWarning(urgentDocument, abroad)}
             </Text>
             <Ionicons name="chevron-back" size={iconSize.sm} color={colors.red} />
           </TouchableOpacity>
@@ -601,7 +600,7 @@ export default function HomeScreen() {
           <>
             <SectionHeader title="من مجتمعك" />
             {feed.length === 0 ? (
-              <Text style={styles.emptyMuted}>ما فيه مدونات جديدة من اللي تتابعهم حالياً</Text>
+              <Text style={styles.emptyMuted}>ما فيه صور جديدة من اللي تتابعهم</Text>
             ) : (
               feed.map(({ post, author }) => (
                 <TouchableOpacity
@@ -614,7 +613,7 @@ export default function HomeScreen() {
                     <PersonAvatar avatarUrl={author.avatarUrl} size={28} />
                     <View>
                       <PersonName userId={author.id} style={styles.feedAuthor}>{author.name}</PersonName>
-                      <Text style={styles.feedWhen}>كتب مدونة</Text>
+                      <Text style={styles.feedWhen}>صورة جديدة</Text>
                     </View>
                   </View>
                   <Image source={{ uri: post.imageUrl }} style={styles.feedImage} />

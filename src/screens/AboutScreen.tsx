@@ -8,13 +8,16 @@ import {
 } from 'react-native';
 import Text from '../components/Text';
 import BackButton, { HeaderSpacer } from '../components/BackButton';
+import ListRow, { RowDivider } from '../components/ListRow';
 import { useNavigation } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import type { RootStackParamList } from '../navigation/types';
 import { fontSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import appConfig from '../../app.json';
 
 export default function AboutScreen() {
-  const navigation = useNavigation();
+  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
 
@@ -22,7 +25,7 @@ export default function AboutScreen() {
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
         <BackButton onPress={() => navigation.goBack()} />
-        <Text style={styles.headerTitle}>من نحن</Text>
+        <Text style={styles.headerTitle}>من نحن والشروط</Text>
         <HeaderSpacer />
       </View>
 
@@ -40,6 +43,11 @@ export default function AboutScreen() {
         <Text style={styles.paragraph}>
           نضيف ونطوّر مزايا جديدة باستمرار بناءً على ملاحظاتكم.
         </Text>
+        <View style={styles.links}>
+          <ListRow icon="document-text-outline" label="الشروط والأحكام" onPress={() => navigation.navigate('Terms')} />
+          <RowDivider />
+          <ListRow icon="shield-checkmark-outline" label="سياسة الخصوصية" onPress={() => navigation.navigate('PrivacyPolicy')} />
+        </View>
       </ScrollView>
     </SafeAreaView>
   );
@@ -65,6 +73,15 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     overflow: 'hidden',
     marginTop: spacing.lg,
     marginBottom: spacing.md,
+  },
+  links: {
+    alignSelf: 'stretch',
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.lg,
+    overflow: 'hidden',
+    marginTop: spacing.lg,
   },
   icon: { width: '100%', height: '100%' },
   appName: { color: colors.text, fontSize: fontSize.title, fontWeight: '700' },

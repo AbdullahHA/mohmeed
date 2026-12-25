@@ -70,8 +70,17 @@ export default function TripTemplateDetailScreen() {
   };
 
   const handleDelete = () => {
-    removeTripTemplate(template.id);
-    navigation.goBack();
+    Alert.alert('حذف القالب؟', `«${template.title}» محفوظ على جوالك بس، وما نقدر نرجّعه بعد الحذف.`, [
+      { text: 'إلغاء', style: 'cancel' },
+      {
+        text: 'حذف',
+        style: 'destructive',
+        onPress: () => {
+          navigation.goBack();
+          removeTripTemplate(template.id);
+        },
+      },
+    ]);
   };
 
   return (

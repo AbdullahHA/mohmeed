@@ -8,7 +8,7 @@ import { useTheme } from '../context/ThemeContext';
 import { hasAlerts, type PersonAlerts } from '../lib/personAlerts';
 
 const ROWS: { key: keyof PersonAlerts; icon: keyof typeof Ionicons.glyphMap; label: string; hint: string }[] = [
-  { key: 'posts', icon: 'image-outline', label: 'مدونة جديدة', hint: 'صورة أو تجربة ينشرها' },
+  { key: 'posts', icon: 'image-outline', label: 'منشور جديد', hint: 'صورة من السفر' },
   { key: 'trips', icon: 'map-outline', label: 'رحلة منشورة', hint: 'جدول رحلة تقدر تنسخه' },
   { key: 'visits', icon: 'location-outline', label: 'ختم جديد', hint: 'لما يضيف مدينة لجواز رحلاته' },
 ];

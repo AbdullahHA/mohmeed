@@ -17,7 +17,12 @@ export async function pickAndUploadTravelPostImage(userId: string): Promise<stri
   });
   if (result.canceled || !result.assets?.[0]) return null;
 
-  const path = await uploadPhoto('travel-posts', `${userId}/${Date.now()}`, result.assets[0], 'photo');
+  const name = `${userId}/${Date.now()}`;
+  const [path] = await Promise.all([
+    uploadPhoto('travel-posts', name, result.assets[0], 'photo'),
+    // Only makes the grid load faster, so the post goes on without it.
+    uploadPhoto('travel-posts', `${name}_s`, result.assets[0], 'small').catch(() => {}),
+  ]);
 
   const { data } = supabase.storage.from('travel-posts').getPublicUrl(path);
   return data.publicUrl;
