@@ -1,6 +1,11 @@
-import React from 'react';
-import { Text, StyleSheet, TouchableOpacity } from 'react-native';
-import { colors, radius, spacing } from '../theme/colors';
+import React, { useMemo } from 'react';
+import {
+  StyleSheet,
+  TouchableOpacity,
+} from 'react-native';
+import Text from './Text';
+import { fontSize, radius, spacing, type ThemeColors } from '../theme/colors';
+import { useTheme } from '../context/ThemeContext';
 
 type Props = {
   label: string;
@@ -9,6 +14,8 @@ type Props = {
 };
 
 export default function FilterChip({ label, active, onPress }: Props) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   return (
     <TouchableOpacity
       style={[styles.chip, active && styles.chipActive]}
@@ -20,26 +27,22 @@ export default function FilterChip({ label, active, onPress }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
   chip: {
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.sm,
-    borderRadius: radius.pill,
+    borderRadius: radius.button,
     backgroundColor: colors.surfaceAlt,
     marginLeft: spacing.sm,
     borderWidth: 1,
     borderColor: colors.border,
   },
-  chipActive: {
-    backgroundColor: colors.gold,
-    borderColor: colors.gold,
-  },
+  chipActive: { backgroundColor: colors.primarySoft, borderColor: colors.primary },
   label: {
     color: colors.text,
-    fontSize: 12,
+    fontSize: fontSize.base,
+    lineHeight: 18,
     fontWeight: '600',
   },
-  labelActive: {
-    color: colors.background,
-  },
+  labelActive: { color: colors.primaryInk },
 });

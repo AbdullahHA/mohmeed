@@ -1,0 +1,25 @@
+# Sends the newest finished production iOS build to TestFlight and adds it to
+# the IT group. A plain submit leaves the build outside the group, so it never
+# shows up on the testers' phones.
+name: Send to TestFlight
+
+on:
+  workflow_dispatch: {}
+
+jobs:
+  get_build:
+    name: Newest production build
+    type: get-build
+    params:
+      platform: ios
+      profile: production
+      distribution: store
+
+  testflight:
+    name: Upload and add to IT
+    type: testflight
+    needs: [get_build]
+    params:
+      build_id: ${{ needs.get_build.outputs.build_id }}
+      profile: production
+      internal_groups: ['IT']

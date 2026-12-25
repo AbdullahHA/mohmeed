@@ -1,0 +1,271 @@
+import { PLACE_TYPE_LABELS, type Place, type PlaceType } from '../data/places';
+import type { Destination } from '../data/destinations';
+import { ASKED_CITIES } from '../data/askedCities';
+import type { ChatMessage } from '../types';
+import { foldArabic } from './arabic';
+
+// Answers سند's simple "show me places" questions from the app's own places:
+// instant, free, and available to guests. Anything it doesn't fully understand
+// is left to the guide-chat function.
+
+const MAX_CARDS = 5;
+// Fewer than this isn't much of a list, so guide-chat is asked as well.
+const ENOUGH_CARDS = 3;
+
+const TYPE_WORDS: Partial<Record<PlaceType, string[]>> = {
+  food: ['مطعم', 'مطاعم', 'اكل', 'غدا', 'غداء', 'عشا', 'عشاء', 'فطور', 'اتغدي', 'نتغدي', 'اتعشي', 'نتعشي'],
+  cafe: ['كافيه', 'كافيهات', 'كوفي', 'كوفيات', 'قهوه', 'قهاوي', 'مقهي', 'مقاهي', 'اتقهوي', 'نتقهوي'],
+  hotels: ['فندق', 'فنادق', 'سكن', 'منتجع', 'منتجعات'],
+  shopping: ['تسوق', 'مول', 'مولات', 'سوق', 'اسواق'],
+  nature: ['طبيعه'],
+  landmarks: ['معلم', 'معالم', 'اثار', 'متحف', 'متاحف'],
+  experiences: ['تجربه', 'تجارب'],
+};
+
+const ANY_PLACE_WORDS = ['مكان', 'اماكن'];
+const TOURIST_WORDS = ['سياحي', 'سياحيه'];
+
+// "وش أسوي في العلا؟" and "وين نروح بجدة؟" ask for places to visit.
+const VISIT_WORDS = ['اسوي', 'نسوي', 'اشوف', 'نشوف', 'اروح', 'نروح', 'ازور', 'نزور'];
+const ASKING_WORDS = ['وش', 'ايش', 'شنو', 'وين', 'اين'];
+const SIGHT_TYPES: PlaceType[] = ['landmarks', 'nature', 'experiences'];
+
+// Words that don't change what is being asked for.
+export const FILLER_WORDS = new Set([
+  'ابي', 'ابغي', 'ابغا', 'ابا', 'اريد', 'عطني', 'اعطني', 'وريني', 'ورني', 'دور', 'لي', 'لنا', 'اقترح', 'علي',
+  'وش', 'ايش', 'شنو', 'ما', 'هي', 'هو', 'في', 'فيه', 'ب', 'من', 'عن', 'وين', 'اين', 'يا', 'سند', 'لو', 'سمحت',
+  'افضل', 'احسن', 'اشهر', 'اهم', 'ابرز', 'حلو', 'حلوه', 'زين', 'زينه', 'بس', 'ودي', 'حاب', 'حابه', 'بغيت', 'هل',
+]);
+
+export function tokenize(text: string): string[] {
+  return foldArabic(text)
+    .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+    .split(/\s+/)
+    .filter(Boolean);
+}
+
+function dropArticle(word: string): string {
+  return word.length > 3 && word.startsWith('ال') ? word.slice(2) : word;
+}
+
+// "بالعلا", "للرياض" and "وجدة" all name a city with letters attached to it.
+function wordForms(word: string): string[] {
+  const forms = [word];
+  if (word.startsWith('لل') && word.length > 4) forms.push(word.slice(2));
+  if (/^[وفبلك]/.test(word) && word.length > 3) forms.push(word.slice(1));
+  return forms.map(dropArticle);
+}
+
+export function sameWord(typed: string, target: string): boolean {
+  return wordForms(typed).includes(dropArticle(target));
+}
+
+function findPhrase(words: string[], phrase: string[]): number {
+  if (phrase.length === 0) return -1;
+  for (let i = 0; i + phrase.length <= words.length; i += 1) {
+    if (phrase.every((target, j) => sameWord(words[i + j], target))) return i;
+  }
+  return -1;
+}
+
+function withoutPhrase(words: string[], name: string): string[] | null {
+  const phrase = tokenize(name);
+  const at = findPhrase(words, phrase);
+  return at < 0 ? null : [...words.slice(0, at), ...words.slice(at + phrase.length)];
+}
+
+function findDestination(words: string[], destinations: Destination[]) {
+  for (const destination of destinations) {
+    const rest = withoutPhrase(words, destination.name);
+    if (rest) return { destination, rest };
+  }
+  return null;
+}
+
+/** The city a question names, whether or not the app has it. */
+export function findAskedCity(words: string[], destinations: Destination[]) {
+  const own = findDestination(words, destinations);
+  if (own) return { id: own.destination.id as string | null, name: own.destination.name, rest: own.rest };
+  for (const name of ASKED_CITIES) {
+    const rest = withoutPhrase(words, name);
+    if (rest) return { id: null, name, rest };
+  }
+  return null;
+}
+
+function findTypes(words: string[]): PlaceType[] {
+  return (Object.keys(TYPE_WORDS) as PlaceType[]).filter((type) =>
+    words.some((w) => TYPE_WORDS[type]!.some((t) => sameWord(w, t)))
+  );
+}
+
+function asksForAnyPlace(words: string[]): boolean {
+  return words.some((w) => ANY_PLACE_WORDS.some((t) => sameWord(w, t)));
+}
+
+function onlyPlaceWords(words: string[], types: PlaceType[]): boolean {
+  const understood = [...ANY_PLACE_WORDS, ...types.flatMap((type) => TYPE_WORDS[type]!)];
+  return words.every((w) => understood.some((t) => sameWord(w, t)));
+}
+
+function byRating(a: Place, b: Place): number {
+  return b.rating - a.rating;
+}
+
+export type GuideSearchResult = {
+  /** The whole answer, or only places worth showing next to guide-chat's. */
+  complete: boolean;
+  text: string;
+  placeIds: string[];
+};
+
+export function searchAppPlaces(
+  question: string,
+  earlierQuestions: string[],
+  destinations: Destination[],
+  places: Place[]
+): GuideSearchResult | null {
+  const words = tokenize(question);
+
+  // A place asked for by name: "مدائن صالح" or "وين جبل الفيل".
+  const core = words.filter((w) => !FILLER_WORDS.has(w));
+  if (core.length === 0) return null;
+  const withoutCity = (list: string[]) => findDestination(list, destinations)?.rest ?? list;
+  const coreName = withoutCity(core);
+  // "الحِجر (مدائن صالح)" goes by either name.
+  const named = places.filter((p) =>
+    p.name.split(/[()]/).some((alias) => {
+      const name = withoutCity(tokenize(alias));
+      return name.length > 0 && name.length === coreName.length && findPhrase(coreName, name) === 0;
+    })
+  );
+  if (named.length > 0) {
+    const place = [...named].sort(byRating)[0];
+    return { complete: true, text: place.description || place.name, placeIds: [place.id] };
+  }
+
+  const found = findDestination(words, destinations);
+  const rest = (found ? found.rest : words).filter((w) => !FILLER_WORDS.has(w));
+
+  const toVisit = rest.length === 1 && VISIT_WORDS.includes(rest[0]) && words.some((w) => ASKING_WORDS.includes(w));
+  const tourist = asksForAnyPlace(rest) && rest.some((w) => TOURIST_WORDS.some((t) => sameWord(w, t)));
+  const asksSights = toVisit || tourist;
+  const types = asksSights ? SIGHT_TYPES : findTypes(rest);
+  if (types.length === 0 && !asksForAnyPlace(rest)) return null;
+
+  // "مطاعم رومانسية" or a city the app doesn't have: a list of every
+  // restaurant would answer a different question.
+  const placeWords = tourist ? rest.filter((w) => !TOURIST_WORDS.some((t) => sameWord(w, t))) : rest;
+  if (!toVisit && !onlyPlaceWords(placeWords, types)) return null;
+
+  // "اقترح مطاعم بس" carries on from the city asked about before it.
+  let destination = found?.destination;
+  for (let i = earlierQuestions.length - 1; !destination && i >= 0; i -= 1) {
+    destination = findDestination(tokenize(earlierQuestions[i]), destinations)?.destination;
+  }
+  if (!destination) return null;
+  const { id: destinationId, name: destinationName } = destination;
+
+  // جبل الفيل is saved as nature, and people still call it one of العلا's معالم.
+  const wantsNature = rest.some((w) => sameWord(w, 'معالم') || sameWord(w, 'معلم'));
+  const matches = places
+    .filter(
+      (p) =>
+        p.destinationId === destinationId &&
+        (types.length === 0 || types.includes(p.type) || (wantsNature && p.type === 'nature'))
+    )
+    .sort(byRating);
+  if (matches.length === 0) return null;
+
+  const what = types.length > 0 && !asksSights ? types.map((type) => PLACE_TYPE_LABELS[type]).join(' و') : 'أماكن';
+  return {
+    complete: matches.length >= ENOUGH_CARDS,
+    text: `هذي ${what} من عندنا في ${destinationName}، اضغط على أي واحد وشوف تفاصيله:`,
+    placeIds: matches.slice(0, MAX_CARDS).map((p) => p.id),
+  };
+}
+
+export function placesForMessage(message: ChatMessage, places: Place[]): Place[] {
+  return (message.placeIds ?? []).flatMap((id) => places.find((p) => p.id === id) ?? []);
+}
+
+/** The message with its cards written out, for guide-chat and shared copies. */
+export function guideMessageText(message: ChatMessage, places: Place[]): string {
+  const names = [
+    ...placesForMessage(message, places).map((p) => `- ${p.name}`),
+    ...(message.cards ?? []).map((c) => `- ${c.title} (${c.subtitle})`),
+  ];
+  return names.length > 0 ? `${message.text}\n${names.join('\n')}` : message.text;
+}
+
+export type GuideQuestion = {
+  /** The same for "افضل مطاعم العلا" and "مطاعم في العلا". */
+  key: string;
+  question: string;
+  destinationId: string | null;
+  city: string | null;
+  /** A place type, or 'events', 'packages' or 'tour_guides'. */
+  placeType: string | null;
+};
+
+const MAX_LOGGED_LENGTH = 200;
+
+/**
+ * What the dashboard keeps of a question, or null for one that is no use there
+ * (a greeting, "أرخص؟") or that may carry someone's details.
+ */
+export function describeGuideQuestion(
+  question: string,
+  earlierQuestions: string[],
+  destinations: Destination[],
+  catalog: { topic: string; city: { id: string | null; name: string } | null } | null = null
+): GuideQuestion | null {
+  const text = question.trim().replace(/\s+/g, ' ');
+  // log_guide_question refuses the same things. Here they don't leave the phone.
+  if (text.length > MAX_LOGGED_LENGTH || /@|https?:|www\./i.test(text)) return null;
+  if (/[0-9٠-٩۰-۹]{6,}/.test(text.replace(/[\s().+-]/g, ''))) return null;
+
+  const words = tokenize(text);
+  const found = findAskedCity(words, destinations);
+  let city: { id: string | null; name: string } | null = found ?? catalog?.city ?? null;
+  const core = (found ? found.rest : words).filter((w) => !FILLER_WORDS.has(w));
+  const types = findTypes(core);
+  const asksPlaces = types.length > 0 || asksForAnyPlace(core);
+  // "اقترح مطاعم بس" is about the city asked about before it. With a word left
+  // over ("مطاعم العلا") it may name a city we don't know, so nothing is guessed.
+  const carriesOn = asksPlaces && onlyPlaceWords(core, types);
+  for (let i = earlierQuestions.length - 1; carriesOn && !city && i >= 0; i -= 1) {
+    city = findAskedCity(tokenize(earlierQuestions[i]), destinations);
+  }
+  if (!city && !asksPlaces && !catalog && core.length <= 2) return null;
+
+  return {
+    key: `${core.map(dropArticle).join(' ')}|${city ? city.id ?? foldArabic(city.name) : ''}`,
+    question: text,
+    destinationId: city?.id ?? null,
+    city: city?.name ?? null,
+    placeType: catalog?.topic ?? types[0] ?? null,
+  };
+}
+
+// "Habitas AlUla" and "Our Habitas AlUla" are one hotel, so the full name stays.
+function onePerPlace(names: string[]): string[] {
+  const all = [...new Set(names)];
+  return all.filter((name) => !all.some((other) => other !== name && other.includes(name)));
+}
+
+/** The destinations as guide-chat takes them, with the app's places added. */
+export function destinationsForGuide(destinations: Destination[], places: Place[]) {
+  return destinations.map((d) => {
+    const own = places.filter((p) => p.destinationId === d.id).sort(byRating);
+    const named = (...types: PlaceType[]) => own.filter((p) => types.includes(p.type)).map((p) => p.name);
+    const sights = named('landmarks', 'nature', 'experiences').slice(0, 8).join('، ');
+    return {
+      name: d.name,
+      whyVisit: sights ? `${d.whyVisit} من أماكنها: ${sights}.` : d.whyVisit,
+      topHotels: onePerPlace([...named('hotels'), ...d.topHotels]),
+      topRestaurants: onePerPlace([...named('food'), ...d.topRestaurants]),
+      bestMonths: d.bestMonths,
+    };
+  });
+}

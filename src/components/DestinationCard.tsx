@@ -1,25 +1,36 @@
-import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, ImageBackground } from 'react-native';
-import { colors, radius, spacing } from '../theme/colors';
+import React, { useMemo } from 'react';
+import {
+  View,
+  StyleSheet,
+  TouchableOpacity,
+  ImageBackground,
+} from 'react-native';
+import Text from './Text';
+import { fontSize, radius, spacing, type ThemeColors } from '../theme/colors';
+import { useTheme } from '../context/ThemeContext';
 import type { Destination } from '../data/destinations';
 
 type Props = {
   destination: Destination;
   onPress?: () => void;
+  /** Overrides the fixed width, for rows too short to scroll. */
+  width?: number;
 };
 
-export default function DestinationCard({ destination, onPress }: Props) {
+export default function DestinationCard({ destination, onPress, width }: Props) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   return (
-    <TouchableOpacity style={styles.card} activeOpacity={0.85} onPress={onPress}>
+    <TouchableOpacity style={[styles.card, width != null && { width }]} activeOpacity={0.85} onPress={onPress}>
       <ImageBackground
-        source={{ uri: destination.image }}
+        source={destination.image}
         style={styles.image}
         imageStyle={styles.imageRadius}
       >
         <View style={styles.overlay} />
         {destination.trending ? (
           <View style={styles.badge}>
-            <Text style={styles.badgeText}>رائجة 🔥</Text>
+            <Text style={styles.badgeText}>الأكثر طلبًا</Text>
           </View>
         ) : null}
         <View style={styles.textWrap}>
@@ -35,19 +46,20 @@ export default function DestinationCard({ destination, onPress }: Props) {
 
 const CARD_WIDTH = 150;
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
   card: {
     width: CARD_WIDTH,
-    height: 190,
-    marginLeft: spacing.md,
+    minHeight: 190,
     borderRadius: radius.md,
     overflow: 'hidden',
   },
   image: {
-    flex: 1,
-    justifyContent: 'space-between',
+    flexGrow: 1,
+    justifyContent: 'flex-end',
   },
   imageRadius: {
+    width: '100%',
+    height: '100%',
     borderRadius: radius.md,
   },
   overlay: {
@@ -59,30 +71,34 @@ const styles = StyleSheet.create({
     backgroundColor: colors.overlay,
   },
   badge: {
-    alignSelf: 'flex-end',
-    backgroundColor: colors.red,
-    borderRadius: radius.sm,
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    backgroundColor: colors.accentSoft,
+    borderRadius: radius.tag,
     paddingHorizontal: spacing.sm,
     paddingVertical: 2,
     margin: spacing.sm,
   },
   badgeText: {
-    color: colors.text,
-    fontSize: 10,
+    color: colors.accentDark,
+    fontSize: fontSize.tiny,
     fontWeight: '700',
   },
   textWrap: {
     padding: spacing.sm,
+    // Clear of the "most searched" badge when the text is large.
+    paddingTop: spacing.xxl,
   },
   name: {
-    color: colors.text,
-    fontSize: 16,
+    color: colors.textOnPrimary,
+    fontSize: fontSize.subtitle,
     fontWeight: '700',
     textAlign: 'right',
   },
   tagline: {
-    color: colors.textMuted,
-    fontSize: 11,
+    color: 'rgba(255,255,255,0.85)',
+    fontSize: fontSize.small,
     textAlign: 'right',
     marginTop: 2,
   },

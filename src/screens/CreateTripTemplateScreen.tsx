@@ -1,0 +1,234 @@
+import React, { useMemo, useState } from 'react';
+import {
+  SafeAreaView,
+  View,
+  StyleSheet,
+  ScrollView,
+  TextInput,
+  TouchableOpacity,
+  KeyboardAvoidingView,
+  Platform,
+} from 'react-native';
+import Text from '../components/Text';
+import BackButton, { HeaderSpacer } from '../components/BackButton';
+import RtlScrollRow from '../components/RtlScrollRow';
+import { Ionicons } from '@expo/vector-icons';
+import { useNavigation } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
+import { useTheme } from '../context/ThemeContext';
+import FormFooter from '../components/FormFooter';
+import { parseNumber } from '../lib/parseNumber';
+import { useAppState } from '../context/AppState';
+import { useContent } from '../context/ContentContext';
+import { BUDGET_CATEGORY_LABELS, type BudgetCategory } from '../types';
+import type { RootStackParamList } from '../navigation/types';
+
+type Nav = NativeStackNavigationProp<RootStackParamList>;
+
+const CATEGORIES: BudgetCategory[] = ['hotels', 'food', 'transport', 'activities', 'other'];
+
+type DraftItem = { id: string; category: BudgetCategory; label: string };
+
+export default function CreateTripTemplateScreen() {
+  const navigation = useNavigation<Nav>();
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
+  const { addTripTemplate } = useAppState();
+  const { destinations } = useContent();
+
+  const [title, setTitle] = useState('');
+  const [destinationId, setDestinationId] = useState(destinations[0].id);
+  const [days, setDays] = useState('3');
+  const [itemCategory, setItemCategory] = useState<BudgetCategory>('hotels');
+  const [itemLabel, setItemLabel] = useState('');
+  const [items, setItems] = useState<DraftItem[]>([]);
+
+  const canSubmit = title.trim().length > 0 && items.length > 0;
+
+  const addItem = () => {
+    if (!itemLabel.trim()) return;
+    setItems((prev) => [...prev, { id: `draft-${Date.now()}`, category: itemCategory, label: itemLabel.trim() }]);
+    setItemLabel('');
+  };
+
+  const removeItem = (id: string) => {
+    setItems((prev) => prev.filter((i) => i.id !== id));
+  };
+
+  const handlePublish = () => {
+    if (!canSubmit) return;
+    const template = addTripTemplate({
+      title: title.trim(),
+      destinationId,
+      days: Math.max(1, Math.round(parseNumber(days) ?? 1)),
+      items: items.map(({ category, label }) => ({ category, label })),
+    });
+    navigation.replace('TripTemplateDetail', { templateId: template.id });
+  };
+
+  return (
+    <SafeAreaView style={styles.container}>
+      <View style={styles.header}>
+        <BackButton onPress={() => navigation.goBack()} />
+        <Text style={styles.headerTitle}>قالب رحلة جديد</Text>
+        <HeaderSpacer />
+      </View>
+
+      <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
+        <Text style={styles.label}>عنوان القالب</Text>
+        <TextInput
+          style={styles.input}
+          placeholder="مثال: نهاية أسبوع بالعلا"
+          placeholderTextColor={colors.textFaint}
+          value={title}
+          onChangeText={setTitle}
+          textAlign="right"
+        />
+
+        <Text style={styles.label}>الوجهة</Text>
+        <RtlScrollRow contentContainerStyle={styles.chipsRow}>
+          {destinations.map((d) => (
+            <TouchableOpacity
+              key={d.id}
+              style={[styles.chip, destinationId === d.id && styles.chipActive]}
+              activeOpacity={0.8}
+              onPress={() => setDestinationId(d.id)}
+            >
+              <Text style={[styles.chipText, destinationId === d.id && styles.chipTextActive]}>{d.name}</Text>
+            </TouchableOpacity>
+          ))}
+        </RtlScrollRow>
+
+        <Text style={styles.label}>عدد الأيام</Text>
+        <TextInput
+          style={styles.input}
+          value={days}
+          onChangeText={setDays}
+          keyboardType="numeric"
+          textAlign="right"
+        />
+
+        <Text style={styles.label}>محتوى الخطة</Text>
+        {items.map((item) => (
+          <View key={item.id} style={styles.itemRow}>
+            <Text style={styles.itemText}>{item.label}</Text>
+            <Text style={styles.itemCategory}>{BUDGET_CATEGORY_LABELS[item.category]}</Text>
+            <TouchableOpacity onPress={() => removeItem(item.id)} activeOpacity={0.7} accessibilityLabel="حذف" hitSlop={12}>
+              <Ionicons name="close-circle-outline" size={iconSize.md} color={colors.textFaint} />
+            </TouchableOpacity>
+          </View>
+        ))}
+
+        <RtlScrollRow contentContainerStyle={styles.chipsRow}>
+          {CATEGORIES.map((cat) => (
+            <TouchableOpacity
+              key={cat}
+              style={[styles.chip, itemCategory === cat && styles.chipActive]}
+              activeOpacity={0.8}
+              onPress={() => setItemCategory(cat)}
+            >
+              <Text style={[styles.chipText, itemCategory === cat && styles.chipTextActive]}>
+                {BUDGET_CATEGORY_LABELS[cat]}
+              </Text>
+            </TouchableOpacity>
+          ))}
+        </RtlScrollRow>
+        <View style={styles.addRow}>
+          <TouchableOpacity style={styles.addButton} activeOpacity={0.85} onPress={addItem} accessibilityLabel="إضافة عنصر" hitSlop={8}>
+            <Ionicons name="add" size={iconSize.md} color={colors.textOnPrimary} />
+          </TouchableOpacity>
+          <TextInput
+            style={[styles.input, styles.flex1]}
+            placeholder="مثال: عشاء في مطعم صحارى"
+            placeholderTextColor={colors.textFaint}
+            value={itemLabel}
+            onChangeText={setItemLabel}
+            onSubmitEditing={addItem}
+            textAlign="right"
+          />
+        </View>
+      </ScrollView>
+
+      <FormFooter
+        label="نشر القالب"
+        disabled={!canSubmit}
+        hint={canSubmit ? null : 'أضف عنوان وعنصر واحد على الأقل عشان تقدر تنشر'}
+        onPress={handlePublish}
+      />
+      </KeyboardAvoidingView>
+    </SafeAreaView>
+  );
+}
+
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
+  container: { flex: 1, backgroundColor: colors.background },
+  flex: { flex: 1 },
+  header: {
+    flexDirection: 'row-reverse',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.sm,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+  },
+  headerTitle: { color: colors.text, fontSize: fontSize.subtitle, fontWeight: '700' },
+  body: { padding: spacing.lg, paddingBottom: spacing.xxl },
+  label: {
+    color: colors.textMuted,
+    fontSize: fontSize.body,
+    fontWeight: '600',
+    textAlign: 'right',
+    marginBottom: spacing.xs,
+    marginTop: spacing.md,
+  },
+  input: {
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.md,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
+    color: colors.text,
+    fontSize: fontSize.bodyLg,
+    textAlign: 'right',
+  },
+  chipsRow: { flexDirection: 'row-reverse', gap: spacing.sm },
+  chip: {
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.sm,
+    borderRadius: radius.button,
+    backgroundColor: colors.surfaceAlt,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  chipActive: { backgroundColor: colors.primarySoft, borderColor: colors.primary },
+  chipText: { color: colors.text, fontSize: fontSize.base, fontWeight: '600' },
+  chipTextActive: { color: colors.primaryInk },
+  itemRow: {
+    flexDirection: 'row-reverse',
+    alignItems: 'center',
+    gap: spacing.sm,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.md,
+    paddingHorizontal: spacing.md,
+    minHeight: 44,
+    marginBottom: spacing.sm,
+  },
+  itemText: { color: colors.text, fontSize: fontSize.body, textAlign: 'right', flex: 1 },
+  itemCategory: { color: colors.textFaint, fontSize: fontSize.small },
+  addRow: { flexDirection: 'row-reverse', alignItems: 'center', gap: spacing.sm, marginTop: spacing.sm },
+  addButton: {
+    width: 40,
+    height: 40,
+    borderRadius: radius.button,
+    backgroundColor: colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  flex1: { flex: 1 },
+});

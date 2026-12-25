@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <meta name="theme-color" content="#16245c" />
+    <meta property="og:title" content="يلا نسافر" />
+    <meta property="og:description" content="رفيقك في كل رحلة" />
+    <title>يلا نسافر</title>
+    <link rel="icon" href="/go/icon.png" />
+    <!-- Opened from links shared out of the app (src/lib/shareLinks.ts):
+         #u=<username> opens a profile, #j=<code> opens a trip invite,
+         #c=<id> opens a community, #p=<id> opens a place. Built by Vite so the
+         place or the invited trip can be read from the database. -->
+    <style>
+      * { box-sizing: border-box; }
+      body {
+        margin: 0; min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column;
+        align-items: center; justify-content: center; gap: 12px; padding: 24px; text-align: center;
+        background: #16245c; color: #fff; font: 17px/1.7 -apple-system, "SF Arabic", "Segoe UI", Tahoma, sans-serif;
+      }
+      img { width: 84px; height: 84px; border-radius: 20px; }
+      h1 { margin: 8px 0 0; max-width: 100%; font-size: 28px; line-height: 1.4; overflow-wrap: anywhere; text-wrap: balance; }
+      #who { direction: ltr; unicode-bidi: isolate; font-weight: 700; }
+      p { margin: 0; max-width: 22em; color: #cfd8f5; }
+      .actions { width: 100%; max-width: 340px; margin-top: 16px; display: grid; gap: 12px; }
+      a { display: block; padding: 14px 20px; border-radius: 12px; font-weight: 700; text-decoration: none; }
+      a:focus-visible { outline: 3px solid #eab05a; outline-offset: 3px; }
+      .main { background: #fff; color: #16245c; }
+      .second { border: 1px solid rgba(255, 255, 255, 0.5); color: #fff; }
+      small { color: #cfd8f5; font-size: 14px; }
+      #photo { width: min(340px, 100%); height: 200px; border-radius: 18px; object-fit: cover; background: #0f1a45; }
+      #code { direction: ltr; font: 700 28px/1.4 ui-monospace, Menlo, monospace; letter-spacing: 5px; color: #fff; }
+      button { padding: 14px 20px; border-radius: 12px; border: 1px solid rgba(255, 255, 255, 0.5); background: none; color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
+      button:focus-visible { outline: 3px solid #eab05a; outline-offset: 3px; }
+      [hidden] { display: none !important; }
+    </style>
+  </head>
+  <body>
+    <img id="logo" src="/go/icon.png" alt="" />
+    <img id="photo" alt="" hidden />
+    <h1 id="title">يلا نسافر</h1>
+    <p id="when" hidden></p>
+    <p id="text">رفيقك في كل رحلة</p>
+    <div id="code" hidden></div>
+    <div class="actions">
+      <a class="main" id="open" hidden>افتح في التطبيق</a>
+      <a class="main" id="trip" hidden>شوف الرحلة هنا</a>
+      <button id="copy" type="button" hidden>انسخ الكود</button>
+      <a class="second" id="store" href="https://apps.apple.com/sa/app/id6828879673">حمّل التطبيق</a>
+    </div>
+    <small id="hint" hidden>ما عندك التطبيق؟ حمّله أول، وبعدها ارجع لهذي الصفحة واضغط «<span id="again">افتح في التطبيق</span>».</small>
+    <script type="module">
+      import { $, call, countOf, INVITE_CODE, isAndroid, isolated, read, tripDates } from './shared.js';
+
+      const link = new URLSearchParams(location.hash.slice(1));
+      const username = (link.get('u') || '').toLowerCase();
+      const code = link.get('j') || '';
+      const community = link.get('c') || '';
+      const place = link.get('p') || '';
+      const show = (title, text, url) => {
+        $('title').replaceChildren(...title);
+        $('text').textContent = text;
+        $('open').href = url;
+        $('open').hidden = $('hint').hidden = false;
+      };
+      const showPhoto = (url) => {
+        if (!/^https:\/\//.test(url || '')) return;
+        $('photo').onload = () => {
+          $('photo').hidden = false;
+          $('logo').hidden = true;
+        };
+        $('photo').src = url;
+      };
+      const showTrip = (trip) => {
+        const name = (trip.inviter_first_name || '').trim();
+        const place = (trip.destination || trip.title || '').trim();
+        if (!name && !place) return;
+        $('title').replaceChildren(
+          'دعوة ',
+          ...(name ? ['من ', isolated(name), ' '] : []),
+          ...(place ? ['لرحلة ', isolated(place)] : ['لرحلة'])
+        );
+        const when = [tripDates(trip.start_date, trip.end_date), countOf(trip.members, 'عضو واحد', 'عضوين', 'أعضاء', 'عضو')].filter(Boolean).join(' · ');
+        $('when').textContent = when;
+        $('when').hidden = !when;
+        showPhoto(trip.cover_image_url);
+      };
+      if (/^[a-z0-9_]{1,40}$/.test(username)) {
+        const who = document.createElement('span');
+        who.id = 'who';
+        who.textContent = '@' + username;
+        show([who], 'شوف ملفه وتابعه على يلا نسافر', 'yallansafer://user/' + username);
+      } else if (INVITE_CODE.test(code)) {
+        show(['وصلتك دعوة رحلة'], 'كود الدعوة', 'yallansafer://join/' + code);
+        $('code').textContent = code;
+        $('code').hidden = $('copy').hidden = false;
+        $('hint').textContent = 'ما عندك التطبيق؟ انسخ الكود وحمّله، وبعدها اضغط «عندي دعوة لرحلة» في أول شاشة والصق الكود.';
+        $('copy').onclick = async () => {
+          try {
+            await navigator.clipboard.writeText(code);
+            $('copy').textContent = 'انتسخ الكود';
+          } catch {
+            // Copying is blocked in some in-app browsers: select it, ready to copy by hand.
+            getSelection().selectAllChildren($('code'));
+          }
+        };
+        // The page above already works. This only says who invited you and where to.
+        call('invite_page', { _code: code }, 5000).then(({ data, error }) => {
+          if (data?.[0]) showTrip(data[0]);
+          else if (error === 'too_many_codes') {
+            $('when').textContent = 'ما قدرنا نعرض تفاصيل الرحلة الحين. جرّب بعد ساعة.';
+            $('when').hidden = false;
+          }
+        });
+      } else if (community && community.length <= 80) {
+        show(['انضم لمجتمع السفر'], 'سوالف المسافرين وتجاربهم على يلا نسافر', 'yallansafer://community/' + encodeURIComponent(community));
+      } else if (/^[A-Za-z0-9_-]{1,255}$/.test(place)) {
+        show(['وصلك مكان حلو'], 'شفه في يلا نسافر', 'yallansafer://place/' + place);
+        $('open').textContent = $('again').textContent = 'افتح المكان';
+        read('places?select=name,image_url,destinations(name)&id=eq.' + place)
+          .then(([row]) => {
+            if (!row) return;
+            $('title').textContent = row.name;
+            if (row.destinations?.name) $('text').textContent = row.destinations.name + '، شفه في يلا نسافر';
+            showPhoto(row.image_url);
+          })
+          .catch(() => {});
+      }
+      // There is no Android app yet, so neither button would lead anywhere.
+      if (isAndroid) {
+        $('open').hidden = $('store').hidden = true;
+        $('hint').textContent =
+          'التطبيق على الآيفون حاليًا.' + ($('code').hidden ? '' : ' خلّ الكود معك، وتقدر تدخل الرحلة فيه من أي آيفون.');
+        $('hint').hidden = false;
+        // Offered only when the organizer opened the trip for the browser.
+        if (INVITE_CODE.test(code) && !username) {
+          call('web_trip', { _code: code }, 5000).then(({ data }) => {
+            $('trip').href = './trip.html#j=' + code;
+            $('trip').hidden = !data;
+          });
+        }
+      }
+      // A second link tapped while this page is open only changes the hash.
+      addEventListener('hashchange', () => location.reload());
+    </script>
+  </body>
+</html>

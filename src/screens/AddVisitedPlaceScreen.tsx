@@ -1,0 +1,323 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  SafeAreaView,
+  View,
+  StyleSheet,
+  TextInput,
+  TouchableOpacity,
+  FlatList,
+  ActivityIndicator,
+  KeyboardAvoidingView,
+  Platform,
+} from 'react-native';
+import Text from '../components/Text';
+import BackButton, { HeaderSpacer } from '../components/BackButton';
+import { Alert } from '../lib/alert';
+import { Ionicons } from '@expo/vector-icons';
+import { useNavigation } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
+import { useTheme } from '../context/ThemeContext';
+import { useAppState } from '../context/AppState';
+import CountryPickerModal from '../components/CountryPickerModal';
+import { FLAG_BY_NAME, flagForRegion } from '../data/countryFlags';
+import { searchCities, type CitySuggestion } from '../lib/googlePlaces';
+import type { RootStackParamList } from '../navigation/types';
+
+type Nav = NativeStackNavigationProp<RootStackParamList>;
+type Mode = 'country' | 'city';
+
+
+export default function AddVisitedPlaceScreen() {
+  const navigation = useNavigation<Nav>();
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
+  const { addManualVisitedPlace } = useAppState();
+
+  const [mode, setMode] = useState<Mode>('country');
+  const [countryPickerOpen, setCountryPickerOpen] = useState(false);
+  const [selectedCountry, setSelectedCountry] = useState<string | null>(null);
+
+  const [cityQuery, setCityQuery] = useState('');
+  const [cityResults, setCityResults] = useState<CitySuggestion[]>([]);
+  const [submitting, setSubmitting] = useState(false);
+  const [citySearching, setCitySearching] = useState(false);
+  const [selectedCity, setSelectedCity] = useState<CitySuggestion | null>(null);
+
+  useEffect(() => {
+    if (mode !== 'city' || selectedCity) return;
+    const trimmed = cityQuery.trim();
+    if (!trimmed) {
+      setCityResults([]);
+      setCitySearching(false);
+      return;
+    }
+    let cancelled = false;
+    setCitySearching(true);
+    const timer = setTimeout(() => {
+      searchCities(trimmed).then((results) => {
+        if (cancelled) return;
+        setCityResults(results);
+        setCitySearching(false);
+      });
+    }, 350);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [cityQuery, mode, selectedCity]);
+
+  const switchMode = (next: Mode) => {
+    setMode(next);
+    setSelectedCountry(null);
+    setSelectedCity(null);
+    setCityQuery('');
+    setCityResults([]);
+  };
+
+  const canSubmit = (mode === 'country' ? !!selectedCountry : !!selectedCity) && !submitting;
+
+  const handleAdd = async () => {
+    if (submitting) return;
+    setSubmitting(true);
+    const ok =
+      mode === 'country' && selectedCountry
+        ? await addManualVisitedPlace(selectedCountry, 'country', selectedCountry)
+        : mode === 'city' && selectedCity
+          ? await addManualVisitedPlace(
+              selectedCity.region ? `${selectedCity.name}، ${selectedCity.region}` : selectedCity.name,
+              'city',
+              selectedCity.region || null
+            )
+          : false;
+    setSubmitting(false);
+    if (!ok) {
+      Alert.alert('تعذّر إضافة الختم', 'حاول مرة ثانية.');
+      return;
+    }
+    navigation.goBack();
+  };
+
+  const cityRegionFlag = selectedCity ? flagForRegion(selectedCity.region) : null;
+
+  return (
+    <SafeAreaView style={styles.container}>
+      <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <View style={styles.header}>
+        <BackButton onPress={() => navigation.goBack()} />
+        <Text style={styles.headerTitle}>إضافة ختم جديد</Text>
+        <HeaderSpacer />
+      </View>
+
+      <View style={styles.modeRow}>
+        <TouchableOpacity
+          style={[styles.modeBtn, mode === 'city' && styles.modeBtnActive]}
+          activeOpacity={0.85}
+          onPress={() => switchMode('city')}
+        >
+          <Text style={[styles.modeText, mode === 'city' && styles.modeTextActive]}>مدينة</Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={[styles.modeBtn, mode === 'country' && styles.modeBtnActive]}
+          activeOpacity={0.85}
+          onPress={() => switchMode('country')}
+        >
+          <Text style={[styles.modeText, mode === 'country' && styles.modeTextActive]}>دولة</Text>
+        </TouchableOpacity>
+      </View>
+
+      <View style={styles.body}>
+        {mode === 'country' ? (
+          <>
+            <Text style={styles.label}>اختر الدولة اللي سبق وزرتها</Text>
+            <TouchableOpacity style={styles.picker} activeOpacity={0.8} onPress={() => setCountryPickerOpen(true)}>
+              <Ionicons name="chevron-down" size={iconSize.sm} color={colors.textMuted} />
+              {selectedCountry ? (
+                <View style={styles.pickerValueRow}>
+                  <Text style={styles.pickerFlag}>{FLAG_BY_NAME[selectedCountry] ?? '🏳️'}</Text>
+                  <Text style={styles.pickerValue}>{selectedCountry}</Text>
+                </View>
+              ) : (
+                <Text style={styles.pickerPlaceholder}>اختر دولة...</Text>
+              )}
+            </TouchableOpacity>
+          </>
+        ) : (
+          <>
+            <Text style={styles.label}>ابحث عن المدينة اللي سبق وزرتها</Text>
+            <View style={styles.searchBox}>
+              <Ionicons name="search" size={iconSize.sm} color={colors.textFaint} />
+              <TextInput
+                style={styles.searchInput}
+                placeholder="مثال: باريس"
+                placeholderTextColor={colors.textFaint}
+                value={selectedCity ? selectedCity.name : cityQuery}
+                onChangeText={(t) => {
+                  setSelectedCity(null);
+                  setCityQuery(t);
+                }}
+                textAlign="right"
+                autoFocus
+              />
+            </View>
+
+            {selectedCity ? (
+              <View style={styles.selectedCityRow}>
+                {cityRegionFlag ? <Text style={styles.pickerFlag}>{cityRegionFlag}</Text> : null}
+                <Text style={styles.selectedCityText}>
+                  {selectedCity.name}
+                  {selectedCity.region ? `، ${selectedCity.region}` : ''}
+                </Text>
+              </View>
+            ) : citySearching ? (
+              <ActivityIndicator color={colors.primaryInk} style={{ marginTop: spacing.lg }} />
+            ) : cityResults.length > 0 ? (
+              <FlatList
+                style={styles.resultsList}
+                data={cityResults}
+                keyExtractor={(item) => item.id}
+                keyboardShouldPersistTaps="handled"
+                renderItem={({ item }) => {
+                  const flag = flagForRegion(item.region);
+                  return (
+                    <TouchableOpacity
+                      style={styles.resultRow}
+                      activeOpacity={0.7}
+                      onPress={() => {
+                        setSelectedCity(item);
+                        setCityResults([]);
+                      }}
+                    >
+                      {flag ? <Text style={styles.pickerFlag}>{flag}</Text> : null}
+                      <View style={styles.resultTextWrap}>
+                        <Text style={styles.resultName}>{item.name}</Text>
+                        {item.region ? <Text style={styles.resultRegion}>{item.region}</Text> : null}
+                      </View>
+                    </TouchableOpacity>
+                  );
+                }}
+              />
+            ) : cityQuery.trim().length > 0 ? (
+              <Text style={styles.noResultsText}>ما فيه نتائج</Text>
+            ) : null}
+          </>
+        )}
+
+        <Text style={styles.hint}>ينضاف كختم في جواز رحلاتك بملفك الشخصي</Text>
+
+        <TouchableOpacity
+          style={[styles.submitButton, !canSubmit && styles.submitDisabled]}
+          activeOpacity={0.85}
+          disabled={!canSubmit}
+          onPress={handleAdd}
+        >
+          {submitting ? <ActivityIndicator color={colors.textOnPrimary} /> : <Text style={styles.submitText}>إضافة الختم</Text>}
+        </TouchableOpacity>
+      </View>
+
+      <CountryPickerModal
+        visible={countryPickerOpen}
+        title="اختر الدولة"
+        onSelect={(name) => setSelectedCountry(name)}
+        onClose={() => setCountryPickerOpen(false)}
+      />
+      </KeyboardAvoidingView>
+    </SafeAreaView>
+  );
+}
+
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
+  container: { flex: 1, backgroundColor: colors.background },
+  flex: { flex: 1 },
+  header: {
+    flexDirection: 'row-reverse',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.sm,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+  },
+  headerTitle: { color: colors.text, fontSize: fontSize.subtitle, fontWeight: '700' },
+  modeRow: {
+    flexDirection: 'row-reverse',
+    gap: spacing.sm,
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.md,
+  },
+  modeBtn: {
+    flex: 1,
+    alignItems: 'center',
+    paddingVertical: spacing.sm,
+    borderRadius: radius.button,
+    backgroundColor: colors.surfaceAlt,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  modeBtnActive: { backgroundColor: colors.primarySoft, borderColor: colors.primary },
+  modeText: { color: colors.text, fontSize: fontSize.body, fontWeight: '700' },
+  modeTextActive: { color: colors.primaryInk },
+  body: { padding: spacing.lg },
+  label: { color: colors.textMuted, fontSize: fontSize.body, fontWeight: '600', textAlign: 'right', marginBottom: spacing.xs },
+  picker: {
+    flexDirection: 'row-reverse',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.md,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
+  },
+  pickerValueRow: { flexDirection: 'row-reverse', alignItems: 'center', gap: spacing.sm },
+  pickerFlag: { fontSize: fontSize.title },
+  pickerValue: { color: colors.text, fontSize: fontSize.bodyLg, fontWeight: '700' },
+  pickerPlaceholder: { color: colors.textFaint, fontSize: fontSize.bodyLg },
+  searchBox: {
+    flexDirection: 'row-reverse',
+    alignItems: 'center',
+    gap: spacing.sm,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.md,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
+  },
+  searchInput: { flex: 1, minWidth: 0, color: colors.text, fontSize: fontSize.bodyLg, textAlign: 'right' },
+  resultsList: { maxHeight: 280, marginTop: spacing.sm },
+  resultRow: {
+    flexDirection: 'row-reverse',
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingVertical: spacing.md,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+  },
+  resultTextWrap: { flex: 1 },
+  resultName: { color: colors.text, fontSize: fontSize.bodyLg, fontWeight: '700', textAlign: 'right' },
+  resultRegion: { color: colors.textFaint, fontSize: fontSize.base, textAlign: 'right', marginTop: 2 },
+  noResultsText: { color: colors.textFaint, fontSize: fontSize.body, textAlign: 'center', marginTop: spacing.lg },
+  selectedCityRow: {
+    flexDirection: 'row-reverse',
+    alignItems: 'center',
+    gap: spacing.sm,
+    backgroundColor: colors.primarySoft,
+    borderRadius: radius.md,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
+    marginTop: spacing.sm,
+  },
+  selectedCityText: { color: colors.textOnSoft, fontSize: fontSize.bodyLg, fontWeight: '700', textAlign: 'right' },
+  hint: { color: colors.textFaint, fontSize: fontSize.small, textAlign: 'right', marginTop: spacing.sm, lineHeight: 16 },
+  submitButton: {
+    backgroundColor: colors.primary,
+    borderRadius: radius.button,
+    paddingVertical: spacing.md,
+    alignItems: 'center',
+    marginTop: spacing.xl,
+  },
+  submitDisabled: { opacity: 0.5 },
+  submitText: { color: colors.textOnPrimary, fontWeight: '700', fontSize: fontSize.bodyLg },
+});

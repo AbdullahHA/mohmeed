@@ -1,17 +1,35 @@
 {
   "expo": {
-    "name": "mohmeed",
-    "slug": "mohmeed",
-    "version": "1.0.0",
+    "name": "يلا نسافر",
+    "slug": "yalla-nsafer",
+    "version": "1.0.4",
+    "runtimeVersion": {
+      "policy": "fingerprint"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/44a23fa1-c44c-42b0-8320-92967af2907e",
+      "checkAutomatically": "ON_LOAD",
+      "fallbackToCacheTimeout": 0
+    },
     "orientation": "portrait",
+    "scheme": "yallansafer",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "automatic",
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": false,
+      "bundleIdentifier": "com.yallansafer.app",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false,
+        "NSCameraUsageDescription": "يحتاج يلا نسافر الكاميرا لو اخترت تصوّر صورة وترفعها.",
+        "NSMicrophoneUsageDescription": "يحتاج يلا نسافر المايك لو اخترت تصوّر مقطع وترفعه.",
+        "NSPhotoLibraryUsageDescription": "يحتاج يلا نسافر صورك عشان تختار منها صورة لحسابك أو رحلتك أو مدوناتك.",
+        "NSPhotoLibraryAddUsageDescription": "يستخدم يلا نسافر هذا الإذن عشان يحفظ بطاقة رحلتك في صورك لما تختار حفظ الصورة."
+      }
     },
     "android": {
+      "package": "com.yallansafer.app",
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#F6F6F6",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -20,6 +38,52 @@
     },
     "web": {
       "favicon": "./assets/favicon.png"
-    }
+    },
+    "extra": {
+      "eas": {
+        "projectId": "44a23fa1-c44c-42b0-8320-92967af2907e"
+      }
+    },
+    "owner": "abdullbmo",
+    "plugins": [
+      "expo-status-bar",
+      "@react-native-community/datetimepicker",
+      "expo-font",
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "يستخدم يلا نسافر بصمة الوجه عشان يحمي حسابك عند فتح التطبيق."
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "يستخدم يلا نسافر موقعك عشان يرتّب لك الأماكن بالأقرب، ويعرض الطقس ومواقيت الصلاة وأقرب مستشفى لك، ويشارك موقعك مع صديق إذا شغّلت المشاركة بنفسك.",
+          "locationAlwaysAndWhenInUsePermission": false,
+          "locationAlwaysPermission": false,
+          "motionUsagePermission": false,
+          "locationFullAccuracyPermission": false
+        }
+      ],
+      [
+        "@sentry/react-native",
+        {
+          "disableAutoUpload": true
+        }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 200,
+          "backgroundColor": "#16245c"
+        }
+      ],
+      "expo-apple-authentication",
+      "expo-notifications",
+      "expo-web-browser",
+      "expo-secure-store",
+      "expo-updates"
+    ]
   }
 }

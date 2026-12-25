@@ -1,0 +1,3378 @@
+import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { ActivityIndicator, View, AppState as RNAppState, type ImageSourcePropType } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as Crypto from 'expo-crypto';
+import { Alert } from '../lib/alert';
+import { seedTripTemplates } from '../data/tripTemplates';
+import { useContent } from './ContentContext';
+import { useAuth } from './AuthContext';
+import { supabase } from '../lib/supabase';
+import { saveForAccount, STATE_KEY } from '../lib/accountData';
+import { uniqueTopic } from '../lib/realtimeTopic';
+import { maybeRequestPushPermission, refreshPushToken } from '../lib/pushNotifications';
+import { logEvent } from '../lib/analytics';
+import { foldArabic } from '../lib/arabic';
+import { describeGuideQuestion, destinationsForGuide, guideMessageText, searchAppPlaces } from '../lib/guideSearch';
+import { logGuideQuestion, logGuideReply } from '../lib/guideQuestions';
+import { answerFromCatalog, readCatalogQuestion } from '../lib/guideCatalog';
+import { moveItemDay } from '../lib/tripDates';
+import { forgetTripDocuments, keepDocumentsOnlyOf } from '../lib/savedTripDocuments';
+import { cancelTripReminders, refreshTripReminders } from '../lib/smartReminders';
+import { answerForGuest } from '../lib/guestGuide';
+import { findDestinationByName, NEUTRAL_COVER } from '../lib/tripDestination';
+import { parseIsoDate } from '../lib/tripDates';
+import { colors } from '../theme/colors';
+import { useTheme } from './ThemeContext';
+import type {
+  BudgetItem,
+  ChatMessage,
+  GuidePlanDay,
+  ChecklistItem,
+  Community,
+  CommunityRequest,
+  Feedback,
+  Friend,
+  ItineraryItem,
+  ItineraryItemChange,
+  LoyaltyMembership,
+  PersonalDocument,
+  Trip,
+  TripPerson,
+  TripPreview,
+  TripSettlement,
+  TripTemplate,
+  TripTemplateItem,
+  VisitedStamp,
+  WishlistItem,
+  ManualVisitedPlace,
+  PlaceSearchResult,
+  CheckInRecord,
+  TravelPost,
+  FeedPost,
+  TripWindow,
+  MeetupMatch,
+  PublicProfile,
+  TravelerType,
+  TripNeed,
+  TripDatesMode,
+  AppNotification,
+} from '../types';
+import { ensureAiConsent } from '../lib/aiConsent';
+
+
+const WELCOME_MESSAGE: ChatMessage = {
+  id: 'guide-welcome',
+  fromId: 'guide',
+  text: 'مرحباً بك في يلا نسافر 👋 أنا سند، سندك اللي يضبطك. اسألني عن أفضل الوجهات، الفنادق، أو المطاعم في أي شهر.',
+  at: Date.now(),
+};
+
+type PersistedState = {
+  guideMessages: ChatMessage[];
+  feedback: Feedback | null;
+  recommendedPlaceIds: string[];
+  /** Hearts the server doesn't have yet: true to add, false to take away.
+   * Missing before 1.0.4, when saved places were only on the phone. */
+  placesToSend?: Record<string, boolean>;
+  // favoriteDestinationIds/loyaltyMemberships/wishlist used to live here too
+  // (AsyncStorage-only, never synced) — now synced to Supabase (favorite_
+  // destinations/loyalty_memberships/wishlist_items, migration 0068) and no
+  // longer written here. The hydration effect below still reads them out of
+  // whatever's already in STORAGE_KEY on disk (see LegacyLocalLists) purely
+  // to migrate any pre-existing local-only data into Supabase once.
+  tripTemplates: TripTemplate[];
+};
+
+/** The post, message or comment a report is about. */
+export type ReportedContent = {
+  kind: 'post' | 'trip_message' | 'check_in_comment' | 'place_rating' | 'guide_review' | 'community_message' | 'published_trip';
+  id: string;
+  text?: string;
+};
+
+type LegacyLocalLists = {
+  favoriteDestinationIds: string[];
+  loyaltyMemberships: LoyaltyMembership[];
+  wishlist: WishlistItem[];
+};
+
+const LEGACY_LISTS_MIGRATED_KEY = 'yalla-nsafer:legacy-lists-migrated:v1';
+
+type NewTripInput = {
+  title: string;
+  destination: string;
+  coverImage: ImageSourcePropType;
+  startDate: string;
+  endDate: string;
+  memberIds: string[];
+  budgetTotal: number;
+  travelerType: TravelerType | null;
+  needs: TripNeed[];
+  datesMode: TripDatesMode;
+  flexibleMonth: string | null;
+  flexibleDays: number | null;
+};
+
+type NewCommunityRequestInput = {
+  name: string;
+  tagline: string;
+  emoji: string;
+  reason: string;
+};
+
+type NewTripTemplateInput = {
+  title: string;
+  destinationId: string;
+  days: number;
+  items: Omit<TripTemplateItem, 'id'>[];
+};
+
+type AppStateValue = {
+  currentUser: Friend;
+  friends: Friend[];
+  trips: Trip[];
+  tripsLoading: boolean;
+  tripsOffline: boolean;
+  /** There's no connection, so the lists are the copy saved on the phone. */
+  showingSavedCopy: boolean;
+  reloadAll: () => void;
+  pendingTripWritesCount: number;
+  /** Right now, without waiting to see if they arrive: for signing out. */
+  countUnsentChanges: () => number;
+  guideMessages: ChatMessage[];
+  guideThinking: boolean;
+  communities: Community[];
+  communitiesLoading: boolean;
+  communityRequests: CommunityRequest[];
+  feedback: Feedback | null;
+  visitedStamps: VisitedStamp[];
+  recommendedPlaceIds: string[];
+  favoriteDestinationIds: string[];
+  loyaltyMemberships: LoyaltyMembership[];
+  wishlist: WishlistItem[];
+  manualVisitedPlaces: ManualVisitedPlace[];
+  tripTemplates: TripTemplate[];
+  personalDocuments: PersonalDocument[];
+  friendsLoading: boolean;
+  blockedUserIds: string[];
+  incomingRequests: Friend[];
+  outgoingRequests: Friend[];
+  notifications: AppNotification[];
+  /** Messages waiting in each trip's chat. */
+  tripUnread: Record<string, number>;
+  markTripRead: (tripId: string) => void;
+  markNotificationRead: (id: string) => Promise<void>;
+  markAllNotificationsRead: () => Promise<void>;
+  addFriend: (username: string) => Promise<{ error: string | null }>;
+  removeFriend: (friendId: string) => Promise<{ error: string | null }>;
+  blockUser: (friendId: string) => Promise<{ error: string | null }>;
+  unblockUser: (userId: string) => Promise<{ error: string | null }>;
+  acceptFriendRequest: (requesterId: string) => Promise<{ error: string | null }>;
+  declineFriendRequest: (requesterId: string) => Promise<{ error: string | null }>;
+  cancelFriendRequest: (recipientId: string) => Promise<{ error: string | null }>;
+  createTrip: (input: NewTripInput) => Promise<Trip | null>;
+  confirmTripDates: (tripId: string, startDate: string, endDate: string) => Promise<{ error: string | null }>;
+  /** New dates, and everything dated in the schedule moves by as many days. */
+  moveTripDates: (tripId: string, startDate: string, endDate: string, days: number) => Promise<{ error: string | null }>;
+  publishTrip: (tripId: string, published: boolean) => Promise<{ error: string | null }>;
+  copyPublishedTrip: (tripId: string) => Promise<{ tripId: string | null; error: string | null }>;
+  joinTripByCode: (code: string) => Promise<{ tripId: string | null; error: string | null }>;
+  previewTripByCode: (code: string) => Promise<{ preview: TripPreview | null; error: string | null }>;
+  updateTripBudget: (tripId: string, budgetTotal: number) => Promise<{ error: string | null }>;
+  /** Changes only the currency's name: the numbers stay as they are. */
+  updateTripCurrency: (tripId: string, code: string) => Promise<{ error: string | null }>;
+  /** How many days the group is voting for. */
+  updateTripLength: (tripId: string, days: number) => Promise<{ error: string | null }>;
+  /** Brings the people of an earlier trip to a new one. Resolves to how many joined, or null when it failed. */
+  addSameGroup: (fromTripId: string, toTripId: string) => Promise<number | null>;
+  deleteTrip: (tripId: string) => Promise<{ error: string | null }>;
+  leaveTrip: (tripId: string) => Promise<{ error: string | null }>;
+  addMember: (tripId: string, friendId: string) => Promise<{ error: string | null }>;
+  addBudgetItem: (tripId: string, item: Omit<BudgetItem, 'id'>) => Promise<boolean>;
+  removeBudgetItem: (tripId: string, itemId: string) => Promise<void>;
+  /** Records that one person paid another back. */
+  addSettlement: (tripId: string, settlement: Omit<TripSettlement, 'id'>) => Promise<boolean>;
+  /** What the trip's members paid each other so far, straight from the server. */
+  refreshSettlements: (tripId: string) => Promise<TripSettlement[] | null>;
+  removeSettlement: (tripId: string, settlementId: string) => Promise<boolean>;
+  /** Takes someone out of a trip and gives the trip a new invite code. */
+  removeMember: (tripId: string, memberId: string) => Promise<{ error: string | null }>;
+  resetTripCode: (tripId: string) => Promise<{ error: string | null }>;
+  /** Makes another member the organizer. Whoever hands it over stays as a member. */
+  transferTrip: (tripId: string, memberId: string) => Promise<{ error: string | null }>;
+  /** Opens or closes the trip's page in the browser. */
+  setTripWebOpen: (tripId: string, open: boolean) => Promise<{ error: string | null }>;
+  /** People without an account, straight from the server: they have no realtime. */
+  refreshTripPeople: (tripId: string) => Promise<void>;
+  /** Adds someone without an account, or changes the one with `id`. */
+  saveTripPerson: (tripId: string, person: Pick<TripPerson, 'name' | 'kind' | 'needs'> & { id?: string }) => Promise<{ error: string | null }>;
+  removeTripPerson: (tripId: string, person: TripPerson) => Promise<{ error: string | null }>;
+  addItineraryItem: (tripId: string, item: Omit<ItineraryItem, 'id' | 'addedBy' | 'done'>) => Promise<ItineraryItem | null>;
+  /** Changes an item's words, day or time. False when it didn't save. */
+  updateItineraryItem: (tripId: string, itemId: string, change: ItineraryItemChange) => Promise<boolean>;
+  removeItineraryItem: (tripId: string, itemId: string) => Promise<void>;
+  addChecklistItem: (tripId: string, item: Omit<ChecklistItem, 'id' | 'done'>) => Promise<boolean>;
+  /** Who has to do it, and by when. */
+  updateChecklistItem: (tripId: string, itemId: string, change: Pick<ChecklistItem, 'assigneeId' | 'personId' | 'dueDate'>) => Promise<boolean>;
+  toggleChecklistItem: (tripId: string, itemId: string) => Promise<void>;
+  removeChecklistItem: (tripId: string, itemId: string) => Promise<void>;
+  applyTripRealtimeChange: (
+    tripId: string,
+    table: 'itinerary_items' | 'budget_items' | 'trip_checklist' | 'trip_settlements',
+    eventType: 'INSERT' | 'UPDATE' | 'DELETE',
+    row: any
+  ) => void;
+  sendGuideMessage: (text: string) => void;
+  resetGuideConversation: () => void;
+  joinCommunity: (communityId: string) => Promise<{ error: string | null }>;
+  leaveCommunity: (communityId: string) => Promise<{ error: string | null }>;
+  submitCommunityRequest: (input: NewCommunityRequestInput) => Promise<{ error: string | null }>;
+  reportCommunityMessage: (communityId: string, messageId: string, reason: string) => Promise<{ error: string | null }>;
+  reportCommunityMember: (communityId: string, memberId: string, reason: string) => Promise<{ error: string | null }>;
+  reportUser: (userId: string, reason: string, content?: ReportedContent) => Promise<{ error: string | null }>;
+  sendFeedback: (value: Feedback) => Promise<{ error: string | null }>;
+  toggleVisited: (destinationId: string) => Promise<void>;
+  toggleRecommended: (placeId: string) => void;
+  toggleFavoriteDestination: (destinationId: string) => Promise<void>;
+  addLoyaltyMembership: (input: Omit<LoyaltyMembership, 'id'>) => Promise<boolean>;
+  removeLoyaltyMembership: (id: string) => Promise<void>;
+  addWishlistItem: (name: string) => Promise<boolean>;
+  removeWishlistItem: (id: string) => Promise<void>;
+  addPersonalDocument: (input: Omit<PersonalDocument, 'id'>) => Promise<boolean>;
+  updatePersonalDocument: (id: string, input: Omit<PersonalDocument, 'id'>) => Promise<boolean>;
+  removePersonalDocument: (id: string) => Promise<void>;
+  addManualVisitedPlace: (name: string, kind: 'country' | 'city', country: string | null) => Promise<boolean>;
+  removeManualVisitedPlace: (id: string) => Promise<void>;
+  addTripTemplate: (input: NewTripTemplateInput) => TripTemplate;
+  removeTripTemplate: (id: string) => void;
+  applyTripTemplate: (templateId: string) => Promise<Trip | null>;
+  myCheckIns: CheckInRecord[];
+  myCheckInsLoading: boolean;
+  searchVenues: (query: string) => Promise<PlaceSearchResult[]>;
+  checkInToVenue: (
+    venue: PlaceSearchResult,
+    isPrivate?: boolean,
+    extra?: { note?: string; photoUrl?: string | null; taggedIds?: string[] }
+  ) => Promise<{ error: string | null }>;
+  removeCheckIn: (id: string) => Promise<{ error: string | null }>;
+  loadVenueCheckIns: (venueId: string) => Promise<CheckInRecord[]>;
+  loadDestinationCheckIns: (destinationId: string) => Promise<CheckInRecord[]>;
+  loadFriendsCheckInFeed: () => Promise<CheckInRecord[]>;
+  loadWeeklyCheckIns: () => Promise<CheckInRecord[]>;
+  loadTrips: (options?: { quiet?: boolean }) => Promise<void>;
+  loadFriends: () => Promise<void>;
+  loadFriendRequests: () => Promise<void>;
+  loadNotifications: () => Promise<void>;
+  followersCount: number;
+  followingCount: number;
+  followingIds: string[];
+  followUser: (userId: string) => Promise<{ error: string | null }>;
+  unfollowUser: (userId: string) => Promise<{ error: string | null }>;
+  /** Null when there is no such user; throws when it couldn't be loaded. */
+  loadPublicProfile: (userId: string) => Promise<PublicProfile | null>;
+  loadUserVisitedPlaces: (userId: string) => Promise<{ stamps: VisitedStamp[]; manual: ManualVisitedPlace[] }>;
+  loadFollowers: (userId: string) => Promise<Friend[]>;
+  loadFollowing: (userId: string) => Promise<Friend[]>;
+  myPosts: TravelPost[];
+  myPostsLoading: boolean;
+  addTravelPost: (imageUrl: string, caption: string, destinationId: string | null) => Promise<{ error: string | null }>;
+  removeTravelPost: (id: string) => Promise<{ error: string | null }>;
+  loadUserPosts: (userId: string) => Promise<TravelPost[]>;
+  loadFollowingFeed: (limit?: number) => Promise<FeedPost[]>;
+  meetupMatches: MeetupMatch[];
+};
+
+/** What the database says when someone reached a daily limit. */
+function limitMessage(error: { message: string } | null): string | null {
+  return error?.message.startsWith('وصلت الحد') ? error.message : null;
+}
+
+function uid(prefix: string) {
+  return `${prefix}-${Date.now()}-${Math.floor(Math.random() * 10000)}`;
+}
+
+// A write that failed while offline — replayed against Supabase once the
+// connection is back (SPEC §22.2 extension: not just viewing cached trips,
+// but the two most common quick actions while traveling without signal).
+type PendingTripMutation =
+  | { id: string; kind: 'toggleChecklist'; tripId: string; itemId: string; done: boolean }
+  | { id: string; kind: 'addBudgetItem'; tripId: string; tempId: string; item: Omit<BudgetItem, 'id'> };
+type DistributiveOmit<T, K extends keyof any> = T extends any ? Omit<T, K> : never;
+
+// The guide-chat model sometimes replies with markdown emphasis
+// (**bold**), but every place this text gets rendered — the guide bubble,
+// a shared copy pasted into a trip/community chat — is a plain Text node
+// with no markdown parser, so the literal asterisks showed up to users.
+// Stripped once here, at the one place the reply enters app state.
+function stripMarkdownEmphasis(text: string): string {
+  return text.replace(/\*\*(.+?)\*\*/g, '$1').replace(/(?<!\*)\*([^*]+)\*(?!\*)/g, '$1');
+}
+
+// guide-chat only answers signed-in users, so guests get told how to unlock it.
+const GUEST_GUIDE_HINT = 'أنشئ حسابك المجاني عشان أجاوبك على سؤالك وأرتب لك خطة رحلة كاملة.';
+
+// Used only when guide-chat couldn't answer: replies from the app's own data
+// when the question matches it, and otherwise says plainly that سند is
+// unreachable rather than sounding like a real (and repetitive) answer.
+function buildGuideReply(question: string, destinations: ReturnType<typeof destinationsForGuide>, failure: string | null): string {
+  const text = foldArabic(question.trim());
+
+  const matchedDestination = destinations.find((d) => text.includes(foldArabic(d.name)));
+
+  if (matchedDestination) {
+    const asksFood = /مطعم|مطاعم|اكل|عشاء|غداء|فطور/.test(text);
+    const asksHotels = /فندق|فنادق|سكن|اقامه|منتجع/.test(text);
+    const hotels = matchedDestination.topHotels.slice(0, 4).join('، ');
+    const restaurants = matchedDestination.topRestaurants.slice(0, 4).join('، ');
+    const lines: string[] = [];
+    if (!asksFood && !asksHotels) lines.push(`${matchedDestination.name}: ${matchedDestination.whyVisit}`);
+    if (hotels && asksHotels) lines.push(`من الفنادق في ${matchedDestination.name}: ${hotels}.`);
+    if (restaurants && asksFood) lines.push(`من المطاعم في ${matchedDestination.name}: ${restaurants}.`);
+    if (lines.length > 0 && failure === 'guest') lines.push(GUEST_GUIDE_HINT);
+    if (lines.length > 0) return lines.join('\n');
+  }
+
+  const monthNames = [
+    'يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو',
+    'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر',
+  ];
+  const monthIndex = monthNames.findIndex((m) => text.includes(foldArabic(m)));
+  if (monthIndex >= 0) {
+    const monthNumber = monthIndex + 1;
+    const matches = destinations.filter((d) => d.bestMonths.includes(monthNumber));
+    if (matches.length > 0) {
+      const names = matches.map((d) => d.name).join('، ');
+      return `في ${monthNames[monthIndex]}، أفضل الوجهات هي: ${names}. اكتب اسم وحدة منها وأعطيك تفاصيلها.`;
+    }
+  }
+
+  if (failure === 'guest') return GUEST_GUIDE_HINT;
+  if (failure === 'consent') return 'أحتاج موافقتك قبل ما أجاوبك. اسألني مرة ثانية واضغط «موافق»، أو فعّلها من الإعدادات.';
+  if (failure === 'L1') return 'وصلت الحد اليومي للأسئلة. ارجع لي بكرة وأكمل معك.';
+  if (failure === 'L2') return 'الأسئلة كثيرة علي اليوم ووصلت حدي. ارجع لي بكرة وأكمل معك.';
+  // The code tells support what broke when a user sends a screenshot.
+  return `ما قدرت أوصل للرد الحين. جرّب ترسل سؤالك مرة ثانية بعد شوي.${failure ? ` (رمز ${failure})` : ''}`;
+}
+
+// The database answered and refused (no permission, the trip is gone).
+// Anything else, like no connection, an expired session or a busy server
+// (classes 08, 40, 53, 57 and 58), is worth trying again.
+function isRejectedWrite(error: { code?: string }): boolean {
+  const code = error.code ?? '';
+  return /^[0-9A-Z]{5}$/.test(code) && !/^(08|40|53|57|58)/.test(code);
+}
+
+/** What this app asked for came with an update the database didn't get yet. */
+function isMissingColumn(error: { code?: string } | null): boolean {
+  return error?.code === '42703' || error?.code === 'PGRST204';
+}
+function isMissingFunction(error: { code?: string } | null): boolean {
+  return error?.code === 'PGRST202' || error?.code === '42883';
+}
+
+const UUID_RE = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
+// The realtime copy of a new row can arrive before the insert's own reply.
+function withItem<T extends { id: string }>(list: T[], item: T): T[] {
+  return list.some((i) => i.id === item.id) ? list.map((i) => (i.id === item.id ? item : i)) : [...list, item];
+}
+
+function alertNotSaved() {
+  Alert.alert('ما انحفظ التغيير', 'رجّعناه مثل ما كان. تأكد من الاتصال وحاول مرة ثانية.');
+}
+
+const AppStateContext = createContext<AppStateValue | undefined>(undefined);
+
+export function AppStateProvider({ children }: { children: React.ReactNode }) {
+  const { colors: themeColors } = useTheme();
+  const { destinations, allDestinations, places: contentPlaces, isHiddenCity, cityOf } = useContent();
+  const { profile, session, loading: authLoading } = useAuth();
+  const currentUser: Friend = profile
+    ? {
+        id: 'me',
+        name: profile.name,
+        username: profile.username,
+        emoji: profile.emoji,
+        color: profile.color,
+        avatarUrl: profile.avatarUrl,
+      }
+    : authLoading
+      ? { id: 'me', name: '...', username: '', emoji: '🧳', color: colors.primaryInk }
+      : { id: 'me', name: 'ضيف', username: 'guest', emoji: '🧳', color: colors.textFaint };
+  const [friends, setFriends] = useState<Friend[]>([]);
+  const [friendsLoading, setFriendsLoading] = useState(true);
+  const [myCheckIns, setMyCheckIns] = useState<CheckInRecord[]>([]);
+  const [myCheckInsLoading, setMyCheckInsLoading] = useState(true);
+  const [followersCount, setFollowersCount] = useState(0);
+  const [followingCount, setFollowingCount] = useState(0);
+  const [followingIds, setFollowingIds] = useState<string[]>([]);
+  const [myPosts, setMyPosts] = useState<TravelPost[]>([]);
+  const [myPostsLoading, setMyPostsLoading] = useState(true);
+  const [meetupMatches, setMeetupMatches] = useState<MeetupMatch[]>([]);
+  const [blockedUserIds, setBlockedUserIds] = useState<string[]>([]);
+  const [incomingRequests, setIncomingRequests] = useState<Friend[]>([]);
+  const [outgoingRequests, setOutgoingRequests] = useState<Friend[]>([]);
+  const [notifications, setNotifications] = useState<AppNotification[]>([]);
+  const [tripUnread, setTripUnread] = useState<Record<string, number>>({});
+  const [trips, setTrips] = useState<Trip[]>([]);
+  const [tripsLoading, setTripsLoading] = useState(true);
+  const [tripsOffline, setTripsOffline] = useState(false);
+  const [pendingTripMutations, setPendingTripMutations] = useState<PendingTripMutation[]>([]);
+  const [guideMessages, setGuideMessages] = useState<ChatMessage[]>([WELCOME_MESSAGE]);
+  const [guideThinking, setGuideThinking] = useState(false);
+  const [communities, setCommunities] = useState<Community[]>([]);
+  const [communitiesLoading, setCommunitiesLoading] = useState(true);
+  const [communityRequests, setCommunityRequests] = useState<CommunityRequest[]>([]);
+  const [feedback, setFeedbackState] = useState<Feedback | null>(null);
+  const [visitedStamps, setVisitedStamps] = useState<VisitedStamp[]>([]);
+  const [recommendedPlaceIds, setRecommendedPlaceIds] = useState<string[]>([]);
+  const [placesToSend, setPlacesToSend] = useState<Record<string, boolean>>({});
+  const placesToSendRef = useRef(placesToSend);
+  const waitToSend = (places: Record<string, boolean>) => {
+    placesToSendRef.current = places;
+    setPlacesToSend(places);
+  };
+  const [favoriteDestinationIds, setFavoriteDestinationIds] = useState<string[]>([]);
+  const [loyaltyMemberships, setLoyaltyMemberships] = useState<LoyaltyMembership[]>([]);
+  const [wishlist, setWishlist] = useState<WishlistItem[]>([]);
+  const [personalDocuments, setPersonalDocuments] = useState<PersonalDocument[]>([]);
+  const [manualVisitedPlaces, setManualVisitedPlaces] = useState<ManualVisitedPlace[]>([]);
+  const [tripTemplates, setTripTemplates] = useState<TripTemplate[]>(seedTripTemplates);
+  const [hydrated, setHydrated] = useState(false);
+  // This state is kept on the phone, one copy per account, so the next person
+  // to sign in doesn't see someone else's chat with سند or saved places. The
+  // plain key belongs to whoever is browsing without an account.
+  const storageUserId = session?.user.id ?? null;
+  const storageKey = authLoading ? null : storageUserId ? `${STATE_KEY}:${storageUserId}` : STATE_KEY;
+  const hydratedKeyRef = useRef<string | null>(null);
+  // Legacy AsyncStorage-only data for the three lists below, read once at
+  // hydration so it can be migrated into Supabase the first time a signed-in
+  // profile is available (see migrateLegacyLocalListsIfNeeded).
+  const legacyLocalListsRef = useRef<LegacyLocalLists | null>(null);
+
+  useEffect(() => {
+    hydratedKeyRef.current = null;
+    if (!storageKey) return;
+    let cancelled = false;
+    (async () => {
+      let parsed: Partial<PersistedState> = {};
+      try {
+        let raw = await AsyncStorage.getItem(storageKey);
+        if (!raw && storageUserId) {
+          // First sign-in on this phone: what was saved before it carries over.
+          raw = await AsyncStorage.getItem(STATE_KEY);
+          if (raw) {
+            await saveForAccount(storageUserId, storageKey, raw);
+            await AsyncStorage.removeItem(STATE_KEY);
+          }
+        }
+        if (raw) parsed = JSON.parse(raw) ?? {};
+      } catch {
+        // corrupt or unavailable storage: start from the defaults
+      }
+      if (cancelled) return;
+      setGuideMessages(
+        Array.isArray(parsed.guideMessages) && parsed.guideMessages.length > 0 ? parsed.guideMessages : [WELCOME_MESSAGE]
+      );
+      setFeedbackState(
+        parsed.feedback && typeof parsed.feedback === 'object' && [1, 2, 3, 4, 5].includes(parsed.feedback.rating)
+          ? parsed.feedback
+          : null
+      );
+      const savedPlaces = Array.isArray(parsed.recommendedPlaceIds) ? parsed.recommendedPlaceIds : [];
+      setRecommendedPlaceIds(savedPlaces);
+      waitToSend(parsed.placesToSend ?? Object.fromEntries(savedPlaces.map((id) => [id, true])));
+      // The ones that come with the app are read fresh, so changing them in an
+      // update also changes them on phones that already saved a copy.
+      const ownTemplates = Array.isArray(parsed.tripTemplates) ? parsed.tripTemplates.filter((t) => t.isMine) : [];
+      setTripTemplates([...ownTemplates, ...seedTripTemplates]);
+      // Favourites, loyalty cards and the wishlist used to live here. They are
+      // in Supabase now, so an old local copy is only kept for the one-time
+      // migration (see migrateLegacyLocalListsIfNeeded).
+      const legacy = parsed as Partial<LegacyLocalLists>;
+      if (
+        Array.isArray(legacy.favoriteDestinationIds) ||
+        Array.isArray(legacy.loyaltyMemberships) ||
+        Array.isArray(legacy.wishlist)
+      ) {
+        legacyLocalListsRef.current = {
+          favoriteDestinationIds: Array.isArray(legacy.favoriteDestinationIds) ? legacy.favoriteDestinationIds : [],
+          loyaltyMemberships: Array.isArray(legacy.loyaltyMemberships) ? legacy.loyaltyMemberships : [],
+          wishlist: Array.isArray(legacy.wishlist) ? legacy.wishlist : [],
+        };
+      }
+      hydratedKeyRef.current = storageKey;
+      setHydrated(true);
+      syncSavedPlaces();
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [storageKey]);
+
+  useEffect(() => {
+    if (!storageKey || hydratedKeyRef.current !== storageKey) return;
+    const payload: PersistedState = {
+      guideMessages,
+      feedback,
+      recommendedPlaceIds,
+      placesToSend: storageUserId ? placesToSend : undefined,
+      tripTemplates,
+    };
+    saveForAccount(storageUserId, storageKey, JSON.stringify(payload)).catch(() => {});
+  }, [
+    guideMessages,
+    feedback,
+    recommendedPlaceIds,
+    placesToSend,
+    tripTemplates,
+  ]);
+
+  // The person's own lists, kept on the phone so losing the connection doesn't
+  // empty them.
+  const accountCopyKey = (userId: string) => `yalla-nsafer:account-copy:${userId}`;
+  const accountCopyForRef = useRef<string | null>(null);
+  const answeredListsRef = useRef(new Set<string>());
+  const [listsOffline, setListsOffline] = useState(false);
+
+  /** Whether a list came back from the server. If not, what's shown stays. */
+  const listArrived = (list: string, error: unknown): boolean => {
+    setListsOffline(!!error);
+    if (!error) answeredListsRef.current.add(list);
+    return !error;
+  };
+
+  const showAccountCopy = async (userId: string) => {
+    let copy: Record<string, any> = {};
+    try {
+      copy = JSON.parse((await AsyncStorage.getItem(accountCopyKey(userId))) ?? '{}') ?? {};
+    } catch {
+      // unreadable copy: start empty
+    }
+    if (currentUserRef.current !== userId) return;
+    const show = (list: string, set: (items: any[]) => void) => {
+      if (!answeredListsRef.current.has(list)) set(copy[list] ?? []);
+    };
+    show('friends', setFriends);
+    show('checkIns', setMyCheckIns);
+    show('blocked', setBlockedUserIds);
+    show('stamps', setVisitedStamps);
+    show('visited', setManualVisitedPlaces);
+    show('favorites', setFavoriteDestinationIds);
+    show('loyalty', setLoyaltyMemberships);
+    show('wishlist', setWishlist);
+    show('documents', setPersonalDocuments);
+    show('notifications', setNotifications);
+    if ((copy.friends ?? []).length > 0) setFriendsLoading(false);
+    accountCopyForRef.current = userId;
+  };
+
+  const loadFriends = async () => {
+    if (!profile) {
+      setFriends([]);
+      setFriendsLoading(false);
+      return;
+    }
+    setFriendsLoading(true);
+    try {
+      const [outgoing, incoming] = await Promise.all([
+        supabase
+          .from('friendships')
+          .select('friend:profiles!friendships_friend_id_fkey(id,name,username,emoji,color,avatar_url)')
+          .eq('user_id', profile.id),
+        supabase
+          .from('friendships')
+          .select('user:profiles!friendships_user_id_fkey(id,name,username,emoji,color,avatar_url)')
+          .eq('friend_id', profile.id),
+      ]);
+      if (!listArrived('friends', outgoing.error ?? incoming.error)) return;
+      const mapRow = (row: any): Friend => ({
+        id: row.id,
+        name: row.name,
+        username: row.username,
+        emoji: row.emoji,
+        color: row.color,
+        avatarUrl: row.avatar_url ?? null,
+      });
+      const list: Friend[] = [
+        ...((outgoing.data ?? []).map((r: any) => r.friend).filter(Boolean).map(mapRow)),
+        ...((incoming.data ?? []).map((r: any) => r.user).filter(Boolean).map(mapRow)),
+      ];
+      setFriends(list);
+    } catch {
+      // keep whatever we had — network/Supabase hiccup
+    } finally {
+      setFriendsLoading(false);
+    }
+  };
+
+  const mapCheckInRow = (row: any): CheckInRecord => ({
+    id: row.id,
+    venueId: row.venue_id,
+    venueName: row.venue_name,
+    venueAddress: row.venue_address ?? '',
+    category: row.venue_category ?? 'other',
+    lat: row.lat ?? null,
+    lng: row.lng ?? null,
+    isPrivate: row.is_private ?? false,
+    note: row.note ?? '',
+    photoUrl: row.photo_url ?? null,
+    taggedIds: row.tagged_ids ?? [],
+    createdAt: new Date(row.created_at).getTime(),
+    user: row.user
+      ? {
+          id: row.user.id,
+          name: row.user.name,
+          emoji: row.user.emoji,
+          color: row.user.color,
+          avatarUrl: row.user.avatar_url ?? null,
+        }
+      : undefined,
+  });
+
+  const loadMyCheckIns = async () => {
+    if (!profile) {
+      setMyCheckIns([]);
+      setMyCheckInsLoading(false);
+      return;
+    }
+    setMyCheckInsLoading(true);
+    try {
+      const { data, error } = await supabase
+        .from('check_ins')
+        .select('id,venue_id,venue_name,venue_address,venue_category,lat,lng,is_private,note,photo_url,tagged_ids,created_at')
+        .eq('user_id', profile.id)
+        .order('created_at', { ascending: false })
+        .limit(50);
+      if (!listArrived('checkIns', error)) return;
+      setMyCheckIns((data ?? []).map(mapCheckInRow));
+    } catch {
+      // keep whatever we had — network/Supabase hiccup
+    } finally {
+      setMyCheckInsLoading(false);
+    }
+  };
+
+  const loadBlocked = async () => {
+    if (!profile) {
+      setBlockedUserIds([]);
+      return;
+    }
+    const { data, error } = await supabase.from('blocked_users').select('blocked_id').eq('blocker_id', profile.id);
+    if (!listArrived('blocked', error)) return;
+    setBlockedUserIds((data ?? []).map((r: any) => r.blocked_id));
+  };
+
+  const loadVisitedPlaces = async () => {
+    if (!profile) {
+      setVisitedStamps([]);
+      setManualVisitedPlaces([]);
+      return;
+    }
+    const [stampsRes, manualRes] = await Promise.all([
+      supabase.from('visited_stamps').select('destination_id,visited_at').eq('profile_id', profile.id),
+      supabase.from('manual_visited_places').select('id,name,country,kind,visited_at').eq('profile_id', profile.id),
+    ]);
+    if (listArrived('stamps', stampsRes.error)) setVisitedStamps(
+      (stampsRes.data ?? []).map((r: any) => ({
+        destinationId: r.destination_id,
+        visitedAt: new Date(r.visited_at).getTime(),
+      }))
+    );
+    if (listArrived('visited', manualRes.error)) setManualVisitedPlaces(
+      (manualRes.data ?? []).map((r: any) => ({
+        id: r.id,
+        name: r.name,
+        country: r.country ?? null,
+        kind: r.kind === 'country' ? 'country' : 'city',
+        visitedAt: new Date(r.visited_at).getTime(),
+      }))
+    );
+  };
+
+  // favorite_destinations / loyalty_memberships / wishlist_items — see
+  // migration 0068. All three are private to their owner (no "readable by
+  // any signed-in user" policy, unlike visited_stamps), so these loads are
+  // always scoped to the signed-in profile's own rows.
+  const loadUserLists = async () => {
+    if (!profile) {
+      setFavoriteDestinationIds([]);
+      setLoyaltyMemberships([]);
+      setWishlist([]);
+      return;
+    }
+    syncSavedPlaces();
+    const [favRes, loyaltyRes, wishRes] = await Promise.all([
+      supabase.from('favorite_destinations').select('destination_id').eq('profile_id', profile.id),
+      supabase
+        .from('loyalty_memberships')
+        .select('id,airline,member_number,created_at')
+        .eq('profile_id', profile.id)
+        .order('created_at', { ascending: false }),
+      supabase
+        .from('wishlist_items')
+        .select('id,name,created_at')
+        .eq('profile_id', profile.id)
+        .order('created_at', { ascending: false }),
+    ]);
+    if (listArrived('favorites', favRes.error)) setFavoriteDestinationIds((favRes.data ?? []).map((r: any) => r.destination_id));
+    if (listArrived('loyalty', loyaltyRes.error)) setLoyaltyMemberships(
+      (loyaltyRes.data ?? []).map((r: any) => ({ id: r.id, airline: r.airline, memberNumber: r.member_number }))
+    );
+    if (listArrived('wishlist', wishRes.error)) setWishlist((wishRes.data ?? []).map((r: any) => ({ id: r.id, name: r.name })));
+  };
+
+  // Saved places used to be on the phone only, so signing out lost them. They
+  // are in recommended_places now, one private row per heart. The phone's list
+  // changes at once, and what the server hasn't taken yet waits in placesToSend.
+  const placeTapsRef = useRef(0);
+  const placeQueueRef = useRef<Promise<void>>(Promise.resolve());
+  // A few places come with the app and have no row on the server to point at.
+  // Their hearts stay on the phone, and are tried once each time it opens.
+  const phoneOnlyPlacesRef = useRef(new Set<string>());
+
+  const sendSavedPlaces = async (userId: string) => {
+    if (currentUserRef.current !== userId) return;
+    const waiting = Object.entries(placesToSendRef.current);
+    const add = waiting.filter(([id, saved]) => saved && !phoneOnlyPlacesRef.current.has(id)).map(([id]) => id);
+    const remove = waiting.filter(([, saved]) => !saved).map(([id]) => id);
+    const sent = (ids: string[], saved: boolean) => {
+      if (currentUserRef.current !== userId) return;
+      // One that was tapped again meanwhile keeps waiting.
+      waitToSend(Object.fromEntries(Object.entries(placesToSendRef.current).filter(([id, v]) => v !== saved || !ids.includes(id))));
+    };
+    const insert = (ids: string[]) =>
+      supabase
+        .from('recommended_places')
+        .upsert(ids.map((id) => ({ profile_id: userId, place_id: id })), { onConflict: 'profile_id,place_id', ignoreDuplicates: true });
+    if (remove.length > 0) {
+      const { error } = await supabase.from('recommended_places').delete().eq('profile_id', userId).in('place_id', remove);
+      if (!error) sent(remove, false);
+    }
+    if (add.length === 0) return;
+    const { error } = await insert(add);
+    if (!error) sent(add, true);
+    else if (error.code === '23503') {
+      for (const id of add) {
+        const { error: one } = await insert([id]);
+        if (!one) sent([id], true);
+        else if (one.code === '23503') phoneOnlyPlacesRef.current.add(id);
+      }
+    }
+  };
+  const queueSavedPlaces = (userId: string) => {
+    placeQueueRef.current = placeQueueRef.current.then(() => sendSavedPlaces(userId)).catch(() => {});
+  };
+
+  const syncSavedPlaces = async () => {
+    const userId = currentUserRef.current;
+    // It runs once the phone's list and the profile are both here.
+    if (!userId || hydratedKeyRef.current !== `${STATE_KEY}:${userId}`) return;
+    const taps = placeTapsRef.current;
+    const { data, error } = await supabase.from('recommended_places').select('place_id').eq('profile_id', userId);
+    if (error || currentUserRef.current !== userId) return;
+    // A heart tapped while this was loading may be missing from the answer.
+    if (taps === placeTapsRef.current) {
+      const waiting = placesToSendRef.current;
+      const saved = new Set(data.map((row) => row.place_id as string));
+      for (const id of Object.keys(waiting)) {
+        if (waiting[id]) saved.add(id);
+        else saved.delete(id);
+      }
+      setRecommendedPlaceIds((prev) => [...new Set([...prev.filter((id) => saved.has(id)), ...saved])]);
+    }
+    queueSavedPlaces(userId);
+  };
+
+  const mapPersonalDocumentRow = (row: any): PersonalDocument => ({
+    id: row.id,
+    kind: row.kind,
+    title: row.title,
+    expiryDate: row.expiry_date,
+    notes: row.notes ?? null,
+  });
+
+  // personal_documents — see migration 0069. Private to its owner (no
+  // public-read policy), same reasoning as loadUserLists above — no screen
+  // anywhere shows another user's documents.
+  const loadPersonalDocuments = async () => {
+    if (!profile) {
+      setPersonalDocuments([]);
+      return;
+    }
+    const { data, error } = await supabase
+      .from('personal_documents')
+      .select('id,kind,title,expiry_date,notes')
+      .eq('profile_id', profile.id)
+      .order('expiry_date', { ascending: true });
+    if (listArrived('documents', error)) setPersonalDocuments((data ?? []).map(mapPersonalDocumentRow));
+  };
+
+  // One-time best-effort migration of whatever these three looked like when
+  // they were AsyncStorage-only (pre migration 0068), so an existing user
+  // doesn't silently lose loyalty numbers / favorites / wishlist items they
+  // already had on this device. Runs once per device (guarded by
+  // LEGACY_LISTS_MIGRATED_KEY), the first time a signed-in profile is seen
+  // after hydration. Deliberately not retried on partial failure — this is
+  // a one-off cleanup, not an ongoing sync path, and retrying could create
+  // duplicate rows for the items that *did* succeed.
+  const migrateLegacyLocalListsIfNeeded = async (profileId: string) => {
+    const legacy = legacyLocalListsRef.current;
+    if (!legacy) return;
+    try {
+      const alreadyMigrated = await AsyncStorage.getItem(LEGACY_LISTS_MIGRATED_KEY);
+      if (alreadyMigrated) return;
+      const jobs: PromiseLike<unknown>[] = [];
+      if (legacy.favoriteDestinationIds.length > 0) {
+        jobs.push(
+          supabase
+            .from('favorite_destinations')
+            .upsert(
+              legacy.favoriteDestinationIds.map((destinationId) => ({
+                profile_id: profileId,
+                destination_id: destinationId,
+              })),
+              { onConflict: 'profile_id,destination_id', ignoreDuplicates: true }
+            )
+        );
+      }
+      if (legacy.loyaltyMemberships.length > 0) {
+        jobs.push(
+          supabase.from('loyalty_memberships').insert(
+            legacy.loyaltyMemberships.map((m) => ({
+              profile_id: profileId,
+              airline: m.airline,
+              member_number: m.memberNumber,
+            }))
+          )
+        );
+      }
+      if (legacy.wishlist.length > 0) {
+        jobs.push(
+          supabase.from('wishlist_items').insert(
+            legacy.wishlist.map((w) => ({ profile_id: profileId, name: w.name }))
+          )
+        );
+      }
+      await Promise.all(jobs);
+    } finally {
+      legacyLocalListsRef.current = null;
+      await AsyncStorage.setItem(LEGACY_LISTS_MIGRATED_KEY, 'true').catch(() => {});
+      await loadUserLists();
+    }
+  };
+
+  const loadUserVisitedPlaces = async (userId: string) => {
+    const [stampsRes, manualRes] = await Promise.all([
+      supabase.from('visited_stamps').select('destination_id,visited_at').eq('profile_id', userId),
+      supabase.from('manual_visited_places').select('id,name,country,kind,visited_at').eq('profile_id', userId),
+    ]);
+    const stamps: VisitedStamp[] = (stampsRes.data ?? []).map((r: any) => ({
+      destinationId: r.destination_id,
+      visitedAt: new Date(r.visited_at).getTime(),
+    }));
+    const manual: ManualVisitedPlace[] = (manualRes.data ?? []).map((r: any) => ({
+      id: r.id,
+      name: r.name,
+      country: r.country ?? null,
+      kind: r.kind === 'country' ? 'country' : 'city',
+      visitedAt: new Date(r.visited_at).getTime(),
+    }));
+    return { stamps, manual };
+  };
+
+  const mapRequestRow = (row: any, key: 'sender' | 'recipient'): Friend => {
+    const r = row[key];
+    return { id: r.id, name: r.name, username: r.username, emoji: r.emoji, color: r.color, avatarUrl: r.avatar_url ?? null };
+  };
+
+  const loadFriendRequests = async () => {
+    if (!profile) {
+      setIncomingRequests([]);
+      setOutgoingRequests([]);
+      return;
+    }
+    const [incoming, outgoing] = await Promise.all([
+      supabase
+        .from('friend_requests')
+        .select('sender:profiles!friend_requests_sender_id_fkey(id,name,username,emoji,color,avatar_url)')
+        .eq('recipient_id', profile.id),
+      supabase
+        .from('friend_requests')
+        .select('recipient:profiles!friend_requests_recipient_id_fkey(id,name,username,emoji,color,avatar_url)')
+        .eq('sender_id', profile.id),
+    ]);
+    setIncomingRequests(((incoming.data ?? []) as any[]).map((r) => mapRequestRow(r, 'sender')));
+    setOutgoingRequests(((outgoing.data ?? []) as any[]).map((r) => mapRequestRow(r, 'recipient')));
+  };
+
+  const mapNotificationRow = (row: any): AppNotification => ({
+    id: row.id,
+    type: row.type,
+    title: row.title,
+    body: row.body,
+    data: row.data,
+    read: row.read,
+    createdAt: new Date(row.created_at).getTime(),
+  });
+
+  const loadNotifications = async () => {
+    if (!profile) {
+      setNotifications([]);
+      setTripUnread({});
+      return;
+    }
+    loadTripUnread();
+    const { data, error } = await supabase
+      .from('notifications')
+      .select('id,type,title,body,data,read,created_at')
+      .eq('user_id', profile.id)
+      .order('created_at', { ascending: false })
+      .limit(50);
+    if (listArrived('notifications', error)) setNotifications(((data ?? []) as any[]).map(mapNotificationRow));
+  };
+
+  const loadTripUnread = async () => {
+    const { data } = await supabase.rpc('trip_unread_counts');
+    if (data) setTripUnread(Object.fromEntries((data as any[]).map((r) => [r.trip_id, r.unread])));
+  };
+
+  const markTripRead = (tripId: string) => {
+    setTripUnread((prev) => (prev[tripId] ? { ...prev, [tripId]: 0 } : prev));
+    setNotifications((prev) =>
+      prev.map((n) => (n.type === 'trip_message' && !n.read && n.data?.tripId === tripId ? { ...n, read: true } : n))
+    );
+    supabase.rpc('mark_trip_read', { _trip_id: tripId }).then(() => {});
+  };
+
+  const markNotificationRead = async (id: string) => {
+    setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, read: true } : n)));
+    await supabase.from('notifications').update({ read: true }).eq('id', id);
+  };
+
+  const markAllNotificationsRead = async () => {
+    if (!profile) return;
+    setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
+    await supabase.from('notifications').update({ read: true }).eq('user_id', profile.id).eq('read', false);
+  };
+
+  const mapProfileToFriend = (r: any): Friend => ({
+    id: r.id,
+    name: r.name,
+    username: r.username,
+    emoji: r.emoji,
+    color: r.color,
+    avatarUrl: r.avatar_url ?? null,
+  });
+
+  const loadFollowCounts = async () => {
+    if (!profile) {
+      setFollowersCount(0);
+      setFollowingCount(0);
+      setFollowingIds([]);
+      return;
+    }
+    const [followers, following] = await Promise.all([
+      supabase.from('follows').select('follower_id', { count: 'exact', head: true }).eq('following_id', profile.id),
+      supabase.from('follows').select('following_id').eq('follower_id', profile.id),
+    ]);
+    setFollowersCount(followers.count ?? 0);
+    const ids = (following.data ?? []).map((r: any) => r.following_id as string);
+    setFollowingCount(ids.length);
+    setFollowingIds(ids);
+  };
+
+  const followUser = async (userId: string): Promise<{ error: string | null }> => {
+    if (!profile) return { error: 'سجّل دخولك أولاً' };
+    const { error } = await supabase.from('follows').insert({ follower_id: profile.id, following_id: userId });
+    if (error) return { error: 'تعذّرت المتابعة، حاول مرة ثانية' };
+    setFollowingIds((prev) => [...prev, userId]);
+    setFollowingCount((prev) => prev + 1);
+    logEvent('user_followed', { userId });
+    return { error: null };
+  };
+
+  const unfollowUser = async (userId: string): Promise<{ error: string | null }> => {
+    if (!profile) return { error: 'سجّل دخولك أولاً' };
+    const { error } = await supabase
+      .from('follows')
+      .delete()
+      .eq('follower_id', profile.id)
+      .eq('following_id', userId);
+    if (error) return { error: 'تعذّر إلغاء المتابعة' };
+    setFollowingIds((prev) => prev.filter((id) => id !== userId));
+    setFollowingCount((prev) => Math.max(0, prev - 1));
+    return { error: null };
+  };
+
+  const loadPublicProfile = async (userId: string) => {
+    const { data, error } = await supabase
+      .from('profiles')
+      .select('id,name,username,emoji,color,avatar_url,cover_url,bio,interests')
+      .eq('id', userId)
+      .maybeSingle();
+    if (error) throw error;
+    if (!data) return null;
+    return {
+      id: data.id,
+      name: data.name,
+      username: data.username,
+      emoji: data.emoji,
+      color: data.color,
+      avatarUrl: data.avatar_url ?? null,
+      coverUrl: data.cover_url ?? null,
+      bio: data.bio ?? null,
+      interests: data.interests ?? [],
+    };
+  };
+
+  const loadFollowers = async (userId: string) => {
+    const { data } = await supabase
+      .from('follows')
+      .select('follower:profiles!follows_follower_id_fkey(id,name,username,emoji,color,avatar_url)')
+      .eq('following_id', userId);
+    return ((data ?? []) as any[]).map((r) => mapProfileToFriend(r.follower)).filter(Boolean);
+  };
+
+  const loadFollowing = async (userId: string) => {
+    const { data } = await supabase
+      .from('follows')
+      .select('following:profiles!follows_following_id_fkey(id,name,username,emoji,color,avatar_url)')
+      .eq('follower_id', userId);
+    return ((data ?? []) as any[]).map((r) => mapProfileToFriend(r.following)).filter(Boolean);
+  };
+
+  const mapPostRow = (row: any): TravelPost => ({
+    id: row.id,
+    userId: row.user_id,
+    imageUrl: row.image_url,
+    caption: row.caption ?? '',
+    destinationId: row.destination_id,
+    createdAt: new Date(row.created_at).getTime(),
+  });
+
+  const loadMyPosts = async () => {
+    if (!profile) {
+      setMyPosts([]);
+      setMyPostsLoading(false);
+      return;
+    }
+    setMyPostsLoading(true);
+    try {
+      const { data } = await supabase
+        .from('travel_posts')
+        .select('id,user_id,image_url,caption,destination_id,created_at')
+        .eq('user_id', profile.id)
+        .order('created_at', { ascending: false });
+      setMyPosts((data ?? []).map(mapPostRow));
+    } catch {
+      // keep whatever we had
+    } finally {
+      setMyPostsLoading(false);
+    }
+  };
+
+  const addTravelPost = async (
+    imageUrl: string,
+    caption: string,
+    destinationId: string | null
+  ): Promise<{ error: string | null }> => {
+    if (!profile) return { error: 'سجّل دخولك أولاً' };
+    const { data, error } = await supabase
+      .from('travel_posts')
+      .insert({ user_id: profile.id, image_url: imageUrl, caption: caption.trim(), destination_id: destinationId })
+      .select('id,user_id,image_url,caption,destination_id,created_at')
+      .single();
+    if (error || !data) return { error: limitMessage(error) ?? 'تعذّر نشر المدونة، حاول مرة ثانية' };
+    setMyPosts((prev) => [mapPostRow(data), ...prev]);
+    return { error: null };
+  };
+
+  const removeTravelPost = async (id: string): Promise<{ error: string | null }> => {
+    const { data, error } = await supabase.from('travel_posts').delete().eq('id', id).select('image_url');
+    if (error || !data?.length) return { error: 'تعذّر حذف المدونة. تأكد من الاتصال وحاول مرة ثانية.' };
+    setMyPosts((prev) => prev.filter((p) => p.id !== id));
+    await removeOwnPhoto('travel-posts', data[0].image_url);
+    return { error: null };
+  };
+
+  /** The picture behind a deleted row. Its link would stay open otherwise. */
+  const removeOwnPhoto = async (bucket: 'travel-posts' | 'check-in-photos', url: string | null) => {
+    const path = url?.split(`/${bucket}/`)[1]?.split('?')[0];
+    if (!path || !profile || !path.startsWith(`${profile.id}/`)) return;
+    await supabase.storage.from(bucket).remove([path]).catch(() => {});
+  };
+
+  const loadUserPosts = async (userId: string) => {
+    const { data } = await supabase
+      .from('travel_posts')
+      .select('id,user_id,image_url,caption,destination_id,created_at')
+      .eq('user_id', userId)
+      .order('created_at', { ascending: false });
+    return (data ?? []).map(mapPostRow);
+  };
+
+  // Travel posts from people the current user follows, newest first — the
+  // home screen's "من مجتمعك" section. No likes/comments exist yet, so the
+  // feed only shows real post content, not fabricated engagement counts.
+  const loadFollowingFeed = async (limit = 6): Promise<FeedPost[]> => {
+    if (followingIds.length === 0) return [];
+    const { data } = await supabase
+      .from('travel_posts')
+      .select('id,user_id,image_url,caption,destination_id,created_at,author:profiles!travel_posts_user_id_fkey(id,name,username,avatar_url)')
+      .in('user_id', followingIds)
+      .order('created_at', { ascending: false })
+      .limit(limit);
+    return ((data ?? []) as any[])
+      .filter((row) => row.author)
+      .map((row) => ({
+        post: mapPostRow(row),
+        author: {
+          id: row.author.id,
+          name: row.author.name,
+          username: row.author.username,
+          avatarUrl: row.author.avatar_url,
+        },
+      }));
+  };
+
+  const mapBudgetRow = (row: any): BudgetItem => ({
+    id: row.id,
+    category: row.category,
+    label: row.label,
+    amount: Number(row.amount) || 0,
+    paidBy: row.paid_by ?? null,
+    splitBetween: row.split_between ?? [],
+  });
+
+  const mapSettlementRow = (row: any): TripSettlement => ({
+    id: row.id,
+    fromId: row.from_id,
+    toId: row.to_id,
+    amount: Number(row.amount) || 0,
+  });
+
+  const mapItineraryRow = (row: any): ItineraryItem => ({
+    id: row.id,
+    day: row.day,
+    time: row.time,
+    title: row.title,
+    note: row.note ?? undefined,
+    itemDate: row.item_date ?? null,
+    slot: row.slot ?? null,
+    addedBy: row.added_by ?? null,
+    placeId: row.place_id ?? null,
+    kind: row.kind ?? 'place',
+    done: row.done ?? false,
+  });
+
+  const mapChecklistRow = (row: any): ChecklistItem => ({
+    id: row.id,
+    group: row.group_name,
+    title: row.title,
+    assigneeId: row.assignee_id ?? null,
+    personId: row.person_id ?? null,
+    dueDate: row.due_date ?? null,
+    done: row.done,
+  });
+
+  const mapPersonRow = (row: any): TripPerson => ({
+    id: row.id,
+    name: row.name,
+    kind: row.kind,
+    needs: row.needs ?? [],
+    addedBy: row.added_by ?? null,
+    source: row.source,
+  });
+
+  const mapTripRow = (row: any): Trip => {
+    const memberIds = Array.from(
+      new Set<string>([row.owner_id, ...((row.trip_members ?? []) as any[]).map((m) => m.profile_id)])
+    );
+    return {
+      id: row.id,
+      ownerId: row.owner_id,
+      title: row.title,
+      destination: row.destination,
+      coverImage: row.cover_image_url
+        ? { uri: row.cover_image_url }
+        : findDestinationByName(allDestinations, row.destination)?.image ?? NEUTRAL_COVER,
+      startDate: row.start_date,
+      endDate: row.end_date,
+      memberIds,
+      budgetTotal: Number(row.budget_total) || 0,
+      currency: 'currency' in row ? row.currency : undefined,
+      budgetItems: ((row.budget_items ?? []) as any[]).map(mapBudgetRow),
+      itinerary: ((row.itinerary_items ?? []) as any[]).map(mapItineraryRow),
+      checklist: ((row.trip_checklist ?? []) as any[]).map(mapChecklistRow),
+      shareCode: row.share_code,
+      travelerType: (row.traveler_type as TravelerType | null) ?? null,
+      needs: ((row.needs ?? []) as TripNeed[]),
+      datesMode: (row.dates_mode as TripDatesMode) ?? 'exact',
+      flexibleMonth: row.flexible_month ?? null,
+      flexibleDays: row.flexible_days ?? null,
+      isPublished: Boolean(row.is_published),
+      webOpen: 'web_open' in row ? row.web_open : undefined,
+    };
+  };
+
+  const TRIP_SELECT =
+    'id,owner_id,title,destination,cover_image_url,start_date,end_date,budget_total,share_code,is_published,' +
+    'traveler_type,needs,dates_mode,flexible_month,flexible_days,' +
+    'trip_members(profile_id),' +
+    'budget_items(id,category,label,amount,paid_by,split_between),' +
+    'itinerary_items(id,day,time,title,note,item_date,slot,added_by,place_id,kind,done),' +
+    'trip_checklist(id,group_name,title,assignee_id,due_date,done)';
+
+  // Off when the database doesn't have trips.currency yet (0093), or the
+  // people without accounts and the page in the browser (0095).
+  const tripCurrencyRef = useRef(true);
+  const tripPeopleRef = useRef(true);
+  const fetchTrips = async () => {
+    const select = (columns: string) => supabase.from('trips').select(columns).order('created_at', { ascending: false });
+    if (tripPeopleRef.current) {
+      const result = await select(`currency,web_open,${TRIP_SELECT.replace('assignee_id,', 'assignee_id,person_id,')}`);
+      if (!isMissingColumn(result.error)) return result;
+      tripPeopleRef.current = false;
+    }
+    if (tripCurrencyRef.current) {
+      const result = await select(`currency,${TRIP_SELECT}`);
+      if (!isMissingColumn(result.error)) return result;
+      tripCurrencyRef.current = false;
+    }
+    return select(TRIP_SELECT);
+  };
+
+  // Expenses added offline aren't on the server yet, so a fresh load (or the
+  // saved copy after a restart) doesn't have them.
+  const pendingTripMutationsRef = useRef<PendingTripMutation[]>([]);
+  const syncedWritesRef = useRef(0);
+  const withPendingWrites = (list: Trip[]): Trip[] =>
+    list.map((loaded) => {
+      const ticks = pendingTripMutationsRef.current.flatMap((m) =>
+        m.kind === 'toggleChecklist' && m.tripId === loaded.id ? [m] : []
+      );
+      const trip =
+        ticks.length > 0
+          ? {
+              ...loaded,
+              checklist: loaded.checklist.map((c) => ({ ...c, done: ticks.find((m) => m.itemId === c.id)?.done ?? c.done })),
+            }
+          : loaded;
+      const missing = pendingTripMutationsRef.current.flatMap((m) =>
+        m.kind === 'addBudgetItem' && m.tripId === trip.id && !trip.budgetItems.some((b) => b.id === m.tempId)
+          ? [{ id: m.tempId, ...m.item }]
+          : []
+      );
+      return missing.length > 0 ? { ...trip, budgetItems: [...trip.budgetItems, ...missing] } : trip;
+    });
+
+  const PERSON_COLUMNS = 'id,trip_id,name,kind,needs,added_by,source';
+  /** For every trip, or for one. Null when they couldn't be loaded. */
+  const fetchTripPeople = async (tripId?: string) => {
+    if (!tripPeopleRef.current) return null;
+    const people = supabase.from('trip_people').select(PERSON_COLUMNS).order('created_at');
+    const former = supabase.from('trip_former_members').select('id,trip_id');
+    const [peopleResult, formerResult] = await Promise.all(
+      tripId ? [people.eq('trip_id', tripId), former.eq('trip_id', tripId)] : [people, former]
+    );
+    if (peopleResult.error || formerResult.error) return null;
+    const peopleRows = peopleResult.data as any[];
+    const formerRows = formerResult.data as any[];
+    return (id: string): Pick<Trip, 'people' | 'formerMemberIds'> => ({
+      people: peopleRows.filter((row) => row.trip_id === id).map(mapPersonRow),
+      formerMemberIds: formerRows.filter((row) => row.trip_id === id).map((row) => row.id),
+    });
+  };
+
+  const tripsCacheKey = (userId: string) => `yalla-nsafer:trips-cache:${userId}`;
+  // Tracks which profile's trips have actually finished loading (success or
+  // offline-fallback), so the persist effect below can't fire on the brief
+  // transient render where `profile` has just resolved but `tripsLoading` is
+  // still a stale `false` left over from an earlier early-return — which would
+  // otherwise overwrite the real offline cache with an empty array.
+  const tripsLoadedForRef = useRef<string | null>(null);
+
+  // `quiet` refreshes what is already on screen: no spinner, and without a
+  // connection everything stays as it was.
+  const loadTrips = async ({ quiet = false }: { quiet?: boolean } = {}) => {
+    if (!profile) {
+      tripsLoadedForRef.current = null;
+      setTrips([]);
+      setTripsLoading(false);
+      setTripsOffline(false);
+      return;
+    }
+    if (quiet && tripsLoadedForRef.current !== profile.id) return;
+    if (!quiet) setTripsLoading(true);
+    const showSavedCopy = async () => {
+      try {
+        const raw = await AsyncStorage.getItem(tripsCacheKey(profile.id));
+        if (!raw || answered) return;
+        setTrips(withPendingWrites(JSON.parse(raw)));
+        setTripsOffline(true);
+        setTripsLoading(false);
+      } catch {
+        // corrupt cache: leave trips as they were
+      }
+    };
+    let answered = false;
+    // Without a connection the request can take half a minute to give up.
+    const slow = tripsLoadedForRef.current === profile.id ? null : setTimeout(showSavedCopy, 3000);
+    try {
+      let data: any[] | null = null;
+      let settlements: any[] | null = null;
+      let peopleOf: Awaited<ReturnType<typeof fetchTripPeople>> = null;
+      let writesSeen: number;
+      do {
+        // A write that landed while the list was loading may be missing from it.
+        writesSeen = syncedWritesRef.current;
+        const [result, paid, people] = await Promise.all([
+          fetchTrips(),
+          supabase.from('trip_settlements').select('id,trip_id,from_id,to_id,amount').order('created_at'),
+          fetchTripPeople(),
+        ]);
+        if (result.error) throw result.error;
+        data = result.data as any[] | null;
+        settlements = paid.error ? null : paid.data;
+        peopleOf = people;
+      } while (writesSeen !== syncedWritesRef.current);
+      answered = true;
+      // Signed out, or into another account, while this was loading.
+      if (currentUserRef.current !== profile.id) return;
+      const mapped = (data ?? []).map((row) => ({
+        ...mapTripRow(row),
+        settlements: settlements?.filter((s) => s.trip_id === row.id).map(mapSettlementRow),
+      }));
+      setTrips((prev) =>
+        withPendingWrites(
+          mapped.map((trip) => {
+            if (peopleOf) return { ...trip, ...peopleOf(trip.id) };
+            // Without them the sums would change, so the last ones known stay.
+            const known = prev.find((t) => t.id === trip.id);
+            return trip.webOpen === undefined ? trip : { ...trip, people: known?.people, formerMemberIds: known?.formerMemberIds };
+          })
+        )
+      );
+      setTripsOffline(false);
+      refreshTripReminders(mapped, (trip) => {
+        const city = findDestinationByName(allDestinations, trip.destination);
+        return city?.latitude != null && city.longitude != null ? { latitude: city.latitude, longitude: city.longitude } : null;
+      }).catch(() => {});
+      keepDocumentsOnlyOf(profile.id, mapped.map((t) => t.id));
+      tripsLoadedForRef.current = profile.id;
+      flushPendingMutations();
+    } catch {
+      // Network/Supabase unavailable — fall back to the last offline-saved copy
+      // (SPEC §22.2: the trip schedule stays viewable without internet).
+      if (quiet) return;
+      await showSavedCopy();
+      tripsLoadedForRef.current = profile.id;
+    } finally {
+      if (slow) clearTimeout(slow);
+      if (!quiet) setTripsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!profile || tripsLoading || tripsOffline) return;
+    if (tripsLoadedForRef.current !== profile.id) return;
+    // Keep the offline copy in sync with every local change (not just a fresh
+    // fetch), so a trip created/edited while online is still there if the
+    // network drops right after — not just whatever the last full reload saw.
+    saveForAccount(profile.id, tripsCacheKey(profile.id), JSON.stringify(trips)).catch(() => {});
+  }, [trips, tripsLoading, tripsOffline, profile?.id]);
+
+  const pendingMutationsKey = (userId: string) => `yalla-nsafer:pending-trip-writes:${userId}`;
+  // Every write waits here while it's being sent. Only one still here after a
+  // few seconds is worth telling the user about.
+  const [pendingTripWritesCount, setPendingTripWritesCount] = useState(0);
+  useEffect(() => {
+    const count = pendingTripMutations.length;
+    const timer = setTimeout(() => setPendingTripWritesCount(count), count === 0 ? 0 : 4000);
+    return () => clearTimeout(timer);
+  }, [pendingTripMutations.length]);
+
+  const pendingMutationsLoadedForRef = useRef<string | null>(null);
+
+  const changePendingMutations = (change: (prev: PendingTripMutation[]) => PendingTripMutation[]) => {
+    const next = change(pendingTripMutationsRef.current);
+    pendingTripMutationsRef.current = next;
+    setPendingTripMutations(next);
+    const userId = pendingMutationsLoadedForRef.current;
+    if (userId) saveForAccount(userId, pendingMutationsKey(userId), JSON.stringify(next)).catch(() => {});
+  };
+
+  useEffect(() => {
+    pendingMutationsLoadedForRef.current = null;
+    pendingTripMutationsRef.current = [];
+    setPendingTripMutations([]);
+    if (!profile) return;
+    const userId = profile.id;
+    let cancelled = false;
+    (async () => {
+      let saved: PendingTripMutation[] = [];
+      try {
+        const raw = await AsyncStorage.getItem(pendingMutationsKey(userId));
+        if (raw) saved = JSON.parse(raw) ?? [];
+      } catch {
+        // unreadable queue: nothing to replay
+      }
+      if (cancelled) return;
+      pendingMutationsLoadedForRef.current = userId;
+      if (saved.length === 0 && pendingTripMutationsRef.current.length === 0) return;
+      changePendingMutations((prev) => [...saved, ...prev]);
+      setTrips(withPendingWrites);
+      // Otherwise the trips are still loading, and that sends the queue when done.
+      if (tripsLoadedForRef.current === userId) flushPendingMutations();
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [profile?.id]);
+
+  const queuePendingMutation = (mutation: DistributiveOmit<PendingTripMutation, 'id'>) => {
+    changePendingMutations((prev) => [...prev, { ...mutation, id: uid('pending') } as PendingTripMutation]);
+  };
+
+  // Sends the waiting writes in order: right after each one is made, once a
+  // trips reload succeeds, and when the app comes back to the foreground.
+  const flushRef = useRef<Promise<void> | null>(null);
+  // Adds whose screen is still waiting to hear whether they were refused.
+  const watchedAddsRef = useRef(new Map<string, boolean>());
+  const flushPendingMutations = (): Promise<void> => {
+    // Two at once would send the same write twice. The one running picks up
+    // anything added meanwhile.
+    if (!flushRef.current) flushRef.current = sendPendingMutations();
+    return flushRef.current;
+  };
+  const sendPendingMutations = async () => {
+    await Promise.resolve();
+    const tried = new Set<string>();
+    let refusedExpense = false;
+    let refusedTick = false;
+    try {
+      while (true) {
+        const mutation = pendingTripMutationsRef.current.find((m) => !tried.has(m.id));
+        if (!mutation) break;
+        tried.add(mutation.id);
+        // Only ever as the person who made it.
+        const { data: auth } = await supabase.auth.getSession();
+        if (!auth.session || auth.session.user.id !== pendingMutationsLoadedForRef.current) break;
+        const waiting = () => pendingTripMutationsRef.current.some((m) => m.id === mutation.id);
+        if (!waiting()) continue;
+        let error: { code?: string } | null;
+        if (mutation.kind === 'toggleChecklist') {
+          ({ error } = await supabase.from('trip_checklist').update({ done: mutation.done }).eq('id', mutation.itemId));
+        } else {
+          ({ error } = await supabase.from('budget_items').insert({
+            // The id is made on the phone, so sending it again after a lost
+            // reply can't add the expense twice.
+            ...(UUID_RE.test(mutation.tempId) ? { id: mutation.tempId } : null),
+            trip_id: mutation.tripId,
+            category: mutation.item.category,
+            label: mutation.item.label,
+            amount: mutation.item.amount,
+            paid_by: mutation.item.paidBy,
+            split_between: mutation.item.splitBetween,
+          }));
+          if (error?.code === '23505') error = null;
+        }
+        if (error && !isRejectedWrite(error)) {
+          // No code means no connection: the rest would fail the same way.
+          if (!error.code) break;
+          continue;
+        }
+        if (!error) syncedWritesRef.current += 1;
+        // Removed or tapped again while it was being sent.
+        if (!waiting()) continue;
+        changePendingMutations((prev) => prev.filter((m) => m.id !== mutation.id));
+        if (!error) continue;
+        if (mutation.kind === 'toggleChecklist') {
+          refusedTick = true;
+          updateTripLocal(mutation.tripId, (t) => ({
+            ...t,
+            checklist: t.checklist.map((c) => (c.id === mutation.itemId ? { ...c, done: !mutation.done } : c)),
+          }));
+        } else {
+          updateTripLocal(mutation.tripId, (t) => ({
+            ...t,
+            budgetItems: t.budgetItems.filter((b) => b.id !== mutation.tempId),
+          }));
+          if (watchedAddsRef.current.has(mutation.tempId)) watchedAddsRef.current.set(mutation.tempId, true);
+          else refusedExpense = true;
+        }
+      }
+    } finally {
+      flushRef.current = null;
+    }
+    if (refusedExpense) Alert.alert('مصروف ما انحفظ', 'ما عندك صلاحية تضيف على هذي الرحلة.');
+    else if (refusedTick) alertNotSaved();
+  };
+
+  // Back online after opening without a connection.
+  useEffect(() => {
+    if (tripsOffline) loadTrips();
+    if (listsOffline) loadAccountLists();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [session?.access_token]);
+
+  useEffect(() => {
+    const subscription = RNAppState.addEventListener('change', (nextState) => {
+      if (nextState === 'active') flushPendingMutations();
+    });
+    return () => subscription.remove();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // What others changed while the app was away: members, codes, dates, unread
+  // messages. Only after leaving it, not after a glance at the lock screen.
+  useEffect(() => {
+    if (!profile) return;
+    let away = false;
+    const subscription = RNAppState.addEventListener('change', (nextState) => {
+      if (nextState === 'background') away = true;
+      if (nextState !== 'active' || !away) return;
+      away = false;
+      loadTrips({ quiet: true });
+      loadNotifications();
+    });
+    return () => subscription.remove();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [profile?.id]);
+
+  const mirrorTripWindow = (trip: Trip) => {
+    if (!profile) return;
+    const destination = findDestinationByName(allDestinations, trip.destination);
+    const startDate = /^\d{4}-\d{2}-\d{2}$/.test(trip.startDate) ? trip.startDate : null;
+    const endDate = /^\d{4}-\d{2}-\d{2}$/.test(trip.endDate) ? trip.endDate : null;
+    supabase
+      .from('trip_windows')
+      .upsert(
+        {
+          user_id: profile.id,
+          local_trip_id: trip.id,
+          title: trip.title,
+          destination_id: destination?.id ?? null,
+          start_date: startDate,
+          end_date: endDate,
+        },
+        { onConflict: 'user_id,local_trip_id' }
+      )
+      .then(() => {});
+  };
+
+  const loadMeetupMatches = async () => {
+    if (!profile) {
+      setMeetupMatches([]);
+      return;
+    }
+    const { data } = await supabase
+      .from('trip_windows')
+      .select('id,local_trip_id,title,destination_id,start_date,end_date,user_id,user:profiles!trip_windows_user_id_fkey(id,name,username,emoji,color,avatar_url)');
+    const rows = (data ?? []) as any[];
+    const mine = rows.filter((r) => r.user_id === profile.id && r.destination_id && r.start_date && r.end_date);
+    const theirs = rows.filter((r) => r.user_id !== profile.id && r.destination_id && r.start_date && r.end_date);
+
+    const toWindow = (r: any): TripWindow => ({
+      id: r.id,
+      localTripId: r.local_trip_id,
+      title: r.title,
+      destinationId: r.destination_id,
+      startDate: r.start_date,
+      endDate: r.end_date,
+    });
+
+    const matches: MeetupMatch[] = [];
+    mine.forEach((myRow) => {
+      theirs.forEach((theirRow) => {
+        if (myRow.destination_id !== theirRow.destination_id) return;
+        const overlap = myRow.start_date <= theirRow.end_date && theirRow.start_date <= myRow.end_date;
+        if (!overlap) return;
+        matches.push({
+          user: mapProfileToFriend(theirRow.user),
+          destinationId: myRow.destination_id,
+          myTrip: toWindow(myRow),
+          theirTrip: toWindow(theirRow),
+        });
+      });
+    });
+    setMeetupMatches(matches);
+  };
+
+  const loadAccountLists = () => {
+    loadFriends();
+    loadBlocked();
+    loadVisitedPlaces();
+    loadUserLists();
+    loadPersonalDocuments();
+    loadFriendRequests();
+    loadNotifications();
+    loadMyCheckIns();
+  };
+
+  const reloadAll = () => {
+    if (!profile) return;
+    loadAccountLists();
+    loadTrips();
+  };
+
+  // Back online: the phone returns to the app, or the session renews.
+  useEffect(() => {
+    if (!listsOffline || !profile) return;
+    const sub = RNAppState.addEventListener('change', (state) => {
+      if (state === 'active') loadAccountLists();
+    });
+    return () => sub.remove();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [listsOffline, profile?.id]);
+
+  useEffect(() => {
+    if (!profile || accountCopyForRef.current !== profile.id) return;
+    const copy = {
+      friends,
+      checkIns: myCheckIns,
+      blocked: blockedUserIds,
+      stamps: visitedStamps,
+      visited: manualVisitedPlaces,
+      favorites: favoriteDestinationIds,
+      loyalty: loyaltyMemberships,
+      wishlist,
+      documents: personalDocuments,
+      notifications: notifications.slice(0, 50),
+    };
+    saveForAccount(profile.id, accountCopyKey(profile.id), JSON.stringify(copy)).catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    friends,
+    myCheckIns,
+    blockedUserIds,
+    visitedStamps,
+    manualVisitedPlaces,
+    favoriteDestinationIds,
+    loyaltyMemberships,
+    wishlist,
+    personalDocuments,
+    notifications,
+  ]);
+
+  const currentUserRef = useRef<string | null>(null);
+  useEffect(() => {
+    currentUserRef.current = profile?.id ?? null;
+    accountCopyForRef.current = null;
+    answeredListsRef.current = new Set();
+    setListsOffline(false);
+    if (profile) showAccountCopy(profile.id);
+    loadAccountLists();
+    if (profile) logEvent('app_opened');
+    if (profile) refreshPushToken(profile.id).catch(() => {});
+    loadFollowCounts();
+    loadMyPosts();
+    loadMeetupMatches();
+    loadTrips();
+    loadCommunities();
+    loadCommunityRequests();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [profile?.id]);
+
+  // Runs once per device after hydration (so legacyLocalListsRef has had a
+  // chance to be populated) for whichever profile is first signed in — see
+  // migrateLegacyLocalListsIfNeeded for why this isn't retried indefinitely.
+  useEffect(() => {
+    if (!hydrated || !profile) return;
+    migrateLegacyLocalListsIfNeeded(profile.id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hydrated, profile?.id]);
+
+  useEffect(() => {
+    if (!profile) return;
+    const channel = supabase
+      .channel(uniqueTopic(`notifications-${profile.id}`))
+      .on(
+        'postgres_changes',
+        { event: 'INSERT', schema: 'public', table: 'notifications', filter: `user_id=eq.${profile.id}` },
+        (payload) => {
+          const row = mapNotificationRow(payload.new);
+          setNotifications((prev) => (prev.some((n) => n.id === row.id) ? prev : [row, ...prev]));
+          if (row.type === 'trip_message') loadTripUnread();
+          if (row.type === 'trip_joined' || row.type === 'trip_added') loadTrips({ quiet: true });
+        }
+      )
+      .subscribe();
+    return () => {
+      supabase.removeChannel(channel);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [profile?.id]);
+
+  const addFriend = async (username: string): Promise<{ error: string | null }> => {
+    if (!profile) return { error: 'سجّل دخولك أولاً' };
+    const handle = username.trim().toLowerCase().replace(/^@/, '');
+    if (!handle) return { error: 'اكتب اسم المستخدم' };
+    if (handle === profile.username) return { error: 'ما تقدر تضيف نفسك' };
+
+    const { data: found, error: lookupError } = await supabase
+      .from('profiles')
+      .select('id')
+      .eq('username', handle)
+      .maybeSingle();
+    if (lookupError) return { error: 'تعذّر البحث، حاول مرة ثانية' };
+    if (!found) return { error: 'ما فيه مستخدم بهذا الاسم' };
+
+    const alreadyFriend = friends.some((f) => f.username === handle);
+    if (alreadyFriend) return { error: 'هذا الشخص بالفعل في قائمة أصدقائك' };
+    if (outgoingRequests.some((f) => f.id === found.id)) return { error: 'سبق أرسلت له طلب صداقة' };
+
+    const { data: blockRows } = await supabase
+      .from('blocked_users')
+      .select('blocker_id,blocked_id')
+      .or(
+        `and(blocker_id.eq.${profile.id},blocked_id.eq.${found.id}),and(blocker_id.eq.${found.id},blocked_id.eq.${profile.id})`
+      );
+    if (blockRows && blockRows.length > 0) return { error: 'ما تقدر تضيف هذا المستخدم' };
+
+    // If they already sent me a request, accepting it is more natural than
+    // sending a second one that would just sit next to theirs.
+    const reverseRequest = incomingRequests.some((f) => f.id === found.id);
+    if (reverseRequest) {
+      return acceptFriendRequest(found.id);
+    }
+
+    const { error: insertError } = await supabase
+      .from('friend_requests')
+      .insert({ sender_id: profile.id, recipient_id: found.id });
+    if (insertError) {
+      if (insertError.code === '23505') return { error: 'سبق أرسلت له طلب صداقة' };
+      return { error: 'تعذّر إرسال الطلب، حاول مرة ثانية' };
+    }
+
+    await loadFriendRequests();
+    logEvent('friend_request_sent', { recipientId: found.id });
+    return { error: null };
+  };
+
+  const acceptFriendRequest = async (requesterId: string): Promise<{ error: string | null }> => {
+    if (!profile) return { error: 'سجّل دخولك أولاً' };
+    const { error: insertError } = await supabase
+      .from('friendships')
+      .insert({ user_id: requesterId, friend_id: profile.id });
+    if (insertError) return { error: 'تعذّر قبول الطلب، حاول مرة ثانية' };
+    await supabase
+      .from('friend_requests')
+      .delete()
+      .eq('sender_id', requesterId)
+      .eq('recipient_id', profile.id);
+    await Promise.all([loadFriends(), loadFriendRequests()]);
+    logEvent('friend_request_accepted', { requesterId });
+    return { error: null };
+  };
+
+  const declineFriendRequest = async (requesterId: string): Promise<{ error: string | null }> => {
+    if (!profile) return { error: 'سجّل دخولك أولاً' };
+    const { error } = await supabase
+      .from('friend_requests')
+      .delete()
+      .eq('sender_id', requesterId)
+      .eq('recipient_id', profile.id);
+    if (error) return { error: 'تعذّر رفض الطلب، حاول مرة ثانية' };
+    setIncomingRequests((prev) => prev.filter((f) => f.id !== requesterId));
+    return { error: null };
+  };
+
+  const cancelFriendRequest = async (recipientId: string): Promise<{ error: string | null }> => {
+    if (!profile) return { error: 'سجّل دخولك أولاً' };
+    const { error } = await supabase
+      .from('friend_requests')
+      .delete()
+      .eq('sender_id', profile.id)
+      .eq('recipient_id', recipientId);
+    if (error) return { error: 'تعذّر إلغاء الطلب، حاول مرة ثانية' };
+    setOutgoingRequests((prev) => prev.filter((f) => f.id !== recipientId));
+    return { error: null };
+  };
+
+  const removeFriend = async (friendId: string): Promise<{ error: string | null }> => {
+    if (!profile) return { error: 'سجّل دخولك أولاً' };
+    const { error } = await supabase
+      .from('friendships')
+      .delete()
+      .or(
+        `and(user_id.eq.${profile.id},friend_id.eq.${friendId}),and(user_id.eq.${friendId},friend_id.eq.${profile.id})`
+      );
+    if (error) return { error: 'تعذّر الحذف، حاول مرة ثانية' };
+    setFriends((prev) => prev.filter((f) => f.id !== friendId));
+    return { error: null };
+  };
+
+  const blockUser = async (friendId: string): Promise<{ error: string | null }> => {
+    if (!profile) return { error: 'سجّل دخولك أولاً' };
+    const { error } = await supabase
+      .from('blocked_users')
+      .insert({ blocker_id: profile.id, blocked_id: friendId });
+    if (error) return { error: 'تعذّر الحظر، حاول مرة ثانية' };
+    await supabase
+      .from('friendships')
+      .delete()
+      .or(
+        `and(user_id.eq.${profile.id},friend_id.eq.${friendId}),and(user_id.eq.${friendId},friend_id.eq.${profile.id})`
+      );
+    await supabase.rpc('unfollow_both_directions', { p_other_id: friendId });
+    setFriends((prev) => prev.filter((f) => f.id !== friendId));
+    setFollowingIds((prev) => prev.filter((id) => id !== friendId));
+    setBlockedUserIds((prev) => (prev.includes(friendId) ? prev : [...prev, friendId]));
+    return { error: null };
+  };
+
+  const unblockUser = async (userId: string): Promise<{ error: string | null }> => {
+    if (!profile) return { error: 'سجّل دخولك أولاً' };
+    const { error } = await supabase
+      .from('blocked_users')
+      .delete()
+      .eq('blocker_id', profile.id)
+      .eq('blocked_id', userId);
+    if (error) return { error: 'تعذّر إلغاء الحظر، حاول مرة ثانية' };
+    setBlockedUserIds((prev) => prev.filter((id) => id !== userId));
+    return { error: null };
+  };
+
+  const updateTripLocal = (tripId: string, updater: (trip: Trip) => Trip) => {
+    // A list being loaded right now was read before this change.
+    syncedWritesRef.current += 1;
+    setTrips((prev) => prev.map((trip) => (trip.id === tripId ? updater(trip) : trip)));
+  };
+
+  const createTrip = async (input: NewTripInput): Promise<Trip | null> => {
+    if (!profile) return null;
+    const uri = (input.coverImage as { uri?: string } | undefined)?.uri;
+    // Pictures that come with the app are found again by the city's name.
+    const coverUri = uri?.startsWith('http') ? uri : null;
+    const { data, error } = await supabase
+      .from('trips')
+      .insert({
+        owner_id: profile.id,
+        title: input.title,
+        destination: input.destination,
+        cover_image_url: coverUri,
+        start_date: input.startDate,
+        end_date: input.endDate,
+        budget_total: input.budgetTotal,
+        traveler_type: input.travelerType,
+        needs: input.needs,
+        dates_mode: input.datesMode,
+        flexible_month: input.flexibleMonth,
+        flexible_days: input.flexibleDays,
+      })
+      .select(
+        'id,owner_id,title,destination,cover_image_url,start_date,end_date,budget_total,share_code,traveler_type,needs,dates_mode,flexible_month,flexible_days'
+      )
+      .single();
+    if (error || !data) return null;
+
+    let memberIds = input.memberIds.filter((id) => id !== profile.id);
+    if (memberIds.length > 0) {
+      const { error: membersError } = await supabase
+        .from('trip_members')
+        .insert(memberIds.map((id) => ({ trip_id: data.id, profile_id: id })));
+      // One insert, so either all of them joined or none did.
+      if (membersError) {
+        memberIds = [];
+        Alert.alert('انحفظت الرحلة بدون أصدقائك', 'ما قدرنا نضيفهم. ادعهم من صفحة الرحلة.');
+      }
+    }
+
+    const trip: Trip = {
+      ...mapTripRow({
+        ...data,
+        ...(tripCurrencyRef.current ? { currency: null } : null),
+        ...(tripPeopleRef.current ? { web_open: false } : null),
+        trip_members: memberIds.map((id) => ({ profile_id: id })),
+        budget_items: [],
+        itinerary_items: [],
+        trip_checklist: [],
+      }),
+      settlements: [],
+    };
+    // A list being loaded right now doesn't have it.
+    syncedWritesRef.current += 1;
+    setTrips((prev) => [trip, ...prev]);
+    mirrorTripWindow(trip);
+    logEvent('trip_created', { tripId: trip.id });
+    maybeRequestPushPermission(profile.id, 'أنشأت رحلة جديدة. فعّل الإشعارات عشان نذكّرك بتحديثات رحلتك ورسائل أعضائها.');
+    return trip;
+  };
+
+  const confirmTripDates = async (tripId: string, startDate: string, endDate: string): Promise<{ error: string | null }> => {
+    const { data, error } = await supabase
+      .from('trips')
+      .update({ start_date: startDate, end_date: endDate, dates_mode: 'exact' })
+      .eq('id', tripId)
+      .select('id');
+    if (error || !data?.length) return { error: 'تعذّر اعتماد المواعيد' };
+    updateTripLocal(tripId, (t) => ({ ...t, startDate, endDate, datesMode: 'exact' }));
+    const trip = trips.find((t) => t.id === tripId);
+    if (trip) mirrorTripWindow({ ...trip, startDate, endDate });
+    return { error: null };
+  };
+
+  const moveTripDates = async (
+    tripId: string,
+    startDate: string,
+    endDate: string,
+    days: number
+  ): Promise<{ error: string | null }> => {
+    const trip = trips.find((t) => t.id === tripId);
+    if (!trip) return { error: 'تعذّر حفظ المواعيد' };
+    const { error } = await supabase.rpc('shift_trip_schedule', {
+      _trip_id: tripId,
+      _start_date: startDate,
+      _end_date: endDate,
+      _days: days,
+    });
+    if (!error) {
+      updateTripLocal(tripId, (t) => ({
+        ...t,
+        startDate,
+        endDate,
+        datesMode: 'exact',
+        itinerary: t.itinerary.map((i) => moveItemDay(i, days)),
+      }));
+      mirrorTripWindow({ ...trip, startDate, endDate });
+      // The others may have changed the schedule since this phone last read it.
+      loadTrips({ quiet: true });
+      return { error: null };
+    }
+    if (!isMissingFunction(error)) return { error: 'تعذّر حفظ المواعيد، حاول مرة ثانية' };
+    // A database without migration 0093: the dates first, then each item.
+    const saved = await confirmTripDates(tripId, startDate, endDate);
+    if (saved.error) return saved;
+    const moved = await Promise.all(
+      trip.itinerary
+        .filter((i) => i.itemDate)
+        .map((item) => {
+          const { title, day, itemDate, time, slot } = moveItemDay(item, days);
+          return updateItineraryItem(tripId, item.id, { title, day, itemDate, time, slot });
+        })
+    );
+    const missing = moved.filter((ok) => !ok).length;
+    if (missing > 0) {
+      Alert.alert('الجدول ما انتقل كله', `المواعيد انحفظت، لكن ${missing} من ${moved.length} بقت على تاريخها القديم. تقدر تعدّلها من الجدول.`);
+    }
+    return { error: null };
+  };
+
+  const updateTripBudget = async (tripId: string, budgetTotal: number): Promise<{ error: string | null }> => {
+    const { data, error } = await supabase.from('trips').update({ budget_total: budgetTotal }).eq('id', tripId).select('id');
+    if (error || !data?.length) return { error: 'تعذّر حفظ الميزانية، حاول مرة ثانية' };
+    updateTripLocal(tripId, (t) => ({ ...t, budgetTotal }));
+    return { error: null };
+  };
+
+  const updateTripCurrency = async (tripId: string, code: string): Promise<{ error: string | null }> => {
+    const { data, error } = await supabase.from('trips').update({ currency: code }).eq('id', tripId).select('id');
+    if (error || !data?.length) return { error: 'تعذّر حفظ العملة، حاول مرة ثانية' };
+    updateTripLocal(tripId, (t) => ({ ...t, currency: code }));
+    return { error: null };
+  };
+
+  const updateTripLength = async (tripId: string, days: number): Promise<{ error: string | null }> => {
+    const { data, error } = await supabase.from('trips').update({ flexible_days: days }).eq('id', tripId).select('id');
+    if (error || !data?.length) return { error: 'تعذّر حفظ عدد الأيام، حاول مرة ثانية' };
+    updateTripLocal(tripId, (t) => ({ ...t, flexibleDays: days }));
+    return { error: null };
+  };
+
+  const deleteTrip = async (tripId: string): Promise<{ error: string | null }> => {
+    if (!profile) return { error: 'سجّل دخولك أولاً' };
+    // The trip's rows go with it, but not the photos behind them. Once the trip
+    // is gone nobody can open the shared ones; the private ones are removed here.
+    const { data: docs } = await supabase.from('trip_documents').select('file_url').eq('trip_id', tripId).eq('owner_id', profile.id);
+    const { data, error } = await supabase.from('trips').delete().eq('id', tripId).select('id');
+    if (error || !data?.length) return { error: 'تعذّر حذف الرحلة، حاول مرة ثانية' };
+    const privatePhotos = (docs ?? []).map((d: any) => d.file_url as string | null).filter((f): f is string => !!f?.includes(`/private/${profile.id}/`));
+    if (privatePhotos.length > 0) await supabase.storage.from('trip-documents').remove(privatePhotos);
+    await forgetTrip(tripId);
+    return { error: null };
+  };
+
+  const leaveTrip = async (tripId: string): Promise<{ error: string | null }> => {
+    if (!profile) return { error: 'سجّل دخولك أولاً' };
+    const { error } = await supabase.from('trip_members').delete().eq('trip_id', tripId).eq('profile_id', profile.id);
+    if (error) return { error: 'تعذّر الخروج من الرحلة، حاول مرة ثانية' };
+    await forgetTrip(tripId);
+    return { error: null };
+  };
+
+  // After deleting or leaving a trip: its reminders, its queued changes and
+  // the dates friends see for it all go with it.
+  const forgetTrip = async (tripId: string) => {
+    // A list being loaded right now would bring it back.
+    syncedWritesRef.current += 1;
+    if (profile) {
+      await supabase.from('trip_windows').delete().eq('user_id', profile.id).eq('local_trip_id', tripId);
+    }
+    await cancelTripReminders(tripId);
+    if (profile) await forgetTripDocuments(profile.id, tripId);
+    changePendingMutations((prev) => prev.filter((m) => m.tripId !== tripId));
+    setTrips((prev) => prev.filter((t) => t.id !== tripId));
+  };
+
+  const publishTrip = async (tripId: string, published: boolean): Promise<{ error: string | null }> => {
+    if (!profile) return { error: 'سجّل دخولك أولاً' };
+    const { error } = await supabase
+      .from('trips')
+      .update({ is_published: published })
+      .eq('id', tripId)
+      .eq('owner_id', profile.id);
+    if (error) return { error: 'تعذّر تحديث حالة النشر' };
+    updateTripLocal(tripId, (t) => ({ ...t, isPublished: published }));
+    return { error: null };
+  };
+
+  const alertMissingItems = (missing: number, total: number) => {
+    if (missing === 0) return;
+    Alert.alert('انحفظت الرحلة ناقصة', `${missing} من ${total} ما انضافت للجدول. تقدر تضيفها من صفحة الرحلة.`);
+  };
+
+  const copyPublishedTrip = async (tripId: string): Promise<{ tripId: string | null; error: string | null }> => {
+    if (!profile) return { tripId: null, error: 'سجّل دخولك أولاً' };
+    const { data: tripRow, error: tripError } = await supabase.rpc('get_published_trip', { _trip_id: tripId });
+    if (tripError || !tripRow) return { tripId: null, error: 'تعذّر العثور على الرحلة' };
+
+    const newTrip = await createTrip({
+      title: `نسخة من ${tripRow.title}`,
+      destination: tripRow.destination,
+      coverImage: tripRow.cover_image_url
+        ? { uri: tripRow.cover_image_url }
+        : findDestinationByName(allDestinations, tripRow.destination)?.image ?? NEUTRAL_COVER,
+      startDate: '—',
+      endDate: '—',
+      memberIds: [],
+      budgetTotal: 0,
+      travelerType: null,
+      needs: [],
+      datesMode: 'exact',
+      flexibleMonth: null,
+      flexibleDays: null,
+    });
+    if (!newTrip) return { tripId: null, error: 'تعذّر إنشاء مسودة الرحلة' };
+
+    let missing = 0;
+    for (const row of tripRow.items as any[]) {
+      const added = await addItineraryItem(newTrip.id, {
+        day: row.day,
+        time: row.time,
+        title: row.title,
+        note: row.note ?? undefined,
+        itemDate: null,
+        slot: row.slot,
+        placeId: row.place_id,
+        kind: row.kind,
+      });
+      if (!added) missing += 1;
+    }
+    alertMissingItems(missing, tripRow.items.length);
+
+    logEvent('trip_copied_from_published', { sourceTripId: tripId, tripId: newTrip.id });
+    return { tripId: newTrip.id, error: null };
+  };
+
+  const TOO_MANY_CODES = 'جربت رموز كثيرة. حاول مرة ثانية بعد ساعة.';
+
+  const joinTripByCode = async (code: string): Promise<{ tripId: string | null; error: string | null }> => {
+    if (!profile) return { tripId: null, error: 'سجّل دخولك أولاً' };
+    const trimmed = code.trim();
+    if (!trimmed) return { tripId: null, error: 'اكتب رمز الدعوة' };
+    const { data, error } = await supabase.rpc('join_trip_by_code', { _code: trimmed });
+    if (error?.message.includes('too_many_codes')) return { tripId: null, error: TOO_MANY_CODES };
+    if (error) return { tripId: null, error: 'تعذّر الانضمام، حاول مرة ثانية' };
+    if (!data) return { tripId: null, error: 'ما لقينا رحلة بهذا الرمز. تأكد منه مع اللي أرسل لك الدعوة.' };
+    syncedWritesRef.current += 1;
+    await loadTrips();
+    logEvent('trip_joined', { tripId: data as string });
+    maybeRequestPushPermission(profile.id, 'انضميت لرحلة. فعّل الإشعارات عشان نذكّرك بتحديثات رحلتك ورسائل أعضائها.');
+    return { tripId: data as string, error: null };
+  };
+
+  const previewTripByCode = async (code: string): Promise<{ preview: TripPreview | null; error: string | null }> => {
+    const trimmed = code.trim();
+    if (!trimmed) return { preview: null, error: 'اكتب رمز الدعوة' };
+    const { data, error } = await supabase.rpc('preview_trip_by_code', { _code: trimmed });
+    if (error?.message.includes('too_many_codes')) return { preview: null, error: TOO_MANY_CODES };
+    if (error) return { preview: null, error: 'تعذّر البحث، حاول مرة ثانية' };
+    const row = Array.isArray(data) ? data[0] : null;
+    if (!row) return { preview: null, error: 'ما لقينا رحلة بهذا الرمز. تأكد منه مع اللي أرسل لك الدعوة.' };
+    return {
+      preview: {
+        tripId: row.trip_id,
+        title: row.title,
+        destination: row.destination,
+        coverImageUrl: row.cover_image_url ?? null,
+        startDate: row.start_date,
+        endDate: row.end_date,
+        ownerName: row.owner_name,
+        memberNames: row.member_names ?? [],
+        memberCount: row.member_count ?? 0,
+        itineraryCount: row.itinerary_count ?? 0,
+        alreadyMember: !!row.already_member,
+      },
+      error: null,
+    };
+  };
+
+  const addMember = async (tripId: string, friendId: string): Promise<{ error: string | null }> => {
+    const trip = trips.find((t) => t.id === tripId);
+    if (trip?.memberIds.includes(friendId)) return { error: null };
+    const { error } = await supabase.from('trip_members').insert({ trip_id: tripId, profile_id: friendId });
+    // 23505: they joined in the meantime, by code or through another organizer.
+    if (error && error.code !== '23505') return { error: 'تعذّرت الإضافة، حاول مرة ثانية' };
+    updateTripLocal(tripId, (t) => ({
+      ...t,
+      memberIds: Array.from(new Set([...t.memberIds, friendId])),
+    }));
+    return { error: null };
+  };
+
+  const addSameGroup = async (fromTripId: string, toTripId: string): Promise<number | null> => {
+    const { data, error } = await supabase.rpc('add_same_group', { _from: fromTripId, _to: toTripId });
+    let added = typeof data === 'number' ? data : null;
+    if (error?.code === 'PGRST202') {
+      // Before 0092 only friends can be added.
+      const group = trips.find((t) => t.id === fromTripId)?.memberIds ?? [];
+      const rows = friends.filter((f) => group.includes(f.id)).map((f) => ({ trip_id: toTripId, profile_id: f.id }));
+      const { error: friendsError } = rows.length > 0 ? await supabase.from('trip_members').insert(rows) : { error: null };
+      added = friendsError ? null : rows.length;
+    }
+    if (added) await loadTrips({ quiet: true });
+    return added;
+  };
+
+  const removeMember = async (tripId: string, memberId: string): Promise<{ error: string | null }> => {
+    const { data, error } = await supabase
+      .from('trip_members')
+      .delete()
+      .eq('trip_id', tripId)
+      .eq('profile_id', memberId)
+      .select('profile_id');
+    if (error || !data?.length) return { error: 'تعذّرت الإزالة، حاول مرة ثانية' };
+    updateTripLocal(tripId, (t) => ({ ...t, memberIds: t.memberIds.filter((id) => id !== memberId) }));
+    // The database changed the code, so the old invite can't bring them back.
+    const { data: row } = await supabase.from('trips').select('share_code').eq('id', tripId).maybeSingle();
+    if (row?.share_code) updateTripLocal(tripId, (t) => ({ ...t, shareCode: row.share_code }));
+    // The family they added went with them.
+    if (tripPeopleRef.current) loadTrips({ quiet: true });
+    return { error: null };
+  };
+
+  const resetTripCode = async (tripId: string): Promise<{ error: string | null }> => {
+    const { data, error } = await supabase.rpc('reset_trip_code', { _trip_id: tripId });
+    if (error || typeof data !== 'string') return { error: 'تعذّر تغيير الرمز، حاول مرة ثانية' };
+    updateTripLocal(tripId, (t) => ({ ...t, shareCode: data }));
+    return { error: null };
+  };
+
+  const transferTrip = async (tripId: string, memberId: string): Promise<{ error: string | null }> => {
+    const { error } = await supabase.rpc('transfer_trip', { _trip_id: tripId, _new_owner: memberId });
+    if (error) {
+      // Someone else changed the trip since this phone last read it.
+      if (error.code) loadTrips({ quiet: true });
+      return {
+        error: error.message.includes('not_a_member')
+          ? 'ما تقدر تسلّم التنظيم لهذا العضو. اختر عضو ثاني.'
+          : 'تعذّر تسليم التنظيم. تأكد من الاتصال وحاول مرة ثانية',
+      };
+    }
+    updateTripLocal(tripId, (t) => ({
+      ...t,
+      ownerId: memberId,
+      memberIds: [memberId, ...t.memberIds.filter((id) => id !== memberId)],
+      isPublished: false,
+    }));
+    return { error: null };
+  };
+
+  const setTripWebOpen = async (tripId: string, open: boolean): Promise<{ error: string | null }> => {
+    const { data, error } = await supabase.from('trips').update({ web_open: open }).eq('id', tripId).select('id');
+    if (error || !data?.length) return { error: 'تأكد من الاتصال وحاول مرة ثانية' };
+    updateTripLocal(tripId, (t) => ({ ...t, webOpen: open }));
+    return { error: null };
+  };
+
+  const refreshTripPeople = async (tripId: string) => {
+    const peopleOf = await fetchTripPeople(tripId);
+    if (peopleOf) updateTripLocal(tripId, (t) => ({ ...t, ...peopleOf(tripId) }));
+  };
+
+  const saveTripPerson = async (
+    tripId: string,
+    { id, name, kind, needs }: Pick<TripPerson, 'name' | 'kind' | 'needs'> & { id?: string }
+  ): Promise<{ error: string | null }> => {
+    const { data, error } = await (id
+      ? supabase.from('trip_people').update({ name, kind, needs }).eq('id', id).select(PERSON_COLUMNS).maybeSingle()
+      : supabase.from('trip_people').insert({ trip_id: tripId, name, kind, needs }).select(PERSON_COLUMNS).single());
+    if (error || !data) {
+      if (error?.message.includes('trip_full')) return { error: 'وصلت لأكثر عدد، وهو 30 شخص بدون حساب' };
+      // The database says in Arabic what is wrong with a name.
+      return { error: error?.message.startsWith('الاسم') ? error.message : 'تأكد من الاتصال وحاول مرة ثانية' };
+    }
+    const saved = mapPersonRow(data);
+    updateTripLocal(tripId, (t) => ({ ...t, people: withItem(t.people ?? [], saved) }));
+    return { error: null };
+  };
+
+  const removeTripPerson = async (tripId: string, person: TripPerson): Promise<{ error: string | null }> => {
+    // Someone from the browser: the invite code changes too, so the link they
+    // have doesn't bring them back.
+    const { data, error } = await (person.source === 'web'
+      ? supabase.rpc('remove_web_guest', { _person_id: person.id })
+      : supabase.from('trip_people').delete().eq('id', person.id).select('id'));
+    if (error || !data?.length) return { error: 'تعذّر الحذف، حاول مرة ثانية' };
+    updateTripLocal(tripId, (t) => ({
+      ...t,
+      people: t.people?.filter((p) => p.id !== person.id),
+      checklist: t.checklist.map((c) => (c.personId === person.id ? { ...c, personId: null } : c)),
+      ...(person.source === 'web' ? { shareCode: data as string } : null),
+    }));
+    // In the expenses, «عضو سابق» took their place.
+    await loadTrips({ quiet: true });
+    return { error: null };
+  };
+
+  // Shows the expense at once and sends it in the background, so it also works
+  // without a connection (SPEC §22.2). False means the database refused it.
+  const addBudgetItem = async (tripId: string, item: Omit<BudgetItem, 'id'>): Promise<boolean> => {
+    const id = Crypto.randomUUID();
+    updateTripLocal(tripId, (t) => ({ ...t, budgetItems: withItem(t.budgetItems, { id, ...item }) }));
+    watchedAddsRef.current.set(id, false);
+    queuePendingMutation({ kind: 'addBudgetItem', tripId, tempId: id, item });
+    await Promise.race([flushPendingMutations(), new Promise((resolve) => setTimeout(resolve, 4000))]);
+    const refused = watchedAddsRef.current.get(id) === true;
+    watchedAddsRef.current.delete(id);
+    return !refused;
+  };
+
+  const removeBudgetItem = async (tripId: string, itemId: string) => {
+    const removed = trips.find((t) => t.id === tripId)?.budgetItems.find((b) => b.id === itemId);
+    updateTripLocal(tripId, (t) => ({ ...t, budgetItems: t.budgetItems.filter((b) => b.id !== itemId) }));
+    if (pendingTripMutationsRef.current.some((m) => m.kind === 'addBudgetItem' && m.tempId === itemId)) {
+      changePendingMutations((prev) => prev.filter((m) => m.kind !== 'addBudgetItem' || m.tempId !== itemId));
+      // It may have reached the server without the reply reaching us.
+      await flushRef.current;
+      if (UUID_RE.test(itemId)) await supabase.from('budget_items').delete().eq('id', itemId);
+      return;
+    }
+    const { error } = await supabase.from('budget_items').delete().eq('id', itemId);
+    if (error) {
+      if (removed) updateTripLocal(tripId, (t) => ({ ...t, budgetItems: withItem(t.budgetItems, removed) }));
+      alertNotSaved();
+    }
+  };
+
+  const refreshSettlements = async (tripId: string): Promise<TripSettlement[] | null> => {
+    const { data, error } = await supabase
+      .from('trip_settlements')
+      .select('id,trip_id,from_id,to_id,amount')
+      .eq('trip_id', tripId)
+      .order('created_at');
+    if (error || !data) return null;
+    const settlements = data.map(mapSettlementRow);
+    updateTripLocal(tripId, (t) => ({ ...t, settlements }));
+    return settlements;
+  };
+
+  const addSettlement = async (tripId: string, settlement: Omit<TripSettlement, 'id'>): Promise<boolean> => {
+    const { data, error } = await supabase
+      .from('trip_settlements')
+      .insert({ trip_id: tripId, from_id: settlement.fromId, to_id: settlement.toId, amount: settlement.amount })
+      .select()
+      .single();
+    if (error || !data) return false;
+    updateTripLocal(tripId, (t) => ({ ...t, settlements: withItem(t.settlements ?? [], mapSettlementRow(data)) }));
+    return true;
+  };
+
+  const removeSettlement = async (tripId: string, settlementId: string): Promise<boolean> => {
+    const { error } = await supabase.from('trip_settlements').delete().eq('id', settlementId);
+    if (error) return false;
+    updateTripLocal(tripId, (t) => ({ ...t, settlements: t.settlements?.filter((s) => s.id !== settlementId) }));
+    return true;
+  };
+
+  const addItineraryItem = async (tripId: string, item: Omit<ItineraryItem, 'id' | 'addedBy' | 'done'>): Promise<ItineraryItem | null> => {
+    if (!profile) return null;
+    const { data, error } = await supabase
+      .from('itinerary_items')
+      .insert({
+        trip_id: tripId,
+        day: item.day,
+        time: item.time,
+        title: item.title,
+        note: item.note ?? null,
+        item_date: item.itemDate,
+        slot: item.slot,
+        added_by: profile.id,
+        place_id: item.placeId,
+        kind: item.kind,
+      })
+      .select()
+      .single();
+    if (error || !data) return null;
+    const mapped = mapItineraryRow(data);
+    updateTripLocal(tripId, (t) => ({ ...t, itinerary: withItem(t.itinerary, mapped) }));
+    return mapped;
+  };
+
+  const updateItineraryItem = async (tripId: string, itemId: string, change: ItineraryItemChange): Promise<boolean> => {
+    const { data, error } = await supabase
+      .from('itinerary_items')
+      .update({ title: change.title, day: change.day, item_date: change.itemDate, time: change.time, slot: change.slot })
+      .eq('id', itemId)
+      .select('id');
+    // No row back: someone removed it in the meantime.
+    if (error || !data?.length) return false;
+    updateTripLocal(tripId, (t) => ({ ...t, itinerary: t.itinerary.map((i) => (i.id === itemId ? { ...i, ...change } : i)) }));
+    return true;
+  };
+
+  const removeItineraryItem = async (tripId: string, itemId: string) => {
+    const removed = trips.find((t) => t.id === tripId)?.itinerary.find((i) => i.id === itemId);
+    updateTripLocal(tripId, (t) => ({ ...t, itinerary: t.itinerary.filter((i) => i.id !== itemId) }));
+    const { error } = await supabase.from('itinerary_items').delete().eq('id', itemId);
+    if (error) {
+      if (removed) updateTripLocal(tripId, (t) => ({ ...t, itinerary: withItem(t.itinerary, removed) }));
+      alertNotSaved();
+    }
+  };
+
+  // "أجّل" (SPEC 22.4): pushes the item to the same slot/time tomorrow. A
+  // precise "next free gap today" (as the mockup literally says) would need
+  // real commute-time + venue-hours data we don't have — same gap already
+  // called out and left unfaked in خريطة اليوم's conflict detection — so this
+  // is the honest, simple version: move it a day forward, not invent a gap.
+  const addChecklistItem = async (tripId: string, item: Omit<ChecklistItem, 'id' | 'done'>): Promise<boolean> => {
+    const { data, error } = await supabase
+      .from('trip_checklist')
+      .insert({
+        trip_id: tripId,
+        group_name: item.group,
+        title: item.title,
+        assignee_id: item.assigneeId,
+        ...(item.personId ? { person_id: item.personId } : null),
+        due_date: item.dueDate,
+      })
+      .select()
+      .single();
+    if (error || !data) return false;
+    updateTripLocal(tripId, (t) => ({ ...t, checklist: withItem(t.checklist, mapChecklistRow(data)) }));
+    return true;
+  };
+
+  const updateChecklistItem = async (
+    tripId: string,
+    itemId: string,
+    change: Pick<ChecklistItem, 'assigneeId' | 'personId' | 'dueDate'>
+  ): Promise<boolean> => {
+    const { data, error } = await supabase
+      .from('trip_checklist')
+      .update({
+        assignee_id: change.assigneeId,
+        ...(change.personId !== undefined ? { person_id: change.personId } : null),
+        due_date: change.dueDate,
+      })
+      .eq('id', itemId)
+      .select('id');
+    if (error || !data?.length) return false;
+    updateTripLocal(tripId, (t) => ({ ...t, checklist: t.checklist.map((c) => (c.id === itemId ? { ...c, ...change } : c)) }));
+    return true;
+  };
+
+  const toggleChecklistItem = async (tripId: string, itemId: string) => {
+    const trip = trips.find((t) => t.id === tripId);
+    const item = trip?.checklist.find((c) => c.id === itemId);
+    if (!item) return;
+    const done = !item.done;
+    // The latest tap wins over an earlier one still waiting to be sent.
+    changePendingMutations((prev) => prev.filter((m) => m.kind !== 'toggleChecklist' || m.itemId !== itemId));
+    updateTripLocal(tripId, (t) => ({
+      ...t,
+      checklist: t.checklist.map((c) => (c.id === itemId ? { ...c, done } : c)),
+    }));
+    queuePendingMutation({ kind: 'toggleChecklist', tripId, itemId, done });
+    await flushPendingMutations();
+  };
+
+  const removeChecklistItem = async (tripId: string, itemId: string) => {
+    const removed = trips.find((t) => t.id === tripId)?.checklist.find((c) => c.id === itemId);
+    updateTripLocal(tripId, (t) => ({ ...t, checklist: t.checklist.filter((c) => c.id !== itemId) }));
+    const { error } = await supabase.from('trip_checklist').delete().eq('id', itemId);
+    if (error) {
+      if (removed) updateTripLocal(tripId, (t) => ({ ...t, checklist: withItem(t.checklist, removed) }));
+      alertNotSaved();
+    }
+  };
+
+  // Merges one realtime row change (from the schedule tab's live-collab
+  // subscription in TripDetailScreen) into local state — upsert-by-id for
+  // INSERT/UPDATE so our own optimistic write echoing back is a no-op, and
+  // a filter for DELETE.
+  const applyTripRealtimeChange = (
+    tripId: string,
+    table: 'itinerary_items' | 'budget_items' | 'trip_checklist' | 'trip_settlements',
+    eventType: 'INSERT' | 'UPDATE' | 'DELETE',
+    row: any
+  ) => {
+    updateTripLocal(tripId, (t) => {
+      if (table === 'trip_settlements') {
+        const others = (t.settlements ?? []).filter((s) => s.id !== row.id);
+        return { ...t, settlements: eventType === 'DELETE' ? others : [...others, mapSettlementRow(row)] };
+      }
+      if (table === 'itinerary_items') {
+        if (eventType === 'DELETE') return { ...t, itinerary: t.itinerary.filter((i) => i.id !== row.id) };
+        const mapped = mapItineraryRow(row);
+        const exists = t.itinerary.some((i) => i.id === mapped.id);
+        return {
+          ...t,
+          itinerary: exists ? t.itinerary.map((i) => (i.id === mapped.id ? mapped : i)) : [...t.itinerary, mapped],
+        };
+      }
+      if (table === 'budget_items') {
+        if (eventType === 'DELETE') return { ...t, budgetItems: t.budgetItems.filter((b) => b.id !== row.id) };
+        const mapped = mapBudgetRow(row);
+        const exists = t.budgetItems.some((b) => b.id === mapped.id);
+        return {
+          ...t,
+          budgetItems: exists ? t.budgetItems.map((b) => (b.id === mapped.id ? mapped : b)) : [...t.budgetItems, mapped],
+        };
+      }
+      if (eventType === 'DELETE') return { ...t, checklist: t.checklist.filter((c) => c.id !== row.id) };
+      const mapped = mapChecklistRow(row);
+      const exists = t.checklist.some((c) => c.id === mapped.id);
+      return {
+        ...t,
+        checklist: exists ? t.checklist.map((c) => (c.id === mapped.id ? mapped : c)) : [...t.checklist, mapped],
+      };
+    });
+  };
+
+  const sendGuideMessage = (text: string) => {
+    const trimmed = text.trim();
+    if (!trimmed) return;
+    const userMessage: ChatMessage = { id: uid('gmsg'), fromId: 'me', text: trimmed, at: Date.now() };
+    const forGuest = session ? null : answerForGuest(trimmed, destinations);
+    if (forGuest) {
+      setGuideMessages((prev) => [
+        ...prev,
+        userMessage,
+        { id: uid('gmsg'), fromId: 'guide', ...forGuest, at: Date.now() + 1, needsAccount: true },
+      ]);
+      return;
+    }
+    const earlierQuestions = guideMessages.filter((m) => m.fromId === 'me').map((m) => m.text);
+    const fromApp = searchAppPlaces(trimmed, earlierQuestions, destinations, contentPlaces);
+    const catalogQuestion = readCatalogQuestion(trimmed, earlierQuestions, destinations);
+    const described = describeGuideQuestion(trimmed, earlierQuestions, destinations, catalogQuestion);
+    // One about events is counted below, once it's known whether we have any.
+    const teamAnswer = catalogQuestion ? null : logGuideQuestion(described, !!fromApp?.complete);
+    if (fromApp?.complete && !catalogQuestion) {
+      const { text, placeIds } = fromApp;
+      setGuideMessages((prev) => [
+        ...prev,
+        userMessage,
+        { id: uid('gmsg'), fromId: 'guide', text, at: Date.now() + 1, placeIds },
+      ]);
+      const shown = guideMessageText({ id: '', fromId: 'guide', text, at: 0, placeIds }, contentPlaces);
+      void teamAnswer?.then(() => logGuideReply(described, shown, 'app'));
+      return;
+    }
+    // The Claude API rejects a conversation that opens with an assistant turn,
+    // and this one always starts with سند's welcome message.
+    const recent = [...guideMessages, userMessage].slice(-12);
+    const history = recent.slice(recent.findIndex((m) => m.fromId === 'me')).map((m) => ({
+      role: m.fromId === 'me' ? 'user' : 'assistant',
+      content: guideMessageText(m, contentPlaces),
+    }));
+    setGuideMessages((prev) => [...prev, userMessage]);
+    setGuideThinking(true);
+    (async () => {
+      const own = catalogQuestion
+        ? await answerFromCatalog(catalogQuestion, destinations, session?.user.id ?? null, isHiddenCity)
+        : null;
+      const hasCards = !!own && own.cards.length > 0;
+      const fromPlaces = !hasCards && fromApp?.complete ? fromApp : null;
+      // An answer the team wrote is checked, free, and works for guests too.
+      const written = await (teamAnswer ?? logGuideQuestion(described, hasCards || !!fromPlaces));
+      if (hasCards || fromPlaces || (own && !written)) {
+        const reply: ChatMessage = {
+          id: uid('gmsg'),
+          fromId: 'guide',
+          text: fromPlaces?.text ?? own?.text ?? '',
+          at: Date.now(),
+          ...(fromPlaces ? { placeIds: fromPlaces.placeIds } : { cards: own?.cards }),
+        };
+        setGuideMessages((prev) => [...prev, reply]);
+        logGuideReply(described, guideMessageText(reply, contentPlaces), 'app');
+        setGuideThinking(false);
+        return;
+      }
+      if (written) {
+        setGuideMessages((prev) => [
+          ...prev,
+          { id: uid('gmsg'), fromId: 'guide', text: written, at: Date.now(), placeIds: fromApp?.placeIds },
+        ]);
+        setGuideThinking(false);
+        return;
+      }
+      let replyText: string | null = null;
+      let failure: string | null = null;
+      let planDays: GuidePlanDay[] | undefined;
+      try {
+        if (!session) {
+          failure = 'guest';
+          throw new Error('guest');
+        }
+        if (!(await ensureAiConsent(session.user.id))) {
+          failure = 'consent';
+          throw new Error('consent');
+        }
+        // Only the signed-in user's own profile fields (never another
+        // user's) so سند can tailor tone/suggestions to them — e.g. visa
+        // notes for a non-Saudi, or pacing for the traveler's age. Never
+        // shown back to the user unless they ask; purely used as context.
+        let ageApprox: number | null = null;
+        if (profile?.birthDate) {
+          const birth = parseIsoDate(profile.birthDate);
+          if (birth) {
+            const now = new Date();
+            ageApprox = now.getFullYear() - birth.getFullYear();
+            const hadBirthdayThisYear =
+              now.getMonth() > birth.getMonth() ||
+              (now.getMonth() === birth.getMonth() && now.getDate() >= birth.getDate());
+            if (!hadBirthdayThisYear) ageApprox -= 1;
+          }
+        }
+        const { data, error } = await supabase.functions.invoke('guide-chat', {
+          body: {
+            messages: history,
+            destinations: destinationsForGuide(destinations, contentPlaces),
+            userContext: {
+              gender: profile?.gender || null,
+              nationality: profile?.nationality || null,
+              ageApprox,
+            },
+          },
+        });
+        if (error) {
+          // No status means the request never got an answer (offline).
+          const status = error.context?.status;
+          failure = status === 429 ? 'L1' : typeof status === 'number' ? `H${status}` : null;
+          throw error;
+        }
+        if (typeof data?.errorCode === 'string') {
+          failure = data.errorCode;
+          throw new Error(data.errorCode);
+        }
+        if (typeof data?.reply === 'string' && data.reply.trim()) {
+          replyText = stripMarkdownEmphasis(data.reply.trim());
+        }
+        if (Array.isArray(data?.days) && data.days.length > 0) {
+          const valid = data.days.filter(
+            (d: any) => d && typeof d.label === 'string' && Array.isArray(d.activities) && d.activities.length > 0
+          );
+          if (valid.length > 0) planDays = valid;
+        }
+      } catch {
+        // fall back below
+      }
+      const replyMessage: ChatMessage = {
+        id: uid('gmsg'),
+        fromId: 'guide',
+        text: replyText ?? fromApp?.text ?? buildGuideReply(trimmed, destinationsForGuide(destinations, contentPlaces), failure),
+        at: Date.now() + 1,
+        planDays,
+        placeIds: fromApp?.placeIds,
+        ...(failure === 'guest' ? { needsAccount: true } : null),
+      };
+      setGuideMessages((prev) => [...prev, replyMessage]);
+      setGuideThinking(false);
+      if (replyText) logGuideReply(described, replyText, 'ai', profile?.name);
+    })();
+  };
+
+  const resetGuideConversation = () => {
+    setGuideMessages([WELCOME_MESSAGE]);
+  };
+
+  const loadCommunities = async () => {
+    setCommunitiesLoading(true);
+    const [{ data: communityRows }, { data: counts, error: countsError }, { data: mine }] = await Promise.all([
+      // Every column: destination_id is missing until 0086_communities.sql is run.
+      supabase.from('communities').select('*'),
+      supabase.rpc('community_member_counts'),
+      profile
+        ? supabase.from('community_members').select('community_id,role').eq('profile_id', profile.id)
+        : Promise.resolve({ data: [] }),
+    ]);
+    const memberCounts: Record<string, number> = {};
+    (counts ?? []).forEach((c: any) => (memberCounts[c.community_id] = Number(c.members)));
+    if (countsError) {
+      // Before 0086: count the memberships here. A guest can't read them.
+      const { data: memberRows } = await supabase.from('community_members').select('community_id');
+      (memberRows ?? []).forEach((m: any) => (memberCounts[m.community_id] = (memberCounts[m.community_id] ?? 0) + 1));
+    }
+    const myMemberships: Record<string, Community['myRole']> = {};
+    (mine ?? []).forEach((m: any) => (myMemberships[m.community_id] = m.role));
+    const mapped: Community[] = (communityRows ?? []).map((c: any) => ({
+      id: c.id,
+      name: c.name,
+      tagline: c.tagline,
+      emoji: c.emoji,
+      color: c.color,
+      destinationId: c.destination_id ?? null,
+      mediaKey: c.media_key ?? null,
+      memberCount: memberCounts[c.id] ?? 0,
+      joined: Boolean(myMemberships[c.id]),
+      myRole: myMemberships[c.id] ?? null,
+    }));
+    setCommunities(mapped);
+    setCommunitiesLoading(false);
+  };
+
+  const loadCommunityRequests = async () => {
+    if (!profile) {
+      setCommunityRequests([]);
+      return;
+    }
+    const { data } = await supabase
+      .from('community_requests')
+      .select('id,name,tagline,emoji,reason,status,created_at')
+      .eq('requester_id', profile.id)
+      .order('created_at', { ascending: false });
+    setCommunityRequests(
+      (data ?? []).map((r: any) => ({
+        id: r.id,
+        name: r.name,
+        tagline: r.tagline,
+        emoji: r.emoji,
+        reason: r.reason,
+        status: r.status,
+        createdAt: new Date(r.created_at).getTime(),
+      }))
+    );
+  };
+
+  const joinCommunity = async (communityId: string): Promise<{ error: string | null }> => {
+    if (!profile) return { error: 'سجّل دخولك أولاً' };
+    const { error } = await supabase
+      .from('community_members')
+      .insert({ community_id: communityId, profile_id: profile.id });
+    if (error && error.code !== '23505') return { error: 'تعذّر الانضمام، حاول مرة ثانية' };
+    await loadCommunities();
+    return { error: null };
+  };
+
+  const leaveCommunity = async (communityId: string): Promise<{ error: string | null }> => {
+    if (!profile) return { error: 'سجّل دخولك أولاً' };
+    const { error } = await supabase
+      .from('community_members')
+      .delete()
+      .eq('community_id', communityId)
+      .eq('profile_id', profile.id);
+    if (error) return { error: 'تعذّر مغادرة المجتمع' };
+    await loadCommunities();
+    return { error: null };
+  };
+
+  const submitCommunityRequest = async (input: NewCommunityRequestInput): Promise<{ error: string | null }> => {
+    if (!profile) return { error: 'سجّل دخولك أولاً' };
+    const { error } = await supabase.from('community_requests').insert({
+      requester_id: profile.id,
+      name: input.name.trim(),
+      tagline: input.tagline.trim(),
+      emoji: input.emoji.trim() || '🧭',
+      reason: input.reason.trim(),
+    });
+    if (error) return { error: 'تعذّر إرسال الطلب، حاول مرة ثانية' };
+    await loadCommunityRequests();
+    return { error: null };
+  };
+
+  const reportCommunityMessage = async (
+    communityId: string,
+    messageId: string,
+    reason: string
+  ): Promise<{ error: string | null }> => {
+    if (!profile) return { error: 'سجّل دخولك أولاً' };
+    const { error } = await supabase.from('community_reports').insert({
+      community_id: communityId,
+      reporter_id: profile.id,
+      reported_message_id: messageId,
+      reason: reason.trim() || 'غير محدد',
+    });
+    if (error) return { error: limitMessage(error) ?? 'تعذّر إرسال البلاغ' };
+    return { error: null };
+  };
+
+  const reportCommunityMember = async (
+    communityId: string,
+    memberId: string,
+    reason: string
+  ): Promise<{ error: string | null }> => {
+    if (!profile) return { error: 'سجّل دخولك أولاً' };
+    const { error } = await supabase.from('community_reports').insert({
+      community_id: communityId,
+      reporter_id: profile.id,
+      reported_user_id: memberId,
+      reason: reason.trim() || 'غير محدد',
+    });
+    if (error) return { error: limitMessage(error) ?? 'تعذّر إرسال البلاغ' };
+    return { error: null };
+  };
+
+  const reportUser = async (
+    userId: string,
+    reason: string,
+    content?: ReportedContent
+  ): Promise<{ error: string | null }> => {
+    if (!profile) return { error: 'سجّل دخولك أولاً' };
+    const why = reason.trim() || 'غير محدد';
+    const report = { reporter_id: profile.id, reported_user_id: userId, reason: why };
+    let { error } = content
+      ? await supabase.from('user_reports').insert({
+          ...report,
+          content_kind: content.kind,
+          content_id: content.id,
+          content_text: content.text?.slice(0, 300) || null,
+        })
+      : await supabase.from('user_reports').insert(report);
+    if (error && content) {
+      // Before migration 0084 the table has no room for the content itself.
+      ({ error } = await supabase.from('user_reports').insert({
+        ...report,
+        reason: `${why} (${content.kind} ${content.id}) ${content.text ?? ''}`.trim().slice(0, 500),
+      }));
+    }
+    if (error) return { error: limitMessage(error) ?? 'تعذّر إرسال البلاغ' };
+    return { error: null };
+  };
+
+  const sendFeedback = async (value: Feedback): Promise<{ error: string | null }> => {
+    if (!profile) return { error: 'سجّل دخولك عشان يوصلنا تقييمك.' };
+    const row = {
+      profile_id: profile.id,
+      rating: value.rating >= 4 ? 'loved' : value.rating === 3 ? 'ok' : 'bad',
+      submitted_at: new Date().toISOString(),
+    };
+    let { error } = await supabase
+      .from('feedback')
+      .upsert({ ...row, stars: value.rating, reasons: value.reasons, note: value.note || null });
+    // PGRST204: the server doesn't have the detail columns yet (0084).
+    if (error?.code === 'PGRST204') ({ error } = await supabase.from('feedback').upsert(row));
+    if (error) return { error: 'تأكد من اتصالك بالإنترنت وحاول مرة ثانية.' };
+    setFeedbackState(value);
+    return { error: null };
+  };
+
+  const toggleVisited = async (destinationId: string) => {
+    if (!profile) return;
+    const existing = visitedStamps.find((s) => s.destinationId === destinationId);
+    if (existing) {
+      setVisitedStamps((prev) => prev.filter((s) => s.destinationId !== destinationId));
+      const { error } = await supabase
+        .from('visited_stamps')
+        .delete()
+        .eq('profile_id', profile.id)
+        .eq('destination_id', destinationId);
+      // Optimistic update must not silently drift from the database on
+      // failure (network blip, RLS) — put the stamp back rather than leave
+      // the badge showing "not visited" while the server still has it.
+      if (error) setVisitedStamps((prev) => [...prev, existing]);
+    } else {
+      const visitedAt = Date.now();
+      setVisitedStamps((prev) => [...prev, { destinationId, visitedAt }]);
+      const { error } = await supabase.from('visited_stamps').insert({
+        profile_id: profile.id,
+        destination_id: destinationId,
+        visited_at: new Date(visitedAt).toISOString(),
+      });
+      if (error) setVisitedStamps((prev) => prev.filter((s) => s.destinationId !== destinationId));
+    }
+  };
+
+  const toggleRecommended = (placeId: string) => {
+    const saved = !recommendedPlaceIds.includes(placeId);
+    setRecommendedPlaceIds((prev) => (saved ? [...new Set([...prev, placeId])] : prev.filter((id) => id !== placeId)));
+    if (!storageUserId) return;
+    placeTapsRef.current += 1;
+    waitToSend({ ...placesToSendRef.current, [placeId]: saved });
+    queueSavedPlaces(storageUserId);
+  };
+
+  // Optimistic update must not silently drift from the database on failure
+  // (network blip, RLS) — revert rather than leave the heart showing a state
+  // the server doesn't actually have, same pattern as toggleVisited above.
+  const toggleFavoriteDestination = async (destinationId: string) => {
+    if (!profile) return;
+    const wasFavorite = favoriteDestinationIds.includes(destinationId);
+    if (wasFavorite) {
+      setFavoriteDestinationIds((prev) => prev.filter((id) => id !== destinationId));
+      const { error } = await supabase
+        .from('favorite_destinations')
+        .delete()
+        .eq('profile_id', profile.id)
+        .eq('destination_id', destinationId);
+      if (error) {
+        setFavoriteDestinationIds((prev) => [...prev, destinationId]);
+        Alert.alert('صار خطأ', 'تعذّر إزالتها من محفوظاتك، حاول مرة ثانية.');
+      } else logEvent('favorite_toggled', { destinationId, isFavorite: false });
+    } else {
+      setFavoriteDestinationIds((prev) => [...prev, destinationId]);
+      const { error } = await supabase
+        .from('favorite_destinations')
+        .insert({ profile_id: profile.id, destination_id: destinationId });
+      if (error) {
+        setFavoriteDestinationIds((prev) => prev.filter((id) => id !== destinationId));
+        Alert.alert('صار خطأ', 'تعذّر حفظها، حاول مرة ثانية.');
+      } else logEvent('favorite_toggled', { destinationId, isFavorite: true });
+    }
+  };
+
+  const addLoyaltyMembership = async (input: Omit<LoyaltyMembership, 'id'>): Promise<boolean> => {
+    if (!profile) return false;
+    const airline = input.airline.trim();
+    const memberNumber = input.memberNumber.trim();
+    if (!airline || !memberNumber) return false;
+    const { data, error } = await supabase
+      .from('loyalty_memberships')
+      .insert({ profile_id: profile.id, airline, member_number: memberNumber })
+      .select('id,airline,member_number')
+      .single();
+    if (error || !data) return false;
+    setLoyaltyMemberships((prev) => [{ id: data.id, airline: data.airline, memberNumber: data.member_number }, ...prev]);
+    logEvent('loyalty_membership_added', { airline });
+    return true;
+  };
+
+  const removeLoyaltyMembership = async (id: string) => {
+    if (!profile) return;
+    const existing = loyaltyMemberships.find((m) => m.id === id);
+    setLoyaltyMemberships((prev) => prev.filter((m) => m.id !== id));
+    const { error } = await supabase
+      .from('loyalty_memberships')
+      .delete()
+      .eq('id', id)
+      .eq('profile_id', profile.id);
+    if (error && existing) {
+      setLoyaltyMemberships((prev) => [existing, ...prev]);
+      Alert.alert('صار خطأ', 'تعذّر حذف بطاقة الولاء، حاول مرة ثانية.');
+    } else if (!error) logEvent('loyalty_membership_removed', { id });
+  };
+
+  const addWishlistItem = async (name: string): Promise<boolean> => {
+    if (!profile) return false;
+    const trimmed = name.trim();
+    if (!trimmed) return false;
+    const { data, error } = await supabase
+      .from('wishlist_items')
+      .insert({ profile_id: profile.id, name: trimmed })
+      .select('id,name')
+      .single();
+    if (error || !data) return false;
+    setWishlist((prev) => [{ id: data.id, name: data.name }, ...prev]);
+    logEvent('wishlist_item_added', { itemId: data.id });
+    return true;
+  };
+
+  const removeWishlistItem = async (id: string) => {
+    if (!profile) return;
+    const existing = wishlist.find((item) => item.id === id);
+    setWishlist((prev) => prev.filter((item) => item.id !== id));
+    const { error } = await supabase.from('wishlist_items').delete().eq('id', id).eq('profile_id', profile.id);
+    if (error && existing) {
+      setWishlist((prev) => [existing, ...prev]);
+      Alert.alert('صار خطأ', 'تعذّر إزالتها من محفوظاتك، حاول مرة ثانية.');
+    } else if (!error) logEvent('wishlist_item_removed', { id });
+  };
+
+  const addPersonalDocument = async (input: Omit<PersonalDocument, 'id'>): Promise<boolean> => {
+    if (!profile) return false;
+    const title = input.title.trim();
+    if (!title || !input.expiryDate) return false;
+    const { data, error } = await supabase
+      .from('personal_documents')
+      .insert({
+        profile_id: profile.id,
+        kind: input.kind,
+        title,
+        expiry_date: input.expiryDate,
+        notes: input.notes?.trim() || null,
+      })
+      .select('id,kind,title,expiry_date,notes')
+      .single();
+    if (error || !data) return false;
+    setPersonalDocuments((prev) =>
+      [mapPersonalDocumentRow(data), ...prev].sort((a, b) => a.expiryDate.localeCompare(b.expiryDate))
+    );
+    logEvent('personal_document_added', { kind: input.kind });
+    return true;
+  };
+
+  const updatePersonalDocument = async (id: string, input: Omit<PersonalDocument, 'id'>): Promise<boolean> => {
+    if (!profile) return false;
+    const title = input.title.trim();
+    if (!title || !input.expiryDate) return false;
+    const existing = personalDocuments.find((d) => d.id === id);
+    const optimistic: PersonalDocument = {
+      id,
+      kind: input.kind,
+      title,
+      expiryDate: input.expiryDate,
+      notes: input.notes?.trim() || null,
+    };
+    setPersonalDocuments((prev) =>
+      prev.map((d) => (d.id === id ? optimistic : d)).sort((a, b) => a.expiryDate.localeCompare(b.expiryDate))
+    );
+    const { error } = await supabase
+      .from('personal_documents')
+      .update({
+        kind: optimistic.kind,
+        title: optimistic.title,
+        expiry_date: optimistic.expiryDate,
+        notes: optimistic.notes,
+      })
+      .eq('id', id)
+      .eq('profile_id', profile.id);
+    if (error && existing) {
+      setPersonalDocuments((prev) =>
+        prev.map((d) => (d.id === id ? existing : d)).sort((a, b) => a.expiryDate.localeCompare(b.expiryDate))
+      );
+      return false;
+    }
+    logEvent('personal_document_updated', { id, kind: optimistic.kind });
+    return true;
+  };
+
+  const removePersonalDocument = async (id: string) => {
+    if (!profile) return;
+    const existing = personalDocuments.find((d) => d.id === id);
+    setPersonalDocuments((prev) => prev.filter((d) => d.id !== id));
+    const { error } = await supabase.from('personal_documents').delete().eq('id', id).eq('profile_id', profile.id);
+    if (error && existing) {
+      setPersonalDocuments((prev) => [...prev, existing].sort((a, b) => a.expiryDate.localeCompare(b.expiryDate)));
+      Alert.alert('صار خطأ', 'تعذّر حذف الوثيقة، حاول مرة ثانية.');
+    } else if (!error) {
+      logEvent('personal_document_removed', { id });
+    }
+  };
+
+  const addManualVisitedPlace = async (
+    name: string,
+    kind: 'country' | 'city',
+    country: string | null
+  ): Promise<boolean> => {
+    if (!profile) return false;
+    const trimmed = name.trim();
+    if (!trimmed) return false;
+    const { data, error } = await supabase
+      .from('manual_visited_places')
+      .insert({ profile_id: profile.id, name: trimmed, kind, country })
+      .select('id,name,country,kind,visited_at')
+      .single();
+    if (error || !data) return false;
+    setManualVisitedPlaces((prev) => [
+      {
+        id: data.id,
+        name: data.name,
+        country: data.country ?? null,
+        kind: data.kind === 'country' ? 'country' : 'city',
+        visitedAt: new Date(data.visited_at).getTime(),
+      },
+      ...prev,
+    ]);
+    return true;
+  };
+
+  const removeManualVisitedPlace = async (id: string) => {
+    if (!profile) return;
+    const { error } = await supabase.from('manual_visited_places').delete().eq('id', id).eq('profile_id', profile.id);
+    if (error) {
+      Alert.alert('ما انحذف المكان', 'تأكد من الاتصال وحاول مرة ثانية.');
+      return;
+    }
+    setManualVisitedPlaces((prev) => prev.filter((item) => item.id !== id));
+  };
+
+  const addTripTemplate = (input: NewTripTemplateInput): TripTemplate => {
+    const template: TripTemplate = {
+      id: uid('tpl'),
+      title: input.title,
+      destinationId: input.destinationId,
+      authorName: currentUser.name,
+      isMine: true,
+      days: input.days,
+      items: input.items.map((item) => ({ ...item, id: uid('tplitem') })),
+    };
+    setTripTemplates((prev) => [template, ...prev]);
+    return template;
+  };
+
+  const removeTripTemplate = (id: string) => {
+    setTripTemplates((prev) => prev.filter((t) => t.id !== id));
+  };
+
+  const applyTripTemplate = async (templateId: string): Promise<Trip | null> => {
+    const template = tripTemplates.find((t) => t.id === templateId);
+    if (!template) return null;
+    const destination = cityOf(template.destinationId);
+    const trip = await createTrip({
+      title: template.title,
+      destination: destination?.name ?? template.destinationId,
+      coverImage: destination?.image ?? NEUTRAL_COVER,
+      startDate: '—',
+      endDate: '—',
+      memberIds: [],
+      budgetTotal: 0,
+      travelerType: null,
+      needs: [],
+      datesMode: 'exact',
+      flexibleMonth: null,
+      flexibleDays: null,
+    });
+    if (!trip) return null;
+    let missing = 0;
+    for (const item of template.items) {
+      const added = await addItineraryItem(trip.id, {
+        day: 'غير محدد',
+        time: '—',
+        title: item.label,
+        itemDate: null,
+        slot: null,
+        placeId: null,
+        kind: 'place',
+      });
+      if (!added) missing += 1;
+    }
+    alertMissingItems(missing, template.items.length);
+    return trip;
+  };
+
+  const searchVenues = async (query: string): Promise<PlaceSearchResult[]> => {
+    const trimmed = query.trim();
+    if (!trimmed) return [];
+    try {
+      const { data, error } = await supabase.functions.invoke('places-search', {
+        body: { query: trimmed },
+      });
+      if (error || !Array.isArray(data?.results)) return [];
+      return data.results as PlaceSearchResult[];
+    } catch {
+      return [];
+    }
+  };
+
+  const checkInToVenue = async (
+    venue: PlaceSearchResult,
+    isPrivate = false,
+    extra?: { note?: string; photoUrl?: string | null; taggedIds?: string[] }
+  ): Promise<{ error: string | null }> => {
+    if (!profile) return { error: 'يحتاج حساب حقيقي' };
+    const { data, error } = await supabase
+      .from('check_ins')
+      .insert({
+        user_id: profile.id,
+        venue_id: venue.id,
+        venue_name: venue.name,
+        venue_address: venue.address,
+        venue_category: venue.category,
+        lat: venue.lat,
+        lng: venue.lng,
+        is_private: isPrivate,
+        note: extra?.note ?? '',
+        photo_url: extra?.photoUrl ?? null,
+        tagged_ids: extra?.taggedIds ?? [],
+      })
+      .select('id,venue_id,venue_name,venue_address,venue_category,lat,lng,is_private,note,photo_url,tagged_ids,created_at')
+      .single();
+    if (error || !data) return { error: 'تعذّر تسجيل الوصول، حاول مرة ثانية' };
+    setMyCheckIns((prev) => [mapCheckInRow(data), ...prev]);
+    return { error: null };
+  };
+
+  const removeCheckIn = async (id: string): Promise<{ error: string | null }> => {
+    const { data, error } = await supabase.from('check_ins').delete().eq('id', id).select('photo_url');
+    if (error || !data?.length) return { error: 'تعذّر حذف تسجيل الوصول. تأكد من الاتصال وحاول مرة ثانية.' };
+    setMyCheckIns((prev) => prev.filter((c) => c.id !== id));
+    await removeOwnPhoto('check-in-photos', data[0].photo_url);
+    return { error: null };
+  };
+
+  const loadVenueCheckIns = async (venueId: string): Promise<CheckInRecord[]> => {
+    try {
+      const { data } = await supabase
+        .from('check_ins')
+        .select(
+          'id,venue_id,venue_name,venue_address,venue_category,lat,lng,is_private,note,photo_url,tagged_ids,created_at,user:profiles!check_ins_user_id_fkey(id,name,emoji,color,avatar_url)'
+        )
+        .eq('venue_id', venueId)
+        .order('created_at', { ascending: false })
+        .limit(30);
+      return (data ?? []).map(mapCheckInRow);
+    } catch {
+      return [];
+    }
+  };
+
+  // "مسافرين هنا الحين" on a destination page: real check-ins (not the old
+  // static demo list) at any real place within that destination, in the
+  // last 24h. RLS on check_ins only exposes your own + friends' rows, so
+  // this surfaces friends who are actually there — not a public city count,
+  // which the DB doesn't let us compute without inventing a number.
+  const loadDestinationCheckIns = async (destinationId: string): Promise<CheckInRecord[]> => {
+    try {
+      const placeIds = contentPlaces.filter((p) => p.destinationId === destinationId).map((p) => p.id);
+      if (placeIds.length === 0) return [];
+      const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+      const { data } = await supabase
+        .from('check_ins')
+        .select(
+          'id,venue_id,venue_name,venue_address,venue_category,note,photo_url,tagged_ids,created_at,user:profiles!check_ins_user_id_fkey(id,name,emoji,color,avatar_url)'
+        )
+        .in('venue_id', placeIds)
+        .gte('created_at', since)
+        .order('created_at', { ascending: false })
+        .limit(30);
+      return (data ?? []).map(mapCheckInRow);
+    } catch {
+      return [];
+    }
+  };
+
+  // Friends' activity feed: RLS on check_ins already limits rows to the
+  // caller's own + friends' non-private check-ins, so an unfiltered query
+  // ordered by time is already the correct "people I follow" feed — we
+  // just exclude the caller's own rows client-side (those live in "My
+  // check-ins" already).
+  const loadFriendsCheckInFeed = async (): Promise<CheckInRecord[]> => {
+    if (!profile) return [];
+    try {
+      const { data } = await supabase
+        .from('check_ins')
+        .select(
+          'id,venue_id,venue_name,venue_address,venue_category,lat,lng,is_private,note,photo_url,tagged_ids,created_at,user:profiles!check_ins_user_id_fkey(id,name,emoji,color,avatar_url)'
+        )
+        .neq('user_id', profile.id)
+        .order('created_at', { ascending: false })
+        .limit(50);
+      return (data ?? []).map(mapCheckInRow);
+    } catch {
+      return [];
+    }
+  };
+
+  // Last 7 days of check-ins visible to the caller (own + friends', same
+  // RLS scope as above) — the raw data a weekly leaderboard is computed
+  // from client-side in utils/checkInLeaderboard.ts.
+  const loadWeeklyCheckIns = async (): Promise<CheckInRecord[]> => {
+    if (!profile) return [];
+    try {
+      const since = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
+      const { data } = await supabase
+        .from('check_ins')
+        .select(
+          'id,venue_id,venue_name,venue_address,venue_category,lat,lng,is_private,note,photo_url,tagged_ids,created_at,user:profiles!check_ins_user_id_fkey(id,name,emoji,color,avatar_url)'
+        )
+        .gte('created_at', since)
+        .order('created_at', { ascending: false })
+        .limit(300);
+      return (data ?? []).map(mapCheckInRow);
+    } catch {
+      return [];
+    }
+  };
+
+  const value = useMemo<AppStateValue>(
+    () => ({
+      currentUser,
+      friends,
+      friendsLoading,
+      blockedUserIds,
+      incomingRequests,
+      outgoingRequests,
+      notifications,
+      tripUnread,
+      markTripRead,
+      markNotificationRead,
+      markAllNotificationsRead,
+      trips,
+      tripsLoading,
+      tripsOffline,
+      showingSavedCopy: tripsOffline || listsOffline,
+      reloadAll,
+      pendingTripWritesCount,
+      countUnsentChanges: () => pendingTripMutationsRef.current.length,
+      guideMessages,
+      guideThinking,
+      communities,
+      communitiesLoading,
+      communityRequests,
+      feedback,
+      visitedStamps,
+      recommendedPlaceIds,
+      favoriteDestinationIds,
+      loyaltyMemberships,
+      wishlist,
+      manualVisitedPlaces,
+      tripTemplates,
+      personalDocuments,
+      addFriend,
+      removeFriend,
+      blockUser,
+      unblockUser,
+      acceptFriendRequest,
+      declineFriendRequest,
+      cancelFriendRequest,
+      createTrip,
+      confirmTripDates,
+      moveTripDates,
+      publishTrip,
+      updateTripBudget,
+      updateTripCurrency,
+      updateTripLength,
+      addSameGroup,
+      deleteTrip,
+      leaveTrip,
+      copyPublishedTrip,
+      joinTripByCode,
+      previewTripByCode,
+      addMember,
+      addBudgetItem,
+      removeBudgetItem,
+      addSettlement,
+      refreshSettlements,
+      removeSettlement,
+      removeMember,
+      resetTripCode,
+      transferTrip,
+      setTripWebOpen,
+      refreshTripPeople,
+      saveTripPerson,
+      removeTripPerson,
+      addItineraryItem,
+      updateItineraryItem,
+      removeItineraryItem,
+      addChecklistItem,
+      updateChecklistItem,
+      toggleChecklistItem,
+      removeChecklistItem,
+      applyTripRealtimeChange,
+      sendGuideMessage,
+      resetGuideConversation,
+      joinCommunity,
+      leaveCommunity,
+      submitCommunityRequest,
+      reportCommunityMessage,
+      reportCommunityMember,
+      reportUser,
+      sendFeedback,
+      toggleVisited,
+      toggleRecommended,
+      toggleFavoriteDestination,
+      addLoyaltyMembership,
+      removeLoyaltyMembership,
+      addWishlistItem,
+      removeWishlistItem,
+      addPersonalDocument,
+      updatePersonalDocument,
+      removePersonalDocument,
+      addManualVisitedPlace,
+      removeManualVisitedPlace,
+      addTripTemplate,
+      removeTripTemplate,
+      applyTripTemplate,
+      myCheckIns,
+      myCheckInsLoading,
+      searchVenues,
+      checkInToVenue,
+      removeCheckIn,
+      loadVenueCheckIns,
+      loadDestinationCheckIns,
+      loadFriendsCheckInFeed,
+      loadWeeklyCheckIns,
+      loadTrips,
+      loadFriends,
+      loadFriendRequests,
+      loadNotifications,
+      followersCount,
+      followingCount,
+      followingIds,
+      followUser,
+      unfollowUser,
+      loadPublicProfile,
+      loadUserVisitedPlaces,
+      loadFollowers,
+      loadFollowing,
+      myPosts,
+      myPostsLoading,
+      addTravelPost,
+      removeTravelPost,
+      loadUserPosts,
+      loadFollowingFeed,
+      meetupMatches,
+    }),
+    [
+      currentUser,
+      friends,
+      friendsLoading,
+      blockedUserIds,
+      incomingRequests,
+      outgoingRequests,
+      notifications,
+      tripUnread,
+      trips,
+      tripsLoading,
+      tripsOffline,
+      listsOffline,
+      pendingTripWritesCount,
+      guideMessages,
+      guideThinking,
+      communities,
+      communitiesLoading,
+      communityRequests,
+      feedback,
+      visitedStamps,
+      recommendedPlaceIds,
+      favoriteDestinationIds,
+      loyaltyMemberships,
+      wishlist,
+      manualVisitedPlaces,
+      tripTemplates,
+      personalDocuments,
+      myCheckIns,
+      myCheckInsLoading,
+      followersCount,
+      followingCount,
+      followingIds,
+      myPosts,
+      myPostsLoading,
+      meetupMatches,
+    ]
+  );
+
+  if (!hydrated) {
+    return (
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: themeColors.background }}>
+        <ActivityIndicator color={themeColors.primary} />
+      </View>
+    );
+  }
+
+  return <AppStateContext.Provider value={value}>{children}</AppStateContext.Provider>;
+}
+
+export function useAppState(): AppStateValue {
+  const ctx = useContext(AppStateContext);
+  if (!ctx) {
+    throw new Error('useAppState must be used within AppStateProvider');
+  }
+  return ctx;
+}
