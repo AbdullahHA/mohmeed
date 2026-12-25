@@ -387,7 +387,7 @@ export default function TripDetailScreen() {
             </TouchableOpacity>
           ) : null}
 
-          <VisitRatingCard trip={trip} />
+          {activeTab === 'schedule' ? <VisitRatingCard trip={trip} /> : null}
 
           <View style={styles.tabs}>
             <SegmentedTabs tabs={TABS} value={activeTab} onChange={setActiveTab} />
@@ -527,13 +527,13 @@ export default function TripDetailScreen() {
                               accessibilityLabel={`مين عليه ${item.title} ومتى`}
                             >
                               {assignee ? (
-                                <PersonAvatar avatarUrl={assignee.avatarUrl} size={28} />
+                                <PersonAvatar avatarUrl={assignee.avatarUrl} name={assignee.name} size={28} />
                               ) : (
                                 <Ionicons name="person-add-outline" size={iconSize.sm} color={colors.textMuted} />
                               )}
                             </TouchableOpacity>
                           ) : assignee ? (
-                            <PersonAvatar avatarUrl={assignee.avatarUrl} size={28} />
+                            <PersonAvatar avatarUrl={assignee.avatarUrl} name={assignee.name} size={28} />
                           ) : null}
                         </TouchableOpacity>
                       );

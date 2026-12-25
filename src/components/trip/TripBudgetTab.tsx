@@ -284,7 +284,7 @@ export default function TripBudgetTab({ trip, canEdit, isOwner, personOf, nameOf
           <View style={styles.list}>
             {balances.map(({ personId, net }, index) => (
               <View key={personId} style={[styles.row, index > 0 && styles.rowBorder]}>
-                <PersonAvatar avatarUrl={personOf(personId)?.avatarUrl} size={40} style={isFormer(personId) && styles.former} />
+                <PersonAvatar avatarUrl={personOf(personId)?.avatarUrl} name={nameOf(personId)} size={40} style={isFormer(personId) && styles.former} />
                 <View style={styles.flex}>
                   <Text style={styles.rowTitle}>{net > 0 ? `لك عند ${nameOf(personId)}` : `عليك إلى ${nameOf(personId)}`}</Text>
                   <Text style={[styles.rowAmount, { color: net > 0 ? colors.successDark : colors.accentDark }]}>{money(Math.abs(net))}</Text>
@@ -313,7 +313,7 @@ export default function TripBudgetTab({ trip, canEdit, isOwner, personOf, nameOf
                   accessibilityHint="تراجع عن السداد"
                   onPress={() => confirmUndoPaid(settlement)}
                 >
-                  <PersonAvatar avatarUrl={personOf(otherId)?.avatarUrl} size={40} style={isFormer(otherId) && styles.former} />
+                  <PersonAvatar avatarUrl={personOf(otherId)?.avatarUrl} name={nameOf(otherId)} size={40} style={isFormer(otherId) && styles.former} />
                   <View style={styles.flex}>
                     <Text style={styles.rowTitle}>{nameOf(otherId)}</Text>
                     <Text style={styles.rowSub}>{settlement.fromId === meId ? 'سددت له' : 'سدد لك'} {money(settlement.amount)}</Text>

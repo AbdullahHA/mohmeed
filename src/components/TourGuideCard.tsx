@@ -24,7 +24,7 @@ export default function TourGuideCard({ guide, onPress, destinationName, width }
     <TouchableOpacity style={[styles.card, width != null && { width }]} activeOpacity={0.88} onPress={onPress} accessibilityRole="button">
       <View style={styles.cardTop}>
         <View>
-          <PersonAvatar avatarUrl={guide.photo_url} size={52} />
+          <PersonAvatar avatarUrl={guide.photo_url} name={guide.full_name} size={52} />
           <View style={styles.verifiedBadge}>
             <Ionicons name="checkmark-circle" size={iconSize.sm} color={colors.success} />
           </View>

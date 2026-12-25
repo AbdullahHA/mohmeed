@@ -92,7 +92,7 @@ export default function BlockedUsersScreen() {
         <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.list}>
           {users.map((user) => (
             <View key={user.id} style={styles.row}>
-              <PersonAvatar avatarUrl={user.avatarUrl} size={40} />
+              <PersonAvatar avatarUrl={user.avatarUrl} name={user.name} size={40} />
               <View style={styles.rowBody}>
                 <Text style={styles.rowTitle} numberOfLines={1}>{user.name}</Text>
                 <Text style={styles.rowSubtitle} numberOfLines={1}>@{user.username}</Text>

@@ -568,7 +568,7 @@ export default function CreateTripScreen() {
                                 activeOpacity={0.8}
                                 onPress={() => toggleFriend(friend.id)}
                               >
-                                <PersonAvatar avatarUrl={friend.avatarUrl} size={32} />
+                                <PersonAvatar avatarUrl={friend.avatarUrl} name={friend.name} size={32} />
                                 <Text style={styles.friendName}>{friend.name}</Text>
                                 <Ionicons
                                   name={selected ? 'checkmark-circle' : 'ellipse-outline'}

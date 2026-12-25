@@ -146,7 +146,7 @@ function Sheet({ placeName, cityName, isRestaurant, trips, onClose, onAdd, onNew
               <Text style={styles.notifyTitle}>خبّر الشلة</Text>
               <View style={styles.faces}>
                 {others.slice(0, 5).map((m) => (
-                  <PersonAvatar key={m.id} avatarUrl={m.avatarUrl} size={22} />
+                  <PersonAvatar key={m.id} avatarUrl={m.avatarUrl} name={m.name} size={22} />
                 ))}
               </View>
               <Switch value={notifyGroup} onValueChange={setNotifyGroup} accessibilityLabel="خبّر الشلة" />

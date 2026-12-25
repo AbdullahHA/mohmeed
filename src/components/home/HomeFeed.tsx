@@ -56,7 +56,7 @@ export default function HomeFeed({ feed }: { feed: ReturnType<typeof useFollowin
             onPress={() => setOpen(item)}
           >
             <View style={styles.who}>
-              <PersonAvatar avatarUrl={author.avatarUrl} size={32} />
+              <PersonAvatar avatarUrl={author.avatarUrl} name={author.name} size={32} />
               <View style={styles.names}>
                 <PersonName userId={author.id} style={styles.name}>{author.name}</PersonName>
                 <Text style={styles.when}>{when}</Text>

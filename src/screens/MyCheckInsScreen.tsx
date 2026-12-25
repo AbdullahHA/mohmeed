@@ -205,7 +205,7 @@ export default function MyCheckInsScreen() {
                 renderItem={({ item }) => (
                   <View style={styles.feedCard}>
                     <View style={styles.feedRow}>
-                      <PersonAvatar avatarUrl={item.user?.avatarUrl} size={40} />
+                      <PersonAvatar avatarUrl={item.user?.avatarUrl} name={item.user?.name} size={40} />
                       <View style={styles.rowTextWrap}>
                         <Text style={styles.rowName}>
                           <Text style={styles.feedActorName}>{item.user?.name ?? 'صديق'}</Text> سجّل وصوله في {item.venueName}
@@ -250,7 +250,7 @@ export default function MyCheckInsScreen() {
                     <View style={styles.rankBadge}>
                       <Text style={styles.rankBadgeText}>{index === 0 ? '👑' : `#${index + 1}`}</Text>
                     </View>
-                    <PersonAvatar avatarUrl={item.avatarUrl} size={40} />
+                    <PersonAvatar avatarUrl={item.avatarUrl} name={item.name} size={40} />
                     <View style={styles.rowTextWrap}>
                       <Text style={styles.rowName}>{item.userId === profile?.id ? 'أنت' : item.name}</Text>
                       <Text style={styles.rowMeta}>{item.distinctVenues} {item.distinctVenues === 1 ? 'مكان' : 'أماكن'} مختلفة</Text>

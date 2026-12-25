@@ -57,7 +57,7 @@ export default function ProfileIdentity({
         end={{ x: 1, y: 1 }}
         style={styles.avatarRing}
       >
-        <PersonAvatar avatarUrl={avatarUrl} size={80} style={styles.avatarInner} />
+        <PersonAvatar avatarUrl={avatarUrl} name={name} size={80} style={styles.avatarInner} />
       </LinearGradient>
 
       <View style={styles.nameRow}>

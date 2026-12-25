@@ -128,7 +128,7 @@ export default function TourGuideInboxScreen() {
                 })
               }
             >
-              <PersonAvatar avatarUrl={item.avatarUrl} size={48} />
+              <PersonAvatar avatarUrl={item.avatarUrl} name={item.name} size={48} />
               <View style={styles.rowText}>
                 <Text style={styles.name} numberOfLines={1}>{item.name}</Text>
                 <Text style={styles.last} numberOfLines={1}>{item.lastMessage ?? 'ابدأ المحادثة'}</Text>

@@ -35,7 +35,7 @@ function Person({ person, note, onPress }: { person: Friend; note?: string; onPr
   const styles = useMemo(() => createStyles(colors), [colors]);
   return (
     <TouchableOpacity style={styles.person} activeOpacity={0.8} accessibilityRole="button" onPress={onPress}>
-      <PersonAvatar avatarUrl={person.avatarUrl} size={44} />
+      <PersonAvatar avatarUrl={person.avatarUrl} name={person.name} size={44} />
       <View style={styles.textWrap}>
         <PersonName userId={person.id} style={styles.name}>{person.name}</PersonName>
         <Text style={styles.username} numberOfLines={1}>@{person.username}</Text>

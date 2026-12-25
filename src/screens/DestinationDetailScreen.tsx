@@ -549,7 +549,7 @@ export default function DestinationDetailScreen() {
                 >
                   <PostThumb uri={post.imageUrl} style={styles.postImage} />
                   <View style={styles.postAuthorRow}>
-                    <PersonAvatar avatarUrl={post.authorAvatarUrl ?? undefined} size={18} />
+                    <PersonAvatar avatarUrl={post.authorAvatarUrl ?? undefined} name={post.authorName} size={18} />
                     <PersonName userId={post.userId} style={styles.postAuthorName} numberOfLines={1}>{post.authorName}</PersonName>
                   </View>
                 </TouchableOpacity>

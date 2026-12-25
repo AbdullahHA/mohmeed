@@ -91,7 +91,7 @@ export default function ChecklistItemSheet({ trip, item, groups, members, nameOf
               accessibilityState={{ checked: selected }}
               onPress={() => setAssigneeId(selected ? null : member.id)}
             >
-              <PersonAvatar avatarUrl={member.avatarUrl} size={28} />
+              <PersonAvatar avatarUrl={member.avatarUrl} name={member.name} size={28} />
               <Text style={[styles.personName, selected && styles.activeText]} numberOfLines={1}>{nameOf(member.id)}</Text>
               {selected ? <Ionicons name="checkmark-circle" size={iconSize.md} color={colors.primaryInk} /> : null}
             </TouchableOpacity>

@@ -291,7 +291,7 @@ export default function PlaceDetailScreen() {
             <View style={styles.ratingsList}>
               {shownRatings.map((r) => (
                 <View key={r.id} style={styles.ratingRow}>
-                  <PersonAvatar avatarUrl={r.user?.avatarUrl ?? null} size={32} />
+                  <PersonAvatar avatarUrl={r.user?.avatarUrl ?? null} name={r.user?.name} size={32} />
                   <View style={styles.ratingTextWrap}>
                     <View style={styles.ratingTopRow}>
                       <Text

@@ -224,7 +224,7 @@ export default function TripMembersScreen() {
                   accessibilityLabel={isSelf ? 'أنت' : member.name}
                   onPress={() => navigation.navigate('UserProfile', { userId: member.id })}
                 >
-                  <PersonAvatar avatarUrl={member.avatarUrl} size={44} />
+                  <PersonAvatar avatarUrl={member.avatarUrl} name={member.name} size={44} />
                   <View style={styles.personText}>
                     <PersonName userId={isSelf ? null : member.id} style={styles.name} numberOfLines={1}>{isSelf ? 'أنت' : member.name}</PersonName>
                     <Text style={styles.role}>{ROLE_LABELS[roleOf(member.id)]}</Text>
@@ -300,7 +300,7 @@ export default function TripMembersScreen() {
                   accessibilityState={{ checked: selected }}
                   onPress={() => setHeirId(member.id)}
                 >
-                  <PersonAvatar avatarUrl={member.avatarUrl} size={40} />
+                  <PersonAvatar avatarUrl={member.avatarUrl} name={member.name} size={40} />
                   <Text style={[styles.name, styles.personText]} numberOfLines={1}>{member.name}</Text>
                   <Ionicons
                     name={selected ? 'checkmark-circle' : 'ellipse-outline'}
@@ -401,7 +401,7 @@ export default function TripMembersScreen() {
               {invitable.map((friend, index) => (
                 <View key={friend.id} style={[styles.row, index > 0 && styles.rowBorder]}>
                   <View style={styles.person}>
-                    <PersonAvatar avatarUrl={friend.avatarUrl} size={44} />
+                    <PersonAvatar avatarUrl={friend.avatarUrl} name={friend.name} size={44} />
                     <Text style={[styles.name, styles.personText]} numberOfLines={1}>{friend.name}</Text>
                   </View>
                   <TouchableOpacity

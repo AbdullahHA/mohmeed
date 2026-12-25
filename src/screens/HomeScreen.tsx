@@ -163,7 +163,7 @@ export default function HomeScreen() {
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />}
       >
         <View style={styles.header}>
-          <PersonAvatar avatarUrl={currentUser.avatarUrl} size={40} />
+          <PersonAvatar avatarUrl={currentUser.avatarUrl} name={currentUser.name} size={40} />
           <View style={styles.words}>
             <Text style={styles.greeting}>{hour >= 4 && hour < 12 ? 'صباح الخير' : 'مساء الخير'}</Text>
             <Text style={styles.name}>{currentUser.name}</Text>

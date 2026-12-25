@@ -175,7 +175,7 @@ export default function FollowListScreen() {
                   accessibilityRole="button"
                   onPress={() => navigation.push('UserProfile', { userId: item.id })}
                 >
-                  <PersonAvatar avatarUrl={item.avatarUrl} size={44} />
+                  <PersonAvatar avatarUrl={item.avatarUrl} name={item.name} size={44} />
                   <View style={styles.words}>
                     <PersonName userId={item.id} style={styles.name}>{item.name}</PersonName>
                     <Text style={styles.username}>{item.isFriend ? 'من أصدقائك' : `@${item.username}`}</Text>

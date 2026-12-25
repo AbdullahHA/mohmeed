@@ -44,5 +44,4 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  letter: { color: colors.primaryInk, fontWeight: '700', textAlign: 'center' },
 });

@@ -69,7 +69,7 @@ export default function PersonFacts({ head, stats, sharedCities, onPassport }: P
           {mutualFriends.length > 0 ? (
             <View style={styles.faces} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
               {mutualFriends.slice(0, 2).map((friend, i) => (
-                <PersonAvatar key={friend.id} avatarUrl={friend.avatarUrl} size={24} style={i > 0 ? styles.secondFace : undefined} />
+                <PersonAvatar key={friend.id} avatarUrl={friend.avatarUrl} name={friend.name} size={24} style={i > 0 ? styles.secondFace : undefined} />
               ))}
             </View>
           ) : null}
