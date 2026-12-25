@@ -1,4 +1,5 @@
 import { SLOT_LABELS } from '../components/SlotPicker';
+import { daysBetween, toIsoDate } from './tripDates';
 import type { ItineraryItem, ItinerarySlot } from '../types';
 
 const SLOT_START: Record<ItinerarySlot, number> = {
@@ -65,13 +66,22 @@ const SLOT_END: Record<ItinerarySlot, number> = {
 /** An item with an exact time stays "next" this long after it, for whoever is running late. */
 const GRACE_MINUTES = 60;
 
+function endOf(item: ItineraryItem): number {
+  const minutes = minutesOf(item.time);
+  if (minutes !== null) return minutes + GRACE_MINUTES;
+  return item.slot ? SLOT_END[item.slot] : Infinity;
+}
+
+const minutesNow = (now: Date) => now.getHours() * 60 + now.getMinutes();
+
 /** What comes next out of one day's items, or null when the day is over. */
 export function nextOfDay(items: ItineraryItem[], now: Date): ItineraryItem | null {
-  const current = now.getHours() * 60 + now.getMinutes();
-  const until = (item: ItineraryItem) => {
-    const minutes = minutesOf(item.time);
-    if (minutes !== null) return minutes + GRACE_MINUTES;
-    return item.slot ? SLOT_END[item.slot] : Infinity;
-  };
-  return sortByTime(items).find((item) => current < until(item)) ?? null;
+  return sortByTime(items).find((item) => minutesNow(now) < endOf(item)) ?? null;
+}
+
+/** Its time has passed, no more than `days` ago. One without a time is over the next day. */
+export function isItemOver(item: ItineraryItem, now: Date, days: number): boolean {
+  if (!item.itemDate) return false;
+  const ago = daysBetween(item.itemDate, toIsoDate(now));
+  return ago === 0 ? minutesNow(now) >= endOf(item) : ago > 0 && ago <= days;
 }
