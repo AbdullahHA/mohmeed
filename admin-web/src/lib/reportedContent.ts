@@ -137,8 +137,10 @@ export async function loadStoredContent(reports: Reported[]) {
 export const canRemoveMessage = (report: Reported, role: AdminRole) => report.verified === true && ['owner', 'mod'].includes(role);
 
 /** Removes the message a report is about. `removed` is false when it was already gone. */
-export async function removeReportedMessage(reportId: string): Promise<{ removed: boolean; error: string | null }> {
-  const { data, error } = await supabase.rpc('remove_reported_message', { _report_id: reportId });
+export async function removeReportedMessage(report: { id: string; content_text?: string | null }): Promise<{ removed: boolean; error: string | null }> {
+  const { data, error } = await supabase.rpc('remove_reported_message', { _report_id: report.id });
+  const path = photoPath(report.content_text);
+  if (!error && path) await supabase.storage.from('trip-chat').remove([path]);
   return { removed: data === true, error: error ? friendlyDbError(error) : null };
 }
 

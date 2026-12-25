@@ -323,7 +323,7 @@ export default function UserReports() {
     )
       return;
     setBusyKey(report.id);
-    const { removed: done, error } = await removeReportedMessage(report.id);
+    const { removed: done, error } = await removeReportedMessage(report);
     setBusyKey(null);
     if (error) {
       showToast(`ما قدرنا نحذف الرسالة: ${error}`);
