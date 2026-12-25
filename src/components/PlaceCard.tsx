@@ -15,6 +15,7 @@ import { useTheme } from '../context/ThemeContext';
 import { useAppState } from '../context/AppState';
 import { useAuth } from '../context/AuthContext';
 import { useRequireAccount } from '../hooks/useRequireAccount';
+import { useSendToChat } from '../hooks/useSendToChat';
 import { getMapsUrl } from '../utils/place';
 import { supabase } from '../lib/supabase';
 import AddToTripSheet from './AddToTripSheet';
@@ -39,6 +40,7 @@ export default function PlaceCard({ place, onPress }: Props) {
   const { trips, addItineraryItem, removeItineraryItem, recommendedPlaceIds, toggleRecommended } = useAppState();
   const { profile } = useAuth();
   const { requireAccount } = useRequireAccount();
+  const sendToChat = useSendToChat();
   const [pickerVisible, setPickerVisible] = useState(false);
   const [toast, setToast] = useState<{ tripId: string; tripTitle: string; itemId: string } | null>(null);
   const mapsUrl = getMapsUrl(place.coordinate);
@@ -143,6 +145,10 @@ export default function PlaceCard({ place, onPress }: Props) {
             <Ionicons name="navigate-outline" size={iconSize.xs} color={colors.text} />
             <Text style={styles.actionText}>الاتجاهات</Text>
           </TouchableOpacity>
+          <TouchableOpacity style={styles.actionButton} activeOpacity={0.8} onPress={() => sendToChat.sendPlace(place)}>
+            <Ionicons name="chatbubble-ellipses-outline" size={iconSize.xs} color={colors.text} />
+            <Text style={styles.actionText}>أرسله لربعك</Text>
+          </TouchableOpacity>
           {place.website ? (
             <TouchableOpacity
               style={styles.actionButton}
@@ -169,6 +175,7 @@ export default function PlaceCard({ place, onPress }: Props) {
         }}
       />
 
+      {sendToChat.sheet}
       {toast ? (
         <AddedToast
           tripTitle={toast.tripTitle}

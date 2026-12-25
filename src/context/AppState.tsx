@@ -13,8 +13,8 @@ import { uniqueTopic } from '../lib/realtimeTopic';
 import { maybeRequestPushPermission, refreshPushToken } from '../lib/pushNotifications';
 import { logEvent } from '../lib/analytics';
 import { foldArabic } from '../lib/arabic';
-import { describeGuideQuestion, destinationsForGuide, guideMessageText, searchAppPlaces } from '../lib/guideSearch';
-import { logGuideQuestion, logGuideReply } from '../lib/guideQuestions';
+import { describeGuideQuestion, destinationsForGuide, cityAskedAbout, guideMessageText, searchAppPlaces } from '../lib/guideSearch';
+import { logGuideQuestion, guideReplyText, logGuideReply } from '../lib/guideQuestions';
 import { answerFromCatalog, readCatalogQuestion } from '../lib/guideCatalog';
 import { moveItemDay } from '../lib/tripDates';
 import { tripDocumentsAnywhere } from '../lib/tripDocuments';
@@ -62,13 +62,14 @@ import type {
   TripDatesMode,
   AppNotification,
 } from '../types';
+import type { ChatKind } from '../lib/chats';
 import { ensureAiConsent } from '../lib/aiConsent';
 
 
 const WELCOME_MESSAGE: ChatMessage = {
   id: 'guide-welcome',
   fromId: 'guide',
-  text: 'مرحباً بك في يلا نسافر 👋 أنا سند، سندك اللي يضبطك. اسألني عن أفضل الوجهات، الفنادق، أو المطاعم في أي شهر.',
+  text: 'هلا، أنا سند. قل لي وين رايح وكم يوم، وأرتبها لك',
   at: Date.now(),
 };
 
@@ -90,8 +91,18 @@ type PersistedState = {
 
 /** The post, message or comment a report is about. */
 export type ReportedContent = {
-  kind: 'post' | 'trip_message' | 'check_in_comment' | 'place_rating' | 'guide_review' | 'community_message' | 'published_trip';
+  kind:
+    | 'post'
+    | 'trip_message'
+    | 'direct_message'
+    | 'guide_message'
+    | 'check_in_comment'
+    | 'place_rating'
+    | 'guide_review'
+    | 'community_message'
+    | 'published_trip';
   id: string;
+  /** Not needed for a message: the server copies it. */
   text?: string;
 };
 
@@ -100,6 +111,9 @@ type LegacyLocalLists = {
   loyaltyMemberships: LoyaltyMembership[];
   wishlist: WishlistItem[];
 };
+
+// A little more than the server's own limit, so its answer comes first.
+const GUIDE_WAIT_MS = 100_000;
 
 const LEGACY_LISTS_MIGRATED_KEY = 'yalla-nsafer:legacy-lists-migrated:v1';
 
@@ -117,6 +131,8 @@ type NewTripInput = {
   flexibleMonth: string | null;
   flexibleDays: number | null;
 };
+
+type PlanItem = Pick<ItineraryItem, 'id' | 'title' | 'day' | 'itemDate' | 'placeId'> & { dayNumber: number | null };
 
 type NewCommunityRequestInput = {
   name: string;
@@ -150,6 +166,9 @@ type AppStateValue = {
   guideThinking: boolean;
   communities: Community[];
   communitiesLoading: boolean;
+  /** The last try didn't reach the server. What's shown is the saved copy, if there is one. */
+  communitiesFailed: boolean;
+  loadCommunities: () => Promise<void>;
   communityRequests: CommunityRequest[];
   feedback: Feedback | null;
   visitedStamps: VisitedStamp[];
@@ -166,8 +185,7 @@ type AppStateValue = {
   outgoingRequests: Friend[];
   notifications: AppNotification[];
   /** Messages waiting in each trip's chat. */
-  tripUnread: Record<string, number>;
-  markTripRead: (tripId: string) => void;
+  markChatRead: (kind: ChatKind, chatId: string) => void;
   markNotificationRead: (id: string) => Promise<void>;
   markAllNotificationsRead: () => Promise<void>;
   addFriend: (username: string) => Promise<{ error: string | null }>;
@@ -215,6 +233,8 @@ type AppStateValue = {
   saveTripPerson: (tripId: string, person: Pick<TripPerson, 'name' | 'kind' | 'needs'> & { id?: string }) => Promise<{ error: string | null }>;
   removeTripPerson: (tripId: string, person: TripPerson) => Promise<{ error: string | null }>;
   addItineraryItem: (tripId: string, item: Omit<ItineraryItem, 'id' | 'addedBy' | 'done'>) => Promise<ItineraryItem | null>;
+  /** سند's plan in a trip's schedule. The ids stay the same when it is tried again. */
+  addPlanItems: (tripId: string, items: PlanItem[]) => Promise<boolean>;
   /** Changes an item's words, day or time. False when it didn't save. */
   updateItineraryItem: (tripId: string, itemId: string, change: ItineraryItemChange) => Promise<boolean>;
   removeItineraryItem: (tripId: string, itemId: string) => Promise<void>;
@@ -229,7 +249,11 @@ type AppStateValue = {
     eventType: 'INSERT' | 'UPDATE' | 'DELETE',
     row: any
   ) => void;
-  sendGuideMessage: (text: string) => void;
+  /** False when سند is still answering the one before. */
+  sendGuideMessage: (text: string) => boolean;
+  /** How many questions are left today, once سند has said so. */
+  guideRemaining: number | null;
+  rateGuideReply: (messageId: string, good: boolean) => void;
   resetGuideConversation: () => void;
   joinCommunity: (communityId: string) => Promise<{ error: string | null }>;
   leaveCommunity: (communityId: string) => Promise<{ error: string | null }>;
@@ -297,7 +321,8 @@ type AppStateValue = {
 
 /** What the database says when someone reached a daily limit. */
 function limitMessage(error: { message: string } | null): string | null {
-  return error?.message.startsWith('وصلت الحد') ? error.message : null;
+  // The database speaks English, except for what our own rules say.
+  return error && /[\u0600-\u06FF]/.test(error.message) ? error.message : null;
 }
 
 function uid(prefix: string) {
@@ -362,6 +387,7 @@ function buildGuideReply(question: string, destinations: ReturnType<typeof desti
   if (failure === 'guest') return GUEST_GUIDE_HINT;
   if (failure === 'consent') return 'أحتاج موافقتك قبل ما أجاوبك. اسألني مرة ثانية واضغط «موافق»، أو فعّلها من الإعدادات.';
   if (failure === 'L1') return 'وصلت الحد اليومي للأسئلة. ارجع لي بكرة وأكمل معك.';
+  if (failure === 'T1') return 'طوّلت عليك وما طلع معي جواب. أرسل سؤالك مرة ثانية، وهذا ما انحسب عليك.';
   if (failure === 'L2') return 'الأسئلة كثيرة علي اليوم ووصلت حدي. ارجع لي بكرة وأكمل معك.';
   // The code tells support what broke when a user sends a screenshot.
   return `ما قدرت أوصل للرد الحين. جرّب ترسل سؤالك مرة ثانية بعد شوي.${failure ? ` (رمز ${failure})` : ''}`;
@@ -424,15 +450,16 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   const [incomingRequests, setIncomingRequests] = useState<Friend[]>([]);
   const [outgoingRequests, setOutgoingRequests] = useState<Friend[]>([]);
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
-  const [tripUnread, setTripUnread] = useState<Record<string, number>>({});
   const [trips, setTrips] = useState<Trip[]>([]);
   const [tripsLoading, setTripsLoading] = useState(true);
   const [tripsOffline, setTripsOffline] = useState(false);
   const [pendingTripMutations, setPendingTripMutations] = useState<PendingTripMutation[]>([]);
   const [guideMessages, setGuideMessages] = useState<ChatMessage[]>([WELCOME_MESSAGE]);
+  const [guideRemaining, setGuideRemaining] = useState<number | null>(null);
   const [guideThinking, setGuideThinking] = useState(false);
   const [communities, setCommunities] = useState<Community[]>([]);
   const [communitiesLoading, setCommunitiesLoading] = useState(true);
+  const [communitiesFailed, setCommunitiesFailed] = useState(false);
   const [communityRequests, setCommunityRequests] = useState<CommunityRequest[]>([]);
   const [feedback, setFeedbackState] = useState<Feedback | null>(null);
   const [visitedStamps, setVisitedStamps] = useState<VisitedStamp[]>([]);
@@ -582,6 +609,8 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     show('outgoing', setOutgoingRequests);
     show('posts', setMyPosts);
     show('following', setFollowingIds);
+    show('communities', setCommunities);
+    if ((copy.communities ?? []).length > 0) setCommunitiesLoading(false);
     if (!answeredListsRef.current.has('follows')) setFollowersCount(copy.followers ?? 0);
     if ((copy.posts ?? []).length > 0) setMyPostsLoading(false);
     if ((copy.friends ?? []).length > 0) setFriendsLoading(false);
@@ -940,10 +969,8 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   const loadNotifications = async () => {
     if (!profile) {
       setNotifications([]);
-      setTripUnread({});
       return;
     }
-    loadTripUnread();
     const { data, error } = await supabase
       .from('notifications')
       .select('id,type,title,body,data,read,created_at')
@@ -953,17 +980,17 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     if (listArrived('notifications', error)) setNotifications(((data ?? []) as any[]).map(mapNotificationRow));
   };
 
-  const loadTripUnread = async () => {
-    const { data } = await supabase.rpc('trip_unread_counts');
-    if (data) setTripUnread(Object.fromEntries((data as any[]).map((r) => [r.trip_id, r.unread])));
-  };
-
-  const markTripRead = (tripId: string) => {
-    setTripUnread((prev) => (prev[tripId] ? { ...prev, [tripId]: 0 } : prev));
-    setNotifications((prev) =>
-      prev.map((n) => (n.type === 'trip_message' && !n.read && n.data?.tripId === tripId ? { ...n, read: true } : n))
-    );
-    supabase.rpc('mark_trip_read', { _trip_id: tripId }).then(() => {});
+  /** The server marks the chat's alerts read along with it. */
+  const markChatRead = (kind: ChatKind, chatId: string) => {
+    const key = { direct: 'senderId', trip: 'tripId', community: 'communityId', guide: 'conversationId' }[kind];
+    const type = { direct: 'direct_message', trip: 'trip_message', community: 'community_reply', guide: 'guide_message' }[kind];
+    const isAbout = (n: AppNotification) => n.type === type && !n.read && n.data?.[key] === chatId;
+    if (kind === 'guide') {
+      notifications.filter(isAbout).forEach((n) => void markNotificationRead(n.id));
+      return;
+    }
+    setNotifications((prev) => (prev.some(isAbout) ? prev.map((n) => (isAbout(n) ? { ...n, read: true } : n)) : prev));
+    supabase.rpc('mark_chat_read', { _kind: kind, _chat_id: chatId }).then(() => {});
   };
 
   const markNotificationRead = async (id: string) => {
@@ -1191,6 +1218,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     title: row.title,
     note: row.note ?? undefined,
     itemDate: row.item_date ?? null,
+    dayNumber: row.day_number ?? null,
     slot: row.slot ?? null,
     addedBy: row.added_by ?? null,
     placeId: row.place_id ?? null,
@@ -1253,7 +1281,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     'traveler_type,needs,dates_mode,flexible_month,flexible_days,' +
     'trip_members(profile_id),' +
     'budget_items(id,category,label,amount,paid_by,split_between),' +
-    'itinerary_items(id,day,time,title,note,item_date,slot,added_by,place_id,kind,done),' +
+    'itinerary_items(id,day,time,title,note,item_date,day_number,slot,added_by,place_id,kind,done),' +
     'trip_checklist(id,group_name,title,assignee_id,due_date,done)';
 
   // Off when the database doesn't have trips.currency yet (0093), or the
@@ -1666,6 +1694,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     loadMyCheckIns();
     loadFollowCounts();
     loadMyPosts();
+    loadCommunities();
   };
 
   const reloadAll = () => {
@@ -1703,6 +1732,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       posts: myPosts.slice(0, 60),
       following: followingIds,
       followers: followersCount,
+      communities,
     };
     saveForAccount(profile.id, accountCopyKey(profile.id), JSON.stringify(copy)).catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1722,6 +1752,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     myPosts,
     followingIds,
     followersCount,
+    communities,
   ]);
 
   const currentUserRef = useRef<string | null>(null);
@@ -1736,7 +1767,6 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     if (profile) refreshPushToken(profile.id).catch(() => {});
     loadMeetupMatches();
     loadTrips();
-    loadCommunities();
     loadCommunityRequests();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [profile?.id]);
@@ -1760,7 +1790,6 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         (payload) => {
           const row = mapNotificationRow(payload.new);
           setNotifications((prev) => (prev.some((n) => n.id === row.id) ? prev : [row, ...prev]));
-          if (row.type === 'trip_message') loadTripUnread();
           if (row.type === 'trip_joined' || row.type === 'trip_added') loadTrips({ quiet: true });
         }
       )
@@ -2388,6 +2417,31 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     return mapped;
   };
 
+  const addPlanItems = async (tripId: string, items: PlanItem[]): Promise<boolean> => {
+    if (!profile) return false;
+    const rows = items.map((item) => ({
+      id: item.id,
+      trip_id: tripId,
+      day: item.day,
+      time: '',
+      title: item.title,
+      item_date: item.itemDate,
+      day_number: item.dayNumber,
+      slot: null,
+      added_by: profile.id,
+      place_id: item.placeId,
+      kind: 'place',
+    }));
+    // All of them at once, so a plan is either whole or not there.
+    let { error } = await supabase.from('itinerary_items').insert(rows);
+    // A place this phone knows and the server doesn't.
+    if (error?.code === '23503') ({ error } = await supabase.from('itinerary_items').insert(rows.map((row) => ({ ...row, place_id: null }))));
+    // 23505: they arrived the first time, and only the answer was lost.
+    if (error && error.code !== '23505') return false;
+    updateTripLocal(tripId, (t) => ({ ...t, itinerary: rows.reduce((list, row) => withItem(list, mapItineraryRow(row)), t.itinerary) }));
+    return true;
+  };
+
   const updateItineraryItem = async (tripId: string, itemId: string, change: ItineraryItemChange): Promise<boolean> => {
     const { data, error } = await supabase
       .from('itinerary_items')
@@ -2520,9 +2574,24 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     });
   };
 
-  const sendGuideMessage = (text: string) => {
+  // Goes up with every question and every reset, so an answer to a
+  // conversation that was cleared is dropped.
+  const guideTurnRef = useRef(0);
+  const guideBusyRef = useRef(false);
+  const setGuideBusy = (busy: boolean) => {
+    guideBusyRef.current = busy;
+    setGuideThinking(busy);
+  };
+
+  const sendGuideMessage = (text: string): boolean => {
     const trimmed = text.trim();
-    if (!trimmed) return;
+    if (!trimmed) return false;
+    if (guideBusyRef.current) {
+      Alert.alert('لحظة', 'سند يجاوب على سؤالك اللي قبل. اسأله بعد ما يخلص.');
+      return false;
+    }
+    guideTurnRef.current += 1;
+    const turn = guideTurnRef.current;
     const userMessage: ChatMessage = { id: uid('gmsg'), fromId: 'me', text: trimmed, at: Date.now() };
     const forGuest = session ? null : answerForGuest(trimmed, destinations);
     if (forGuest) {
@@ -2531,7 +2600,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         userMessage,
         { id: uid('gmsg'), fromId: 'guide', ...forGuest, at: Date.now() + 1, needsAccount: true },
       ]);
-      return;
+      return true;
     }
     const earlierQuestions = guideMessages.filter((m) => m.fromId === 'me').map((m) => m.text);
     const fromApp = searchAppPlaces(trimmed, earlierQuestions, destinations, contentPlaces);
@@ -2544,11 +2613,11 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       setGuideMessages((prev) => [
         ...prev,
         userMessage,
-        { id: uid('gmsg'), fromId: 'guide', text, at: Date.now() + 1, placeIds },
+        { id: uid('gmsg'), fromId: 'guide', text, at: Date.now() + 1, placeIds, ...(described ? { logged: 'app' as const } : null) },
       ]);
       const shown = guideMessageText({ id: '', fromId: 'guide', text, at: 0, placeIds }, contentPlaces);
       void teamAnswer?.then(() => logGuideReply(described, shown, 'app'));
-      return;
+      return true;
     }
     // The Claude API rejects a conversation that opens with an assistant turn,
     // and this one always starts with سند's welcome message.
@@ -2558,7 +2627,13 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       content: guideMessageText(m, contentPlaces),
     }));
     setGuideMessages((prev) => [...prev, userMessage]);
-    setGuideThinking(true);
+    setGuideBusy(true);
+    const answer = (reply: Omit<ChatMessage, 'id' | 'fromId' | 'at'>): boolean => {
+      if (turn !== guideTurnRef.current) return false;
+      setGuideMessages((prev) => [...prev, { id: uid('gmsg'), fromId: 'guide', at: Date.now(), ...reply }]);
+      setGuideBusy(false);
+      return true;
+    };
     (async () => {
       const own = catalogQuestion
         ? await answerFromCatalog(catalogQuestion, destinations, session?.user.id ?? null, isHiddenCity)
@@ -2568,24 +2643,16 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       // An answer the team wrote is checked, free, and works for guests too.
       const written = await (teamAnswer ?? logGuideQuestion(described, hasCards || !!fromPlaces));
       if (hasCards || fromPlaces || (own && !written)) {
-        const reply: ChatMessage = {
-          id: uid('gmsg'),
-          fromId: 'guide',
+        const reply = {
           text: fromPlaces?.text ?? own?.text ?? '',
-          at: Date.now(),
           ...(fromPlaces ? { placeIds: fromPlaces.placeIds } : { cards: own?.cards }),
+          ...(described ? { logged: 'app' as const } : null),
         };
-        setGuideMessages((prev) => [...prev, reply]);
-        logGuideReply(described, guideMessageText(reply, contentPlaces), 'app');
-        setGuideThinking(false);
+        if (answer(reply)) logGuideReply(described, guideMessageText({ id: '', fromId: 'guide', at: 0, ...reply }, contentPlaces), 'app');
         return;
       }
       if (written) {
-        setGuideMessages((prev) => [
-          ...prev,
-          { id: uid('gmsg'), fromId: 'guide', text: written, at: Date.now(), placeIds: fromApp?.placeIds },
-        ]);
-        setGuideThinking(false);
+        answer({ text: written, placeIds: fromApp?.placeIds });
         return;
       }
       let replyText: string | null = null;
@@ -2626,6 +2693,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
               ageApprox,
             },
           },
+          timeout: GUIDE_WAIT_MS,
         });
         if (error) {
           // No status means the request never got an answer (offline).
@@ -2633,6 +2701,8 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
           failure = status === 429 ? 'L1' : typeof status === 'number' ? `H${status}` : null;
           throw error;
         }
+        if (typeof data?.remaining === 'number') setGuideRemaining(data.remaining);
+        if (data?.errorCode === 'L1') setGuideRemaining(0);
         if (typeof data?.errorCode === 'string') {
           failure = data.errorCode;
           throw new Error(data.errorCode);
@@ -2649,58 +2719,70 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       } catch {
         // fall back below
       }
-      const replyMessage: ChatMessage = {
-        id: uid('gmsg'),
-        fromId: 'guide',
+      const reply = {
         text: replyText ?? fromApp?.text ?? buildGuideReply(trimmed, destinationsForGuide(destinations, contentPlaces), failure),
-        at: Date.now() + 1,
-        planDays,
         placeIds: fromApp?.placeIds,
+        ...(planDays ? { planDays, planCity: cityAskedAbout([trimmed, ...[...earlierQuestions].reverse(), replyText ?? ''], destinations) } : null),
         ...(failure === 'guest' ? { needsAccount: true } : null),
+        ...(replyText && described ? { logged: 'ai' as const } : null),
       };
-      setGuideMessages((prev) => [...prev, replyMessage]);
-      setGuideThinking(false);
-      if (replyText) logGuideReply(described, replyText, 'ai', profile?.name);
+      if (answer(reply) && replyText) logGuideReply(described, replyText, 'ai', profile?.name);
     })();
+    return true;
   };
 
   const resetGuideConversation = () => {
+    guideTurnRef.current += 1;
+    setGuideBusy(false);
     setGuideMessages([WELCOME_MESSAGE]);
+  };
+
+  const rateGuideReply = (messageId: string, good: boolean) => {
+    const message = guideMessages.find((m) => m.id === messageId);
+    if (!message?.logged || message.rated) return;
+    setGuideMessages((prev) => prev.map((m) => (m.id === messageId ? { ...m, rated: good ? 'good' : 'bad' } : m)));
+    // The same words it was kept under.
+    const kept = message.logged === 'ai' ? guideReplyText(message.text, profile?.name) : guideReplyText(guideMessageText(message, contentPlaces));
+    supabase.rpc('rate_guide_reply', { _reply: kept, _good: good }).then(({ error }) => {
+      if (!error) return;
+      setGuideMessages((prev) => prev.map((m) => (m.id === messageId ? { ...m, rated: undefined } : m)));
+      Alert.alert('ما وصل رأيك', limitMessage(error) ?? 'تأكد من الاتصال وحاول مرة ثانية.');
+    });
   };
 
   const loadCommunities = async () => {
     setCommunitiesLoading(true);
-    const [{ data: communityRows }, { data: counts, error: countsError }, { data: mine }] = await Promise.all([
-      // Every column: destination_id is missing until 0086_communities.sql is run.
+    const [list, counts, mine] = await Promise.all([
       supabase.from('communities').select('*'),
       supabase.rpc('community_member_counts'),
       profile
         ? supabase.from('community_members').select('community_id,role').eq('profile_id', profile.id)
-        : Promise.resolve({ data: [] }),
+        : Promise.resolve({ data: [], error: null }),
     ]);
-    const memberCounts: Record<string, number> = {};
-    (counts ?? []).forEach((c: any) => (memberCounts[c.community_id] = Number(c.members)));
-    if (countsError) {
-      // Before 0086: count the memberships here. A guest can't read them.
-      const { data: memberRows } = await supabase.from('community_members').select('community_id');
-      (memberRows ?? []).forEach((m: any) => (memberCounts[m.community_id] = (memberCounts[m.community_id] ?? 0) + 1));
-    }
-    const myMemberships: Record<string, Community['myRole']> = {};
-    (mine ?? []).forEach((m: any) => (myMemberships[m.community_id] = m.role));
-    const mapped: Community[] = (communityRows ?? []).map((c: any) => ({
-      id: c.id,
-      name: c.name,
-      tagline: c.tagline,
-      emoji: c.emoji,
-      color: c.color,
-      destinationId: c.destination_id ?? null,
-      mediaKey: c.media_key ?? null,
-      memberCount: memberCounts[c.id] ?? 0,
-      joined: Boolean(myMemberships[c.id]),
-      myRole: myMemberships[c.id] ?? null,
-    }));
-    setCommunities(mapped);
     setCommunitiesLoading(false);
+    const error = list.error ?? mine.error;
+    setCommunitiesFailed(!!error);
+    // What's shown stays: an empty list would look like they left all of them.
+    if (!listArrived('communities', error)) return;
+    const memberCounts: Record<string, number> = {};
+    (counts.data ?? []).forEach((c: any) => (memberCounts[c.community_id] = Number(c.members)));
+    const myMemberships: Record<string, Community['myRole']> = {};
+    (mine.data ?? []).forEach((m: any) => (myMemberships[m.community_id] = m.role));
+    setCommunities((prev) =>
+      (list.data ?? []).map((c: any) => ({
+        id: c.id,
+        name: c.name,
+        tagline: c.tagline,
+        emoji: c.emoji,
+        color: c.color,
+        destinationId: c.destination_id ?? null,
+        mediaKey: c.media_key ?? null,
+        question: c.question ?? null,
+        memberCount: memberCounts[c.id] ?? (counts.error ? prev.find((p) => p.id === c.id)?.memberCount ?? 0 : 0),
+        joined: Boolean(myMemberships[c.id]),
+        myRole: myMemberships[c.id] ?? null,
+      }))
+    );
   };
 
   const loadCommunityRequests = async () => {
@@ -2731,7 +2813,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     const { error } = await supabase
       .from('community_members')
       .insert({ community_id: communityId, profile_id: profile.id });
-    if (error && error.code !== '23505') return { error: 'تعذّر الانضمام، حاول مرة ثانية' };
+    if (error && error.code !== '23505') return { error: limitMessage(error) ?? 'ما قدرنا نضيفك، حاول مرة ثانية' };
     await loadCommunities();
     return { error: null };
   };
@@ -2743,7 +2825,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       .delete()
       .eq('community_id', communityId)
       .eq('profile_id', profile.id);
-    if (error) return { error: 'تعذّر مغادرة المجتمع' };
+    if (error) return { error: 'ما قدرنا نطلّعك من المجتمع، حاول مرة ثانية' };
     await loadCommunities();
     return { error: null };
   };
@@ -2757,7 +2839,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       emoji: input.emoji.trim() || '🧭',
       reason: input.reason.trim(),
     });
-    if (error) return { error: 'تعذّر إرسال الطلب، حاول مرة ثانية' };
+    if (error) return { error: limitMessage(error) ?? 'تأكد من الاتصال وحاول مرة ثانية.' };
     await loadCommunityRequests();
     return { error: null };
   };
@@ -2774,7 +2856,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       reported_message_id: messageId,
       reason: reason.trim() || 'غير محدد',
     });
-    if (error) return { error: limitMessage(error) ?? 'تعذّر إرسال البلاغ' };
+    if (error) return { error: limitMessage(error) ?? 'ما وصلنا بلاغك، حاول مرة ثانية' };
     return { error: null };
   };
 
@@ -2790,7 +2872,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       reported_user_id: memberId,
       reason: reason.trim() || 'غير محدد',
     });
-    if (error) return { error: limitMessage(error) ?? 'تعذّر إرسال البلاغ' };
+    if (error) return { error: limitMessage(error) ?? 'ما وصلنا بلاغك، حاول مرة ثانية' };
     return { error: null };
   };
 
@@ -2802,22 +2884,11 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     if (!profile) return { error: 'سجّل دخولك أولاً' };
     const why = reason.trim() || 'غير محدد';
     const report = { reporter_id: profile.id, reported_user_id: userId, reason: why };
-    let { error } = content
-      ? await supabase.from('user_reports').insert({
-          ...report,
-          content_kind: content.kind,
-          content_id: content.id,
-          content_text: content.text?.slice(0, 300) || null,
-        })
-      : await supabase.from('user_reports').insert(report);
-    if (error && content) {
-      // Before migration 0084 the table has no room for the content itself.
-      ({ error } = await supabase.from('user_reports').insert({
-        ...report,
-        reason: `${why} (${content.kind} ${content.id}) ${content.text ?? ''}`.trim().slice(0, 500),
-      }));
-    }
-    if (error) return { error: limitMessage(error) ?? 'تعذّر إرسال البلاغ' };
+    const about = content
+      ? { content_kind: content.kind, content_id: content.id, content_text: content.text?.slice(0, 300) || null }
+      : null;
+    const { error } = await supabase.from('user_reports').insert({ ...report, ...about });
+    if (error) return { error: limitMessage(error) ?? 'ما وصلنا بلاغك، حاول مرة ثانية' };
     return { error: null };
   };
 
@@ -3259,8 +3330,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       incomingRequests,
       outgoingRequests,
       notifications,
-      tripUnread,
-      markTripRead,
+      markChatRead,
       markNotificationRead,
       markAllNotificationsRead,
       trips,
@@ -3275,6 +3345,8 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       guideThinking,
       communities,
       communitiesLoading,
+      communitiesFailed,
+      loadCommunities,
       communityRequests,
       feedback,
       visitedStamps,
@@ -3319,6 +3391,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       saveTripPerson,
       removeTripPerson,
       addItineraryItem,
+      addPlanItems,
       updateItineraryItem,
       removeItineraryItem,
       addChecklistItem,
@@ -3327,6 +3400,8 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       removeChecklistItem,
       applyTripRealtimeChange,
       sendGuideMessage,
+      guideRemaining,
+      rateGuideReply,
       resetGuideConversation,
       joinCommunity,
       leaveCommunity,
@@ -3390,7 +3465,8 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       incomingRequests,
       outgoingRequests,
       notifications,
-      tripUnread,
+      communitiesFailed,
+      guideRemaining,
       trips,
       tripsLoading,
       tripsOffline,

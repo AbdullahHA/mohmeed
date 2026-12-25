@@ -31,6 +31,7 @@ import { TripNotFound } from '../components/NotFound';
 import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import { useAppState } from '../context/AppState';
+import { useChats } from '../context/ChatsContext';
 import { useAuth } from '../context/AuthContext';
 import { useContent } from '../context/ContentContext';
 import { useTripMembers } from '../hooks/useTripMembers';
@@ -78,7 +79,6 @@ export default function TripDetailScreen() {
     trips,
     tripsOffline,
     pendingTripWritesCount,
-    tripUnread,
     addChecklistItem,
     toggleChecklistItem,
     applyTripRealtimeChange,
@@ -87,6 +87,7 @@ export default function TripDetailScreen() {
     moveTripDates,
     refreshTripPeople,
   } = useAppState();
+  const chats = useChats();
 
   const trip = trips.find((t) => t.id === route.params.tripId);
   const { members, personOf, nameOf, isFormer, isViewer, isOwner } = useTripMembers(trip);
@@ -220,7 +221,7 @@ export default function TripDetailScreen() {
     hijriEnabled && hasRealDates
       ? [trip.startDate, trip.endDate].map((d) => formatHijriDate(parseIsoDate(d)!)).filter(Boolean).join(' إلى ')
       : '';
-  const unread = tripUnread[trip.id] ?? 0;
+  const unread = chats.unreadOf('trip', trip.id);
   const editingTask = trip.checklist.find((c) => c.id === editingTaskId);
 
   const handleAddChecklist = async () => {

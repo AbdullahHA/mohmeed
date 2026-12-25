@@ -15,7 +15,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
 import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
-import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
+import { colors as lightColors, fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
+import { useChats } from '../context/ChatsContext';
 import { useTheme } from '../context/ThemeContext';
 import { expandTabBar, subscribeTabBarCollapsed, tabBarCollapsedValue } from '../context/TabBarScrollContext';
 import type { MainTabParamList } from './types';
@@ -114,6 +115,7 @@ export default function CustomTabBar({ state, navigation }: BottomTabBarProps) {
   const glass = GLASS[scheme];
   const styles = useMemo(() => createStyles(colors, GLASS[scheme]), [colors, scheme]);
   const insets = useSafeAreaInsets();
+  const { unreadTotal } = useChats();
   // Sits just above the home indicator. The full inset left a wide strip of
   // the page showing under the bar.
   const bottomGap = Math.max(insets.bottom - 14, spacing.md);
@@ -261,12 +263,22 @@ export default function CustomTabBar({ state, navigation }: BottomTabBarProps) {
             onLayout={handleTabLayout(index)}
             activeOpacity={0.7}
             style={styles.tabItem}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: isFocused }}
+            accessibilityLabel={name === 'Chat' && unreadTotal > 0 ? `${TAB_LABELS[name]}، غير مقروء ${unreadTotal}` : TAB_LABELS[name]}
           >
-            <Ionicons
-              name={isFocused ? TAB_ACTIVE_ICONS[name] : TAB_ICONS[name]}
-              size={iconSize.lg}
-              color={isFocused ? colors.primaryInk : glass.inactive}
-            />
+            <View>
+              <Ionicons
+                name={isFocused ? TAB_ACTIVE_ICONS[name] : TAB_ICONS[name]}
+                size={iconSize.lg}
+                color={isFocused ? colors.primaryInk : glass.inactive}
+              />
+              {name === 'Chat' && unreadTotal > 0 ? (
+                <View style={styles.badge}>
+                  <Text style={styles.badgeText} maxFontSizeMultiplier={1.2}>{unreadTotal > 99 ? '99+' : unreadTotal}</Text>
+                </View>
+              ) : null}
+            </View>
             <Text numberOfLines={1} maxFontSizeMultiplier={1.2} style={[styles.label, isFocused && styles.activeLabel]}>
               {TAB_LABELS[name]}
             </Text>
@@ -390,6 +402,20 @@ const createStyles = (colors: ThemeColors, glass: (typeof GLASS)[keyof typeof GL
     fontWeight: '600',
     color: glass.inactive,
   },
+  badge: {
+    position: 'absolute',
+    top: -6,
+    left: 14,
+    minWidth: 18,
+    height: 18,
+    paddingHorizontal: spacing.xs,
+    borderRadius: radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    // The light mode's red in both modes: white on the dark mode's is hard to read.
+    backgroundColor: lightColors.red,
+  },
+  badgeText: { color: '#fff', fontSize: fontSize.tiny, lineHeight: 16, fontWeight: '700' },
   activeLabel: {
     color: colors.primaryInk,
     fontWeight: '700',

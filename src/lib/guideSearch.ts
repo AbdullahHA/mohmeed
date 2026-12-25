@@ -93,6 +93,40 @@ export function findAskedCity(words: string[], destinations: Destination[]) {
   return null;
 }
 
+/** The app's city that one of the texts names, looking at them in order. */
+export function cityAskedAbout(texts: string[], destinations: Destination[]): string | null {
+  for (const text of texts) {
+    const asked = findAskedCity(tokenize(text), destinations);
+    if (asked) return asked.name;
+  }
+  return null;
+}
+
+/** What a plan calls a place: "الحِجر" for "الحجر (مدائن صالح)", and "البلدة القديمة" for "البلدة القديمة بالعلا". */
+function shortNames(place: Place, city: string): string[][] {
+  const names = place.name.split(/[()]/).map((part) => tokenize(part));
+  const withoutCity = names
+    .filter((words) => words.length > 2 && [city, `ب${city}`].some((c) => sameWord(words[words.length - 1], tokenize(c)[0])))
+    .map((words) => words.slice(0, -1));
+  return [...names, ...withoutCity].filter((words) => words.length > 0);
+}
+
+/** Finds the place of ours each line of a plan is about, among its city's places.
+ * The longest name wins, so "سوق الطباخة" isn't "السوق". */
+export function planPlaceFinder(plan: ChatMessage, destinations: Destination[], places: Place[]): (line: string) => Place | null {
+  const name = plan.planCity ?? cityAskedAbout([plan.text], destinations);
+  const city = destinations.find((d) => d.name === name);
+  if (!city) return () => null;
+  const named = places
+    .filter((p) => p.destinationId === city.id)
+    .flatMap((place) => shortNames(place, city.name).map((phrase) => ({ place, phrase })))
+    .sort((x, y) => y.phrase.length - x.phrase.length);
+  return (line) => {
+    const words = tokenize(line);
+    return named.find(({ phrase }) => findPhrase(words, phrase) >= 0)?.place ?? null;
+  };
+}
+
 function findTypes(words: string[]): PlaceType[] {
   return (Object.keys(TYPE_WORDS) as PlaceType[]).filter((type) =>
     words.some((w) => TYPE_WORDS[type]!.some((t) => sameWord(w, t)))

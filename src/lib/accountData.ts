@@ -10,12 +10,16 @@ export const STATE_KEY = 'yalla-nsafer:state:v1';
 const OLD_SEARCHES_KEY = 'yalla-nsafer:checkin-recent-searches';
 
 let current: string | null = null;
+let signIns = 0;
 
 /** Who is signed in, or null. Set by AuthContext before anything else changes. */
 export function setCurrentAccount(userId: string | null): void {
+  if (userId !== current) signIns += 1;
   current = userId;
 }
 export const currentAccount = () => current;
+/** Changes with every sign-in and sign-out, so what is kept in memory can be dropped. */
+export const signInCount = () => signIns;
 
 /** An answer that arrives after signing out is dropped instead of saved. */
 export async function saveForAccount(userId: string | null, key: string, value: string): Promise<void> {

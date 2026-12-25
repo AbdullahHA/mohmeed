@@ -38,6 +38,8 @@ export type ItineraryItem = {
   title: string;
   note?: string;
   itemDate: string | null;
+  /** Its day in a plan without dates, from 1. Cleared once it has a date. */
+  dayNumber?: number | null;
   slot: ItinerarySlot | null;
   addedBy: string | null;
   placeId: string | null;
@@ -72,12 +74,17 @@ export type ChatMessage = {
   text: string;
   at: number;
   planDays?: GuidePlanDay[];
+  /** The city the plan is for, when it's known. */
+  planCity?: string | null;
   /** Places from the app shown as cards under سند's reply. */
   placeIds?: string[];
   /** Events, packages and guides, kept as they were when سند showed them. */
   cards?: GuideCard[];
   /** سند's answer to a guest, with a button to make an account under it. */
   needsAccount?: boolean;
+  /** Kept for the team to review, so it can be rated: from the AI, or from the app's own lists. */
+  logged?: 'ai' | 'app';
+  rated?: 'good' | 'bad';
 };
 
 export type GuideCard = {
@@ -205,17 +212,6 @@ export const BUDGET_CATEGORY_LABELS: Record<BudgetCategory, string> = {
   other: 'أخرى',
 };
 
-export type CommunityMessage = {
-  id: string;
-  communityId: string;
-  fromId: string;
-  text: string;
-  at: number;
-  /** In the private community-chat bucket. `text` is then just the word صورة. */
-  imagePath: string | null;
-  replyTo: string | null;
-};
-
 export type CommunityRole = 'moderator' | 'member';
 
 export type Community = {
@@ -224,10 +220,12 @@ export type Community = {
   tagline: string;
   emoji: string;
   color: string;
-  /** The city the group is about, if it's about one. */
+  /** The city the community is about, if it's about one. */
   destinationId: string | null;
-  /** Folder of the group's photos. Null until 0086_communities.sql is run: no photos or replies yet. */
+  /** Folder of the community's photos. */
   mediaKey: string | null;
+  /** The team's question of the week, pinned on top of the chat. */
+  question: string | null;
   memberCount: number;
   joined: boolean;
   myRole: CommunityRole | null;
@@ -323,22 +321,6 @@ export type PersonalDocument = {
   title: string;
   expiryDate: string;
   notes: string | null;
-};
-
-export type DirectMessage = {
-  id: string;
-  senderId: string;
-  recipientId: string;
-  text: string;
-  at: number;
-};
-
-export type TripMessage = {
-  id: string;
-  tripId: string;
-  fromId: string;
-  text: string;
-  at: number;
 };
 
 export type TripMessagePoll = {

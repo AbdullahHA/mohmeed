@@ -15,7 +15,8 @@ Notifications.setNotificationHandler({
     const reading =
       (data?.type === 'direct_message' && isChatOpenWith(data.senderId)) ||
       (data?.type === 'community_reply' && isChatOpenWith(data.communityId)) ||
-      (data?.type === 'trip_message' && isChatOpenWith(data.tripId));
+      (data?.type === 'trip_message' && isChatOpenWith(data.tripId)) ||
+      (data?.type === 'guide_message' && isChatOpenWith(data.conversationId));
     return {
       shouldShowBanner: !reading,
       shouldShowList: !reading,

@@ -22,18 +22,17 @@ import AddToTripSheet from '../components/AddToTripSheet';
 import AddedToast from '../components/AddedToast';
 import QuickRateSheet from '../components/QuickRateSheet';
 import PersonAvatar from '../components/PersonAvatar';
-import ShareToFriendSheet from '../components/ShareToFriendSheet';
 import PlaceStatusBanner from '../components/PlaceStatusBanner';
 import { getMapsUrl } from '../utils/place';
-import { encodePlaceShareMessage } from '../lib/placeShare';
+import { placeShareText } from '../lib/placeShare';
 import { fetchPlaceStatusFlag, type PlaceStatusFlag } from '../lib/placeStatus';
-import { placeShareText } from '../lib/shareLinks';
 import { logEvent } from '../lib/analytics';
 import { Alert } from '../lib/alert';
 import { useAppState } from '../context/AppState';
 import { useAuth } from '../context/AuthContext';
 import { useContent } from '../context/ContentContext';
 import { useRequireAccount } from '../hooks/useRequireAccount';
+import { useSendToChat } from '../hooks/useSendToChat';
 import { supabase } from '../lib/supabase';
 import { PLACE_TYPE_LABELS } from '../data/places';
 import { Glyph } from '../components/IconTile';
@@ -57,9 +56,10 @@ export default function PlaceDetailScreen() {
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const topImage = useTopImage(300);
-  const { recommendedPlaceIds, toggleRecommended, trips, addItineraryItem, removeItineraryItem, followingIds, friends } = useAppState();
+  const { recommendedPlaceIds, toggleRecommended, trips, addItineraryItem, removeItineraryItem, followingIds } = useAppState();
   const { profile } = useAuth();
   const { requireAccount } = useRequireAccount();
+  const sendToChat = useSendToChat();
   const { places, allPlaces, destinations, openSharedPlace } = useContent();
   const { placeId } = route.params;
   const place = places.find((p) => p.id === placeId);
@@ -79,7 +79,6 @@ export default function PlaceDetailScreen() {
     };
   }, [placeId, !place, openSharedPlace]);
   const [pickerVisible, setPickerVisible] = useState(false);
-  const [shareSheetVisible, setShareSheetVisible] = useState(false);
   const [toast, setToast] = useState<{ tripId: string; tripTitle: string; itemId: string } | null>(null);
   const [rateSheetVisible, setRateSheetVisible] = useState(false);
   const [ratings, setRatings] = useState<PlaceQuickRating[]>([]);
@@ -206,21 +205,6 @@ export default function PlaceDetailScreen() {
     setToast({ tripId: trip.id, tripTitle: trip.title, itemId: created.id });
   };
 
-  const handleShareToFriend = async (friend: { id: string }) => {
-    setShareSheetVisible(false);
-    if (!profile) return;
-    const { error } = await supabase.from('direct_messages').insert({
-      sender_id: profile.id,
-      recipient_id: friend.id,
-      text: encodePlaceShareMessage(place.id),
-    });
-    if (error) {
-      Alert.alert('تعذّر مشاركة المكان', 'حاول مرة ثانية.');
-      return;
-    }
-    navigation.navigate('FriendChat', { friendId: friend.id });
-  };
-
   return (
     <SafeAreaView style={styles.container} edges={TOP_IMAGE_EDGES}>
       <ScrollView {...topImage.scrollProps} showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
@@ -248,8 +232,8 @@ export default function PlaceDetailScreen() {
               <HeaderButton
                 variant="overlay"
                 icon="chatbubble-ellipses-outline"
-                label="محادثة"
-                onPress={() => requireAccount('chat', () => setShareSheetVisible(true))}
+                label="أرسله في محادثة"
+                onPress={() => sendToChat.sendPlace(place)}
               />
               <HeaderButton
                 variant="overlay"
@@ -441,12 +425,7 @@ export default function PlaceDetailScreen() {
         onSubmit={handleSubmitRating}
       />
 
-      <ShareToFriendSheet
-        visible={shareSheetVisible}
-        friends={friends}
-        onClose={() => setShareSheetVisible(false)}
-        onPick={handleShareToFriend}
-      />
+      {sendToChat.sheet}
     </SafeAreaView>
   );
 }
