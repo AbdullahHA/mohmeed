@@ -33,7 +33,7 @@ import { guideMessageText, placesForMessage } from '../lib/guideSearch';
 import { supabase } from '../lib/supabase';
 import { tripDateRange, formatIsoDate } from '../components/DayPicker';
 import type { RootStackParamList } from '../navigation/types';
-import type { ChatMessage, GuideCard, ItineraryItem, Trip } from '../types';
+import type { ChatMessage, GuideCard, ItineraryItem, NewItineraryItem, Trip } from '../types';
 import SendIcon from '../components/SendIcon';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
@@ -419,7 +419,7 @@ function ConvertToTripSheet({
   message: ChatMessage | null;
   onClose: () => void;
   onConverted: (tripId: string) => void;
-  addItineraryItem: (tripId: string, item: Omit<ItineraryItem, 'id' | 'addedBy' | 'done'>) => Promise<ItineraryItem | null>;
+  addItineraryItem: (tripId: string, item: NewItineraryItem) => Promise<ItineraryItem | null>;
 }) {
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
@@ -437,10 +437,10 @@ function ConvertToTripSheet({
       for (const activity of day.activities) {
         total += 1;
         const created = await addItineraryItem(trip.id, {
-          day: day.label,
-          time: '',
           title: activity,
           itemDate,
+          // A trip without dates keeps the plan's own days.
+          dayNumber: days.length === 0 ? i + 1 : null,
           slot: null,
           placeId: null,
           kind: 'place',
@@ -451,7 +451,7 @@ function ConvertToTripSheet({
     setConverting(false);
     if (failed > 0) {
       Alert.alert(
-        failed === total ? 'تعذّرت إضافة الجدول' : 'إضافة جزئية',
+        failed === total ? 'ما قدرنا نضيف الجدول' : 'إضافة جزئية',
         failed === total
           ? 'حاول مرة ثانية.'
           : `انضافت ${total - failed} من ${total} نشاط فقط. حاول مرة ثانية للباقي.`

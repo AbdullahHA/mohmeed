@@ -58,8 +58,10 @@ const FRIEND_TYPES: NotificationType[] = ['friend_request', 'friend_request_acce
 const TRIP_TYPES: NotificationType[] = ['trip_joined', 'trip_added', 'trip_message'];
 
 function iconOf({ type, data }: AppNotification): keyof typeof Ionicons.glyphMap {
-  // A trip's new dates come as `trip_added`, which older versions know too.
-  if ((data as { kind?: string } | null)?.kind === 'dates') return 'calendar-outline';
+  // A trip's new dates and settled debts come as `trip_added`, which older versions know too.
+  const kind = (data as { kind?: string } | null)?.kind;
+  if (kind === 'dates') return 'calendar-outline';
+  if (kind === 'settled') return 'cash-outline';
   return NOTIFICATION_ICONS[type] ?? 'notifications-outline';
 }
 

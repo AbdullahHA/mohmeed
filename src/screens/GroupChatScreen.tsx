@@ -20,7 +20,7 @@ import { useFocusEffect, useIsFocused, useNavigation, useRoute, type RouteProp }
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
-import { useAppState } from '../context/AppState';
+import { useAppState, type NewBudgetItem } from '../context/AppState';
 import { useAuth } from '../context/AuthContext';
 import { useRegion } from '../context/RegionContext';
 import { mergeLatest, mergeMessages } from '../lib/chatMessages';
@@ -28,13 +28,14 @@ import { supabase } from '../lib/supabase';
 import { uniqueTopic } from '../lib/realtimeTopic';
 import { Alert } from '../lib/alert';
 import { logEvent } from '../lib/analytics';
-import LogExpenseSheet from '../components/LogExpenseSheet';
+import ExpenseSheet from '../components/trip/ExpenseSheet';
 import CreatePollSheet from '../components/CreatePollSheet';
 import PollMessageCard from '../components/PollMessageCard';
-import { BUDGET_CATEGORY_LABELS, type BudgetCategory, type ItinerarySlot, type TripMessage } from '../types';
+import { BUDGET_CATEGORY_LABELS, type TripMessage } from '../types';
 import type { RootStackParamList } from '../navigation/types';
 import { formatIsoDate } from '../components/DayPicker';
 import { formatAmount, tripCurrency } from '../lib/tripExpenses';
+import { sortByTime } from '../lib/itineraryTime';
 import {
   encodeImageMessage,
   encodePollMessage,
@@ -81,7 +82,7 @@ export default function GroupChatScreen() {
   const route = useRoute<Route>();
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  const { trips, addBudgetItem, markTripRead, loadNotifications, notifications, tripUnread } = useAppState();
+  const { trips, markTripRead, loadNotifications, notifications, tripUnread } = useAppState();
   const isFocused = useIsFocused();
   const { profile } = useAuth();
   const { currency: phoneCurrency } = useRegion();
@@ -226,7 +227,6 @@ export default function GroupChatScreen() {
     .filter(Boolean)
     .join(' · ');
 
-  const SLOT_ORDER: ItinerarySlot[] = ['breakfast', 'morning', 'lunch', 'afternoon', 'dinner', 'evening'];
   const todayIso = formatIsoDate(new Date());
   const pinnedDayIso =
     trip.itinerary.some((i) => i.itemDate === todayIso)
@@ -235,15 +235,7 @@ export default function GroupChatScreen() {
           .map((i) => i.itemDate)
           .filter((d): d is string => !!d && d >= todayIso)
           .sort()[0] ?? null;
-  const pinnedDayItems = pinnedDayIso
-    ? trip.itinerary
-        .filter((i) => i.itemDate === pinnedDayIso)
-        .sort((a, b) => {
-          const sa = a.slot ? SLOT_ORDER.indexOf(a.slot) : 99;
-          const sb = b.slot ? SLOT_ORDER.indexOf(b.slot) : 99;
-          return sa - sb;
-        })
-    : [];
+  const pinnedDayItems = pinnedDayIso ? sortByTime(trip.itinerary.filter((i) => i.itemDate === pinnedDayIso)) : [];
   const pinnedDayLabel = pinnedDayIso ? WEEKDAY_AR[new Date(`${pinnedDayIso}T00:00:00`).getDay()] : null;
 
   const send = async () => {
@@ -261,7 +253,7 @@ export default function GroupChatScreen() {
       setMessages((prev) => mergeMessages(prev, [mapRow(data)]));
     } else {
       setInput(text);
-      Alert.alert('تعذّر إرسال الرسالة', 'حاول مرة ثانية.');
+      Alert.alert('ما انرسلت الرسالة', 'تأكد من الاتصال وحاول مرة ثانية.');
     }
   };
 
@@ -279,7 +271,7 @@ export default function GroupChatScreen() {
       if (error || !data) throw new Error('not sent');
       setMessages((prev) => mergeMessages(prev, [mapRow(data)]));
     } catch {
-      Alert.alert('تعذّر إرسال الصورة', 'تأكد من الاتصال وحاول مرة ثانية.');
+      Alert.alert('ما انرسلت الصورة', 'تأكد من الاتصال وحاول مرة ثانية.');
     } finally {
       setUploadingImage(false);
     }
@@ -294,7 +286,7 @@ export default function GroupChatScreen() {
       .select()
       .single();
     if (pollError || !pollRow) {
-      Alert.alert('تعذّر إنشاء الاستطلاع', 'حاول مرة ثانية.');
+      Alert.alert('ما قدرنا ننشئ الاستطلاع', 'حاول مرة ثانية.');
       return;
     }
     const { data, error } = await supabase
@@ -306,24 +298,12 @@ export default function GroupChatScreen() {
       setMessages((prev) => mergeMessages(prev, [mapRow(data)]));
       logEvent('trip_poll_created', { tripId });
     } else {
-      Alert.alert('تعذّر إرسال الاستطلاع', 'حاول مرة ثانية.');
+      Alert.alert('ما انرسل الاستطلاع', 'حاول مرة ثانية.');
     }
   };
 
-  const handleLogExpense = async (category: BudgetCategory, label: string, amount: number) => {
-    if (!meId || !trip) return;
-    setExpenseSheetVisible(false);
-    const saved = await addBudgetItem(trip.id, {
-      category,
-      label,
-      amount,
-      paidBy: meId,
-      splitBetween: trip.memberIds,
-    });
-    if (!saved) {
-      Alert.alert('ما انحفظ المصروف', 'حاول مرة ثانية.');
-      return;
-    }
+  const tellAboutExpense = async ({ label, amount, category }: NewBudgetItem) => {
+    if (!meId) return;
     await supabase.from('trip_messages').insert({
       trip_id: tripId,
       from_id: meId,
@@ -426,7 +406,7 @@ export default function GroupChatScreen() {
         ) : messages.length === 0 ? (
           <View style={styles.loadingWrap}>
             <Text style={styles.emptyText}>
-              {failed ? 'تعذّر تحميل الرسائل. تأكد من الاتصال.' : `ابدأ الكلام مع أعضاء رحلتكم`}
+              {failed ? 'ما قدرنا نحمّل الرسائل. تأكد من الاتصال.' : `ابدأ الكلام مع أعضاء رحلتكم`}
             </Text>
             {failed ? (
               <TouchableOpacity hitSlop={12} onPress={loadLatest} accessibilityRole="button">
@@ -496,12 +476,14 @@ export default function GroupChatScreen() {
         </View>
       </KeyboardAvoidingView>
 
-      <LogExpenseSheet
-        visible={expenseSheetVisible}
-        currency={currency}
-        onClose={() => setExpenseSheetVisible(false)}
-        onSubmit={handleLogExpense}
-      />
+      {expenseSheetVisible ? (
+        <ExpenseSheet
+          trip={trip}
+          nameOf={(id) => trip.people?.find((p) => p.id === id)?.name ?? senderName(id)}
+          onClose={() => setExpenseSheetVisible(false)}
+          onSaved={tellAboutExpense}
+        />
+      ) : null}
       <CreatePollSheet
         visible={pollSheetVisible}
         onClose={() => setPollSheetVisible(false)}

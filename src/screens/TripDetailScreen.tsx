@@ -1,12 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  ActivityIndicator,
   Image,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
   StyleSheet,
-  TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
@@ -18,7 +16,6 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import Text from '../components/Text';
 import BackButton, { HeaderButton } from '../components/BackButton';
 import { TOP_IMAGE_EDGES, useTopImage } from '../components/useTopImage';
-import RtlScrollRow from '../components/RtlScrollRow';
 import SegmentedTabs from '../components/SegmentedTabs';
 import PersonAvatar from '../components/PersonAvatar';
 import CountryInfoCard from '../components/CountryInfoCard';
@@ -26,7 +23,10 @@ import ChecklistItemSheet from '../components/trip/ChecklistItemSheet';
 import TripInviteButtons from '../components/trip/TripInviteButtons';
 import TripBudgetTab from '../components/trip/TripBudgetTab';
 import TripScheduleTab from '../components/trip/TripScheduleTab';
+import TripInfoSheet from '../components/trip/TripInfoSheet';
 import TripDatesSheet from '../components/TripDatesSheet';
+import MenuSheet, { type MenuItem } from '../components/MenuSheet';
+import PlanStartSheet from '../components/PlanStartSheet';
 import { TripNotFound } from '../components/NotFound';
 import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
@@ -35,16 +35,17 @@ import { useAuth } from '../context/AuthContext';
 import { useContent } from '../context/ContentContext';
 import { useTripMembers } from '../hooks/useTripMembers';
 import { Alert } from '../lib/alert';
-import { countOf, MEMBERS, PEOPLE } from '../lib/arabicCount';
+import { countOf, MEMBERS, PEOPLE, TRIP_DOCUMENTS } from '../lib/arabicCount';
 import { formatHijriDate } from '../lib/hijri';
 import { getHijriDateEnabled } from '../lib/hijriSetting';
 import { uniqueTopic } from '../lib/realtimeTopic';
 import { scheduleTripReminders } from '../lib/smartReminders';
 import { supabase } from '../lib/supabase';
 import { findDestinationByName } from '../lib/tripDestination';
-import { needPreparations, needsPhrase, tripNeeds } from '../lib/tripPeople';
+import { needPreparations, needsPhrase, otherNames, tripNeeds, withYou } from '../lib/tripPeople';
+import { readSavedDocuments } from '../lib/savedTripDocuments';
 import { tripDocumentsAnywhere } from '../lib/tripDocuments';
-import { formatTripDate, formatTripDateRange, formatTripMonth, parseIsoDate, tripCountdownLabel, tripPhase } from '../lib/tripDates';
+import { daysBetween, formatTripDate, formatTripDateRange, formatTripMonth, parseIsoDate, planLength, tripCountdownLabel, tripPhase } from '../lib/tripDates';
 import type { ChecklistGroup, TravelerType } from '../types';
 import type { RootStackParamList } from '../navigation/types';
 
@@ -85,21 +86,26 @@ export default function TripDetailScreen() {
     sendGuideMessage,
     confirmTripDates,
     moveTripDates,
-    refreshTripPeople,
+    refreshTrip,
+    duplicateTrip,
   } = useAppState();
 
   const trip = trips.find((t) => t.id === route.params.tripId);
   const { members, personOf, nameOf, isFormer, isViewer, isOwner } = useTripMembers(trip);
 
-  const [activeTab, setActiveTab] = useState<Tab>('schedule');
-  const [showDates, setShowDates] = useState(false);
+  const [activeTab, setActiveTab] = useState<Tab>(route.params.tab ?? 'schedule');
+  const [sheet, setSheet] = useState<'menu' | 'info' | 'dates' | 'copy' | null>(null);
+  const [documentCount, setDocumentCount] = useState<number | null>(null);
   const [adding, setAdding] = useState(false);
   const [hijriEnabled, setHijriEnabled] = useState(false);
   const [livePresence, setLivePresence] = useState<{ userId: string; name: string }[]>([]);
-  const [checklistGroup, setChecklistGroup] = useState<ChecklistGroup>('أخرى');
-  const [checklistTitle, setChecklistTitle] = useState('');
   const [editingTaskId, setEditingTaskId] = useState<string | null>(null);
   const [needsVisa, setNeedsVisa] = useState(false);
+
+  // A tap on an alert can come while the trip is already open.
+  useEffect(() => {
+    if (route.params.tab) setActiveTab(route.params.tab);
+  }, [route.params]);
 
   useEffect(() => {
     getHijriDateEnabled().then(setHijriEnabled);
@@ -114,6 +120,7 @@ export default function TripDetailScreen() {
       // Opening a trip also keeps its documents on the phone for when there's no connection.
       const documents = profile ? await tripDocumentsAnywhere(profile.id, trip.id) : null;
       if (cancelled) return;
+      if (documents) setDocumentCount(documents.length);
       const destCoord = findDestinationByName(allDestinations, trip.destination);
       const coordinate =
         destCoord && destCoord.latitude != null && destCoord.longitude != null
@@ -135,30 +142,16 @@ export default function TripDetailScreen() {
   // the group chat).
   useEffect(() => {
     if (!trip || !profile) return;
-    const channel = supabase
-      .channel(uniqueTopic(`trip-schedule-${trip.id}`))
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'itinerary_items', filter: `trip_id=eq.${trip.id}` },
-        (payload) => {
-          applyTripRealtimeChange(trip.id, 'itinerary_items', payload.eventType as any, payload.eventType === 'DELETE' ? payload.old : payload.new);
-        }
-      )
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'budget_items', filter: `trip_id=eq.${trip.id}` },
-        (payload) => {
-          applyTripRealtimeChange(trip.id, 'budget_items', payload.eventType as any, payload.eventType === 'DELETE' ? payload.old : payload.new);
-        }
-      )
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'trip_checklist', filter: `trip_id=eq.${trip.id}` },
-        (payload) => {
-          applyTripRealtimeChange(trip.id, 'trip_checklist', payload.eventType as any, payload.eventType === 'DELETE' ? payload.old : payload.new);
-        }
-      )
-      .subscribe();
+    const channel = supabase.channel(uniqueTopic(`trip-schedule-${trip.id}`));
+    for (const table of ['itinerary_items', 'budget_items', 'trip_checklist', 'trip_settlements'] as const) {
+      const mine = { schema: 'public', table, filter: `trip_id=eq.${trip.id}` };
+      channel
+        .on('postgres_changes', { event: 'INSERT', ...mine }, ({ new: row }) => applyTripRealtimeChange(trip.id, table, 'INSERT', row))
+        .on('postgres_changes', { event: 'UPDATE', ...mine }, ({ new: row }) => applyTripRealtimeChange(trip.id, table, 'UPDATE', row))
+        // Supabase can't filter deletions, so they are matched by id.
+        .on('postgres_changes', { event: 'DELETE', schema: 'public', table }, ({ old: row }) => applyTripRealtimeChange(trip.id, table, 'DELETE', row));
+    }
+    channel.subscribe();
 
     return () => {
       supabase.removeChannel(channel);
@@ -195,13 +188,15 @@ export default function TripDetailScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [trip?.id, profile?.id]);
 
-  // People without an account have no realtime.
-  const hasPeople = trip?.webOpen !== undefined;
+  // What changed while it was closed. People without an account have no realtime either.
   useFocusEffect(
     useCallback(() => {
-      if (trip && hasPeople) refreshTripPeople(trip.id);
+      if (!trip || !profile) return;
+      refreshTrip(trip.id);
+      // The documents page keeps this copy up to date.
+      readSavedDocuments(profile.id, trip.id).then((docs) => docs && setDocumentCount(docs.length));
       // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [trip?.id, hasPeople])
+    }, [trip?.id, profile?.id])
   );
 
   if (!trip) {
@@ -223,16 +218,6 @@ export default function TripDetailScreen() {
   const unread = tripUnread[trip.id] ?? 0;
   const editingTask = trip.checklist.find((c) => c.id === editingTaskId);
 
-  const handleAddChecklist = async () => {
-    if (!checklistTitle.trim() || adding) return;
-    setAdding(true);
-    const saved = await addChecklistItem(trip.id, { group: checklistGroup, title: checklistTitle.trim(), assigneeId: null, dueDate: null });
-    setAdding(false);
-    // What was typed stays when it didn't save.
-    if (saved) setChecklistTitle('');
-    else Alert.alert('ما انحفظت الإضافة', 'تأكد من الاتصال وحاول مرة ثانية.');
-  };
-
   const handleAddSuggested = async (item: (typeof suggested)[number]) => {
     if (adding) return;
     setAdding(true);
@@ -246,6 +231,53 @@ export default function TripDetailScreen() {
   const awaitsOthers = isAlone && !!trip.travelerType && trip.travelerType !== 'solo' && phase !== 'ended';
 
   const openMembers = () => navigation.navigate('TripMembers', { tripId: trip.id });
+  const openDocuments = () => navigation.navigate('Documents', { tripId: trip.id });
+  const documentsText = documentCount ? countOf(documentCount, TRIP_DOCUMENTS) : 'التذاكر والحجوزات';
+  const planDays = hasRealDates ? daysBetween(trip.startDate, trip.endDate) + 1 : planLength(trip.itinerary);
+
+  const menu: MenuItem[] = [
+    ...(isOwner
+      ? [
+          {
+            icon: 'pencil',
+            label: 'غيّر الاسم أو الوجهة أو الصورة',
+            detail: 'عند الكل، والجدول يبقى',
+            onPress: () => setSheet('info'),
+          } as const,
+          {
+            icon: 'calendar-outline',
+            label: 'التواريخ',
+            detail: hasRealDates ? formatTripDateRange(trip.startDate, trip.endDate) : 'بدون تاريخ',
+            onPress: () => setSheet('dates'),
+          } as const,
+        ]
+      : []),
+    { icon: 'document-text-outline', label: 'المستندات', detail: documentsText, onPress: openDocuments },
+    {
+      icon: 'people-outline',
+      label: 'الأعضاء والدعوة',
+      detail: people.length > 0 ? countOf(members.length + people.length, PEOPLE) : countOf(members.length, MEMBERS),
+      onPress: openMembers,
+    },
+    { icon: 'copy-outline', label: 'سوّ نسخة منها', detail: 'نفس الجدول والتجهيز بتاريخ جديد', onPress: () => setSheet('copy') },
+    { icon: 'exit-outline', label: 'اطلع من الرحلة', danger: true, onPress: () => navigation.navigate('TripMembers', { tripId: trip.id, leave: true }) },
+  ];
+
+  const handleCopy = async (startDate: string | null) => {
+    const copy = await duplicateTrip(trip.id, startDate);
+    if (!copy) {
+      Alert.alert('ما قدرنا ننسخ الرحلة', 'تأكد من الاتصال وحاول مرة ثانية.');
+      return;
+    }
+    setSheet(null);
+    navigation.navigate('TripDetail', { tripId: copy.trip.id });
+    if (copy.leftOut > 0) {
+      Alert.alert(
+        'الرحلة الجديدة جاهزة',
+        `${copy.leftOut === 1 ? 'واحد من ربعك مو' : `${countOf(copy.leftOut, PEOPLE)} مو`} من أصدقائك في التطبيق، فما انضاف. أرسل له رابط الدعوة.`
+      );
+    }
+  };
 
   return (
     <SafeAreaView style={styles.container} edges={TOP_IMAGE_EDGES}>
@@ -263,7 +295,7 @@ export default function TripDetailScreen() {
               disabled={!isOwner}
               accessibilityRole={isOwner ? 'button' : 'text'}
               accessibilityLabel={isOwner ? 'تعديل تواريخ الرحلة' : undefined}
-              onPress={() => setShowDates(true)}
+              onPress={() => setSheet('dates')}
             >
               <Text style={styles.dates} numberOfLines={1} maxFontSizeMultiplier={1.2}>
                 {hasRealDates ? formatTripDateRange(trip.startDate, trip.endDate) : 'بدون تاريخ'}
@@ -279,7 +311,6 @@ export default function TripDetailScreen() {
           <View style={[styles.headerRow, topImage.buttonsStyle]}>
             <BackButton variant="overlay" onPress={() => navigation.goBack()} />
             <View style={styles.headerButtons}>
-              <HeaderButton variant="overlay" icon="document-text-outline" label="المستندات" onPress={() => navigation.navigate('Documents', { tripId: trip.id })} />
               <View>
                 <HeaderButton
                   variant="overlay"
@@ -293,6 +324,7 @@ export default function TripDetailScreen() {
                   </View>
                 ) : null}
               </View>
+              <HeaderButton variant="overlay" icon="ellipsis-horizontal" label="خيارات الرحلة" onPress={() => setSheet('menu')} />
             </View>
           </View>
         </View>
@@ -302,11 +334,11 @@ export default function TripDetailScreen() {
             <View style={styles.faces}>
               {members.slice(0, FACES_SHOWN).map((member, index) => (
                 <View key={member.id} style={[styles.face, index > 0 && styles.faceOver]}>
-                  <PersonAvatar avatarUrl={member.avatarUrl} size={32} />
+                  <PersonAvatar avatarUrl={member.avatarUrl} name={member.name} size={32} />
                 </View>
               ))}
             </View>
-            <Text style={styles.membersText} numberOfLines={1} maxFontSizeMultiplier={1.4}>{people.length > 0 ? countOf(members.length + people.length, PEOPLE) : !isAlone ? countOf(members.length, MEMBERS) : awaitsOthers ? 'أنت بس للحين' : 'رحلتك لحالك'}</Text>
+            <Text style={styles.membersText} numberOfLines={2} maxFontSizeMultiplier={1.4}>{!isAlone ? withYou(otherNames(trip, profile?.id)) : awaitsOthers ? 'أنت بس للحين' : 'رحلتك لحالك'}</Text>
             {awaitsOthers ? (
               <Ionicons name="chevron-back" size={iconSize.sm} color={colors.textMuted} />
             ) : (
@@ -358,10 +390,10 @@ export default function TripDetailScreen() {
           </View>
 
           {activeTab === 'schedule' ? (
-            <TripScheduleTab trip={trip} canEdit={!isViewer} isOwner={isOwner} nameOf={nameOf} onSetDates={() => setShowDates(true)} />
+            <TripScheduleTab trip={trip} canEdit={!isViewer} isOwner={isOwner} nameOf={nameOf} onSetDates={() => setSheet('dates')} />
           ) : null}
           {activeTab === 'budget' ? (
-            <TripBudgetTab trip={trip} canEdit={!isViewer} isOwner={isOwner} members={members} personOf={personOf} nameOf={nameOf} isFormer={isFormer} />
+            <TripBudgetTab trip={trip} canEdit={!isViewer} isOwner={isOwner} personOf={personOf} nameOf={nameOf} isFormer={isFormer} />
           ) : null}
           {activeTab === 'checklist' ? (
             <View>
@@ -369,13 +401,18 @@ export default function TripDetailScreen() {
                 country={findDestinationByName(allDestinations, trip.destination)?.country ?? ''}
                 onInfoLoaded={(info) => setNeedsVisa(info.visaStatus === 'required')}
               />
+              <TouchableOpacity style={styles.documentsRow} activeOpacity={0.7} accessibilityRole="button" onPress={openDocuments}>
+                <Ionicons name="document-text-outline" size={iconSize.md} color={colors.primaryInk} />
+                <Text style={styles.documentsLabel}>المستندات</Text>
+                <Text style={styles.documentsCount}>{documentsText}</Text>
+                <Ionicons name="chevron-back" size={iconSize.sm} color={colors.textFaint} />
+              </TouchableOpacity>
               <View style={styles.checklistCard}>
               {trip.checklist.length > 0 ? (
                 <View style={styles.checklistHeaderWrap}>
                   <View style={styles.checklistHeaderRow}>
                     <Text style={styles.checklistHeaderCount}>
                       {trip.checklist.filter((c) => c.done).length} من {trip.checklist.length}
-                      {countdownLabel ? ` · ${countdownLabel}` : ''}
                     </Text>
                   </View>
                   <View style={styles.checklistProgressTrack}>
@@ -452,6 +489,8 @@ export default function TripDetailScreen() {
                           key={item.id}
                           style={styles.checklistRow2}
                           activeOpacity={0.7}
+                          accessibilityRole="checkbox"
+                          accessibilityState={{ checked: item.done, disabled: isViewer }}
                           disabled={isViewer}
                           onPress={() => toggleChecklistItem(trip.id, item.id)}
                         >
@@ -498,36 +537,13 @@ export default function TripDetailScreen() {
                   </View>
                 );
               })}
-              {trip.checklist.length === 0 ? <Text style={styles.emptyMuted}>ما فيه مهام تجهيز بعد</Text> : null}
+              {trip.checklist.length === 0 ? <Text style={styles.emptyMuted}>ما فيه مهام للحين</Text> : null}
 
               {!isViewer ? (
-                <>
-                  <RtlScrollRow contentContainerStyle={styles.chipsRow}>
-                    {CHECKLIST_GROUPS.map((g) => (
-                      <TouchableOpacity
-                        key={g}
-                        style={[styles.chip, checklistGroup === g && styles.chipActive]}
-                        activeOpacity={0.8}
-                        onPress={() => setChecklistGroup(g)}
-                      >
-                        <Text style={[styles.chipText, checklistGroup === g && styles.chipTextActive]}>{g}</Text>
-                      </TouchableOpacity>
-                    ))}
-                  </RtlScrollRow>
-                  <View style={styles.addRow}>
-                    <TouchableOpacity style={styles.addButton} activeOpacity={0.85} onPress={handleAddChecklist} disabled={adding} accessibilityLabel="إضافة للتجهيزات" hitSlop={8}>
-                      {adding ? <ActivityIndicator size="small" color={colors.textOnPrimary} /> : <Ionicons name="add" size={iconSize.md} color={colors.textOnPrimary} />}
-                    </TouchableOpacity>
-                    <TextInput
-                      style={[styles.miniInput, styles.flex1]}
-                      placeholder="مثال: احجز الفندق"
-                      placeholderTextColor={colors.textFaint}
-                      value={checklistTitle}
-                      onChangeText={setChecklistTitle}
-                      textAlign="right"
-                    />
-                  </View>
-                </>
+                  <TouchableOpacity style={styles.addTask} activeOpacity={0.8} accessibilityRole="button" onPress={() => setEditingTaskId('new')}>
+                    <Ionicons name="add" size={iconSize.md} color={colors.primaryInk} />
+                    <Text style={styles.addTaskText}>أضف مهمة</Text>
+                  </TouchableOpacity>
               ) : null}
               </View>
             </View>
@@ -536,22 +552,27 @@ export default function TripDetailScreen() {
         </ScrollView>
         {topImage.statusBar}
       </KeyboardAvoidingView>
-      {editingTask ? (
+      {editingTask || editingTaskId === 'new' ? (
         <ChecklistItemSheet
-          key={editingTask.id}
+          key={editingTaskId}
           trip={trip}
           item={editingTask}
+          groups={CHECKLIST_GROUPS}
           members={members}
           nameOf={nameOf}
           onClose={() => setEditingTaskId(null)}
         />
       ) : null}
+      {sheet === 'menu' ? <MenuSheet title={trip.title} items={menu} onClose={() => setSheet(null)} /> : null}
+      {sheet === 'info' ? <TripInfoSheet trip={trip} onClose={() => setSheet(null)} /> : null}
+      {sheet === 'copy' ? <PlanStartSheet title={trip.title} days={planDays} onStart={handleCopy} onClose={() => setSheet(null)} /> : null}
       <TripDatesSheet
-        visible={showDates}
+        visible={sheet === 'dates'}
         startDate={trip.startDate}
         endDate={trip.endDate}
-        onClose={() => setShowDates(false)}
-        hasSchedule={trip.itinerary.some((i) => i.itemDate)}
+        onClose={() => setSheet(null)}
+        planDays={planDays}
+        hasSchedule={trip.itinerary.some((i) => i.itemDate) || trip.checklist.some((c) => c.dueDate && !c.done)}
         onSave={(startDate, endDate) => confirmTripDates(trip.id, startDate, endDate)}
         onMove={(startDate, endDate, days) => moveTripDates(trip.id, startDate, endDate, days)}
       />
@@ -599,7 +620,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   membersRow: { flexDirection: 'row-reverse', alignItems: 'center', gap: spacing.sm, minHeight: 48 },
   faces: { flexDirection: 'row-reverse' },
   face: { borderRadius: 18, borderWidth: 2, borderColor: colors.background },
-  faceOver: { marginRight: -12 },
+  faceOver: { marginRight: -spacing.sm },
   membersText: { flex: 1, color: colors.text, fontSize: fontSize.body, fontWeight: '600', textAlign: 'right' },
   inviteButton: {
     flexDirection: 'row-reverse',
@@ -651,38 +672,32 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   presenceDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: colors.success },
   emptyMuted: { color: colors.textFaint, fontSize: fontSize.base, textAlign: 'center', paddingVertical: spacing.sm },
   slotHeading: { color: colors.text, fontSize: fontSize.body, fontWeight: '700', textAlign: 'right', marginTop: spacing.sm, marginBottom: 4 },
-  chipsRow: { flexDirection: 'row-reverse', gap: spacing.sm, marginTop: spacing.md, marginBottom: spacing.sm },
-  chip: {
-    paddingHorizontal: spacing.md,
-    paddingVertical: 6,
-    borderRadius: radius.tag,
-    backgroundColor: colors.surfaceAlt,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  chipActive: { backgroundColor: colors.primarySoft, borderColor: colors.primary },
-  chipText: { color: colors.text, fontSize: fontSize.small, fontWeight: '600' },
-  chipTextActive: { color: colors.primaryInk },
-  addRow: { flexDirection: 'row-reverse', alignItems: 'center', gap: spacing.sm },
-  addButton: {
-    width: 36,
-    height: 36,
-    borderRadius: radius.button,
-    backgroundColor: colors.primary,
+  flex1: { flex: 1 },
+  addTask: {
+    flexDirection: 'row-reverse',
     alignItems: 'center',
     justifyContent: 'center',
+    gap: spacing.xs,
+    minHeight: 48,
+    marginTop: spacing.sm,
+    borderRadius: radius.button,
+    backgroundColor: colors.primarySoft,
   },
-  miniInput: {
-    backgroundColor: colors.surfaceAlt,
+  addTaskText: { color: colors.primaryInk, fontSize: fontSize.body, fontWeight: '700' },
+  documentsRow: {
+    flexDirection: 'row-reverse',
+    alignItems: 'center',
+    gap: spacing.sm,
+    minHeight: 48,
+    marginBottom: spacing.md,
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.md,
     borderWidth: 1,
     borderColor: colors.border,
-    borderRadius: radius.button,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: spacing.sm,
-    color: colors.text,
-    fontSize: fontSize.base,
+    backgroundColor: colors.surface,
   },
-  flex1: { flex: 1 },
+  documentsLabel: { flex: 1, color: colors.text, fontSize: fontSize.body, fontWeight: '700', textAlign: 'right' },
+  documentsCount: { flexShrink: 1, color: colors.textMuted, fontSize: fontSize.small },
   checklistCard: {
     backgroundColor: colors.surface,
     borderWidth: 1,

@@ -31,7 +31,7 @@ import { Alert } from '../lib/alert';
 import PersonAvatar from '../components/PersonAvatar';
 import EmptyState from '../components/EmptyState';
 import ReportSheet from '../components/ReportSheet';
-import AddToTripSheet from '../components/AddToTripSheet';
+import AddToTripSheet, { type ChosenDay } from '../components/AddToTripSheet';
 import AddedToast from '../components/AddedToast';
 import { parseLocationShareMessage } from '../lib/locationShare';
 import { parsePlaceShareMessage } from '../lib/placeShare';
@@ -87,7 +87,7 @@ export default function FriendChatScreen() {
     reportUser,
   } = useAppState();
   const { profile } = useAuth();
-  const { allPlaces } = useContent();
+  const { allPlaces, cityOf } = useContent();
   const { requireAccount } = useRequireAccount();
   // Newest first, the order the inverted list wants.
   const [messages, setMessages] = useState<DirectMessage[]>([]);
@@ -115,25 +115,21 @@ export default function FriendChatScreen() {
 
   const handleAddSharedPlace = async (
     trip: Trip,
-    day: string | null,
+    day: ChosenDay,
     slot: ItinerarySlot | null,
     _notifyGroup: boolean
   ) => {
     if (!sharePickerPlace) return;
-    const WEEKDAY = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
-    const dayLabel = day ? WEEKDAY[new Date(day + 'T00:00:00').getDay()] : 'غير محدد';
     const created = await addItineraryItem(trip.id, {
-      day: dayLabel,
-      time: slot ?? '—',
       title: sharePickerPlace.name,
-      itemDate: day,
+      ...day,
       slot,
       placeId: sharePickerPlace.id,
       kind: 'place',
     });
     setSharePickerPlaceId(null);
     if (!created) {
-      Alert.alert('تعذّر الإضافة للجدول', 'حاول مرة ثانية.');
+      Alert.alert('ما قدرنا نضيفه للجدول', 'تأكد من الاتصال وحاول مرة ثانية.');
       return;
     }
     setToast({ tripId: trip.id, tripTitle: trip.title, itemId: created.id });
@@ -543,6 +539,7 @@ export default function FriendChatScreen() {
       <AddToTripSheet
         visible={!!sharePickerPlace}
         placeName={sharePickerPlace?.name ?? ''}
+        cityName={cityOf(sharePickerPlace?.destinationId)?.name}
         isRestaurant={sharePickerPlace?.type === 'food' || sharePickerPlace?.type === 'cafe'}
         trips={trips}
         onClose={() => setSharePickerPlaceId(null)}

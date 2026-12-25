@@ -18,7 +18,7 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { fontSize, iconSize, radius, spacing, fixedColors, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import PlaceMiniMap from '../components/PlaceMiniMap';
-import AddToTripSheet from '../components/AddToTripSheet';
+import AddToTripSheet, { type ChosenDay } from '../components/AddToTripSheet';
 import AddedToast from '../components/AddedToast';
 import QuickRateSheet from '../components/QuickRateSheet';
 import PersonAvatar from '../components/PersonAvatar';
@@ -31,6 +31,7 @@ import { placeShareText } from '../lib/shareLinks';
 import { logEvent } from '../lib/analytics';
 import { Alert } from '../lib/alert';
 import { useAppState } from '../context/AppState';
+import { itemDayName } from '../lib/tripDates';
 import { useAuth } from '../context/AuthContext';
 import { useContent } from '../context/ContentContext';
 import { useRequireAccount } from '../hooks/useRequireAccount';
@@ -179,28 +180,24 @@ export default function PlaceDetailScreen() {
     });
   };
 
-  const handleAdd = async (trip: Trip, day: string | null, slot: ItinerarySlot | null, notifyGroup: boolean) => {
-    const WEEKDAY = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
-    const dayLabel = day ? WEEKDAY[new Date(day + 'T00:00:00').getDay()] : 'غير محدد';
+  const handleAdd = async (trip: Trip, day: ChosenDay, slot: ItinerarySlot | null, notifyGroup: boolean) => {
     const created = await addItineraryItem(trip.id, {
-      day: dayLabel,
-      time: slot ?? '—',
       title: place.name,
-      itemDate: day,
+      ...day,
       slot,
       placeId: place.id,
       kind: 'place',
     });
     setPickerVisible(false);
     if (!created) {
-      Alert.alert('تعذّر الإضافة للجدول', 'تأكد من الاتصال وحاول مرة ثانية.');
+      Alert.alert('ما قدرنا نضيفه للجدول', 'تأكد من الاتصال وحاول مرة ثانية.');
       return;
     }
     if (notifyGroup && profile) {
       await supabase.from('trip_messages').insert({
         trip_id: trip.id,
         from_id: profile.id,
-        text: `أضاف ${place.name} للجدول${day ? `، ${dayLabel}` : ''}`,
+        text: `أضاف ${place.name} للجدول${day.itemDate || day.dayNumber ? `، ${itemDayName(day.itemDate, day.dayNumber)}` : ''}`,
       });
     }
     setToast({ tripId: trip.id, tripTitle: trip.title, itemId: created.id });
@@ -410,6 +407,7 @@ export default function PlaceDetailScreen() {
       <AddToTripSheet
         visible={pickerVisible}
         placeName={place.name}
+        cityName={destination?.name}
         isRestaurant={place.type === 'food' || place.type === 'cafe'}
         trips={trips}
         onClose={() => setPickerVisible(false)}

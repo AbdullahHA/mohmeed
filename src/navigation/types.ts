@@ -15,13 +15,15 @@ export type RootStackParamList = {
   PlaceDetail: { placeId: string };
   DestinationDetail: { destinationId: string };
   Results: { title: string; category?: PlaceType; query?: string; destinationId?: string };
-  TripDetail: { tripId: string };
+  /** `tab`: the part to open on. */
+  TripDetail: { tripId: string; tab?: 'schedule' | 'checklist' | 'budget' };
   /** `sameGroupAs`: a trip whose people come along to the new one. */
   CreateTrip: { destinationId?: string; draft?: string; sameGroupAs?: string; startDate?: string; endDate?: string } | undefined;
   /** Shown once, right after creating a trip with others. */
   /** `guideQuestion` goes to سند when his step is tapped. */
   TripReady: { tripId: string; guideQuestion?: string };
-  TripMembers: { tripId: string };
+  /** `leave` asks right away about leaving the trip. */
+  TripMembers: { tripId: string; leave?: boolean };
   TripDatesVote: { tripId: string };
   TripSummary: { tripId: string };
   TripCard: { tripId: string };

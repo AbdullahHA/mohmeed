@@ -3,7 +3,7 @@ import { ActivityIndicator, View, AppState as RNAppState, type ImageSourcePropTy
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Crypto from 'expo-crypto';
 import { Alert } from '../lib/alert';
-import { alertNotSaved } from '../lib/notSaved';
+import { alertNotSaved, alertRefused } from '../lib/notSaved';
 import { seedTripTemplates } from '../data/tripTemplates';
 import { useContent } from './ContentContext';
 import { useAuth } from './AuthContext';
@@ -17,20 +17,22 @@ import { foldArabic } from '../lib/arabic';
 import { describeGuideQuestion, destinationsForGuide, guideMessageText, searchAppPlaces } from '../lib/guideSearch';
 import { logGuideQuestion, logGuideReply } from '../lib/guideQuestions';
 import { answerFromCatalog, readCatalogQuestion } from '../lib/guideCatalog';
-import { moveItemDay } from '../lib/tripDates';
 import { tripDocumentsAnywhere } from '../lib/tripDocuments';
 import { tripsAbroad } from '../lib/personalDocuments';
 import { forgetTripDocuments, keepDocumentsOnlyOf } from '../lib/savedTripDocuments';
 import { cancelTripReminders, refreshDocumentReminders, refreshTripReminders } from '../lib/smartReminders';
 import { answerForGuest } from '../lib/guestGuide';
 import { findDestinationByName, NEUTRAL_COVER } from '../lib/tripDestination';
-import { dateAfter, itemDayName, parseIsoDate, planLength, toIsoDate } from '../lib/tripDates';
+import { dateAfter, daysBetween, itemDayName, moveItemDay, parseIsoDate, planLength, toIsoDate } from '../lib/tripDates';
 import { writtenTime } from '../lib/itineraryTime';
-import { insertOnce } from '../lib/insertOnce';
+import { insertOnce, isRefused } from '../lib/insertOnce';
+import { clearLeftoverFiles } from '../lib/leftoverFiles';
+import { removeTripCover, uploadTripCover } from '../lib/coverPhoto';
 import { canonicalCountry } from '../data/countryFlags';
 import { smallCopy } from '../lib/photoUpload';
 import { colors } from '../theme/colors';
 import { useTheme } from './ThemeContext';
+import type { ImagePickerAsset } from 'expo-image-picker';
 import type {
   BudgetItem,
   ChatMessage,
@@ -42,6 +44,7 @@ import type {
   Friend,
   ItineraryItem,
   ItineraryItemChange,
+  NewItineraryItem,
   LoyaltyMembership,
   PersonalDocument,
   Trip,
@@ -122,6 +125,8 @@ type NewTripInput = {
   flexibleDays: number | null;
 };
 
+export type NewBudgetItem = Omit<BudgetItem, 'id' | 'createdAt'>;
+
 type NewCommunityRequestInput = {
   name: string;
   tagline: string;
@@ -142,6 +147,8 @@ type AppStateValue = {
   trips: Trip[];
   tripsLoading: boolean;
   tripsOffline: boolean;
+  /** The trips didn't load and this phone has no copy: an empty list means nothing. */
+  tripsFailed: boolean;
   /** There's no connection, so the lists are the copy saved on the phone. */
   showingSavedCopy: boolean;
   reloadAll: () => void;
@@ -188,6 +195,11 @@ type AppStateValue = {
   /** New dates, and everything dated in the schedule moves by as many days. */
   moveTripDates: (tripId: string, startDate: string, endDate: string, days: number) => Promise<{ error: string | null }>;
   publishTrip: (tripId: string, published: boolean) => Promise<{ error: string | null }>;
+  /** Its name, city and photo. A picked photo is uploaded; null goes back to the city's. */
+  updateTripInfo: (tripId: string, info: { title: string; destination: string; photo?: ImagePickerAsset | null }) => Promise<{ error: string | null }>;
+  /** A new trip like this one: the schedule by its days and the list unticked.
+   * Only friends come along; `leftOut` is how many don't. */
+  duplicateTrip: (tripId: string, startDate: string | null) => Promise<{ trip: Trip; leftOut: number } | null>;
   /** The start day puts the plan's days on dates. Null leaves them numbered. */
   copyPublishedTrip: (tripId: string, startDate: string | null) => Promise<{ tripId: string | null; error: string | null }>;
   joinTripByCode: (code: string) => Promise<{ tripId: string | null; error: string | null }>;
@@ -202,12 +214,11 @@ type AppStateValue = {
   deleteTrip: (tripId: string) => Promise<{ error: string | null }>;
   leaveTrip: (tripId: string) => Promise<{ error: string | null }>;
   addMember: (tripId: string, friendId: string) => Promise<{ error: string | null }>;
-  addBudgetItem: (tripId: string, item: Omit<BudgetItem, 'id'>) => Promise<boolean>;
+  addBudgetItem: (tripId: string, item: NewBudgetItem) => Promise<boolean>;
+  updateBudgetItem: (tripId: string, itemId: string, item: NewBudgetItem) => Promise<{ error: string | null }>;
   removeBudgetItem: (tripId: string, itemId: string) => Promise<void>;
-  /** Records that one person paid another back. */
-  addSettlement: (tripId: string, settlement: Omit<TripSettlement, 'id'>) => Promise<boolean>;
-  /** What the trip's members paid each other so far, straight from the server. */
-  refreshSettlements: (tripId: string) => Promise<TripSettlement[] | null>;
+  /** Records that one person paid another back. 'changed' when less than that is left between them. */
+  addSettlement: (tripId: string, settlement: Omit<TripSettlement, 'id'>) => Promise<'saved' | 'changed' | 'failed'>;
   removeSettlement: (tripId: string, settlementId: string) => Promise<boolean>;
   /** Takes someone out of a trip and gives the trip a new invite code. */
   removeMember: (tripId: string, memberId: string) => Promise<{ error: string | null }>;
@@ -216,12 +227,12 @@ type AppStateValue = {
   transferTrip: (tripId: string, memberId: string) => Promise<{ error: string | null }>;
   /** Opens or closes the trip's page in the browser. */
   setTripWebOpen: (tripId: string, open: boolean) => Promise<{ error: string | null }>;
-  /** People without an account, straight from the server: they have no realtime. */
-  refreshTripPeople: (tripId: string) => Promise<void>;
+  /** One trip as it is on the server now, or null when it didn't load. */
+  refreshTrip: (tripId: string) => Promise<Trip | null>;
   /** Adds someone without an account, or changes the one with `id`. */
   saveTripPerson: (tripId: string, person: Pick<TripPerson, 'name' | 'kind' | 'needs'> & { id?: string }) => Promise<{ error: string | null }>;
   removeTripPerson: (tripId: string, person: TripPerson) => Promise<{ error: string | null }>;
-  addItineraryItem: (tripId: string, item: Omit<ItineraryItem, 'id' | 'addedBy' | 'done'>) => Promise<ItineraryItem | null>;
+  addItineraryItem: (tripId: string, item: NewItineraryItem) => Promise<ItineraryItem | null>;
   /** Changes an item's words, day or time. False when it didn't save. */
   updateItineraryItem: (tripId: string, itemId: string, change: ItineraryItemChange) => Promise<boolean>;
   removeItineraryItem: (tripId: string, itemId: string) => Promise<void>;
@@ -316,7 +327,7 @@ function uid(prefix: string) {
 // but the two most common quick actions while traveling without signal).
 type PendingTripMutation =
   | { id: string; kind: 'toggleChecklist'; tripId: string; itemId: string; done: boolean }
-  | { id: string; kind: 'addBudgetItem'; tripId: string; tempId: string; item: Omit<BudgetItem, 'id'> };
+  | { id: string; kind: 'addBudgetItem'; tripId: string; tempId: string; item: NewBudgetItem };
 type DistributiveOmit<T, K extends keyof any> = T extends any ? Omit<T, K> : never;
 
 // The guide-chat model sometimes replies with markdown emphasis
@@ -374,20 +385,9 @@ function buildGuideReply(question: string, destinations: ReturnType<typeof desti
   return `ما قدرت أوصل للرد الحين. جرّب ترسل سؤالك مرة ثانية بعد شوي.${failure ? ` (رمز ${failure})` : ''}`;
 }
 
-// The database answered and refused (no permission, the trip is gone).
-// Anything else, like no connection, an expired session or a busy server
-// (classes 08, 40, 53, 57 and 58), is worth trying again.
-function isRejectedWrite(error: { code?: string }): boolean {
-  const code = error.code ?? '';
-  return /^[0-9A-Z]{5}$/.test(code) && !/^(08|40|53|57|58)/.test(code);
-}
-
 /** What this app asked for came with an update the database didn't get yet. */
 function isMissingColumn(error: { code?: string } | null): boolean {
   return error?.code === '42703' || error?.code === 'PGRST204';
-}
-function isMissingFunction(error: { code?: string } | null): boolean {
-  return error?.code === 'PGRST202' || error?.code === '42883';
 }
 
 const UUID_RE = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
@@ -436,6 +436,9 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   const [trips, setTrips] = useState<Trip[]>([]);
   const [tripsLoading, setTripsLoading] = useState(true);
   const [tripsOffline, setTripsOffline] = useState(false);
+  const [tripsFailed, setTripsFailed] = useState(false);
+  const tripsRef = useRef(trips);
+  tripsRef.current = trips;
   const [pendingTripMutations, setPendingTripMutations] = useState<PendingTripMutation[]>([]);
   const [guideMessages, setGuideMessages] = useState<ChatMessage[]>([WELCOME_MESSAGE]);
   const [guideThinking, setGuideThinking] = useState(false);
@@ -1183,6 +1186,17 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     amount: Number(row.amount) || 0,
     paidBy: row.paid_by ?? null,
     splitBetween: row.split_between ?? [],
+    spentOn: row.spent_on ?? null,
+    createdAt: row.created_at ?? null,
+  });
+
+  const budgetRow = (item: NewBudgetItem) => ({
+    category: item.category,
+    label: item.label,
+    amount: item.amount,
+    paid_by: item.paidBy,
+    split_between: item.splitBetween,
+    spent_on: item.spentOn ?? null,
   });
 
   const mapSettlementRow = (row: any): TripSettlement => ({
@@ -1241,6 +1255,10 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       startDate: row.start_date,
       endDate: row.end_date,
       memberIds,
+      members: [
+        ...(row.owner ? [{ profile_id: row.owner_id, role: 'organizer', profile: row.owner }] : []),
+        ...((row.trip_members ?? []) as any[]).filter((m) => m.profile && m.profile_id !== row.owner_id),
+      ].map((m) => ({ id: m.profile_id, name: m.profile.name, avatarUrl: m.profile.avatar_url ?? null, role: m.role ?? 'member' })),
       budgetTotal: Number(row.budget_total) || 0,
       currency: 'currency' in row ? row.currency : undefined,
       budgetItems: ((row.budget_items ?? []) as any[]).map(mapBudgetRow),
@@ -1260,8 +1278,8 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   const TRIP_SELECT =
     'id,owner_id,title,destination,cover_image_url,start_date,end_date,budget_total,share_code,is_published,' +
     'traveler_type,needs,dates_mode,flexible_month,flexible_days,' +
-    'trip_members(profile_id),' +
-    'budget_items(id,category,label,amount,paid_by,split_between),' +
+    'owner:profiles!trips_owner_id_fkey(name,avatar_url),trip_members(profile_id,role,profile:profiles(name,avatar_url)),' +
+    'budget_items(id,category,label,amount,paid_by,split_between,spent_on,created_at),' +
     'itinerary_items(id,day,time,title,note,item_date,day_number,slot,added_by,place_id,kind,done),' +
     'trip_checklist(id,group_name,title,assignee_id,due_date,done)';
 
@@ -1269,8 +1287,17 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   // people without accounts and the page in the browser (0095).
   const tripCurrencyRef = useRef(true);
   const tripPeopleRef = useRef(true);
-  const fetchTrips = async () => {
-    const select = (columns: string) => supabase.from('trips').select(columns).order('created_at', { ascending: false });
+  const fetchTrips = async (tripId?: string) => {
+    const select = (columns: string) => {
+      const query = supabase
+        .from('trips')
+        .select(columns)
+        .order('created_at', { ascending: false })
+        // The list keeps one order, whatever was ticked last.
+        .order('created_at', { referencedTable: 'trip_checklist' })
+        .order('id', { referencedTable: 'trip_checklist' });
+      return tripId ? query.eq('id', tripId) : query;
+    };
     if (tripPeopleRef.current) {
       const result = await select(`currency,web_open,${TRIP_SELECT.replace('assignee_id,', 'assignee_id,person_id,')}`);
       if (!isMissingColumn(result.error)) return result;
@@ -1334,8 +1361,6 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   // otherwise overwrite the real offline cache with an empty array.
   const tripsLoadedForRef = useRef<string | null>(null);
 
-  // `quiet` refreshes what is already on screen: no spinner, and without a
-  // connection everything stays as it was.
   const coordinateOfTrip = (trip: Trip) => {
     const city = findDestinationByName(allDestinations, trip.destination);
     return city?.latitude != null && city.longitude != null ? { latitude: city.latitude, longitude: city.longitude } : null;
@@ -1356,79 +1381,103 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [profile?.id, personalDocuments, trips]);
 
+  /** Every trip, or one, with its people and what was paid back. Throws when they didn't load. */
+  const readTrips = async (tripId?: string): Promise<Trip[]> => {
+    while (true) {
+      // A write that landed while the list was loading may be missing from it.
+      const writesSeen = syncedWritesRef.current;
+      const settlementRows = supabase.from('trip_settlements').select('id,trip_id,from_id,to_id,amount').order('created_at');
+      const [result, paid, peopleOf] = await Promise.all([
+        fetchTrips(tripId),
+        tripId ? settlementRows.eq('trip_id', tripId) : settlementRows,
+        fetchTripPeople(tripId),
+      ]);
+      if (result.error) throw result.error;
+      if (writesSeen !== syncedWritesRef.current) continue;
+      return ((result.data ?? []) as any[]).map((row) => {
+        const trip = { ...mapTripRow(row), settlements: paid.error ? undefined : paid.data.filter((s) => s.trip_id === row.id).map(mapSettlementRow) };
+        if (peopleOf) return { ...trip, ...peopleOf(trip.id) };
+        // Without them the sums would change, so the last ones known stay.
+        const known = tripsRef.current.find((t) => t.id === trip.id);
+        return trip.webOpen === undefined ? trip : { ...trip, people: known?.people, formerMemberIds: known?.formerMemberIds };
+      });
+    }
+  };
+
+  const refreshTrip = async (tripId: string): Promise<Trip | null> => {
+    if (!profile || tripsLoadedForRef.current !== profile.id) return null;
+    // An expense still on the phone counts in what people owe.
+    await Promise.race([flushPendingMutations(), new Promise((resolve) => setTimeout(resolve, 4000))]);
+    try {
+      const [trip] = withPendingWrites(await readTrips(tripId));
+      if (currentUserRef.current !== profile.id) return null;
+      if (!trip) {
+        // Deleted, or this person was taken out of it: the whole list says so.
+        await loadTrips({ quiet: true });
+        return null;
+      }
+      setTrips((prev) => prev.map((t) => (t.id === tripId ? trip : t)));
+      // The connection is back, so the rest can be read again too.
+      if (tripsOffline) loadTrips({ quiet: true });
+      return trip;
+    } catch {
+      setTripsOffline(true);
+      return null;
+    }
+  };
+
+  // What is on screen stays there while it loads again, and when that fails.
+  // `quiet` also doesn't say that it failed.
   const loadTrips = async ({ quiet = false }: { quiet?: boolean } = {}) => {
     if (!profile) {
       tripsLoadedForRef.current = null;
       setTrips([]);
       setTripsLoading(false);
       setTripsOffline(false);
+      setTripsFailed(false);
       return;
     }
-    if (quiet && tripsLoadedForRef.current !== profile.id) return;
-    if (!quiet) setTripsLoading(true);
+    const loadedBefore = tripsLoadedForRef.current === profile.id;
+    if (quiet && !loadedBefore) return;
+    if (!loadedBefore) setTripsLoading(true);
     const showSavedCopy = async () => {
       try {
         const raw = await AsyncStorage.getItem(tripsCacheKey(profile.id));
         if (!raw || answered) return;
         setTrips(withPendingWrites(JSON.parse(raw)));
         setTripsOffline(true);
+        setTripsFailed(false);
         setTripsLoading(false);
+        tripsLoadedForRef.current = profile.id;
       } catch {
         // corrupt cache: leave trips as they were
       }
     };
     let answered = false;
     // Without a connection the request can take half a minute to give up.
-    const slow = tripsLoadedForRef.current === profile.id ? null : setTimeout(showSavedCopy, 3000);
+    const slow = loadedBefore ? null : setTimeout(showSavedCopy, 3000);
     try {
-      let data: any[] | null = null;
-      let settlements: any[] | null = null;
-      let peopleOf: Awaited<ReturnType<typeof fetchTripPeople>> = null;
-      let writesSeen: number;
-      do {
-        // A write that landed while the list was loading may be missing from it.
-        writesSeen = syncedWritesRef.current;
-        const [result, paid, people] = await Promise.all([
-          fetchTrips(),
-          supabase.from('trip_settlements').select('id,trip_id,from_id,to_id,amount').order('created_at'),
-          fetchTripPeople(),
-        ]);
-        if (result.error) throw result.error;
-        data = result.data as any[] | null;
-        settlements = paid.error ? null : paid.data;
-        peopleOf = people;
-      } while (writesSeen !== syncedWritesRef.current);
+      const loaded = await readTrips();
       answered = true;
       // Signed out, or into another account, while this was loading.
       if (currentUserRef.current !== profile.id) return;
-      const mapped = (data ?? []).map((row) => ({
-        ...mapTripRow(row),
-        settlements: settlements?.filter((s) => s.trip_id === row.id).map(mapSettlementRow),
-      }));
-      setTrips((prev) =>
-        withPendingWrites(
-          mapped.map((trip) => {
-            if (peopleOf) return { ...trip, ...peopleOf(trip.id) };
-            // Without them the sums would change, so the last ones known stay.
-            const known = prev.find((t) => t.id === trip.id);
-            return trip.webOpen === undefined ? trip : { ...trip, people: known?.people, formerMemberIds: known?.formerMemberIds };
-          })
-        )
-      );
+      setTrips(withPendingWrites(loaded));
+      setTripsFailed(false);
       setTripsOffline(false);
-      refreshTripReminders(mapped, coordinateOfTrip).catch(() => {});
-      keepDocumentsOnlyOf(profile.id, mapped.map((t) => t.id));
+      refreshTripReminders(loaded, coordinateOfTrip).catch(() => {});
+      keepDocumentsOnlyOf(profile.id, loaded.map((t) => t.id));
       tripsLoadedForRef.current = profile.id;
       flushPendingMutations();
     } catch {
       // Network/Supabase unavailable — fall back to the last offline-saved copy
       // (SPEC §22.2: the trip schedule stays viewable without internet).
-      if (quiet) return;
-      await showSavedCopy();
-      tripsLoadedForRef.current = profile.id;
+      if (quiet || currentUserRef.current !== profile.id) return;
+      if (tripsLoadedForRef.current === profile.id) setTripsOffline(true);
+      else await showSavedCopy();
+      setTripsFailed(tripsLoadedForRef.current !== profile.id);
     } finally {
       if (slow) clearTimeout(slow);
-      if (!quiet) setTripsLoading(false);
+      setTripsLoading(false);
     }
   };
 
@@ -1521,32 +1570,33 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         const waiting = () => pendingTripMutationsRef.current.some((m) => m.id === mutation.id);
         if (!waiting()) continue;
         let error: { code?: string } | null;
+        // The database refuses a tick by changing nothing.
+        let untouched = false;
         if (mutation.kind === 'toggleChecklist') {
-          ({ error } = await supabase.from('trip_checklist').update({ done: mutation.done }).eq('id', mutation.itemId));
+          const ticked = await supabase.from('trip_checklist').update({ done: mutation.done }).eq('id', mutation.itemId).select('id');
+          error = ticked.error;
+          untouched = !error && !ticked.data?.length;
         } else {
           ({ error } = await supabase.from('budget_items').insert({
             // The id is made on the phone, so sending it again after a lost
             // reply can't add the expense twice.
             ...(UUID_RE.test(mutation.tempId) ? { id: mutation.tempId } : null),
             trip_id: mutation.tripId,
-            category: mutation.item.category,
-            label: mutation.item.label,
-            amount: mutation.item.amount,
-            paid_by: mutation.item.paidBy,
-            split_between: mutation.item.splitBetween,
+            ...budgetRow(mutation.item),
           }));
-          if (error?.code === '23505') error = null;
+          // It arrived before, and may have been edited since.
+          if (error?.code === '23505') ({ error } = await supabase.from('budget_items').update(budgetRow(mutation.item)).eq('id', mutation.tempId));
         }
-        if (error && !isRejectedWrite(error)) {
+        if (error && !isRefused(error)) {
           // No code means no connection: the rest would fail the same way.
           if (!error.code) break;
           continue;
         }
-        if (!error) syncedWritesRef.current += 1;
+        if (!error && !untouched) syncedWritesRef.current += 1;
         // Removed or tapped again while it was being sent.
         if (!waiting()) continue;
         changePendingMutations((prev) => prev.filter((m) => m.id !== mutation.id));
-        if (!error) continue;
+        if (!error && !untouched) continue;
         if (mutation.kind === 'toggleChecklist') {
           refusedTick = true;
           updateTripLocal(mutation.tripId, (t) => ({
@@ -1566,12 +1616,13 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       flushRef.current = null;
     }
     if (refusedExpense) Alert.alert('مصروف ما انحفظ', 'ما عندك صلاحية تضيف على هذي الرحلة.');
-    else if (refusedTick) alertNotSaved();
+    else if (refusedTick) alertRefused();
+    if (refusedExpense || refusedTick) loadTrips({ quiet: true });
   };
 
   // Back online after opening without a connection.
   useEffect(() => {
-    if (tripsOffline) loadTrips();
+    if (tripsOffline || tripsFailed) loadTrips();
     if (listsOffline) loadAccountLists();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [session?.access_token]);
@@ -1593,7 +1644,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       if (nextState === 'background') away = true;
       if (nextState !== 'active' || !away) return;
       away = false;
-      loadTrips({ quiet: true });
+      loadTrips({ quiet: tripsLoadedForRef.current === profile.id });
       loadNotifications();
     });
     return () => subscription.remove();
@@ -1743,6 +1794,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     loadAccountLists();
     if (profile) logEvent('app_opened');
     if (profile) refreshPushToken(profile.id).catch(() => {});
+    if (profile) clearLeftoverFiles().catch(() => {});
     loadMeetupMatches();
     loadTrips();
     loadCommunities();
@@ -1920,8 +1972,9 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   const createTrip = async (input: NewTripInput): Promise<Trip | null> => {
     if (!profile) return null;
     const uri = (input.coverImage as { uri?: string } | undefined)?.uri;
-    // Pictures that come with the app are found again by the city's name.
-    const coverUri = uri?.startsWith('http') ? uri : null;
+    // Pictures that come with the app are found again by the city's name. A
+    // photo someone put on their own trip goes when that trip does.
+    const coverUri = uri?.startsWith('http') && !uri.includes('/covers/') ? uri : null;
     const { data, error } = await insertOnce(
       'trips',
       {
@@ -1959,7 +2012,11 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       ...mapTripRow({
         ...data,
         ...(tripPeopleRef.current ? { web_open: false } : null),
-        trip_members: memberIds.map((id) => ({ profile_id: id })),
+        owner: { name: profile.name, avatar_url: profile.avatarUrl },
+        trip_members: memberIds.map((id) => {
+          const friend = friends.find((f) => f.id === id);
+          return { profile_id: id, profile: friend && { name: friend.name, avatar_url: friend.avatarUrl } };
+        }),
         budget_items: [],
         itinerary_items: [],
         trip_checklist: [],
@@ -1982,15 +2039,15 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       coverImage: plan.coverImage,
       startDate: startDate ?? '—',
       endDate: startDate ? dateAfter(startDate, Math.max(plan.days, 1) - 1) : '—',
-      memberIds: [],
+      memberIds: plan.memberIds ?? [],
       budgetTotal: 0,
-      travelerType: null,
-      needs: [],
+      travelerType: plan.travelerType ?? null,
+      needs: plan.needs ?? [],
       datesMode: 'exact',
       flexibleMonth: null,
       flexibleDays: null,
     });
-    if (!trip || !profile || plan.items.length === 0) return trip;
+    if (!trip || !profile) return trip;
     const rows = plan.items.map((item) => {
       const itemDate = startDate && item.dayNumber ? dateAfter(startDate, item.dayNumber - 1) : null;
       const dayNumber = itemDate ? null : item.dayNumber ?? null;
@@ -2008,22 +2065,42 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         kind: item.kind,
       };
     });
+    const tasks = (plan.checklist ?? []).map((task) => ({
+      id: Crypto.randomUUID() as string,
+      trip_id: trip.id,
+      group_name: task.group,
+      title: task.title,
+      done: false,
+    }));
+    const isIn = (error: { code?: string } | null) => !error || error.code === '23505';
     // All of them at once, so the schedule is either whole or not there.
     const addSchedule = async () => {
-      let { error } = await supabase.from('itinerary_items').insert(rows);
+      let { error } = rows.length > 0 ? await supabase.from('itinerary_items').insert(rows) : { error: null };
       // A place this phone knows and the server doesn't.
       if (error?.code === '23503') ({ error } = await supabase.from('itinerary_items').insert(rows.map((row) => ({ ...row, place_id: null }))));
-      if (error && error.code !== '23505') {
+      if (isIn(error) && tasks.length > 0) ({ error } = await supabase.from('trip_checklist').insert(tasks));
+      if (!isIn(error)) {
         Alert.alert('انحفظت الرحلة بدون جدولها', 'تأكد من الاتصال ونضيفه لك.', [
           { text: 'بعدين', style: 'cancel' },
           { text: 'أضف الجدول', onPress: () => void addSchedule() },
         ]);
         return;
       }
-      updateTripLocal(trip.id, (t) => ({ ...t, itinerary: rows.reduce((list, row) => withItem(list, mapItineraryRow(row)), t.itinerary) }));
+      updateTripLocal(trip.id, (t) => ({
+        ...t,
+        itinerary: rows.reduce((list, row) => withItem(list, mapItineraryRow(row)), t.itinerary),
+        checklist: tasks.reduce((list, row) => withItem(list, mapChecklistRow(row)), t.checklist),
+      }));
     };
     await addSchedule();
     return trip;
+  };
+
+  /** A numbered day of a plan, on its date. The database does the same. */
+  const putOnDate = (item: ItineraryItem, startDate: string): ItineraryItem => {
+    if (item.itemDate || !item.dayNumber) return item;
+    const itemDate = dateAfter(startDate, item.dayNumber - 1);
+    return { ...item, itemDate, day: itemDayName(itemDate), dayNumber: null };
   };
 
   const confirmTripDates = async (tripId: string, startDate: string, endDate: string): Promise<{ error: string | null }> => {
@@ -2032,8 +2109,8 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       .update({ start_date: startDate, end_date: endDate, dates_mode: 'exact' })
       .eq('id', tripId)
       .select('id');
-    if (error || !data?.length) return { error: 'تعذّر اعتماد المواعيد' };
-    updateTripLocal(tripId, (t) => ({ ...t, startDate, endDate, datesMode: 'exact' }));
+    if (error || !data?.length) return { error: 'ما قدرنا نحفظ التواريخ. حاول مرة ثانية.' };
+    updateTripLocal(tripId, (t) => ({ ...t, startDate, endDate, datesMode: 'exact', itinerary: t.itinerary.map((i) => putOnDate(i, startDate)) }));
     const trip = trips.find((t) => t.id === tripId);
     if (trip) mirrorTripWindow({ ...trip, startDate, endDate });
     return { error: null };
@@ -2046,75 +2123,84 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     days: number
   ): Promise<{ error: string | null }> => {
     const trip = trips.find((t) => t.id === tripId);
-    if (!trip) return { error: 'تعذّر حفظ المواعيد' };
+    if (!trip) return { error: 'ما قدرنا نحفظ التواريخ. حاول مرة ثانية.' };
     const { error } = await supabase.rpc('shift_trip_schedule', {
       _trip_id: tripId,
       _start_date: startDate,
       _end_date: endDate,
       _days: days,
     });
-    if (!error) {
-      updateTripLocal(tripId, (t) => ({
-        ...t,
-        startDate,
-        endDate,
-        datesMode: 'exact',
-        itinerary: t.itinerary.map((i) => moveItemDay(i, days)),
-      }));
-      mirrorTripWindow({ ...trip, startDate, endDate });
-      // The others may have changed the schedule since this phone last read it.
-      loadTrips({ quiet: true });
-      return { error: null };
-    }
-    if (!isMissingFunction(error)) return { error: 'تعذّر حفظ المواعيد، حاول مرة ثانية' };
-    // A database without migration 0093: the dates first, then each item.
-    const saved = await confirmTripDates(tripId, startDate, endDate);
-    if (saved.error) return saved;
-    const moved = await Promise.all(
-      trip.itinerary
-        .filter((i) => i.itemDate)
-        .map((item) => {
-          const { title, day, itemDate, time, slot } = moveItemDay(item, days);
-          return updateItineraryItem(tripId, item.id, { title, day, itemDate, time, slot });
-        })
-    );
-    const missing = moved.filter((ok) => !ok).length;
-    if (missing > 0) {
-      Alert.alert('الجدول ما انتقل كله', `المواعيد انحفظت، لكن ${missing} من ${moved.length} بقت على تاريخها القديم. تقدر تعدّلها من الجدول.`);
-    }
+    if (error) return { error: 'ما قدرنا نحفظ التواريخ. حاول مرة ثانية.' };
+    updateTripLocal(tripId, (t) => ({
+      ...t,
+      startDate,
+      endDate,
+      datesMode: 'exact',
+      itinerary: t.itinerary.map((i) => putOnDate(moveItemDay(i, days), startDate)),
+      checklist: t.checklist.map((c) => (c.dueDate && !c.done ? { ...c, dueDate: dateAfter(c.dueDate, days) } : c)),
+    }));
+    mirrorTripWindow({ ...trip, startDate, endDate });
+    // The others may have changed the schedule since this phone last read it.
+    loadTrips({ quiet: true });
     return { error: null };
   };
 
   const updateTripBudget = async (tripId: string, budgetTotal: number): Promise<{ error: string | null }> => {
     const { data, error } = await supabase.from('trips').update({ budget_total: budgetTotal }).eq('id', tripId).select('id');
-    if (error || !data?.length) return { error: 'تعذّر حفظ الميزانية، حاول مرة ثانية' };
+    if (error || !data?.length) return { error: 'ما قدرنا نحفظ الميزانية. حاول مرة ثانية.' };
     updateTripLocal(tripId, (t) => ({ ...t, budgetTotal }));
     return { error: null };
   };
 
   const updateTripCurrency = async (tripId: string, code: string): Promise<{ error: string | null }> => {
     const { data, error } = await supabase.from('trips').update({ currency: code }).eq('id', tripId).select('id');
-    if (error || !data?.length) return { error: 'تعذّر حفظ العملة، حاول مرة ثانية' };
+    if (error || !data?.length) return { error: 'ما قدرنا نحفظ العملة. حاول مرة ثانية.' };
     updateTripLocal(tripId, (t) => ({ ...t, currency: code }));
     return { error: null };
   };
 
   const updateTripLength = async (tripId: string, days: number): Promise<{ error: string | null }> => {
     const { data, error } = await supabase.from('trips').update({ flexible_days: days }).eq('id', tripId).select('id');
-    if (error || !data?.length) return { error: 'تعذّر حفظ عدد الأيام، حاول مرة ثانية' };
+    if (error || !data?.length) return { error: 'ما قدرنا نحفظ عدد الأيام. حاول مرة ثانية.' };
     updateTripLocal(tripId, (t) => ({ ...t, flexibleDays: days }));
+    return { error: null };
+  };
+
+  const updateTripInfo = async (
+    tripId: string,
+    { title, destination, photo }: { title: string; destination: string; photo?: ImagePickerAsset | null }
+  ): Promise<{ error: string | null }> => {
+    const trip = trips.find((t) => t.id === tripId);
+    if (!profile || !trip) return { error: 'سجّل دخولك أولاً' };
+    const change: { title: string; destination: string; cover_image_url?: string | null } = { title, destination };
+    const usedCityPhoto = !(trip.coverImage as { uri?: string }).uri?.includes('/covers/');
+    if (photo) {
+      try {
+        change.cover_image_url = await uploadTripCover(profile.id, tripId, photo);
+      } catch {
+        return { error: 'ما قدرنا نرفع الصورة. تأكد من الاتصال وحاول مرة ثانية.' };
+      }
+    } else if (photo === null || (usedCityPhoto && destination !== trip.destination)) {
+      const uri = (findDestinationByName(allDestinations, destination)?.image as { uri?: string } | undefined)?.uri;
+      change.cover_image_url = uri?.startsWith('http') ? uri : null;
+    }
+    const { data, error } = await supabase.from('trips').update(change).eq('id', tripId).select('id,cover_image_url');
+    if (error || !data?.length) return { error: 'ما قدرنا نحفظ التعديل. تأكد من الاتصال وحاول مرة ثانية.' };
+    const coverImage = data[0].cover_image_url
+      ? { uri: data[0].cover_image_url as string }
+      : findDestinationByName(allDestinations, destination)?.image ?? NEUTRAL_COVER;
+    updateTripLocal(tripId, (t) => ({ ...t, title, destination, coverImage }));
+    mirrorTripWindow({ ...trip, title, destination });
     return { error: null };
   };
 
   const deleteTrip = async (tripId: string): Promise<{ error: string | null }> => {
     if (!profile) return { error: 'سجّل دخولك أولاً' };
-    // The trip's rows go with it, but not the photos behind them. Once the trip
-    // is gone nobody can open the shared ones; the private ones are removed here.
-    const { data: docs } = await supabase.from('trip_documents').select('file_url').eq('trip_id', tripId).eq('owner_id', profile.id);
     const { data, error } = await supabase.from('trips').delete().eq('id', tripId).select('id');
-    if (error || !data?.length) return { error: 'تعذّر حذف الرحلة، حاول مرة ثانية' };
-    const privatePhotos = (docs ?? []).map((d: any) => d.file_url as string | null).filter((f): f is string => !!f?.includes(`/private/${profile.id}/`));
-    if (privatePhotos.length > 0) await supabase.storage.from('trip-documents').remove(privatePhotos);
+    if (error || !data?.length) return { error: 'ما قدرنا نحذف الرحلة. حاول مرة ثانية.' };
+    // Its rows went with it, but not the photos behind them.
+    clearLeftoverFiles().catch(() => {});
+    removeTripCover(profile.id, tripId).catch(() => {});
     await forgetTrip(tripId);
     return { error: null };
   };
@@ -2122,7 +2208,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   const leaveTrip = async (tripId: string): Promise<{ error: string | null }> => {
     if (!profile) return { error: 'سجّل دخولك أولاً' };
     const { error } = await supabase.from('trip_members').delete().eq('trip_id', tripId).eq('profile_id', profile.id);
-    if (error) return { error: 'تعذّر الخروج من الرحلة، حاول مرة ثانية' };
+    if (error) return { error: 'ما قدرنا نطلعك من الرحلة. حاول مرة ثانية.' };
     await forgetTrip(tripId);
     return { error: null };
   };
@@ -2143,12 +2229,13 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
 
   const publishTrip = async (tripId: string, published: boolean): Promise<{ error: string | null }> => {
     if (!profile) return { error: 'سجّل دخولك أولاً' };
-    const { error } = await supabase
+    const { data, error } = await supabase
       .from('trips')
       .update({ is_published: published })
       .eq('id', tripId)
-      .eq('owner_id', profile.id);
-    if (error) return { error: 'تعذّر تحديث حالة النشر' };
+      .eq('owner_id', profile.id)
+      .select('id');
+    if (error || !data?.length) return { error: published ? 'ما قدرنا ننشر الرحلة. حاول مرة ثانية.' : 'ما قدرنا نلغي النشر. حاول مرة ثانية.' };
     updateTripLocal(tripId, (t) => ({ ...t, isPublished: published }));
     return { error: null };
   };
@@ -2182,6 +2269,35 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     return { tripId: newTrip.id, error: null };
   };
 
+  const duplicateTrip = async (tripId: string, startDate: string | null): Promise<{ trip: Trip; leftOut: number } | null> => {
+    const from = trips.find((t) => t.id === tripId);
+    if (!from || !profile) return null;
+    const others = from.memberIds.filter((id) => id !== profile.id);
+    const memberIds = others.filter((id) => friends.some((f) => f.id === id));
+    // Bookings belong to the first trip.
+    const items = from.itinerary
+      .filter((i) => i.kind === 'place' || i.kind === 'note')
+      .map((i) => {
+        const day = i.itemDate && parseIsoDate(from.startDate) ? daysBetween(from.startDate, i.itemDate) + 1 : i.dayNumber;
+        return { ...i, dayNumber: day && day > 0 ? day : null };
+      });
+    const trip = await createPlannedTrip(
+      {
+        title: from.title,
+        destination: from.destination,
+        coverImage: from.coverImage,
+        days: parseIsoDate(from.startDate) && parseIsoDate(from.endDate) ? daysBetween(from.startDate, from.endDate) + 1 : planLength(items),
+        items,
+        checklist: from.checklist,
+        memberIds,
+        travelerType: from.travelerType,
+        needs: from.needs,
+      },
+      startDate
+    );
+    return trip && { trip, leftOut: others.length - memberIds.length };
+  };
+
   const TOO_MANY_CODES = 'جربت رموز كثيرة. حاول مرة ثانية بعد ساعة.';
 
   const joinTripByCode = async (code: string): Promise<{ tripId: string | null; error: string | null }> => {
@@ -2190,7 +2306,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     if (!trimmed) return { tripId: null, error: 'اكتب رمز الدعوة' };
     const { data, error } = await supabase.rpc('join_trip_by_code', { _code: trimmed });
     if (error?.message.includes('too_many_codes')) return { tripId: null, error: TOO_MANY_CODES };
-    if (error) return { tripId: null, error: 'تعذّر الانضمام، حاول مرة ثانية' };
+    if (error) return { tripId: null, error: 'ما قدرنا نضيفك للرحلة. تأكد من الاتصال وحاول مرة ثانية.' };
     if (!data) return { tripId: null, error: 'ما لقينا رحلة بهذا الرمز. تأكد منه مع اللي أرسل لك الدعوة.' };
     syncedWritesRef.current += 1;
     await loadTrips();
@@ -2204,7 +2320,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     if (!trimmed) return { preview: null, error: 'اكتب رمز الدعوة' };
     const { data, error } = await supabase.rpc('preview_trip_by_code', { _code: trimmed });
     if (error?.message.includes('too_many_codes')) return { preview: null, error: TOO_MANY_CODES };
-    if (error) return { preview: null, error: 'تعذّر البحث، حاول مرة ثانية' };
+    if (error) return { preview: null, error: 'ما قدرنا ندور على الرحلة. تأكد من الاتصال وحاول مرة ثانية.' };
     const row = Array.isArray(data) ? data[0] : null;
     if (!row) return { preview: null, error: 'ما لقينا رحلة بهذا الرمز. تأكد منه مع اللي أرسل لك الدعوة.' };
     return {
@@ -2230,7 +2346,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     if (trip?.memberIds.includes(friendId)) return { error: null };
     const { error } = await supabase.from('trip_members').insert({ trip_id: tripId, profile_id: friendId });
     // 23505: they joined in the meantime, by code or through another organizer.
-    if (error && error.code !== '23505') return { error: 'تعذّرت الإضافة، حاول مرة ثانية' };
+    if (error && error.code !== '23505') return { error: 'ما قدرنا نضيفه. تأكد من الاتصال وحاول مرة ثانية.' };
     updateTripLocal(tripId, (t) => ({
       ...t,
       memberIds: Array.from(new Set([...t.memberIds, friendId])),
@@ -2259,7 +2375,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       .eq('trip_id', tripId)
       .eq('profile_id', memberId)
       .select('profile_id');
-    if (error || !data?.length) return { error: 'تعذّرت الإزالة، حاول مرة ثانية' };
+    if (error || !data?.length) return { error: 'ما قدرنا نشيله من الرحلة. حاول مرة ثانية.' };
     updateTripLocal(tripId, (t) => ({ ...t, memberIds: t.memberIds.filter((id) => id !== memberId) }));
     // The database changed the code, so the old invite can't bring them back.
     const { data: row } = await supabase.from('trips').select('share_code').eq('id', tripId).maybeSingle();
@@ -2271,7 +2387,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
 
   const resetTripCode = async (tripId: string): Promise<{ error: string | null }> => {
     const { data, error } = await supabase.rpc('reset_trip_code', { _trip_id: tripId });
-    if (error || typeof data !== 'string') return { error: 'تعذّر تغيير الرمز، حاول مرة ثانية' };
+    if (error || typeof data !== 'string') return { error: 'ما قدرنا نغيّر الرمز. حاول مرة ثانية.' };
     updateTripLocal(tripId, (t) => ({ ...t, shareCode: data }));
     return { error: null };
   };
@@ -2284,7 +2400,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       return {
         error: error.message.includes('not_a_member')
           ? 'ما تقدر تسلّم التنظيم لهذا العضو. اختر عضو ثاني.'
-          : 'تعذّر تسليم التنظيم. تأكد من الاتصال وحاول مرة ثانية',
+          : 'ما قدرنا نسلّم التنظيم. تأكد من الاتصال وحاول مرة ثانية.',
       };
     }
     updateTripLocal(tripId, (t) => ({
@@ -2301,11 +2417,6 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     if (error || !data?.length) return { error: 'تأكد من الاتصال وحاول مرة ثانية' };
     updateTripLocal(tripId, (t) => ({ ...t, webOpen: open }));
     return { error: null };
-  };
-
-  const refreshTripPeople = async (tripId: string) => {
-    const peopleOf = await fetchTripPeople(tripId);
-    if (peopleOf) updateTripLocal(tripId, (t) => ({ ...t, ...peopleOf(tripId) }));
   };
 
   const saveTripPerson = async (
@@ -2331,7 +2442,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     const { data, error } = await (person.source === 'web'
       ? supabase.rpc('remove_web_guest', { _person_id: person.id })
       : supabase.from('trip_people').delete().eq('id', person.id).select('id'));
-    if (error || !data?.length) return { error: 'تعذّر الحذف، حاول مرة ثانية' };
+    if (error || !data?.length) return { error: 'ما قدرنا نحذفه. حاول مرة ثانية.' };
     updateTripLocal(tripId, (t) => ({
       ...t,
       people: t.people?.filter((p) => p.id !== person.id),
@@ -2345,9 +2456,9 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
 
   // Shows the expense at once and sends it in the background, so it also works
   // without a connection (SPEC §22.2). False means the database refused it.
-  const addBudgetItem = async (tripId: string, item: Omit<BudgetItem, 'id'>): Promise<boolean> => {
+  const addBudgetItem = async (tripId: string, item: NewBudgetItem): Promise<boolean> => {
     const id = Crypto.randomUUID();
-    updateTripLocal(tripId, (t) => ({ ...t, budgetItems: withItem(t.budgetItems, { id, ...item }) }));
+    updateTripLocal(tripId, (t) => ({ ...t, budgetItems: withItem(t.budgetItems, { id, createdAt: new Date().toISOString(), ...item }) }));
     watchedAddsRef.current.set(id, false);
     queuePendingMutation({ kind: 'addBudgetItem', tripId, tempId: id, item });
     await Promise.race([flushPendingMutations(), new Promise((resolve) => setTimeout(resolve, 4000))]);
@@ -2356,8 +2467,58 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     return !refused;
   };
 
+  /** Takes a row off a trip. When someone else removed it first there is nothing
+   * to say; when it's refused or didn't arrive, `putBack` runs and says why. */
+  const deleteTripRow = async (
+    table: 'budget_items' | 'itinerary_items' | 'trip_checklist',
+    id: string,
+    putBack: () => void
+  ) => {
+    const { data, error } = await supabase.from(table).delete().eq('id', id).select('id');
+    if (!error && data?.length) return;
+    if (!error) {
+      const left = await supabase.from(table).select('id').eq('id', id);
+      if (!left.error && !left.data?.length) return;
+    }
+    putBack();
+    if (error) {
+      alertNotSaved();
+    } else {
+      alertRefused();
+      loadTrips({ quiet: true });
+    }
+  };
+  /** Back where it was in the list. */
+  const withItemAt = <T extends { id: string }>(list: T[], item: T, index: number): T[] =>
+    list.some((i) => i.id === item.id) ? list : [...list.slice(0, index), item, ...list.slice(index)];
+
+  const updateBudgetItem = async (tripId: string, itemId: string, item: NewBudgetItem): Promise<{ error: string | null }> => {
+    const waiting = () => pendingTripMutationsRef.current.some((m) => m.kind === 'addBudgetItem' && m.tempId === itemId);
+    const show = () =>
+      updateTripLocal(tripId, (t) => ({ ...t, budgetItems: t.budgetItems.map((b) => (b.id === itemId ? { ...b, ...item } : b)) }));
+    if (waiting()) await Promise.race([flushPendingMutations(), new Promise((resolve) => setTimeout(resolve, 4000))]);
+    if (waiting()) {
+      // Still without a connection: it goes out the way it is now. A new id for
+      // the write, so one already on its way doesn't count as this one.
+      changePendingMutations((prev) =>
+        prev.map((m) => (m.kind === 'addBudgetItem' && m.tempId === itemId ? { ...m, id: uid('pending'), item } : m))
+      );
+      show();
+      return { error: null };
+    }
+    const { data, error } = await supabase.from('budget_items').update(budgetRow(item)).eq('id', itemId).select('id');
+    if (error) return { error: 'تأكد من الاتصال وحاول مرة ثانية.' };
+    if (!data?.length) {
+      loadTrips({ quiet: true });
+      return { error: 'يمكن انحذف قبلك، أو صرت تشوف الرحلة بس.' };
+    }
+    show();
+    return { error: null };
+  };
+
   const removeBudgetItem = async (tripId: string, itemId: string) => {
-    const removed = trips.find((t) => t.id === tripId)?.budgetItems.find((b) => b.id === itemId);
+    const before = tripsRef.current.find((t) => t.id === tripId)?.budgetItems ?? [];
+    const index = before.findIndex((b) => b.id === itemId);
     updateTripLocal(tripId, (t) => ({ ...t, budgetItems: t.budgetItems.filter((b) => b.id !== itemId) }));
     if (pendingTripMutationsRef.current.some((m) => m.kind === 'addBudgetItem' && m.tempId === itemId)) {
       changePendingMutations((prev) => prev.filter((m) => m.kind !== 'addBudgetItem' || m.tempId !== itemId));
@@ -2366,61 +2527,52 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       if (UUID_RE.test(itemId)) await supabase.from('budget_items').delete().eq('id', itemId);
       return;
     }
-    const { error } = await supabase.from('budget_items').delete().eq('id', itemId);
-    if (error) {
-      if (removed) updateTripLocal(tripId, (t) => ({ ...t, budgetItems: withItem(t.budgetItems, removed) }));
-      alertNotSaved();
-    }
+    await deleteTripRow('budget_items', itemId, () => {
+      if (index >= 0) updateTripLocal(tripId, (t) => ({ ...t, budgetItems: withItemAt(t.budgetItems, before[index], index) }));
+    });
   };
 
-  const refreshSettlements = async (tripId: string): Promise<TripSettlement[] | null> => {
-    const { data, error } = await supabase
-      .from('trip_settlements')
-      .select('id,trip_id,from_id,to_id,amount')
-      .eq('trip_id', tripId)
-      .order('created_at');
-    if (error || !data) return null;
-    const settlements = data.map(mapSettlementRow);
-    updateTripLocal(tripId, (t) => ({ ...t, settlements }));
-    return settlements;
-  };
-
-  const addSettlement = async (tripId: string, settlement: Omit<TripSettlement, 'id'>): Promise<boolean> => {
+  const addSettlement = async (tripId: string, settlement: Omit<TripSettlement, 'id'>): Promise<'saved' | 'changed' | 'failed'> => {
     const { data, error } = await supabase
       .from('trip_settlements')
       .insert({ trip_id: tripId, from_id: settlement.fromId, to_id: settlement.toId, amount: settlement.amount })
       .select()
       .single();
-    if (error || !data) return false;
+    if (error?.message.includes('more_than_owed')) return 'changed';
+    if (error || !data) return 'failed';
     updateTripLocal(tripId, (t) => ({ ...t, settlements: withItem(t.settlements ?? [], mapSettlementRow(data)) }));
-    return true;
+    return 'saved';
   };
 
   const removeSettlement = async (tripId: string, settlementId: string): Promise<boolean> => {
-    const { error } = await supabase.from('trip_settlements').delete().eq('id', settlementId);
-    if (error) return false;
+    const { data, error } = await supabase.from('trip_settlements').delete().eq('id', settlementId).select('id');
+    if (error || !data?.length) return false;
     updateTripLocal(tripId, (t) => ({ ...t, settlements: t.settlements?.filter((s) => s.id !== settlementId) }));
     return true;
   };
 
-  const addItineraryItem = async (tripId: string, item: Omit<ItineraryItem, 'id' | 'addedBy' | 'done'>): Promise<ItineraryItem | null> => {
+  const itineraryRow = (item: ItineraryItemChange) => ({
+    title: item.title,
+    day: itemDayName(item.itemDate, item.dayNumber),
+    item_date: item.itemDate,
+    day_number: item.itemDate ? null : item.dayNumber ?? null,
+    time: writtenTime(item.time, item.slot),
+    slot: item.slot,
+  });
+
+  const addItineraryItem = async (tripId: string, item: NewItineraryItem): Promise<ItineraryItem | null> => {
     if (!profile) return null;
-    const { data, error } = await supabase
-      .from('itinerary_items')
-      .insert({
-        trip_id: tripId,
-        day: item.day,
-        time: item.time,
-        title: item.title,
-        note: item.note ?? null,
-        item_date: item.itemDate,
-        slot: item.slot,
-        added_by: profile.id,
-        place_id: item.placeId,
-        kind: item.kind,
-      })
-      .select()
-      .single();
+    const row = {
+      trip_id: tripId,
+      ...itineraryRow(item),
+      note: item.note ?? null,
+      added_by: profile.id,
+      place_id: item.placeId,
+      kind: item.kind,
+    };
+    let { data, error } = await insertOnce('itinerary_items', row);
+    // A place this phone knows and the server doesn't.
+    if (error?.code === '23503' && item.placeId) ({ data, error } = await insertOnce('itinerary_items', { ...row, place_id: null }));
     if (error || !data) return null;
     const mapped = mapItineraryRow(data);
     updateTripLocal(tripId, (t) => ({ ...t, itinerary: withItem(t.itinerary, mapped) }));
@@ -2428,45 +2580,32 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   };
 
   const updateItineraryItem = async (tripId: string, itemId: string, change: ItineraryItemChange): Promise<boolean> => {
-    const { data, error } = await supabase
-      .from('itinerary_items')
-      .update({ title: change.title, day: change.day, item_date: change.itemDate, time: change.time, slot: change.slot })
-      .eq('id', itemId)
-      .select('id');
+    const { data, error } = await supabase.from('itinerary_items').update(itineraryRow(change)).eq('id', itemId).select('*');
     // No row back: someone removed it in the meantime.
     if (error || !data?.length) return false;
-    updateTripLocal(tripId, (t) => ({ ...t, itinerary: t.itinerary.map((i) => (i.id === itemId ? { ...i, ...change } : i)) }));
+    const mapped = mapItineraryRow(data[0]);
+    updateTripLocal(tripId, (t) => ({ ...t, itinerary: t.itinerary.map((i) => (i.id === itemId ? mapped : i)) }));
     return true;
   };
 
   const removeItineraryItem = async (tripId: string, itemId: string) => {
-    const removed = trips.find((t) => t.id === tripId)?.itinerary.find((i) => i.id === itemId);
+    const before = tripsRef.current.find((t) => t.id === tripId)?.itinerary ?? [];
+    const index = before.findIndex((i) => i.id === itemId);
     updateTripLocal(tripId, (t) => ({ ...t, itinerary: t.itinerary.filter((i) => i.id !== itemId) }));
-    const { error } = await supabase.from('itinerary_items').delete().eq('id', itemId);
-    if (error) {
-      if (removed) updateTripLocal(tripId, (t) => ({ ...t, itinerary: withItem(t.itinerary, removed) }));
-      alertNotSaved();
-    }
+    await deleteTripRow('itinerary_items', itemId, () => {
+      if (index >= 0) updateTripLocal(tripId, (t) => ({ ...t, itinerary: withItemAt(t.itinerary, before[index], index) }));
+    });
   };
 
-  // "أجّل" (SPEC 22.4): pushes the item to the same slot/time tomorrow. A
-  // precise "next free gap today" (as the mockup literally says) would need
-  // real commute-time + venue-hours data we don't have — same gap already
-  // called out and left unfaked in خريطة اليوم's conflict detection — so this
-  // is the honest, simple version: move it a day forward, not invent a gap.
   const addChecklistItem = async (tripId: string, item: Omit<ChecklistItem, 'id' | 'done'>): Promise<boolean> => {
-    const { data, error } = await supabase
-      .from('trip_checklist')
-      .insert({
-        trip_id: tripId,
-        group_name: item.group,
-        title: item.title,
-        assignee_id: item.assigneeId,
-        ...(item.personId ? { person_id: item.personId } : null),
-        due_date: item.dueDate,
-      })
-      .select()
-      .single();
+    const { data, error } = await insertOnce('trip_checklist', {
+      trip_id: tripId,
+      group_name: item.group,
+      title: item.title,
+      assignee_id: item.assigneeId,
+      ...(item.personId ? { person_id: item.personId } : null),
+      due_date: item.dueDate,
+    });
     if (error || !data) return false;
     updateTripLocal(tripId, (t) => ({ ...t, checklist: withItem(t.checklist, mapChecklistRow(data)) }));
     return true;
@@ -2507,55 +2646,40 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   };
 
   const removeChecklistItem = async (tripId: string, itemId: string) => {
-    const removed = trips.find((t) => t.id === tripId)?.checklist.find((c) => c.id === itemId);
+    const before = tripsRef.current.find((t) => t.id === tripId)?.checklist ?? [];
+    const index = before.findIndex((c) => c.id === itemId);
     updateTripLocal(tripId, (t) => ({ ...t, checklist: t.checklist.filter((c) => c.id !== itemId) }));
-    const { error } = await supabase.from('trip_checklist').delete().eq('id', itemId);
-    if (error) {
-      if (removed) updateTripLocal(tripId, (t) => ({ ...t, checklist: withItem(t.checklist, removed) }));
-      alertNotSaved();
-    }
+    await deleteTripRow('trip_checklist', itemId, () => {
+      if (index >= 0) updateTripLocal(tripId, (t) => ({ ...t, checklist: withItemAt(t.checklist, before[index], index) }));
+    });
   };
 
-  // Merges one realtime row change (from the schedule tab's live-collab
-  // subscription in TripDetailScreen) into local state — upsert-by-id for
-  // INSERT/UPDATE so our own optimistic write echoing back is a no-op, and
-  // a filter for DELETE.
+  // One change someone else made, as it happens. Our own comes back too, and
+  // changes nothing.
   const applyTripRealtimeChange = (
     tripId: string,
     table: 'itinerary_items' | 'budget_items' | 'trip_checklist' | 'trip_settlements',
     eventType: 'INSERT' | 'UPDATE' | 'DELETE',
     row: any
   ) => {
+    const lists = (t: Trip) => ({
+      itinerary_items: t.itinerary,
+      budget_items: t.budgetItems,
+      trip_checklist: t.checklist,
+      trip_settlements: t.settlements ?? [],
+    });
+    // A deletion brings only the row's id.
+    if (eventType === 'DELETE') {
+      const trip = tripsRef.current.find((t) => t.id === tripId);
+      if (!trip || !lists(trip)[table].some((i) => i.id === row.id)) return;
+    }
+    const apply = <T extends { id: string }>(list: T[], map: (row: any) => T): T[] =>
+      eventType === 'DELETE' ? list.filter((i) => i.id !== row.id) : withItem(list, map(row));
     updateTripLocal(tripId, (t) => {
-      if (table === 'trip_settlements') {
-        const others = (t.settlements ?? []).filter((s) => s.id !== row.id);
-        return { ...t, settlements: eventType === 'DELETE' ? others : [...others, mapSettlementRow(row)] };
-      }
-      if (table === 'itinerary_items') {
-        if (eventType === 'DELETE') return { ...t, itinerary: t.itinerary.filter((i) => i.id !== row.id) };
-        const mapped = mapItineraryRow(row);
-        const exists = t.itinerary.some((i) => i.id === mapped.id);
-        return {
-          ...t,
-          itinerary: exists ? t.itinerary.map((i) => (i.id === mapped.id ? mapped : i)) : [...t.itinerary, mapped],
-        };
-      }
-      if (table === 'budget_items') {
-        if (eventType === 'DELETE') return { ...t, budgetItems: t.budgetItems.filter((b) => b.id !== row.id) };
-        const mapped = mapBudgetRow(row);
-        const exists = t.budgetItems.some((b) => b.id === mapped.id);
-        return {
-          ...t,
-          budgetItems: exists ? t.budgetItems.map((b) => (b.id === mapped.id ? mapped : b)) : [...t.budgetItems, mapped],
-        };
-      }
-      if (eventType === 'DELETE') return { ...t, checklist: t.checklist.filter((c) => c.id !== row.id) };
-      const mapped = mapChecklistRow(row);
-      const exists = t.checklist.some((c) => c.id === mapped.id);
-      return {
-        ...t,
-        checklist: exists ? t.checklist.map((c) => (c.id === mapped.id ? mapped : c)) : [...t.checklist, mapped],
-      };
+      if (table === 'trip_settlements') return { ...t, settlements: apply(t.settlements ?? [], mapSettlementRow) };
+      if (table === 'itinerary_items') return { ...t, itinerary: apply(t.itinerary, mapItineraryRow) };
+      if (table === 'budget_items') return { ...t, budgetItems: apply(t.budgetItems, mapBudgetRow) };
+      return { ...t, checklist: apply(t.checklist, mapChecklistRow) };
     });
   };
 
@@ -3292,6 +3416,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       trips,
       tripsLoading,
       tripsOffline,
+      tripsFailed,
       showingSavedCopy: tripsOffline || listsOffline,
       reloadAll,
       refreshReminders,
@@ -3324,6 +3449,8 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       moveTripDates,
       publishTrip,
       updateTripBudget,
+      updateTripInfo,
+      duplicateTrip,
       updateTripCurrency,
       updateTripLength,
       addSameGroup,
@@ -3334,15 +3461,15 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       previewTripByCode,
       addMember,
       addBudgetItem,
+      updateBudgetItem,
       removeBudgetItem,
       addSettlement,
-      refreshSettlements,
       removeSettlement,
       removeMember,
       resetTripCode,
       transferTrip,
       setTripWebOpen,
-      refreshTripPeople,
+      refreshTrip,
       saveTripPerson,
       removeTripPerson,
       addItineraryItem,
@@ -3421,6 +3548,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       trips,
       tripsLoading,
       tripsOffline,
+      tripsFailed,
       listsOffline,
       pendingTripWritesCount,
       guideMessages,

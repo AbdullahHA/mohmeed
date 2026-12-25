@@ -1,190 +1,135 @@
-import React, { useState, useMemo } from 'react';
-import { Modal, Platform, Pressable, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
-import DateTimePicker from '@react-native-community/datetimepicker';
+import React, { useMemo, useState } from 'react';
+import { StyleSheet, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Text from '../Text';
+import BottomSheet from '../BottomSheet';
 import DangerButton from '../DangerButton';
 import PersonAvatar from '../PersonAvatar';
+import { ChipRow, DateField, FieldLabel, FormChip, FormInput, SaveButton } from '../FormParts';
 import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../../theme/colors';
 import { useTheme } from '../../context/ThemeContext';
 import { useAppState } from '../../context/AppState';
 import { Alert } from '../../lib/alert';
-import { formatTripDate, parseIsoDate, toIsoDate } from '../../lib/tripDates';
+import { toIsoDate } from '../../lib/tripDates';
 import type { TripMember } from '../../hooks/useTripMembers';
-import type { ChecklistItem, Trip } from '../../types';
+import type { ChecklistGroup, ChecklistItem, Trip } from '../../types';
 
 type Props = {
   trip: Trip;
-  item: ChecklistItem;
+  /** Left out for a new one. */
+  item?: ChecklistItem;
+  groups: ChecklistGroup[];
   members: TripMember[];
   nameOf: (id: string) => string;
   onClose: () => void;
 };
 
-/** Who does one of the trip's preparations, by when, and deleting it. */
-export default function ChecklistItemSheet({ trip, item, members, nameOf, onClose }: Props) {
-  const { colors, scheme } = useTheme();
-  const insets = useSafeAreaInsets();
+/** One of the trip's preparations: what it is, who does it and by when. */
+export default function ChecklistItemSheet({ trip, item, groups, members, nameOf, onClose }: Props) {
+  const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  const { updateChecklistItem, removeChecklistItem } = useAppState();
+  const { addChecklistItem, updateChecklistItem, removeChecklistItem } = useAppState();
+  const [title, setTitle] = useState('');
+  const [group, setGroup] = useState<ChecklistGroup>('أخرى');
   // Someone who left the trip can't do it any more.
-  const [assigneeId, setAssigneeId] = useState(members.some((m) => m.id === item.assigneeId) ? item.assigneeId : null);
+  const [assigneeId, setAssigneeId] = useState(members.some((m) => m.id === item?.assigneeId) ? item!.assigneeId : null);
   const people = trip.people ?? [];
-  const [personId, setPersonId] = useState(item.personId ?? null);
-  const [dueDate, setDueDate] = useState(item.dueDate);
-  const [picking, setPicking] = useState(false);
+  const [personId, setPersonId] = useState(item?.personId ?? null);
+  const [dueDate, setDueDate] = useState(item?.dueDate ?? null);
   const [saving, setSaving] = useState(false);
 
   const handleSave = async () => {
     setSaving(true);
-    const saved = await updateChecklistItem(trip.id, item.id, { assigneeId, dueDate, ...(trip.people ? { personId } : null) });
+    const choices = { assigneeId, dueDate, ...(trip.people ? { personId } : null) };
+    const saved = item
+      ? await updateChecklistItem(trip.id, item.id, choices)
+      : await addChecklistItem(trip.id, { group, title: title.trim(), ...choices });
     setSaving(false);
     if (saved) onClose();
-    else Alert.alert('ما انحفظ التعديل', 'تأكد من الاتصال وحاول مرة ثانية.');
+    else Alert.alert(item ? 'ما انحفظ التعديل' : 'ما انحفظت الإضافة', 'تأكد من الاتصال وحاول مرة ثانية.');
   };
 
-  const handleRemove = () => {
-    Alert.alert('حذف هذه المهمة؟', `بيُحذف "${item.title}" من قائمة التجهيز لكل الأعضاء.`, [
+  const handleRemove = (task: ChecklistItem) => {
+    Alert.alert('حذف هذه المهمة؟', `بيُحذف «${task.title}» من قائمة التجهيز عند الكل.`, [
       { text: 'إلغاء', style: 'cancel' },
       {
         text: 'حذف',
         style: 'destructive',
         onPress: () => {
           onClose();
-          removeChecklistItem(trip.id, item.id);
+          removeChecklistItem(trip.id, task.id);
         },
       },
     ]);
   };
 
-  const defaultDate = () => {
-    const today = new Date();
-    const start = parseIsoDate(trip.startDate);
-    return start && start > today ? start : today;
-  };
+  const today = toIsoDate(new Date());
 
   return (
-    <Modal visible transparent animationType="slide" onRequestClose={onClose}>
-      <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="إغلاق">
-        <Pressable style={styles.sheet} onPress={(e) => e.stopPropagation()}>
-          <ScrollView contentContainerStyle={[styles.body, { paddingBottom: spacing.lg + insets.bottom }]} showsVerticalScrollIndicator={false}>
-            <Text style={styles.title}>{item.title}</Text>
+    <BottomSheet title={item?.title ?? 'مهمة جديدة'} onClose={onClose}>
+      {!item ? (
+        <>
+          <FormInput accessibilityLabel="وش المهمة؟" placeholder="مثال: احجز الفندق" value={title} onChangeText={setTitle} maxLength={120} autoFocus />
+          <ChipRow>
+            {groups.map((g) => (
+              <FormChip key={g} label={g} active={g === group} onPress={() => setGroup(g)} />
+            ))}
+          </ChipRow>
+        </>
+      ) : null}
 
-            <Text style={styles.label}>على مين؟</Text>
-            <View style={styles.people}>
-              {members.map((member) => {
-                const selected = assigneeId === member.id;
-                return (
-                  <TouchableOpacity
-                    key={member.id}
-                    style={[styles.person, selected && styles.active]}
-                    activeOpacity={0.8}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected }}
-                    onPress={() => setAssigneeId(selected ? null : member.id)}
-                  >
-                    <PersonAvatar avatarUrl={member.avatarUrl} size={28} />
-                    <Text style={[styles.personName, selected && styles.activeText]} numberOfLines={1}>{nameOf(member.id)}</Text>
-                    {selected ? <Ionicons name="checkmark-circle" size={iconSize.md} color={colors.primaryInk} /> : null}
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
-
-            {people.length > 0 ? (
-              <>
-                <Text style={styles.label}>يخص مين؟</Text>
-                <View style={styles.chips}>
-                  {people.map((person) => {
-                    const selected = personId === person.id;
-                    return (
-                      <TouchableOpacity
-                        key={person.id}
-                        style={[styles.chip, selected && styles.active]}
-                        activeOpacity={0.8}
-                        accessibilityRole="button"
-                        accessibilityState={{ selected }}
-                        onPress={() => setPersonId(selected ? null : person.id)}
-                      >
-                        <Text style={[styles.dateText, selected && styles.activeText]}>{person.name}</Text>
-                      </TouchableOpacity>
-                    );
-                  })}
-                </View>
-              </>
-            ) : null}
-
-            <Text style={styles.label}>قبل متى؟</Text>
-            <View style={styles.dateRow}>
-              <TouchableOpacity
-                style={[styles.date, dueDate && styles.active]}
-                activeOpacity={0.8}
-                accessibilityRole="button"
-                onPress={() => {
-                  if (!dueDate) setDueDate(toIsoDate(defaultDate()));
-                  setPicking((open) => !open);
-                }}
-              >
-                <Ionicons name="calendar-outline" size={iconSize.sm} color={dueDate ? colors.primaryInk : colors.text} />
-                <Text style={[styles.dateText, dueDate && styles.activeText]}>{dueDate ? formatTripDate(dueDate) : 'حدد تاريخ'}</Text>
-              </TouchableOpacity>
-              {dueDate ? (
-                <TouchableOpacity
-                  style={styles.clear}
-                  activeOpacity={0.7}
-                  accessibilityRole="button"
-                  onPress={() => {
-                    setDueDate(null);
-                    setPicking(false);
-                  }}
-                >
-                  <Text style={styles.clearText}>بدون تاريخ</Text>
-                </TouchableOpacity>
-              ) : null}
-            </View>
-            {picking ? (
-              <DateTimePicker
-                value={parseIsoDate(dueDate) ?? defaultDate()}
-                mode="date"
-                display={Platform.OS === 'ios' ? 'inline' : 'default'}
-                locale="ar"
-                themeVariant={scheme}
-                onChange={(_event, next) => {
-                  if (Platform.OS === 'android') setPicking(false);
-                  if (next) setDueDate(toIsoDate(next));
-                }}
-              />
-            ) : null}
-
+      <FieldLabel>على مين؟</FieldLabel>
+      <View style={styles.people}>
+        {members.map((member) => {
+          const selected = assigneeId === member.id;
+          return (
             <TouchableOpacity
-              style={[styles.save, saving && styles.disabled]}
-              activeOpacity={0.85}
-              accessibilityRole="button"
-              disabled={saving}
-              onPress={handleSave}
+              key={member.id}
+              style={[styles.person, selected && styles.active]}
+              activeOpacity={0.8}
+              accessibilityRole="radio"
+              accessibilityState={{ checked: selected }}
+              onPress={() => setAssigneeId(selected ? null : member.id)}
             >
-              <Text style={styles.saveText}>{saving ? 'جاري الحفظ...' : 'حفظ'}</Text>
+              <PersonAvatar avatarUrl={member.avatarUrl} size={28} />
+              <Text style={[styles.personName, selected && styles.activeText]} numberOfLines={1}>{nameOf(member.id)}</Text>
+              {selected ? <Ionicons name="checkmark-circle" size={iconSize.md} color={colors.primaryInk} /> : null}
             </TouchableOpacity>
-            <DangerButton label="حذف من التجهيز" icon="trash-outline" onPress={handleRemove} />
-          </ScrollView>
-        </Pressable>
-      </Pressable>
-    </Modal>
+          );
+        })}
+      </View>
+
+      {people.length > 0 ? (
+        <>
+          <FieldLabel>يخص مين؟</FieldLabel>
+          <ChipRow>
+            {people.map((person) => (
+              <FormChip
+                key={person.id}
+                label={person.name}
+                active={personId === person.id}
+                onPress={() => setPersonId(personId === person.id ? null : person.id)}
+              />
+            ))}
+          </ChipRow>
+        </>
+      ) : null}
+
+      <FieldLabel>قبل متى؟</FieldLabel>
+      <DateField label="قبل متى؟" value={dueDate} opensOn={trip.startDate > today ? trip.startDate : today} onChange={setDueDate} />
+      {dueDate ? (
+        <TouchableOpacity style={styles.clear} activeOpacity={0.7} accessibilityRole="button" onPress={() => setDueDate(null)}>
+          <Text style={styles.clearText}>بدون تاريخ</Text>
+        </TouchableOpacity>
+      ) : null}
+
+      <SaveButton label={item ? 'حفظ' : 'أضف'} saving={saving} disabled={!item && !title.trim()} onPress={handleSave} />
+      {item ? <DangerButton label="حذف من التجهيز" icon="trash-outline" onPress={() => handleRemove(item)} /> : null}
+    </BottomSheet>
   );
 }
 
 const createStyles = (colors: ThemeColors) => StyleSheet.create({
-  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'flex-end' },
-  sheet: {
-    maxHeight: '85%',
-    backgroundColor: colors.surface,
-    borderTopLeftRadius: radius.sheet,
-    borderTopRightRadius: radius.sheet,
-  },
-  body: { padding: spacing.gutter, paddingTop: spacing.xl, gap: spacing.md },
-  title: { color: colors.text, fontSize: fontSize.title, fontWeight: '700', textAlign: 'right' },
-  label: { color: colors.textMuted, fontSize: fontSize.body, fontWeight: '700', textAlign: 'right' },
   people: { gap: spacing.sm },
   person: {
     flexDirection: 'row-reverse',
@@ -200,40 +145,6 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   personName: { flex: 1, color: colors.text, fontSize: fontSize.subtitle, fontWeight: '600', textAlign: 'right' },
   active: { backgroundColor: colors.primarySoft, borderColor: colors.primary },
   activeText: { color: colors.primaryInk, fontWeight: '700' },
-  chips: { flexDirection: 'row-reverse', flexWrap: 'wrap', gap: spacing.sm },
-  chip: {
-    minHeight: 44,
-    maxWidth: '100%',
-    justifyContent: 'center',
-    paddingHorizontal: spacing.lg,
-    borderRadius: radius.button,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-  },
-  dateRow: { flexDirection: 'row-reverse', alignItems: 'center', gap: spacing.sm },
-  date: {
-    flex: 1,
-    flexDirection: 'row-reverse',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.sm,
-    minHeight: 48,
-    borderRadius: radius.button,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surfaceAlt,
-  },
-  dateText: { color: colors.text, fontSize: fontSize.body, fontWeight: '600' },
-  clear: { minHeight: 48, justifyContent: 'center', paddingHorizontal: spacing.md },
+  clear: { alignSelf: 'flex-end', minHeight: 44, justifyContent: 'center', paddingHorizontal: spacing.md },
   clearText: { color: colors.textMuted, fontSize: fontSize.body, fontWeight: '600' },
-  save: {
-    minHeight: 48,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: radius.button,
-    backgroundColor: colors.primary,
-  },
-  saveText: { color: colors.textOnPrimary, fontSize: fontSize.body, fontWeight: '700' },
-  disabled: { opacity: 0.5 },
 });

@@ -112,6 +112,17 @@ export function tripPhase(trip: Dated, now = new Date()): TripPhase {
   return today > trip.endDate ? 'ended' : 'ongoing';
 }
 
+/** The one going on now, then the nearest, and those without dates last. */
+export function sortTrips<T extends Dated>(trips: T[]): T[] {
+  const order: Record<TripPhase, number> = { ongoing: 0, upcoming: 1, undated: 2, ended: 3 };
+  return [...trips].sort((a, b) => {
+    const [first, second] = [tripPhase(a), tripPhase(b)];
+    if (first !== second) return order[first] - order[second];
+    if (first === 'undated') return 0;
+    return first === 'ended' ? b.endDate.localeCompare(a.endDate) : a.startDate.localeCompare(b.startDate);
+  });
+}
+
 /** يوم واحد، يومين، 3 أيام، 11 يوم */
 export function countDays(n: number): string {
   if (n === 1) return 'يوم واحد';
@@ -125,7 +136,6 @@ export function tripCountdownLabel(trip: Dated, now = new Date()): string | null
   if (phase === 'undated') return null;
   if (phase === 'ended') return 'انتهت';
   const days = daysUntilTrip(trip, now) ?? 0;
-  if (days === 0) return 'تبدأ اليوم';
-  if (phase === 'ongoing') return 'جارية الآن';
-  return days === 1 ? 'تبدأ بكرة' : `بعد ${countDays(days)}`;
+  if (phase === 'ongoing') return trip.startDate === trip.endDate ? 'اليوم' : `اليوم ${1 - days} من ${daysBetween(trip.startDate, trip.endDate) + 1}`;
+  return days === 1 ? 'بكرة' : `بعد ${countDays(days)}`;
 }

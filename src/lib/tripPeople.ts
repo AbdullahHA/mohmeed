@@ -35,6 +35,12 @@ export function withYou(names: string[]): string {
   return `${short[0]}، ${short[1]}، و${rest} معك`;
 }
 
+/** The names of everyone on the trip but `meId`, with or without an account. */
+export function otherNames(trip: Pick<Trip, 'members' | 'memberIds' | 'people'>, meId: string | undefined): string[] {
+  const members = trip.memberIds.filter((id) => id !== meId).map((id) => trip.members?.find((m) => m.id === id)?.name ?? 'عضو');
+  return [...members, ...(trip.people ?? []).map((p) => p.name)];
+}
+
 /** What was chosen for the trip, and what its people need. */
 export function tripNeeds(trip: Pick<Trip, 'needs' | 'people'>): TripNeed[] {
   return [...new Set([...trip.needs, ...(trip.people ?? []).flatMap((p) => p.needs)])];

@@ -14,6 +14,8 @@ export function cleanCityName(typed: string): string {
 
 const nameKey = (name: string) => foldArabic(name.replace(/\s+/g, ' ').trim());
 
+export const sameCity = (a: string, b: string): boolean => nameKey(a) !== '' && nameKey(a) === nameKey(b);
+
 /** The city in our list a trip goes to. A trip only keeps its city's name, and
  * it can be any city in the world, so none is a normal answer. */
 export function findDestinationByName(destinations: Destination[], name: string): Destination | undefined {

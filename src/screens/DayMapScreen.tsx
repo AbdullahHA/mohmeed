@@ -19,6 +19,7 @@ import { useAppState } from '../context/AppState';
 import { useContent } from '../context/ContentContext';
 import { tripDateRange, formatIsoDate } from '../components/DayPicker';
 import { haversineDistanceKm } from '../lib/geo';
+import { itemTimeLabel, sortByTime } from '../lib/itineraryTime';
 import { getMultiStopMapsUrl } from '../utils/place';
 import { logEvent } from '../lib/analytics';
 import { lightMapStyle } from '../theme/mapStyle';
@@ -33,11 +34,6 @@ type Route = RouteProp<RootStackParamList, 'DayMap'>;
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 
 const WEEKDAY_SHORT = ['أحد', 'اثنين', 'ثلاثاء', 'أربعاء', 'خميس', 'جمعة', 'سبت'];
-const SLOT_ORDER = ['breakfast', 'morning', 'lunch', 'afternoon', 'dinner', 'evening'];
-const slotRank = (slot: string | null) => {
-  const idx = slot ? SLOT_ORDER.indexOf(slot) : -1;
-  return idx === -1 ? SLOT_ORDER.length : idx;
-};
 
 export default function DayMapScreen() {
   const navigation = useNavigation<Nav>();
@@ -60,14 +56,10 @@ export default function DayMapScreen() {
     return <TripNotFound />;
   }
 
-  const stops = trip.itinerary
-    .filter((i) => i.itemDate === selectedDay && i.placeId)
+  // In the order of the day's schedule.
+  const stops = sortByTime(trip.itinerary.filter((i) => i.itemDate === selectedDay && i.placeId))
     .map((i) => ({ item: i, place: allPlaces.find((p) => p.id === i.placeId) }))
-    .filter((s): s is { item: typeof trip.itinerary[number]; place: NonNullable<typeof s.place> } => !!s.place)
-    // Stops must follow the day's actual schedule (breakfast → ... → evening),
-    // same order TripDetailScreen already groups them by — not raw insertion
-    // order, which only reflects when each stop happened to be added.
-    .sort((a, b) => slotRank(a.item.slot) - slotRank(b.item.slot));
+    .filter((s): s is { item: typeof trip.itinerary[number]; place: NonNullable<typeof s.place> } => !!s.place);
 
   let totalKm = 0;
   for (let i = 1; i < stops.length; i++) {
@@ -128,7 +120,7 @@ export default function DayMapScreen() {
           })}
         </RtlScrollRow>
       ) : (
-        <Text style={styles.noDatesHint}>حدد تواريخ الرحلة عشان تقدر تشوف خريطة كل يوم</Text>
+        <Text style={styles.noDatesHint}>حدد تواريخ الرحلة عشان تشوف خريطة كل يوم</Text>
       )}
 
       {stops.length > 0 && mapRegion ? (
@@ -185,7 +177,7 @@ export default function DayMapScreen() {
                 </View>
                 <View style={styles.stopTextWrap}>
                   <Text style={styles.stopTitle}>{s.place.name}</Text>
-                  {s.item.slot ? <Text style={styles.stopMeta}>{s.item.time}</Text> : null}
+                  {itemTimeLabel(s.item) ? <Text style={styles.stopMeta}>{itemTimeLabel(s.item)}</Text> : null}
                 </View>
               </View>
             ))}

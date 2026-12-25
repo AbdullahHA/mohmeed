@@ -18,6 +18,9 @@ export type BudgetItem = {
   amount: number;
   paidBy: string | null;
   splitBetween: string[];
+  /** The day it was paid, when someone wrote it. */
+  spentOn?: string | null;
+  createdAt?: string | null;
 };
 
 /** One person paid another back for what they shared. */
@@ -47,8 +50,9 @@ export type ItineraryItem = {
   done: boolean;
 };
 
-/** What editing a schedule item can change. */
-export type ItineraryItemChange = Pick<ItineraryItem, 'title' | 'day' | 'itemDate' | 'time' | 'slot'>;
+/** What editing a schedule item can change. Its written day follows the date or the number. */
+export type ItineraryItemChange = Pick<ItineraryItem, 'title' | 'itemDate' | 'dayNumber' | 'slot'> & { time?: string | null };
+export type NewItineraryItem = ItineraryItemChange & Pick<ItineraryItem, 'placeId' | 'kind' | 'note'>;
 
 export type ChecklistGroup = 'الحجوزات' | 'الشنطة' | 'الأوراق' | 'أخرى';
 
@@ -129,6 +133,9 @@ export type TripDateVote = {
   date: string;
 };
 
+export type TripMemberRole = 'organizer' | 'member' | 'viewer';
+export type TripMemberInfo = { id: string; name: string; avatarUrl: string | null; role: TripMemberRole };
+
 export type Trip = {
   id: string;
   ownerId: string;
@@ -138,6 +145,8 @@ export type Trip = {
   startDate: string;
   endDate: string;
   memberIds: string[];
+  /** Everyone on the trip with a readable profile, as last loaded. */
+  members?: TripMemberInfo[];
   budgetTotal: number;
   /** ISO code all the trip's amounts are in. Null until someone picks it, and
    * missing before the database has the column (0093). */
@@ -287,6 +296,10 @@ export type TripPlan = {
   coverImage: ImageSourcePropType;
   days: number;
   items: Pick<ItineraryItem, 'title' | 'time' | 'slot' | 'placeId' | 'kind' | 'dayNumber'>[];
+  checklist?: Pick<ChecklistItem, 'group' | 'title'>[];
+  memberIds?: string[];
+  travelerType?: TravelerType | null;
+  needs?: TripNeed[];
 };
 
 export type TripPackageStep = {

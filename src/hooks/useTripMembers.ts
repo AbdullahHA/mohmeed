@@ -2,10 +2,9 @@ import { useEffect, useState } from 'react';
 import { useAppState } from '../context/AppState';
 import { useAuth } from '../context/AuthContext';
 import { supabase } from '../lib/supabase';
-import type { Trip } from '../types';
+import type { Trip, TripMemberRole } from '../types';
 
 export type TripMember = { id: string; name: string; avatarUrl?: string | null };
-export type TripMemberRole = 'organizer' | 'member' | 'viewer';
 
 /**
  * Who is on a trip and what each may do, plus the names of people who left it
@@ -13,12 +12,13 @@ export type TripMemberRole = 'organizer' | 'member' | 'viewer';
  */
 export function useTripMembers(trip: Trip | undefined) {
   const { profile } = useAuth();
-  const { friends } = useAppState();
+  const { friends, refreshTrip } = useAppState();
   const [people, setPeople] = useState<TripMember[]>([]);
   /** Ids already looked up, whether or not they still have an account. */
   const [asked, setAsked] = useState<string[]>([]);
-  const [roles, setRoles] = useState<Record<string, TripMemberRole>>({});
 
+  // Names and roles come with the trip. Only people who left it are looked up.
+  const known = trip?.members ?? [];
   const memberIds = trip?.memberIds ?? [];
   const withoutAccount = trip?.people ?? [];
   const formerIds = trip?.formerMemberIds ?? [];
@@ -29,7 +29,7 @@ export function useTripMembers(trip: Trip | undefined) {
       ...(trip?.settlements ?? []).flatMap((s) => [s.fromId, s.toId]),
     ]),
   ]
-    .filter((id) => !formerIds.includes(id) && !withoutAccount.some((p) => p.id === id))
+    .filter((id) => ![...formerIds, ...known.map((m) => m.id), ...withoutAccount.map((p) => p.id)].includes(id))
     .sort();
 
   useEffect(() => {
@@ -50,25 +50,9 @@ export function useTripMembers(trip: Trip | undefined) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [everyone.join(',')]);
 
-  useEffect(() => {
-    if (!trip) return;
-    let cancelled = false;
-    supabase
-      .from('trip_members')
-      .select('profile_id,role')
-      .eq('trip_id', trip.id)
-      .then(({ data }) => {
-        if (cancelled || !data) return;
-        setRoles(Object.fromEntries((data as any[]).map((r) => [r.profile_id, r.role])));
-      });
-    return () => {
-      cancelled = true;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [trip?.id, memberIds.join(',')]);
-
   // Friends' names are kept on the phone, for when there's no connection.
-  const personOf = (id: string): TripMember | undefined => people.find((p) => p.id === id) ?? friends.find((f) => f.id === id);
+  const personOf = (id: string): TripMember | undefined =>
+    known.find((m) => m.id === id) ?? people.find((p) => p.id === id) ?? friends.find((f) => f.id === id);
   /** Their account is gone, and only their amounts are left. */
   const isFormer = (id: string) =>
     formerIds.includes(id) ||
@@ -78,20 +62,23 @@ export function useTripMembers(trip: Trip | undefined) {
     const name = withoutAccount.find((p) => p.id === id)?.name ?? personOf(id)?.name;
     return name ?? (isFormer(id) ? 'عضو سابق' : 'عضو');
   };
-  const roleOf = (id: string): TripMemberRole => (id === trip?.ownerId ? 'organizer' : roles[id] ?? 'member');
+  const roleOf = (id: string): TripMemberRole =>
+    id === trip?.ownerId ? 'organizer' : known.find((m) => m.id === id)?.role ?? 'member';
 
   // The trip's creator first, then everyone in the order they joined.
   const members: TripMember[] = memberIds.map((id) => personOf(id) ?? { id, name: 'عضو', avatarUrl: null });
 
   const changeRole = async (memberId: string, role: TripMemberRole): Promise<boolean> => {
     if (!trip || memberId === trip.ownerId) return false;
-    const { error } = await supabase
+    const { data, error } = await supabase
       .from('trip_members')
       .update({ role })
       .eq('trip_id', trip.id)
-      .eq('profile_id', memberId);
-    if (!error) setRoles((prev) => ({ ...prev, [memberId]: role }));
-    return !error;
+      .eq('profile_id', memberId)
+      .select('profile_id');
+    if (error || !data?.length) return false;
+    await refreshTrip(trip.id);
+    return true;
   };
 
   return {
