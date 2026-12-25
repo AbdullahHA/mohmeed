@@ -10,6 +10,7 @@ import Switch from '../components/Switch';
 import { countOf, PLACES, STAMPS } from '../lib/arabicCount';
 import { friendlyDbError } from '../lib/friendlyError';
 import { missingFields } from '../lib/missingFields';
+import { TIME_ZONES } from '../lib/timeZones';
 
 type FormState = {
   id: string;
@@ -21,9 +22,13 @@ type FormState = {
   trending: boolean;
   latitude: string;
   longitude: string;
+  /** IANA name, empty when not set. */
+  time_zone: string;
 };
 
-const COLUMNS = 'id,name,country,tagline,image_url,why_visit,trending,latitude,longitude';
+const COLUMNS = 'id,name,country,tagline,image_url,why_visit,trending,latitude,longitude,time_zone';
+// What fits on the city's card in the app.
+const TAGLINE_LIMIT = 25;
 
 /** Rows of `table` that belong to this city, or null when they can't be counted. */
 async function countIn(table: 'places' | 'visited_stamps', destinationId: string): Promise<number | null> {
@@ -55,6 +60,7 @@ const EMPTY: FormState = {
   trending: false,
   latitude: '',
   longitude: '',
+  time_zone: '',
 };
 
 export default function DestinationEdit() {
@@ -94,15 +100,19 @@ export default function DestinationEdit() {
           ...(data as any),
           latitude: data.latitude != null ? String(data.latitude) : '',
           longitude: data.longitude != null ? String(data.longitude) : '',
+          time_zone: data.time_zone ?? '',
         });
       }
       setLoading(false);
     })();
   }, [id, isNew]);
 
+  const taglineLength = [...form.tagline.trim()].length;
+
   const handleSave = async () => {
     const missing = missingFields({ المعرّف: form.id, الاسم: form.name });
     if (missing) return setError(missing);
+    if (taglineLength > TAGLINE_LIMIT) return setError(`الوصف القصير طويل: ${taglineLength} حرف، والحد ${TAGLINE_LIMIT}. اختصره واحفظ.`);
     setError(null);
     const latitude = parseNumber(form.latitude);
     const longitude = parseNumber(form.longitude);
@@ -120,6 +130,7 @@ export default function DestinationEdit() {
       trending: form.trending,
       latitude,
       longitude,
+      time_zone: form.time_zone || null,
       ...(savedHidden === null ? {} : { is_hidden: hidden }),
     };
     const { error: saveError } = isNew
@@ -186,7 +197,10 @@ export default function DestinationEdit() {
           <input value={form.country} onChange={(e) => setForm({ ...form, country: e.target.value })} className="input" />
         </Field>
         <Field label="الوصف القصير">
-          <input value={form.tagline} onChange={(e) => setForm({ ...form, tagline: e.target.value })} className="input" />
+          <input value={form.tagline} onChange={(e) => setForm({ ...form, tagline: e.target.value })} aria-describedby="tagline-count" className="input" />
+          <p id="tagline-count" className={`mt-1 text-xs ${taglineLength > TAGLINE_LIMIT ? 'font-bold text-destructive-ink' : 'text-muted-foreground'}`}>
+            {taglineLength} من {TAGLINE_LIMIT} حرف{taglineLength > TAGLINE_LIMIT ? '، ينقطع في التطبيق. اختصره.' : ''}
+          </p>
         </Field>
         <Field label="رابط الصورة">
           <div className="flex items-center gap-2">
@@ -255,6 +269,15 @@ export default function DestinationEdit() {
         <p className="text-xs text-muted-foreground">
           تحديد الإحداثيات يفعّل بطاقة مواقيت الصلاة واتجاه القبلة في صفحة المدينة بالتطبيق.
         </p>
+        <Field label="المنطقة الزمنية (تطلع مواقيت الصلاة بتوقيت المدينة)">
+          <select value={form.time_zone} onChange={(e) => setForm({ ...form, time_zone: e.target.value })} className="input">
+            <option value="">ما تحددت</option>
+            {form.time_zone && !TIME_ZONES.some(([zone]) => zone === form.time_zone) ? <option value={form.time_zone}>{form.time_zone}</option> : null}
+            {TIME_ZONES.map(([zone, label]) => (
+              <option key={zone} value={zone}>{label}</option>
+            ))}
+          </select>
+        </Field>
         <label className="flex items-center gap-2 text-sm font-semibold text-foreground">
           <input type="checkbox" checked={form.trending} onChange={(e) => setForm({ ...form, trending: e.target.checked })} />
           رائجة الآن

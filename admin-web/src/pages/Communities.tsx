@@ -10,9 +10,11 @@ import { useConfirm } from '../context/ConfirmContext';
 import { friendlyDbError } from '../lib/friendlyError';
 import { missingFields } from '../lib/missingFields';
 
-type Row = { id: string; name: string; tagline: string; emoji: string; color: string; destination_id?: string | null };
+type Row = { id: string; name: string; tagline: string; emoji: string; color: string; destination_id?: string | null; question?: string | null };
 
 const linkOf = (id: string) => `https://abdullahha.github.io/mohmeed/go/#c=${encodeURIComponent(id)}`;
+
+const QUESTION_LIMIT = 200;
 
 const EMPTY: Row = { id: '', name: '', tagline: '', emoji: '🧭', color: '#0151e3' };
 
@@ -68,12 +70,17 @@ export default function Communities() {
     if (missing) return setError(missing);
     setSaving(true);
     setError(null);
+    const before = (isNew ? null : rows?.find((r) => r.id === editing.id)?.question) ?? null;
+    const question = editing.question?.trim() || null;
+    // Sent only when changed: a community's own moderator can set it from the app too.
+    const questionChange = question === before ? {} : { question, question_at: question ? new Date().toISOString() : null };
     const payload = {
       name: editing.name.trim(),
       tagline: editing.tagline.trim(),
       emoji: editing.emoji.trim() || '🧭',
       color: editing.color.trim() || '#0151e3',
       ...(canSetCity ? { destination_id: editing.destination_id || null } : {}),
+      ...questionChange,
     };
     const { error: saveError } = isNew
       ? await supabase.from('communities').insert({ id: editing.id.trim(), ...payload })
@@ -83,7 +90,12 @@ export default function Communities() {
       setError(friendlyDbError(saveError));
       return;
     }
-    logAction({ type: 'content', action: isNew ? 'إضافة مجتمع' : 'تحديث مجتمع', target: payload.name });
+    logAction({
+      type: 'content',
+      action: isNew ? 'إضافة مجتمع' : 'تحديث مجتمع',
+      target: payload.name,
+      ...(question === before ? {} : { diff: { question: { before, after: question } } }),
+    });
     setEditing(null);
     load();
   };
@@ -133,6 +145,7 @@ export default function Communities() {
       label: 'المدينة',
       render: (c) => cities.find((d) => d.id === c.destination_id)?.name ?? 'بدون',
     },
+    { key: 'question', label: 'سؤال الأسبوع', render: (c) => c.question || <span className="text-muted-foreground">بدون</span> },
     {
       key: 'actions',
       label: '',
@@ -195,6 +208,23 @@ export default function Communities() {
           <Field label="الوصف القصير">
             <input value={editing.tagline} onChange={(e) => setEditing({ ...editing, tagline: e.target.value })} className="input" />
           </Field>
+          <div>
+            <label htmlFor="community-question" className="mb-1 block text-xs font-semibold text-muted-foreground">
+              سؤال الأسبوع (يتثبت فوق المحادثة، ولو مسحته يختفي)
+            </label>
+            <textarea
+              id="community-question"
+              value={editing.question ?? ''}
+              onChange={(e) => setEditing({ ...editing, question: e.target.value })}
+              rows={2}
+              maxLength={QUESTION_LIMIT}
+              placeholder="مثال: وش أحلى مطل للغروب؟"
+              className="input"
+            />
+            <p className="mt-1 text-xs text-muted-foreground">
+              {(editing.question ?? '').length} من {QUESTION_LIMIT} حرف
+            </p>
+          </div>
           <Field label="الأيقونة">
             <IconPicker
               value={editing.emoji}
