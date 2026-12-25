@@ -1,15 +1,16 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { SafeAreaView, View, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { ActivityIndicator, RefreshControl, SafeAreaView, View, StyleSheet, ScrollView } from 'react-native';
 import Text from '../components/Text';
 import BackButton, { HeaderSpacer } from '../components/BackButton';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { fontSize, radius, spacing, type ThemeColors } from '../theme/colors';
+import { fontSize, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import { useContent } from '../context/ContentContext';
+import { Alert } from '../lib/alert';
 import { supabase } from '../lib/supabase';
-import PlaceCard from '../components/PlaceCard';
 import EmptyState from '../components/EmptyState';
+import PlaceList from '../components/PlaceList';
 import type { RootStackParamList } from '../navigation/types';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
@@ -17,65 +18,78 @@ type Route = RouteProp<RootStackParamList, 'CuratedList'>;
 
 export default function CuratedListScreen() {
   const navigation = useNavigation<Nav>();
-  const route = useRoute<Route>();
+  const { listId, title } = useRoute<Route>().params;
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  const { places } = useContent();
+  const { places, destinations, refresh } = useContent();
   const [placeIds, setPlaceIds] = useState<string[] | null>(null);
-  const [loadError, setLoadError] = useState(false);
-  const [retryTick, setRetryTick] = useState(0);
+  const [failed, setFailed] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+
+  const load = useCallback(async () => {
+    setFailed(false);
+    const { data, error } = await supabase
+      .from('curated_list_items')
+      .select('place_id')
+      .eq('list_id', listId)
+      .order('sort_order', { ascending: true });
+    if (error) setFailed(true);
+    else setPlaceIds((data ?? []).map((r) => r.place_id));
+    return !error;
+  }, [listId]);
 
   useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      setLoadError(false);
-      const { data, error } = await supabase
-        .from('curated_list_items')
-        .select('place_id')
-        .eq('list_id', route.params.listId)
-        .order('sort_order', { ascending: true });
-      if (cancelled) return;
-      if (error) {
-        setLoadError(true);
-        return;
-      }
-      setPlaceIds((data ?? []).map((r) => r.place_id));
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [route.params.listId, retryTick]);
+    void load();
+  }, [load]);
+
+  const onRefresh = async () => {
+    setRefreshing(true);
+    const [loaded] = await Promise.all([load(), refresh()]);
+    setRefreshing(false);
+    if (!loaded) Alert.alert('ما قدرنا نحدّثها', 'تأكد من الاتصال وحاول مرة ثانية.');
+  };
 
   const listPlaces = useMemo(() => {
-    if (!placeIds) return [];
     const byId = new Map(places.map((p) => [p.id, p]));
-    return placeIds.map((id) => byId.get(id)).filter((p): p is NonNullable<typeof p> => !!p);
+    return (placeIds ?? []).map((id) => byId.get(id)).filter((p): p is NonNullable<typeof p> => !!p);
   }, [placeIds, places]);
 
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
         <BackButton onPress={() => navigation.goBack()} />
-        <Text style={styles.headerTitle} numberOfLines={1}>{route.params.title}</Text>
+        <Text style={styles.headerTitle} numberOfLines={1}>{title}</Text>
         <HeaderSpacer />
       </View>
 
-      {loadError ? (
-        <View style={styles.centerState}>
-          <Text style={styles.emptyText}>تعذّر تحميل القائمة. تأكد من الاتصال وحاول مرة ثانية.</Text>
-          <TouchableOpacity style={styles.retryBtn} activeOpacity={0.8} onPress={() => setRetryTick((t) => t + 1)}>
-            <Text style={styles.retryBtnText}>إعادة المحاولة</Text>
-          </TouchableOpacity>
-        </View>
-      ) : placeIds === null ? (
-        <Text style={styles.emptyText}>جاري التحميل...</Text>
-      ) : listPlaces.length === 0 ? (
-        <EmptyState icon="list-outline" title="القائمة فاضية حاليًا" subtitle="ما أضفنا أماكن لهذي القائمة بعد." />
+      {placeIds === null ? (
+        failed ? (
+          <EmptyState
+            icon="cloud-offline-outline"
+            title="ما قدرنا نحمّلها"
+            subtitle="تأكد من الاتصال وحاول مرة ثانية."
+            actionLabel="حاول مرة ثانية"
+            onAction={load}
+          />
+        ) : (
+          <ActivityIndicator color={colors.primaryInk} style={styles.loading} />
+        )
       ) : (
-        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.body}>
-          {listPlaces.map((place) => (
-            <PlaceCard key={place.id} place={place} onPress={() => navigation.navigate('PlaceDetail', { placeId: place.id })} />
-          ))}
+        <ScrollView
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={styles.body}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primaryInk} />}
+        >
+          {listPlaces.length === 0 ? (
+            <EmptyState icon="list-outline" title="القائمة فاضية الحين" subtitle="نجمع أماكنها، وتلقاها هنا أول ما تجهز." />
+          ) : (
+            <PlaceList
+              places={listPlaces}
+              keepOrder
+              largeFirst
+              whereOf={(place) => destinations.find((d) => d.id === place.destinationId)?.name}
+            />
+          )}
         </ScrollView>
       )}
     </SafeAreaView>
@@ -94,14 +108,6 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     borderBottomColor: colors.border,
   },
   headerTitle: { color: colors.text, fontSize: fontSize.subtitle, fontWeight: '700', flex: 1, textAlign: 'center' },
-  body: { paddingTop: spacing.lg, paddingBottom: spacing.xxl },
-  emptyText: { color: colors.textMuted, textAlign: 'center', marginTop: spacing.xxl, paddingHorizontal: spacing.xl },
-  centerState: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.md },
-  retryBtn: {
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.sm,
-    borderRadius: radius.button,
-    backgroundColor: colors.primary,
-  },
-  retryBtnText: { color: colors.textOnPrimary, fontSize: fontSize.body, fontWeight: '700' },
+  loading: { marginTop: spacing.xxl },
+  body: { padding: spacing.lg, paddingBottom: spacing.xxl },
 });

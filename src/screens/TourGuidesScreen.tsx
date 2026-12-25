@@ -99,7 +99,7 @@ export default function TourGuidesScreen() {
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
         <BackButton onPress={() => navigation.goBack()} />
-        <Text style={styles.headerTitle} numberOfLines={1}>المرشدون السياحيون</Text>
+        <Text style={styles.headerTitle} numberOfLines={1}>المرشدين السياحيين</Text>
         {userId ? (
           <HeaderButton icon="chatbubbles-outline" label="محادثات المرشدين" onPress={() => navigation.navigate('TourGuideInbox')} />
         ) : (
@@ -130,7 +130,7 @@ export default function TourGuidesScreen() {
 
       {loadError ? (
         <View style={styles.centerState}>
-          <Text style={styles.emptyText}>تعذّر تحميل المرشدين. تأكد من الاتصال وحاول مرة ثانية.</Text>
+          <Text style={styles.emptyText}>ما قدرنا نحمّلها. تأكد من الاتصال وحاول مرة ثانية.</Text>
           <TouchableOpacity style={styles.retryBtn} activeOpacity={0.8} onPress={() => setRetryTick((t) => t + 1)}>
             <Text style={styles.retryBtnText}>إعادة المحاولة</Text>
           </TouchableOpacity>
@@ -150,8 +150,8 @@ export default function TourGuidesScreen() {
       ) : guides.length === 0 ? (
         <EmptyState
           icon="person-outline"
-          title="ما فيه مرشدون سياحيون حاليًا"
-          subtitle="أول ما ينضم مرشدين معتمدين بيظهرون هنا."
+          title="ما فيه مرشدين للحين"
+          subtitle="أول ما ينضم مرشدين معتمدين يطلعون هنا."
         />
       ) : (
         <>
@@ -182,7 +182,7 @@ export default function TourGuidesScreen() {
 
           {filteredGuides.length === 0 ? (
             <View style={styles.centerState}>
-              <Text style={styles.emptyText}>ما فيه مرشدون مطابقين لهذا الفلتر</Text>
+              <Text style={styles.emptyText}>ما لقينا مرشدين بهالاختيار</Text>
             </View>
           ) : (
             <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.list}>

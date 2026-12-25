@@ -9,6 +9,7 @@ import { useGuideChat } from '../hooks/useGuideChat';
 import { duration } from '../lib/arabicCount';
 import { supabase } from '../lib/supabase';
 import { formatTripMonth } from '../lib/tripDates';
+import { westernDigits } from '../lib/parseNumber';
 import type { TourGuideRow } from '../lib/tourGuides';
 
 /** What a guide offers, at the top of their profile: the city, the price and how
@@ -31,7 +32,7 @@ export function GuideOffer({ guide, name, mine }: { guide: TourGuideRow; name: s
     };
   }, [guide.id]);
 
-  const price = guide.price_label.trim().replace(/[٠-٩]/g, (digit) => String(digit.charCodeAt(0) - 0x0660));
+  const price = westernDigits(guide.price_label.trim());
   const facts = [
     { value: cityOf(guide.destination_id)?.name, label: 'المدينة' },
     { value: /^[\d.,]+$/.test(price) ? `${price} ريال` : price, label: 'السعر' },

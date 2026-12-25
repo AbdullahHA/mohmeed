@@ -14,6 +14,7 @@ export type Destination = {
   interests: string[];
   latitude?: number;
   longitude?: number;
+  /** From the dashboard. Read it with `timeZoneOf`. */
   timezone?: string;
 };
 
@@ -112,3 +113,20 @@ export const destinations: Destination[] = [
     timezone: 'Asia/Riyadh',
   },
 ];
+
+/** A zone this phone knows. One it doesn't throws, in the middle of drawing the page. */
+function isKnownZone(timeZone: string | undefined): timeZone is string {
+  if (!timeZone) return false;
+  try {
+    new Date().toLocaleTimeString('en-US', { timeZone });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Where a city's clock is: what the dashboard says, or the copy in the app.
+ * Undefined means the phone's own clock. */
+export function timeZoneOf(city: Destination | undefined): string | undefined {
+  return [city?.timezone, destinations.find((d) => d.id === city?.id)?.timezone].find(isKnownZone);
+}

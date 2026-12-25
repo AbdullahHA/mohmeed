@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   View,
   Image,
@@ -25,8 +25,11 @@ import { toName } from '../lib/toName';
 import { useColumnWidth } from '../lib/columns';
 import { Alert } from '../lib/alert';
 import { PLACE_TYPE_LABELS, type PlaceType } from '../data/places';
-import TourGuideCard from '../components/TourGuideCard';
-import PlaceCard from '../components/PlaceCard';
+import CityGuides from '../components/CityGuides';
+import EmptyCity, { SuggestPlaceCard } from '../components/EmptyCity';
+import EmptyState from '../components/EmptyState';
+import NothingFound from '../components/NothingFound';
+import PlaceList from '../components/PlaceList';
 import { countOf, MEMBERS } from '../lib/arabicCount';
 import IconTile from '../components/IconTile';
 import PostThumb from '../components/PostThumb';
@@ -41,10 +44,13 @@ import { useRequireAccount } from '../hooks/useRequireAccount';
 import { supabase } from '../lib/supabase';
 import { searchGooglePlaces, cacheGooglePlace, getPlacePhotoUrl, type GooglePlaceResult } from '../lib/googlePlaces';
 import { fetchDestinationStatusFlag, type PlaceStatusFlag } from '../lib/placeStatus';
-import { loadApprovedGuides, type TourGuideRow } from '../lib/tourGuides';
+import { loadUpcomingEvents, type EventRow } from '../lib/events';
+import { logMissedSearch, searchContent } from '../lib/search';
 import { fetchWeatherNow, type WeatherNow } from '../lib/weather';
 import { STORE_URL } from '../lib/shareLinks';
-import { estimateFlightMinutes, formatFlightDuration } from '../lib/geo';
+import { distanceFromCity, estimateFlightMinutes, formatFlightDuration } from '../lib/geo';
+import { timeZoneOf } from '../data/destinations';
+import { useAuth } from '../context/AuthContext';
 import type { RootStackParamList } from '../navigation/types';
 import type { TravelPost } from '../types';
 import PlaceImage from '../components/PlaceImage';
@@ -56,9 +62,7 @@ type Nav = NativeStackNavigationProp<RootStackParamList>;
 type TypeFilter = 'all' | PlaceType;
 type CityTab = 'places' | 'posts';
 
-const TYPE_FILTERS: TypeFilter[] = [
-  'all', 'food', 'cafe', 'hotels', 'experiences', 'events', 'nature', 'landmarks', 'shopping',
-];
+const TYPES: PlaceType[] = ['food', 'cafe', 'hotels', 'experiences', 'events', 'nature', 'landmarks', 'shopping'];
 
 const MONTH_NAMES = [
   'يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو',
@@ -81,13 +85,15 @@ export default function DestinationDetailScreen() {
   const singleGuideWidth = useColumnWidth(1, 0, spacing.xl);
   const postWidth = useColumnWidth(3, 2, spacing.xl);
   const {
-    currentUser,
     visitedStamps,
     toggleVisited,
     sendGuideMessage,
     blockedUserIds,
     communities,
+    removeTravelPost,
   } = useAppState();
+  const { session, exitGuestMode } = useAuth();
+  const myId = session?.user.id;
   const { destinations, places, refresh, isHiddenCity } = useContent();
   const savedCities = useSavedCities();
   const { requireAccount } = useRequireAccount();
@@ -97,14 +103,17 @@ export default function DestinationDetailScreen() {
   const [activeTab, setActiveTab] = useState<CityTab>('places');
   const [posts, setPosts] = useState<CityPost[]>([]);
   const [postsLoading, setPostsLoading] = useState(false);
+  const [postsFailed, setPostsFailed] = useState(false);
+  const [postsAttempt, setPostsAttempt] = useState(0);
   const [openPost, setOpenPost] = useState<CityPost | null>(null);
   const shownPosts = posts.filter((p) => !blockedUserIds.includes(p.userId));
-  const [googleQuery, setGoogleQuery] = useState('');
+  const [placeQuery, setPlaceQuery] = useState('');
+  /** What Google found for the words in the box. Null until it's asked. */
   const [googleResults, setGoogleResults] = useState<GooglePlaceResult[] | null>(null);
   const [googleSearching, setGoogleSearching] = useState(false);
   const [openingResultId, setOpeningResultId] = useState<string | null>(null);
   const [weather, setWeather] = useState<WeatherNow | null>(null);
-  const [guides, setGuides] = useState<TourGuideRow[]>([]);
+  const [events, setEvents] = useState<EventRow[]>([]);
   const [statusFlag, setStatusFlag] = useState<PlaceStatusFlag | null>(null);
 
   useEffect(() => {
@@ -122,20 +131,6 @@ export default function DestinationDetailScreen() {
   }, [destination?.id]);
 
   useEffect(() => {
-    if (!destination) return;
-    let cancelled = false;
-    setGuides([]);
-    loadApprovedGuides(destination.id)
-      .then((rows) => {
-        if (!cancelled) setGuides(rows);
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, [destination?.id]);
-
-  useEffect(() => {
     if (!destination?.latitude || !destination?.longitude) return;
     let cancelled = false;
     fetchWeatherNow({ latitude: destination.latitude, longitude: destination.longitude }).then((w) => {
@@ -147,17 +142,23 @@ export default function DestinationDetailScreen() {
   }, [destination?.id]);
 
   useEffect(() => {
-    if (!destination || activeTab !== 'posts') return;
+    if (!destination || activeTab !== 'posts' || !myId) return;
     let cancelled = false;
     setPostsLoading(true);
+    setPostsFailed(false);
     supabase
       .from('travel_posts')
       .select('id,user_id,image_url,caption,destination_id,created_at,profiles(name,avatar_url)')
       .eq('destination_id', destination.id)
       .order('created_at', { ascending: false })
       .limit(30)
-      .then(({ data }) => {
+      .then(({ data, error }) => {
         if (cancelled) return;
+        setPostsLoading(false);
+        if (error) {
+          setPostsFailed(true);
+          return;
+        }
         setPosts(
           (data ?? []).map((row: any) => ({
             id: row.id,
@@ -170,21 +171,39 @@ export default function DestinationDetailScreen() {
             authorAvatarUrl: row.profiles?.avatar_url ?? null,
           }))
         );
-        setPostsLoading(false);
       });
     return () => {
       cancelled = true;
     };
-  }, [destination, activeTab]);
+  }, [destination?.id, activeTab, myId, postsAttempt]);
 
   const destinationPlaces = useMemo(
     () => places.filter((p) => p.destinationId === route.params.destinationId),
     [places, route.params.destinationId]
   );
-  const filteredPlaces = useMemo(
-    () => (activeType === 'all' ? destinationPlaces : destinationPlaces.filter((p) => p.type === activeType)),
-    [destinationPlaces, activeType]
+  const types = useMemo(() => TYPES.filter((type) => destinationPlaces.some((p) => p.type === type)), [destinationPlaces]);
+  const search = placeQuery.trim();
+  const latestSearch = useRef(search);
+  latestSearch.current = search;
+  const shownPlaces = useMemo(
+    () =>
+      search
+        ? searchContent(search, destination ? [destination] : [], destinationPlaces).places
+        : destinationPlaces.filter((p) => activeType === 'all' || p.type === activeType),
+    [search, destination, destinationPlaces, activeType]
   );
+
+  const isEmptyCity = destinationPlaces.length === 0;
+  useEffect(() => {
+    if (!isEmptyCity) return;
+    let cancelled = false;
+    loadUpcomingEvents()
+      .then((rows) => !cancelled && setEvents(rows))
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [isEmptyCity]);
 
   if (!destination) {
     return <NotFound title={isHiddenCity(route.params.destinationId) ? 'المدينة غير معروضة حاليًا' : 'ما لقينا الوجهة'} />;
@@ -205,20 +224,31 @@ export default function DestinationDetailScreen() {
 
   const hasCoordinate = destination.latitude != null && destination.longitude != null;
 
-  const handleGoogleSearch = async () => {
-    if (!googleQuery.trim() || !hasCoordinate || googleSearching) return;
+  const handleSearch = async () => {
+    if (!search || googleSearching) return;
     setGoogleSearching(true);
     try {
-      const results = await searchGooglePlaces(googleQuery, {
-        latitude: destination.latitude!,
-        longitude: destination.longitude!,
-      });
+      const results = hasCoordinate
+        ? await searchGooglePlaces(search, { latitude: destination.latitude!, longitude: destination.longitude! })
+        : [];
+      if (latestSearch.current !== search) return;
       setGoogleResults(results);
+      if (results.length + shownPlaces.length === 0) logMissedSearch(search);
     } catch {
-      Alert.alert('تعذّر البحث', 'تأكد من الاتصال وحاول مرة ثانية.');
+      Alert.alert('ما قدرنا نبحث', 'تأكد من الاتصال وحاول مرة ثانية.');
     } finally {
       setGoogleSearching(false);
     }
+  };
+
+  const deletePost = async (post: TravelPost) => {
+    const { error } = await removeTravelPost(post.id);
+    if (error) {
+      Alert.alert('ما انحذفت الصورة', error);
+      return;
+    }
+    setPosts((prev) => prev.filter((p) => p.id !== post.id));
+    setOpenPost(null);
   };
 
   const handleOpenGoogleResult = (result: GooglePlaceResult) => {
@@ -230,7 +260,7 @@ export default function DestinationDetailScreen() {
         await refresh();
         navigation.navigate('PlaceDetail', { placeId });
       } catch {
-        Alert.alert('تعذّر فتح المكان', 'تأكد من الاتصال وحاول مرة ثانية.');
+        Alert.alert('ما قدرنا نفتح المكان', 'تأكد من الاتصال وحاول مرة ثانية.');
       } finally {
         setOpeningResultId(null);
       }
@@ -338,34 +368,13 @@ export default function DestinationDetailScreen() {
           {destination.latitude && destination.longitude ? (
             <PrayerTimesCard
               coordinate={{ latitude: destination.latitude, longitude: destination.longitude }}
-              timezone={destination.timezone}
+              timezone={timeZoneOf(destination)}
             />
           ) : null}
 
-          {guides.length > 0 ? (
-            <>
-              <View style={styles.guidesHeader}>
-                <Text style={[styles.sectionTitle, styles.guidesTitle]}>مرشدين في {destination.name}</Text>
-                <TouchableOpacity
-                  hitSlop={12}
-                  activeOpacity={0.8}
-                  onPress={() => navigation.navigate('TourGuides', { destinationId: destination.id })}
-                >
-                  <Text style={styles.guidesAll}>الكل</Text>
-                </TouchableOpacity>
-              </View>
-              <RtlScrollRow style={styles.guidesScroll} contentContainerStyle={styles.guidesRow}>
-                {guides.map((guide) => (
-                  <TourGuideCard
-                    key={guide.id}
-                    guide={guide}
-                    width={guides.length === 1 ? singleGuideWidth : 250}
-                    onPress={() => navigation.navigate('TourGuideProfile', { guideId: guide.id })}
-                  />
-                ))}
-              </RtlScrollRow>
-            </>
-          ) : null}
+          <View style={styles.guides}>
+            <CityGuides city={destination} singleWidth={singleGuideWidth} />
+          </View>
 
           <View style={styles.tabsRow}>
             <TouchableOpacity
@@ -386,111 +395,146 @@ export default function DestinationDetailScreen() {
 
           {activeTab === 'places' ? (
             <>
-              <RtlScrollRow style={styles.typeFiltersScroll} contentContainerStyle={styles.typeFiltersRow}>
-                {TYPE_FILTERS.map((item) => {
-                  const active = activeType === item;
-                  const label = item === 'all' ? 'الكل' : PLACE_TYPE_LABELS[item];
-                  return (
-                    <TouchableOpacity
-                      key={item}
-                      style={[styles.typeFilterChip, active && styles.typeFilterChipActive]}
-                      activeOpacity={0.8}
-                      onPress={() => setActiveType(item)}
-                    >
-                      <Text style={[styles.typeFilterText, active && styles.typeFilterTextActive]}>{label}</Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </RtlScrollRow>
-
-              {hasCoordinate ? (
-                <View style={styles.googleSearchWrap}>
-                  <View style={styles.googleSearchBar}>
-                    <TouchableOpacity activeOpacity={0.8} onPress={handleGoogleSearch} disabled={googleSearching} accessibilityLabel="بحث" hitSlop={14}>
-                      {googleSearching ? (
-                        <ActivityIndicator size="small" color={colors.primaryInk} />
-                      ) : (
-                        <Ionicons name="search" size={iconSize.sm} color={colors.textMuted} />
-                      )}
-                    </TouchableOpacity>
-                    <TextInput
-                      style={styles.googleSearchInput}
-                      placeholder={`دور على أي مكان في ${destination.name}…`}
-                      placeholderTextColor={colors.textFaint}
-                      value={googleQuery}
-                      onChangeText={setGoogleQuery}
-                      onSubmitEditing={handleGoogleSearch}
-                      returnKeyType="search"
-                      textAlign="right"
-                    />
-                  </View>
-
-                  {googleResults !== null ? (
-                    googleResults.length === 0 ? (
-                      <Text style={styles.emptyPlacesText}>ما لقينا نتائج بجوجل لهذا البحث</Text>
-                    ) : (
-                      <View style={styles.googleResultsList}>
-                        {googleResults.map((result) => (
-                          <TouchableOpacity
-                            key={result.id}
-                            style={styles.googleResultCard}
-                            activeOpacity={0.85}
-                            disabled={openingResultId === result.id}
-                            onPress={() => handleOpenGoogleResult(result)}
-                          >
-                            {result.photoName ? (
-                              <Image
-                                source={{ uri: getPlacePhotoUrl(result.photoName, 200) ?? undefined }}
-                                style={styles.googleResultImage}
-                              />
-                            ) : (
-                              <View style={[styles.googleResultImage, styles.googleResultImagePlaceholder]}>
-                                <Ionicons name="location-outline" size={iconSize.md} color={colors.textFaint} />
-                              </View>
-                            )}
-                            <View style={styles.googleResultTextWrap}>
-                              <Text style={styles.googleResultName} numberOfLines={1}>{result.name}</Text>
-                              <Text style={styles.googleResultAddress} numberOfLines={1}>{result.address}</Text>
-                              {result.rating ? (
-                                <View style={styles.googleResultRatingRow}>
-                                  <Ionicons name="star" size={iconSize.xs} color={colors.accentDark} />
-                                  <Text style={styles.googleResultRatingText}>{result.rating.toFixed(1)}</Text>
-                                  {result.ratingCount ? (
-                                    <Text style={styles.googleResultRatingCount}>({result.ratingCount})</Text>
-                                  ) : null}
-                                </View>
-                              ) : null}
-                            </View>
-                            {openingResultId === result.id ? (
-                              <ActivityIndicator size="small" color={colors.primaryInk} />
-                            ) : (
-                              <Ionicons name="add-circle-outline" size={iconSize.lg} color={colors.primaryInk} />
-                            )}
-                          </TouchableOpacity>
-                        ))}
-                      </View>
-                    )
-                  ) : null}
-                </View>
+              {types.length > 1 && !search ? (
+                <RtlScrollRow style={styles.typeFiltersScroll} contentContainerStyle={styles.typeFiltersRow}>
+                  {(['all', ...types] as TypeFilter[]).map((item) => {
+                    const active = activeType === item;
+                    return (
+                      <TouchableOpacity
+                        key={item}
+                        style={[styles.typeFilterChip, active && styles.typeFilterChipActive]}
+                        activeOpacity={0.8}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected: active }}
+                        onPress={() => setActiveType(item)}
+                      >
+                        <Text style={[styles.typeFilterText, active && styles.typeFilterTextActive]}>
+                          {item === 'all' ? 'الكل' : PLACE_TYPE_LABELS[item]}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </RtlScrollRow>
               ) : null}
 
-              {destinationPlaces.length === 0 ? (
-                <Text style={styles.emptyPlacesText}>لسا ما أضفنا أماكن لهذي الوجهة</Text>
-              ) : filteredPlaces.length === 0 ? (
-                <Text style={styles.emptyPlacesText}>لا توجد أماكن بهذا التصنيف هنا حاليًا</Text>
+              <View style={styles.googleSearchBar}>
+                <TouchableOpacity activeOpacity={0.8} onPress={handleSearch} disabled={googleSearching} accessibilityRole="button" accessibilityLabel="بحث" hitSlop={14}>
+                  {googleSearching ? (
+                    <ActivityIndicator size="small" color={colors.primaryInk} />
+                  ) : (
+                    <Ionicons name="search" size={iconSize.sm} color={colors.textMuted} />
+                  )}
+                </TouchableOpacity>
+                <TextInput
+                  style={styles.googleSearchInput}
+                  placeholder={`دور على أي مكان في ${destination.name}`}
+                  placeholderTextColor={colors.textFaint}
+                  value={placeQuery}
+                  onChangeText={(text) => {
+                    setPlaceQuery(text);
+                    setGoogleResults(null);
+                  }}
+                  onSubmitEditing={handleSearch}
+                  returnKeyType="search"
+                  textAlign="right"
+                  clearButtonMode="while-editing"
+                />
+              </View>
+
+              {isEmptyCity && !search ? (
+                <EmptyCity city={destination} events={events} />
               ) : (
-                <View style={styles.placesList}>
-                  {filteredPlaces.map((place) => (
-                    <PlaceCard
-                      key={place.id}
-                      place={place}
-                      onPress={() => navigation.navigate('PlaceDetail', { placeId: place.id })}
-                    />
-                  ))}
+                <PlaceList
+                  places={shownPlaces}
+                  largeFirst={!search}
+                  keepOrder={!!search}
+                  whereOf={(place) => distanceFromCity(place.coordinate, destination)}
+                />
+              )}
+
+              {search && googleResults === null && !googleSearching ? (
+                <TouchableOpacity style={styles.searchMore} activeOpacity={0.7} accessibilityRole="button" onPress={handleSearch}>
+                  <Text style={styles.searchMoreText}>دور على «{search}» في Google</Text>
+                </TouchableOpacity>
+              ) : null}
+              {search && googleResults !== null && googleResults.length > 0 ? (
+                <>
+                  <Text style={[styles.sectionTitle, styles.fromGoogle]}>من Google</Text>
+                  <View style={styles.googleResultsList}>
+                    {googleResults.map((result) => (
+                      <TouchableOpacity
+                        key={result.id}
+                        style={styles.googleResultCard}
+                        activeOpacity={0.85}
+                        disabled={openingResultId === result.id}
+                        onPress={() => handleOpenGoogleResult(result)}
+                      >
+                        {result.photoName ? (
+                          <Image
+                            source={{ uri: getPlacePhotoUrl(result.photoName, 200) ?? undefined }}
+                            style={styles.googleResultImage}
+                          />
+                        ) : (
+                          <View style={[styles.googleResultImage, styles.googleResultImagePlaceholder]}>
+                            <Ionicons name="location-outline" size={iconSize.md} color={colors.textFaint} />
+                          </View>
+                        )}
+                        <View style={styles.googleResultTextWrap}>
+                          <Text style={styles.googleResultName} numberOfLines={1}>{result.name}</Text>
+                          <Text style={styles.googleResultAddress} numberOfLines={1}>{result.address}</Text>
+                          {result.rating ? (
+                            <View style={styles.googleResultRatingRow}>
+                              <Ionicons name="star" size={iconSize.xs} color={colors.accentDark} />
+                              <Text style={styles.googleResultRatingText}>{result.rating.toFixed(1)}</Text>
+                              {result.ratingCount ? (
+                                <Text style={styles.googleResultRatingCount}>({result.ratingCount})</Text>
+                              ) : null}
+                            </View>
+                          ) : null}
+                        </View>
+                        {openingResultId === result.id ? (
+                          <ActivityIndicator size="small" color={colors.primaryInk} />
+                        ) : (
+                          <Ionicons name="add-circle-outline" size={iconSize.lg} color={colors.primaryInk} />
+                        )}
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+                </>
+              ) : null}
+              {search && googleResults?.length === 0 && shownPlaces.length === 0 ? (
+                <NothingFound
+                  title={`ما لقينا «${search}»`}
+                  subtitle="جرّب اسم أقصر، أو اسأل سند، أو اقترحه علينا."
+                  question={`${search} في ${destination.name}`}
+                  suggest={{ name: search, city: destination.name }}
+                />
+              ) : null}
+              {isEmptyCity || search ? null : (
+                <View style={styles.suggest}>
+                  <SuggestPlaceCard city={destination.name} />
                 </View>
               )}
             </>
-          ) : postsLoading ? null : shownPosts.length === 0 ? (
+          ) : !myId ? (
+            <EmptyState
+              icon="images-outline"
+              title="سجّل عشان تشوف صور المسافرين"
+              subtitle="الصور والآراء للي عندهم حساب، والتسجيل مجاني."
+              actionLabel="سجّل الآن"
+              onAction={exitGuestMode}
+            />
+          ) : postsLoading && shownPosts.length === 0 ? (
+            <ActivityIndicator color={colors.primaryInk} style={styles.postsLoading} />
+          ) : postsFailed && shownPosts.length === 0 ? (
+            <EmptyState
+              icon="cloud-offline-outline"
+              title="ما قدرنا نحمّلها"
+              subtitle="تأكد من الاتصال وحاول مرة ثانية."
+              actionLabel="حاول مرة ثانية"
+              onAction={() => setPostsAttempt((n) => n + 1)}
+            />
+          ) : shownPosts.length === 0 ? (
             <Text style={styles.emptyPlacesText}>ما فيه صور من {destination.name} للحين</Text>
           ) : (
             <View style={styles.postsGrid}>
@@ -532,16 +576,19 @@ export default function DestinationDetailScreen() {
             </TouchableOpacity>
           ) : null}
 
-          <TouchableOpacity style={styles.guideLink} hitSlop={12} activeOpacity={0.8} onPress={askGuide}>
-            <Ionicons name="chatbubble-outline" size={iconSize.sm} color={colors.textOnSoft} />
-            <Text style={styles.guideLinkText}>اسأل سند عن {destination.name}</Text>
-          </TouchableOpacity>
+          {isEmptyCity ? null : (
+            <TouchableOpacity style={styles.guideLink} hitSlop={12} activeOpacity={0.8} accessibilityRole="button" onPress={askGuide}>
+              <Ionicons name="sparkles" size={iconSize.sm} color={colors.textOnSoft} />
+              <Text style={styles.guideLinkText}>اسأل سند عن {destination.name}</Text>
+            </TouchableOpacity>
+          )}
         </View>
       </ScrollView>
       {topImage.statusBar}
       <PostViewer
         post={openPost}
-        author={openPost && openPost.userId !== currentUser.id ? { id: openPost.userId, name: openPost.authorName } : undefined}
+        author={openPost && openPost.userId !== myId ? { id: openPost.userId, name: openPost.authorName } : undefined}
+        onDelete={openPost && openPost.userId === myId ? deletePost : undefined}
         onAuthorPress={() => {
           if (!openPost) return;
           setOpenPost(null);
@@ -590,11 +637,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     paddingVertical: 4,
   },
   countryBadgeText: { color: colors.textOnPrimary, fontSize: fontSize.small, fontWeight: '700' },
-  guidesHeader: { flexDirection: 'row-reverse', alignItems: 'baseline', justifyContent: 'space-between', gap: spacing.md },
-  guidesTitle: { flex: 1 },
-  guidesAll: { color: colors.primaryInk, fontSize: fontSize.base, fontWeight: '700' },
-  guidesScroll: { marginBottom: spacing.lg },
-  guidesRow: { flexDirection: 'row-reverse', gap: spacing.md, paddingVertical: spacing.xs },
+  guides: { marginBottom: spacing.lg },
   stampButton: {
     alignSelf: 'flex-end',
     flexDirection: 'row-reverse',
@@ -690,11 +733,11 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     marginBottom: spacing.lg,
     paddingVertical: spacing.md,
   },
-  placesList: {
-    marginHorizontal: -spacing.xl,
-    marginBottom: spacing.sm,
-  },
-  googleSearchWrap: { marginBottom: spacing.lg },
+  searchMore: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+  searchMoreText: { color: colors.primaryInk, fontSize: fontSize.body, fontWeight: '700', textAlign: 'center' },
+  fromGoogle: { marginTop: spacing.lg },
+  suggest: { marginTop: spacing.lg },
+  postsLoading: { marginVertical: spacing.xl },
   googleSearchBar: {
     flexDirection: 'row-reverse',
     alignItems: 'center',

@@ -37,7 +37,9 @@ export type RootStackParamList = {
   AddFriend: undefined;
   Friends: undefined;
   Notifications: undefined;
-  Events: undefined;
+  /** `city` is a city's name, to start with its events. */
+  Events: { city?: string } | undefined;
+  SuggestPlace: { name?: string; city?: string } | undefined;
   EventDetail: { eventId: string };
   Contact: undefined;
   Support: undefined;

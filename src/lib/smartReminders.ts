@@ -1,4 +1,5 @@
 import * as Notifications from 'expo-notifications';
+import { ensureNotificationChannelsAsync } from './notificationSounds';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { countOf, TASKS } from './arabicCount';
 import { currentAccount } from './accountData';
@@ -130,12 +131,13 @@ export async function cancelAllTripReminders(): Promise<void> {
   await Promise.all(keys.map((k) => cancelTripReminders(k.slice(SCHEDULED_KEY_PREFIX.length))));
 }
 
-/** What the reminders of a trip were set for. */
+/** What the reminders of a trip were set for. The number goes up when how
+ * they're set changes, so the ones already waiting are set again. */
 const reminderBasis = (trip: Trip, settings: Record<ReminderType, boolean>) => {
   const kinds = (Object.keys(settings) as ReminderType[]).filter((type) => settings[type] && type !== 'documents').sort();
   // Set again each day it needs more prayers.
   const day = settings.prayer && prayerDays(trip).length > 0 ? `|${toIsoDate(new Date())}` : '';
-  return `${trip.startDate}|${trip.endDate}|${trip.checklist.filter((c) => !c.done).length}|${kinds.join(',')}${day}`;
+  return `2|${trip.startDate}|${trip.endDate}|${trip.checklist.filter((c) => !c.done).length}|${kinds.join(',')}${day}`;
 };
 
 /** The days of a trip that are close enough to set prayers for. */
@@ -339,4 +341,49 @@ export function refreshDocumentReminders(documents: PersonalDocument[], trips: T
     if (ids.length > 0) await AsyncStorage.setItem(SCHEDULED_KEY_PREFIX + DOCUMENTS, JSON.stringify(ids));
     if (currentAccount() !== account) await cancelTripReminders(DOCUMENTS);
   });
+}
+
+type RemindedEvent = { id: string; name: string; startsAt: string; about: string };
+const eventKey = (eventId: string) => `event-${eventId}`;
+
+/** Six in the evening of the day before, or null once that has passed. */
+export function eventReminderTime(startsAt: string): Date | null {
+  const start = new Date(startsAt);
+  const at = new Date(start.getFullYear(), start.getMonth(), start.getDate() - 1, 18);
+  return at.getTime() > Date.now() ? at : null;
+}
+
+export async function hasEventReminder(eventId: string): Promise<boolean> {
+  return (await AsyncStorage.getItem(SCHEDULED_KEY_PREFIX + eventKey(eventId))) !== null;
+}
+
+/** The day before an event. Asks for notifications when nobody has yet. Kept
+ * like a trip's reminders, so signing out removes it too. */
+export async function remindAboutEvent(event: RemindedEvent): Promise<'set' | 'denied' | 'failed'> {
+  const at = eventReminderTime(event.startsAt);
+  if (!at || Platform.OS === 'web') return 'failed';
+  let result: 'set' | 'denied' | 'failed' = 'failed';
+  await inTurn(async () => {
+    // Android 13 only shows its question once a channel exists.
+    await ensureNotificationChannelsAsync();
+    const { status } = await Notifications.requestPermissionsAsync();
+    if (status !== 'granted') {
+      result = 'denied';
+      return;
+    }
+    const id = await Notifications.scheduleNotificationAsync({
+      content: { title: `بكرة: ${event.name}`, body: event.about, data: { type: 'event', eventId: event.id } },
+      trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: at },
+    });
+    // A full phone drops it without saying.
+    const waiting = await Notifications.getAllScheduledNotificationsAsync();
+    if (!waiting.some((n) => n.identifier === id)) return;
+    await AsyncStorage.setItem(SCHEDULED_KEY_PREFIX + eventKey(event.id), JSON.stringify([id]));
+    result = 'set';
+  }).catch(() => {});
+  return result;
+}
+
+export function cancelEventReminder(eventId: string): Promise<void> {
+  return inTurn(() => cancelTripReminders(eventKey(eventId)));
 }

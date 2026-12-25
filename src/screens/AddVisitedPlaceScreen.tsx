@@ -12,7 +12,7 @@ import { useAppState } from '../context/AppState';
 import { useTheme } from '../context/ThemeContext';
 import { COUNTRY_OPTIONS, flagForRegion } from '../data/countryFlags';
 import { useMyTravelStats } from '../hooks/useTravelStats';
-import { foldArabic } from '../lib/arabic';
+import { matchesSearch } from '../lib/search';
 import { COUNTRIES, countOf } from '../lib/arabicCount';
 import { searchCities, type CitySuggestion } from '../lib/googlePlaces';
 import { alreadyVisited } from '../lib/travelStats';
@@ -59,10 +59,7 @@ export default function AddVisitedPlaceScreen() {
     };
   }, [query, mode, city, attempt]);
 
-  const countries = useMemo(() => {
-    const q = foldArabic(query.trim());
-    return q ? COUNTRY_OPTIONS.filter((c) => foldArabic(c.name).includes(q)) : COUNTRY_OPTIONS;
-  }, [query]);
+  const countries = useMemo(() => COUNTRY_OPTIONS.filter((c) => matchesSearch(query, c.name)), [query]);
 
   const switchMode = (next: Mode) => {
     setMode(next);

@@ -45,6 +45,7 @@ function mapDestinationRow(row: any): Destination {
     interests: row.interests ?? [],
     latitude: row.latitude ?? undefined,
     longitude: row.longitude ?? undefined,
+    timezone: row.time_zone ?? undefined,
   };
 }
 

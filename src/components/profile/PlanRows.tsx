@@ -7,11 +7,12 @@ import PlaceImage from '../PlaceImage';
 import { fontSize, radius, spacing, type ThemeColors } from '../../theme/colors';
 import { useTheme } from '../../context/ThemeContext';
 import { useContent } from '../../context/ContentContext';
+import { countOf, DAYS } from '../../lib/arabicCount';
 import { findDestinationByName, NEUTRAL_COVER } from '../../lib/tripDestination';
 import type { RootStackParamList } from '../../navigation/types';
 
 /** As list_published_trips and guest_profile give them. */
-export type Plan = { id: string; title: string; destination: string; cover_image_url: string | null };
+export type Plan = { id: string; title: string; destination: string; cover_image_url: string | null; days: number };
 
 /** The trips someone published, each with its city's photo. */
 export default function PlanRows({ plans, action }: { plans: Plan[]; action: string }) {
@@ -41,7 +42,7 @@ export default function PlanRows({ plans, action }: { plans: Plan[]; action: str
             </View>
             <View style={styles.words}>
               <Text style={styles.title}>{plan.title}</Text>
-              <Text style={styles.city}>{plan.destination}</Text>
+              <Text style={styles.city}>{plan.days > 0 ? `${plan.destination}، ${countOf(plan.days, DAYS)}` : plan.destination}</Text>
             </View>
             <Text style={styles.action}>{action}</Text>
           </TouchableOpacity>

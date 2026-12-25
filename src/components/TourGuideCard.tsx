@@ -5,6 +5,7 @@ import Text from './Text';
 import PersonAvatar from './PersonAvatar';
 import { cardShadow, fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
+import { westernDigits } from '../lib/parseNumber';
 import type { TourGuideRow } from '../lib/tourGuides';
 
 type Props = {
@@ -47,7 +48,7 @@ export default function TourGuideCard({ guide, onPress, destinationName, width }
           <Text style={styles.ratingText}>{guide.rating_count > 0 ? guide.rating_avg.toFixed(1) : 'جديد'}</Text>
           {guide.rating_count > 0 ? <Text style={styles.ratingCount}>({guide.rating_count})</Text> : null}
         </View>
-        {guide.price_label ? <Text style={styles.priceText} numberOfLines={1}>{guide.price_label}</Text> : null}
+        {guide.price_label ? <Text style={styles.priceText} numberOfLines={1}>{westernDigits(guide.price_label)}</Text> : null}
       </View>
     </TouchableOpacity>
   );

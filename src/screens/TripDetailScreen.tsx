@@ -26,6 +26,7 @@ import ChecklistItemSheet from '../components/trip/ChecklistItemSheet';
 import TripInviteButtons from '../components/trip/TripInviteButtons';
 import TripBudgetTab from '../components/trip/TripBudgetTab';
 import TripScheduleTab from '../components/trip/TripScheduleTab';
+import VisitRatingCard from '../components/trip/VisitRatingCard';
 import TripDatesSheet from '../components/TripDatesSheet';
 import { TripNotFound } from '../components/NotFound';
 import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
@@ -355,6 +356,8 @@ export default function TripDetailScreen() {
               <Ionicons name="chevron-back" size={iconSize.sm} color={colors.accentDark} />
             </TouchableOpacity>
           ) : null}
+
+          <VisitRatingCard trip={trip} />
 
           <View style={styles.tabs}>
             <SegmentedTabs tabs={TABS} value={activeTab} onChange={setActiveTab} />
