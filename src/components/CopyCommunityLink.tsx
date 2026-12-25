@@ -33,7 +33,7 @@ export default function CopyCommunityLink({ communityId, style }: { communityId:
   return (
     <TouchableOpacity style={[styles.button, style]} activeOpacity={0.8} hitSlop={6} accessibilityRole="button" onPress={copy}>
       <Ionicons name={copied ? 'checkmark' : 'copy-outline'} size={iconSize.sm} color={copied ? colors.successDark : colors.primaryInk} />
-      <Text style={[styles.text, copied && { color: colors.successDark }]}>{copied ? 'تم نسخ الرابط' : 'نسخ رابط المجموعة'}</Text>
+      <Text style={[styles.text, copied && { color: colors.successDark }]}>{copied ? 'تم نسخ الرابط' : 'نسخ رابط المجتمع'}</Text>
     </TouchableOpacity>
   );
 }

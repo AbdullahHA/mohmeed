@@ -40,15 +40,16 @@ export default function CommunityRequestScreen() {
   const [reason, setReason] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
+  const ready = name.trim().length >= 2 && !!tagline.trim() && !!reason.trim();
   const hasPending = communityRequests.some((r) => r.status === 'pending');
 
   const handleSubmit = async () => {
-    if (!name.trim() || !tagline.trim() || !reason.trim() || submitting) return;
+    if (!ready || submitting) return;
     setSubmitting(true);
     const { error } = await submitCommunityRequest({ name, tagline, emoji, reason });
     setSubmitting(false);
     if (error) {
-      Alert.alert('تعذّر إرسال الطلب', error);
+      Alert.alert('ما انرسل طلبك', error);
       return;
     }
     setName('');
@@ -91,10 +92,10 @@ export default function CommunityRequestScreen() {
         ) : (
           <>
             <Field label="اسم المجتمع">
-              <TextInput style={styles.input} value={name} onChangeText={setName} textAlign="right" />
+              <TextInput style={styles.input} value={name} onChangeText={setName} textAlign="right" maxLength={60} />
             </Field>
             <Field label="وصف قصير">
-              <TextInput style={styles.input} value={tagline} onChangeText={setTagline} textAlign="right" />
+              <TextInput style={styles.input} value={tagline} onChangeText={setTagline} textAlign="right" maxLength={120} />
             </Field>
             <Field label="الأيقونة">
               <RtlScrollRow contentContainerStyle={styles.iconRow} keyboardShouldPersistTaps="handled">
@@ -124,8 +125,8 @@ export default function CommunityRequestScreen() {
             </Field>
 
             <TouchableOpacity
-              style={[styles.submitButton, (!name.trim() || !tagline.trim() || !reason.trim()) && styles.submitDisabled]}
-              disabled={!name.trim() || !tagline.trim() || !reason.trim() || submitting}
+              style={[styles.submitButton, !ready && styles.submitDisabled]}
+              disabled={!ready || submitting}
               onPress={handleSubmit}
               activeOpacity={0.85}
             >
@@ -140,9 +141,10 @@ export default function CommunityRequestScreen() {
 }
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
+  const { colors } = useTheme();
   return (
     <View style={{ marginBottom: spacing.lg }}>
-      <Text style={{ fontSize: fontSize.base, fontWeight: '700', textAlign: 'right', marginBottom: spacing.xs }}>{label}</Text>
+      <Text style={{ color: colors.text, fontSize: fontSize.base, fontWeight: '700', textAlign: 'right', marginBottom: spacing.xs }}>{label}</Text>
       {children}
     </View>
   );
