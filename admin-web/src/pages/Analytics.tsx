@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { supabase } from '../lib/supabase';
+import { HANDLED_READ_HEADER, supabase } from '../lib/supabase';
 import { fetchTripStats } from '../lib/tripStats';
 import { fetchAll } from '../lib/fetchAll';
 import { fetchStaffIds } from '../lib/staff';
@@ -66,6 +66,14 @@ const SCREEN_PROXY_EVENTS: Record<string, string> = {
   day_map_route_opened: 'خريطة اليوم',
   trip_invite_link_opened: 'صفحة الانضمام برابط دعوة',
 };
+
+// The kinds counted by countGuest(...) in the app's src/lib/analytics.ts, in the order people reach them.
+const GUEST_STEPS = [
+  { kind: 'opened', label: 'فتحوا التطبيق' },
+  { kind: 'invite_opened', label: 'فتحوا دعوة رحلة' },
+  { kind: 'join_pressed', label: 'ضغطوا «انضم للرحلة»' },
+  { kind: 'signup_opened', label: 'فتحوا صفحة التسجيل بالإيميل' },
+];
 
 const RANGE_OPTIONS = [7, 30, 90] as const;
 
@@ -169,6 +177,26 @@ export default function Analytics() {
         ),
       ]);
       if (active) setRangeEvents(events.filter((e) => !e.profile_id || !staff?.has(e.profile_id)));
+    })();
+    return () => {
+      active = false;
+    };
+  }, [rangeDays]);
+
+  // Null until read, and while 0097_staff_roles_and_guest_counts.sql is not run: the section then stays away.
+  const [guests, setGuests] = useState<Map<string, number> | null>(null);
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      const { data } = await supabase
+        .from('guest_counts')
+        .select('kind,total')
+        .gte('day', startOfLastNDays(rangeDays).toLocaleDateString('en-CA', { timeZone: 'Asia/Riyadh' }))
+        .setHeader(HANDLED_READ_HEADER, '1');
+      if (!active) return;
+      const sums = new Map<string, number>();
+      for (const row of data ?? []) sums.set(row.kind, (sums.get(row.kind) ?? 0) + row.total);
+      setGuests(data ? sums : null);
     })();
     return () => {
       active = false;
@@ -330,6 +358,23 @@ export default function Analytics() {
           <TrendChart title="الأحداث اليومية (كل الأنواع)" data={dailySeries} color="var(--color-primary-ink)" />
         )}
       </div>
+
+      {guests ? (
+        <div className="surface-card mb-8 p-5">
+          <h3 className="text-sm font-bold text-foreground">زوار بدون حساب</h3>
+          <p className="mt-1 text-xs text-muted-foreground">
+            كل جوال ينحسب مرة وحدة في اليوم. أعداد بس، بدون أسماء.
+          </p>
+          <div className="mt-4 grid grid-cols-2 gap-4 lg:grid-cols-4">
+            {GUEST_STEPS.map((s) => (
+              <div key={s.kind}>
+                <div className="num text-2xl font-bold text-foreground">{guests.get(s.kind) ?? 0}</div>
+                <div className="mt-1 text-xs text-muted-foreground">{s.label}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : null}
 
       <div className="mb-8 grid grid-cols-1 gap-4 lg:grid-cols-2">
         {topEvents === null ? (
