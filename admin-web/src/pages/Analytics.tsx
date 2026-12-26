@@ -46,11 +46,11 @@ const EVENT_LABELS: Record<string, string> = {
   friend_request_sent: 'إرسال طلب صداقة',
   friend_request_accepted: 'قبول طلب صداقة',
   trip_copied_from_published: 'نسخ رحلة منشورة',
-  favorite_toggled: 'تبديل مفضلة',
+  favorite_toggled: 'حفظ مدينة أو إزالتها من المحفوظات',
   loyalty_membership_added: 'إضافة عضوية ولاء',
   loyalty_membership_removed: 'حذف عضوية ولاء',
-  wishlist_item_added: 'إضافة لقائمة الأمنيات',
-  wishlist_item_removed: 'حذف من قائمة الأمنيات',
+  wishlist_item_added: 'كتابة وجهة في المحفوظات',
+  wishlist_item_removed: 'حذف وجهة مكتوبة من المحفوظات',
   personal_document_added: 'إضافة مستند شخصي',
   personal_document_updated: 'تعديل مستند شخصي',
   personal_document_removed: 'حذف مستند شخصي',
@@ -59,7 +59,14 @@ const EVENT_LABELS: Record<string, string> = {
   start_step: 'فتح خطوة من خطوات البداية',
   start_steps_done: 'إكمال خطوات البداية',
   start_steps_closed: 'إخفاء خطوات البداية',
-  travels_card_shared: 'مشاركة بطاقة السفرات',
+  travels_card_shared: 'مشاركة «بطاقة سفراتي»',
+  trip_card_shared: 'مشاركة صورة الرحلة',
+  year_wrapped_shared: 'مشاركة «سنتك في السفر»',
+  trip_created_from_package: 'إنشاء رحلة من رحلة جاهزة',
+  profile_link_copied: 'نسخ رابط الملف الشخصي',
+  community_link_copied: 'نسخ رابط مجتمع',
+  push_notification_received: 'وصول إشعار والتطبيق مفتوح',
+  push_notification_opened: 'فتح إشعار',
   my_data_exported: 'أخذ نسخة من بياناته',
 };
 
@@ -263,8 +270,7 @@ export default function Analytics() {
     <div>
       <h1 className="mb-1 text-xl font-bold text-foreground">التحليلات</h1>
       <p className="mb-6 text-sm text-muted-foreground">
-        قمع تفعيل حقيقي محسوب من بيانات فعلية (تسجيل، رحلات، تسجيلات حضور)، بالإضافة لتحليل سلوك المستخدمين من
-        الأحداث الخفيفة المسجّلة (analytics_events) لمتابعة هل الميزات الجديدة فعليًا تُستخدم.
+        وين يوصل الناس بعد التسجيل، ومين يرجع، وأي ميزة يستخدمونها فعليًا.
         {withoutTeam ? ' الأرقام بدون حسابات فريقك.' : ''}
       </p>
 

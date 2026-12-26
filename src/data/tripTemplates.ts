@@ -28,12 +28,12 @@ const EID_BREAK = { label: 'إجازة العيد', until: '2027-03-13' };
 
 export const seedTripTemplates: TripTemplate[] = [
   plan('tpl-eid-alula', 'العلا مع الأطفال', 'alula', 3, [
-    [1, 'afternoon', 'البلدة القديمة بالعلا'],
+    [1, 'afternoon', 'البلدة القديمة بالعلا', 'activities', 'alula-old-town'],
     [1, 'evening', 'مطل حرة عويرض', 'activities', 'harrat-viewpoint'],
-    [2, 'morning', 'الحِجر (مدائن صالح)'],
-    [2, 'afternoon', 'جبل الفيل'],
+    [2, 'morning', 'الحِجر (مدائن صالح)', 'activities', 'hegra-alula'],
+    [2, 'afternoon', 'جبل الفيل', 'activities', 'elephant-rock-alula'],
     [3, 'morning', 'دادان', 'activities', 'dadan'],
-    [3, 'afternoon', 'مرايا'],
+    [3, 'afternoon', 'مرايا', 'activities', 'maraya-alula'],
   ], EID_BREAK),
   plan('tpl-eid-abha', 'أبها وجبالها مع العائلة', 'abha', 4, [
     [1, 'afternoon', 'قرية المفتاحة'],
@@ -58,7 +58,7 @@ export const seedTripTemplates: TripTemplate[] = [
     [2, 'afternoon', 'حي الطريف بالدرعية', 'activities', 'at-turaif'],
     [2, 'evening', 'مطل البجيري', 'food', 'bujairi-terrace'],
     [3, 'afternoon', 'حديقة الملك عبدالله بالملز', 'activities', 'king-abdullah-park-malaz'],
-    [3, 'evening', 'بوليفارد رياض سيتي'],
+    [3, 'evening', 'بوليفارد رياض سيتي', 'activities', 'boulevard-riyadh'],
   ], EID_BREAK),
   plan('tpl-eid-marbella', 'ماربيا وروندا مع العائلة', 'marbella', 5, [
     [1, 'afternoon', 'ساحة البرتقال بالبلدة القديمة'],
@@ -74,8 +74,8 @@ export const seedTripTemplates: TripTemplate[] = [
     [1, null, 'Shaden Resort، ليلتين', 'hotels'],
     [1, 'dinner', 'عشاء في مطعم صحارى', 'food'],
     [2, 'morning', 'جولة حرة عويرض عند الشروق'],
-    [2, 'afternoon', 'الحِجر والمقابر النبطية'],
-    [3, 'morning', 'البلدة القديمة بالعلا'],
+    [2, 'afternoon', 'الحِجر والمقابر النبطية', 'activities', 'hegra-alula'],
+    [3, 'morning', 'البلدة القديمة بالعلا', 'activities', 'alula-old-town'],
   ]),
   plan('tpl-redsea-dive', 'غوص وفخامة بالبحر الأحمر', 'redsea', 4, [
     [1, null, 'St. Regis Red Sea Resort، 3 ليالي', 'hotels'],
@@ -86,7 +86,7 @@ export const seedTripTemplates: TripTemplate[] = [
   ]),
   plan('tpl-riyadh-family', 'عطلة عائلية بالرياض', 'riyadh', 2, [
     [1, null, 'Kimpton KAFD Riyadh، ليلة', 'hotels'],
-    [1, 'evening', 'بوليفارد رياض سيتي'],
+    [1, 'evening', 'بوليفارد رياض سيتي', 'activities', 'boulevard-riyadh'],
     [2, 'lunch', 'غداء عائلي بالقرب من بوابة الدرعية', 'food'],
   ]),
   plan('tpl-jeddah-food', 'جولة مأكولات بحرية بجدة', 'jeddah', 2, [

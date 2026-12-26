@@ -90,7 +90,7 @@ export default function TripTemplateDetailScreen() {
           <PlanStartCard title={template.title} days={template.days} onStart={handleUse} />
 
           <Text style={styles.sectionTitle}>الخطة</Text>
-          <PlanDays items={template.items.map((item) => ({ key: item.id, title: item.label, time: '', slot: item.slot ?? null, dayNumber: item.day }))} />
+          <PlanDays items={template.items.map((item) => ({ key: item.id, title: item.label, time: '', slot: item.slot ?? null, dayNumber: item.day, placeId: item.placeId }))} />
 
           {template.isMine ? (
             <DangerButton label="حذف القالب" icon="trash-outline" style={{ marginTop: spacing.md }} onPress={handleDelete} />

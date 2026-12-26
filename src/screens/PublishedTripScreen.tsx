@@ -73,6 +73,7 @@ export default function PublishedTripScreen() {
         time: row.time ?? '',
         slot: row.slot,
         dayNumber: row.day_number,
+        placeId: row.place_id,
       })),
       shares: trip.budget_shares as Shares,
     });

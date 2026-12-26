@@ -61,12 +61,12 @@ const FORGIVEN: PlaceType[] = ['food', 'cafe', 'hotels'];
 
 const CITY_NAMES: Record<string, string> = Object.fromEntries(
   Object.entries({
-    الرياض: 'riyadh riyad', جدة: 'jeddah jiddah jedda', العلا: 'alula al ula', أبها: 'abha', 'البحر الأحمر': 'red sea redsea',
-    ماربيا: 'marbella', مكة: 'makkah mecca', 'المدينة المنورة': 'madinah medina', الدمام: 'dammam', الخبر: 'khobar',
-    الظهران: 'dhahran', الأحساء: 'ahsa hofuf', الطائف: 'taif', الباحة: 'baha', جازان: 'jazan jizan', نجران: 'najran',
+    الرياض: 'riyadh|riyad', جدة: 'jeddah|jiddah|jedda', العلا: 'alula|al ula', أبها: 'abha', 'البحر الأحمر': 'red sea|redsea',
+    ماربيا: 'marbella', مكة: 'makkah|mecca', 'المدينة المنورة': 'madinah|medina', الدمام: 'dammam', الخبر: 'khobar',
+    الظهران: 'dhahran', الأحساء: 'ahsa|hofuf', الطائف: 'taif', الباحة: 'baha', جازان: 'jazan|jizan', نجران: 'najran',
     تبوك: 'tabuk', أملج: 'umluj', نيوم: 'neom', ينبع: 'yanbu', حائل: 'hail', القصيم: 'qassim', الدرعية: 'diriyah',
     دبي: 'dubai', أبوظبي: 'abu dhabi', الشارقة: 'sharjah', الدوحة: 'doha', المنامة: 'manama', مسقط: 'muscat', صلالة: 'salalah',
-    القاهرة: 'cairo', 'شرم الشيخ': 'sharm', بيروت: 'beirut', مراكش: 'marrakech marrakesh', إسطنبول: 'istanbul', طرابزون: 'trabzon',
+    القاهرة: 'cairo', 'شرم الشيخ': 'sharm', بيروت: 'beirut', مراكش: 'marrakech|marrakesh', إسطنبول: 'istanbul', طرابزون: 'trabzon',
     لندن: 'london', باريس: 'paris', روما: 'rome', مدريد: 'madrid', برشلونة: 'barcelona', فيينا: 'vienna', طوكيو: 'tokyo',
     بانكوك: 'bangkok', بالي: 'bali', المالديف: 'maldives', نيويورك: 'new york',
   }).map(([name, english]) => [cityKey(name), english])
@@ -74,6 +74,8 @@ const CITY_NAMES: Record<string, string> = Object.fromEntries(
 function cityKey(name: string): string {
   return searchWords(name).map(withoutArticle).join(' ');
 }
+/** A city's names in English letters. */
+export const englishCityNames = (name: string): string[] => CITY_NAMES[cityKey(name)]?.split('|') ?? [];
 const cityTexts = (name: string | undefined) => (name ? [name, CITY_NAMES[cityKey(name)] ?? ''] : []);
 
 /** Whether one letter was missed, added, changed or swapped with the next one. */

@@ -50,7 +50,7 @@ const TYPE_LABELS: Record<string, string> = {
   nature: 'طبيعة',
   landmarks: 'معالم',
   hotels: 'فنادق',
-  packages: 'باقات',
+  packages: 'رحلات جاهزة',
   tour_guides: 'مرشدين',
 };
 

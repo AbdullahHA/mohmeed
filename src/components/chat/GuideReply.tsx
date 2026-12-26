@@ -45,6 +45,7 @@ export default function GuideReply({ message, isWelcome, isLast, onMakeTrip, onS
   const openCard = (card: GuideCard) => {
     if (card.kind === 'event') navigation.navigate('EventDetail', { eventId: card.id });
     else if (card.kind === 'package') navigation.navigate('TripPackageDetail', { packageId: card.id });
+    else if (card.kind === 'template') navigation.navigate('TripTemplateDetail', { templateId: card.id });
     else if (card.kind === 'destination') navigation.navigate('DestinationDetail', { destinationId: card.id });
     else navigation.navigate('TourGuideProfile', { guideId: card.id });
   };

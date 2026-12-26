@@ -12,7 +12,7 @@ export default function RankedBarList({ title, items }: { title: string; items: 
         <div className="flex flex-col gap-2.5">
           {items.map((item) => (
             <div key={item.label} className="flex items-center gap-3 text-sm">
-              <span className="w-24 shrink-0 truncate text-foreground">{item.label}</span>
+              <span className="w-28 shrink-0 leading-snug text-foreground sm:w-44">{item.label}</span>
               <div className="h-2 flex-1 overflow-hidden rounded-full bg-muted">
                 <div
                   className="h-full rounded-full bg-primary-ink"

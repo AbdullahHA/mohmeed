@@ -2183,6 +2183,17 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     return trip;
   };
 
+  /** A place this phone knows and the server doesn't is written by name only, and the others keep their pages. */
+  const insertItinerary = async <Row extends { place_id: string | null }>(rows: Row[]) => {
+    const { error } = await supabase.from('itinerary_items').insert(rows);
+    if (error?.code !== '23503') return error;
+    const ids = rows.flatMap((row) => row.place_id ?? []);
+    const { data } = await supabase.from('places').select('id').in('id', ids);
+    const known = new Set((data ?? []).map((place) => place.id as string));
+    const named = rows.map((row) => (row.place_id && known.has(row.place_id) ? row : { ...row, place_id: null }));
+    return (await supabase.from('itinerary_items').insert(named)).error;
+  };
+
   const createPlannedTrip = async (plan: TripPlan, startDate: string | null): Promise<Trip | null> => {
     const trip = await createTrip({
       title: plan.title,
@@ -2226,9 +2237,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     const isIn = (error: { code?: string } | null) => !error || error.code === '23505';
     // All of them at once, so the schedule is either whole or not there.
     const addSchedule = async () => {
-      let { error } = rows.length > 0 ? await supabase.from('itinerary_items').insert(rows) : { error: null };
-      // A place this phone knows and the server doesn't.
-      if (error?.code === '23503') ({ error } = await supabase.from('itinerary_items').insert(rows.map((row) => ({ ...row, place_id: null }))));
+      let error = rows.length > 0 ? await insertItinerary(rows) : null;
       if (isIn(error) && tasks.length > 0) ({ error } = await supabase.from('trip_checklist').insert(tasks));
       if (!isIn(error)) {
         Alert.alert('انحفظت الرحلة بدون جدولها', 'تأكد من الاتصال ونضيفه لك.', [
@@ -2741,9 +2750,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       kind: 'place',
     }));
     // All of them at once, so a plan is either whole or not there.
-    let { error } = await supabase.from('itinerary_items').insert(rows);
-    // A place this phone knows and the server doesn't.
-    if (error?.code === '23503') ({ error } = await supabase.from('itinerary_items').insert(rows.map((row) => ({ ...row, place_id: null }))));
+    const error = await insertItinerary(rows);
     // 23505: they arrived the first time, and only the answer was lost.
     if (error && error.code !== '23505') return false;
     updateTripLocal(tripId, (t) => ({ ...t, itinerary: rows.reduce((list, row) => withItem(list, mapItineraryRow(row)), t.itinerary) }));

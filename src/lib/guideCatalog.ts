@@ -1,10 +1,12 @@
 import type { Destination } from '../data/destinations';
+import { teamPlansFor } from '../data/tripTemplates';
 import type { GuideCard } from '../types';
 import { foldArabic } from './arabic';
 import { eventDates, eventPrice, loadUpcomingEvents, type EventRow } from './events';
 import { FILLER_WORDS, findAskedCity, sameWord, tokenize } from './guideSearch';
 import { supabase } from './supabase';
 import { loadApprovedGuides, type TourGuideRow } from './tourGuides';
+import { countDays } from './tripDates';
 
 // سند's answers about events, trip packages and tour guides, from the app's own
 // tables: free, and never about something that isn't there. A question with a
@@ -17,9 +19,17 @@ const LOAD_WAIT_MS = 6000;
 
 const TOPIC_WORDS: Record<GuideTopic, string[]> = {
   events: ['فعاليه', 'فعاليات', 'ايفنت', 'ايفنتات'],
-  packages: ['باقه', 'باقات'],
+  packages: ['باقه', 'باقات', 'بكج', 'بكجات', 'باكج', 'باكجات'],
   tour_guides: ['مرشد', 'مرشده', 'مرشدين', 'مرشدون', 'مرشدات', 'دليل', 'دليله', 'ادلاء'],
 };
+
+// «رحلات جاهزة» is what the app calls them. "رحلة" alone asks for a plan.
+const READY_WORDS = ['جاهز', 'جاهزه'];
+const PLAN_WORDS = ['رحله', 'رحلات', 'برنامج', 'برامج', 'خطه', 'خطط', 'جدول', 'جداول'];
+
+// What people ask about an event that its card answers.
+const EVENT_DETAILS = ['يبدا', 'تبدا', 'ينتهي', 'تنتهي', 'يخلص', 'تخلص', 'موعد', 'مواعيد'];
+const PRICE_WORDS = ['كم', 'بكم', 'سعر', 'اسعار', 'تذكره', 'تذاكر'];
 
 // Kinds of events. They only count when an event of ours goes by that word:
 // "متى موسم الرياض" does, "متى موسم الأمطار" is a question for guide-chat.
@@ -39,6 +49,10 @@ const EXTRA_FILLER = [
 
 const MONTHS = [
   'يناير', 'فبراير', 'مارس', 'ابريل', 'مايو', 'يونيو', 'يوليو', 'اغسطس', 'سبتمبر', 'اكتوبر', 'نوفمبر', 'ديسمبر',
+];
+
+const WEEKDAYS = [
+  ['الاحد'], ['الاثنين', 'الاتنين'], ['الثلاثاء', 'الثلاثا'], ['الاربعاء', 'الاربعا'], ['الخميس'], ['الجمعه'], ['السبت'],
 ];
 
 type Period = { from: Date; to: Date; label: string };
@@ -102,6 +116,21 @@ export function readPeriod(words: string[], now = new Date()): { period: Period 
       rest: without(MONTHS[month]),
     };
   }
+  // "الاثنين" with its article: "اثنين" is a number, and "احد" is someone.
+  const isDay = (word: string, names: string[]) => names.some((n) => word === n || word === `ب${n}` || word === `ه${n}`);
+  const weekday = WEEKDAYS.findIndex((names) => words.some((w) => isDay(w, names)));
+  if (weekday >= 0) {
+    const ahead = (weekday - now.getDay() + 7) % 7;
+    const from = dayStart(now, ahead === 0 && next ? 7 : ahead);
+    const drop = ['يوم', 'ليله', ...THIS, ...NEXT];
+    return {
+      period: { from: from > now ? from : now, to: dayStart(from, 1), label: `يوم ${from.toLocaleDateString('ar', { weekday: 'long' })}` },
+      rest: words.filter((w, i) => !isDay(w, WEEKDAYS[weekday]) && !drop.includes(p[i])),
+    };
+  }
+  if (has('بعد') && has('بكره', 'بكرا')) {
+    return { period: { from: dayStart(now, 2), to: dayStart(now, 3), label: 'بعد بكرة' }, rest: without('بعد', 'بكره', 'بكرا') };
+  }
   if (has('بكره', 'بكرا', 'غدا')) {
     return { period: { from: dayStart(now, 1), to: dayStart(now, 2), label: 'بكرة' }, rest: without('بكره', 'بكرا', 'غدا') };
   }
@@ -120,6 +149,8 @@ export type CatalogQuestion = {
   period: Period | null;
   /** What is left to match against names and categories. */
   filters: string[];
+  /** Asked what it costs, too. */
+  asksPrice: boolean;
   /** No clear word for events, so only a real match counts as understood. */
   needsMatch: boolean;
 };
@@ -136,11 +167,14 @@ export function readCatalogQuestion(
   const timed = readPeriod(afterCity);
   const core = timed.rest.filter((w) => !FILLER_WORDS.has(w) && !EXTRA_FILLER.some((f) => sameWord(w, f)));
 
+  const says = (list: string[]) => afterCity.some((w) => list.some((t) => sameWord(w, t)));
+  const ready = says(READY_WORDS) && says(PLAN_WORDS);
+
   const topics = (Object.keys(TOPIC_WORDS) as GuideTopic[]).filter((topic) =>
     core.some((w) => TOPIC_WORDS[topic].some((t) => sameWord(w, t)))
   );
   if (topics.length > 1) return null;
-  let topic: GuideTopic | undefined = topics[0];
+  let topic: GuideTopic | undefined = topics[0] ?? (ready ? 'packages' : undefined);
   let needsMatch = false;
   if (!topic) {
     // "وش فيه بالرياض هالأسبوع؟" names no event, but asks for nothing else.
@@ -150,14 +184,20 @@ export function readCatalogQuestion(
     topic = 'events';
     needsMatch = !asksWhatsOn;
   }
-  const filters = core.filter((w) => !TOPIC_WORDS[topic].some((t) => sameWord(w, t)));
+  const asked = [
+    ...TOPIC_WORDS[topic],
+    ...(topic === 'packages' && ready ? [...READY_WORDS, ...PLAN_WORDS] : []),
+    ...(topic === 'events' ? [...EVENT_DETAILS, ...PRICE_WORDS] : []),
+  ];
+  const filters = core.filter((w) => !asked.some((t) => sameWord(w, t)));
+  const asksPrice = topic === 'events' && core.some((w) => PRICE_WORDS.some((t) => sameWord(w, t)));
 
   let city = found ? { id: found.id, name: found.name } : null;
   // "وفيه مرشد؟" is about the city asked about before it.
   for (let i = earlierQuestions.length - 1; !city && filters.length === 0 && i >= 0; i -= 1) {
     city = findAskedCity(tokenize(earlierQuestions[i]), destinations);
   }
-  return { topic, city, period: timed.period, filters, needsMatch };
+  return { topic, city, period: timed.period, filters, asksPrice, needsMatch };
 }
 
 // "فرنسي" and "الفرنسية" are one language, "بحري" and "بحرية" one kind of trip.
@@ -222,7 +262,7 @@ export async function answerFromCatalog(
 }
 
 async function answer(
-  { topic, city, period, filters, needsMatch }: CatalogQuestion,
+  { topic, city, period, filters, asksPrice, needsMatch }: CatalogQuestion,
   destinations: Destination[],
   userId: string | null,
   isHiddenCity: (id: string | null) => boolean
@@ -254,8 +294,9 @@ async function answer(
     const when = period ? ` ${period.label}` : '';
     if (inPeriod.length > 0) {
       const more = inPeriod.length - MAX_CARDS;
+      const noPrice = asksPrice && inPeriod.slice(0, MAX_CARDS).every((e) => !eventPrice(e.price_from));
       return {
-        text: `هذي الفعاليات اللي عندنا${inCity}${when}:${more > 0 ? ` (وفيه ${more} غيرها في صفحة الفعاليات)` : ''}`,
+        text: `هذي الفعاليات اللي عندنا${inCity}${when}:${more > 0 ? ` (وفيه ${more} غيرها في صفحة الفعاليات)` : ''}${noPrice ? '\nالسعر مو مسجل عندنا للحين.' : ''}`,
         cards: inPeriod.slice(0, MAX_CARDS).map(card),
       };
     }
@@ -266,23 +307,39 @@ async function answer(
   }
 
   if (topic === 'packages') {
-    const rows = await cached<PackageRow>('packages', loadPackages);
-    const wanted = rows.filter(
-      (r) => !isHiddenCity(r.destination_id) && (!city || r.destination_id === city.id) && matchesFilters(filters, r.title, r.category)
-    );
-    if (wanted.length === 0) {
-      return filters.length > 0 ? null : { text: `ما عندنا رحلات جاهزة${inCity} حاليًا. قل لي كم يوم وأرتب لك خطة.`, cards: [] };
-    }
-    return {
-      text: `هذي رحلات جاهزة${inCity}، اضغط على أي وحدة وشوف برنامجها:`,
-      cards: wanted.slice(0, MAX_CARDS).map((r) => ({
+    const here = (id: string | null) => !isHiddenCity(id) && (!city || id === city.id);
+    // The same two lists as the «رحلات جاهزة» page. The plans inside the app need no connection.
+    const plans = teamPlansFor(new Date())
+      .filter((t) => here(t.destinationId) && matchesFilters(filters, t.title, countDays(t.days)))
+      .map((t): GuideCard => ({
+        kind: 'template',
+        id: t.id,
+        title: t.title,
+        subtitle: join('رحلة جاهزة', cityName(t.destinationId), countDays(t.days)),
+        imageUrl: null,
+        destinationId: t.destinationId,
+      }));
+    const rows = await cached<PackageRow>('packages', loadPackages).catch((error) => {
+      if (plans.length === 0) throw error;
+      return [];
+    });
+    const packages = rows
+      .filter((r) => here(r.destination_id) && matchesFilters(filters, r.title, r.category))
+      .map((r): GuideCard => ({
         kind: 'package',
         id: r.id,
         title: r.title,
         subtitle: join('رحلة جاهزة', cityName(r.destination_id), r.category),
         imageUrl: r.image_url,
         destinationId: r.destination_id,
-      })),
+      }));
+    const wanted = [...plans, ...packages];
+    if (wanted.length === 0) {
+      return filters.length > 0 ? null : { text: `ما عندنا رحلات جاهزة${inCity} حاليًا. قل لي كم يوم وأرتب لك خطة.`, cards: [] };
+    }
+    return {
+      text: `هذي رحلات جاهزة${inCity}، اضغط على أي وحدة وشوف برنامجها:`,
+      cards: wanted.slice(0, MAX_CARDS),
     };
   }
 

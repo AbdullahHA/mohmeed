@@ -1,8 +1,7 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 type Point = { date: string; value: number };
 
-const WIDTH = 600;
 const HEIGHT = 160;
 const PAD_X = 8;
 const PAD_TOP = 14;
@@ -24,11 +23,22 @@ export default function TrendChart({
 }) {
   const svgRef = useRef<SVGSVGElement>(null);
   const [hoverIndex, setHoverIndex] = useState<number | null>(null);
+  // Drawn at the card's own width, so the line ends above its dates and the pointer lands on the right day.
+  const [width, setWidth] = useState(600);
+  useEffect(() => {
+    const svg = svgRef.current;
+    if (!svg) return;
+    const observer = new ResizeObserver(() => {
+      if (svg.clientWidth > 0) setWidth(svg.clientWidth);
+    });
+    observer.observe(svg);
+    return () => observer.disconnect();
+  }, []);
 
   const total = useMemo(() => data.reduce((sum, p) => sum + p.value, 0), [data]);
   const max = Math.max(1, ...data.map((p) => p.value));
 
-  const plotWidth = WIDTH - PAD_X * 2;
+  const plotWidth = width - PAD_X * 2;
   const plotHeight = HEIGHT - PAD_TOP - PAD_BOTTOM;
 
   const points = useMemo(
@@ -49,7 +59,7 @@ export default function TrendChart({
   const handleMove = (clientX: number) => {
     if (!svgRef.current || points.length === 0) return;
     const rect = svgRef.current.getBoundingClientRect();
-    const relX = ((clientX - rect.left) / rect.width) * WIDTH;
+    const relX = ((clientX - rect.left) / rect.width) * width;
     let nearest = 0;
     let nearestDist = Infinity;
     points.forEach((p, i) => {
@@ -76,7 +86,7 @@ export default function TrendChart({
       <div className="relative">
         <svg
           ref={svgRef}
-          viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
+          viewBox={`0 0 ${width} ${HEIGHT}`}
           className="w-full touch-none"
           style={{ height: 160 }}
           onMouseMove={(e) => handleMove(e.clientX)}
@@ -119,7 +129,7 @@ export default function TrendChart({
           <div
             className="surface-float pointer-events-none absolute -translate-x-1/2 -translate-y-full rounded-md px-2.5 py-1.5 text-xs"
             style={{
-              left: `${(hovered.x / WIDTH) * 100}%`,
+              left: `${(hovered.x / width) * 100}%`,
               top: `${(hovered.y / HEIGHT) * 100}%`,
             }}
           >

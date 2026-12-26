@@ -3,6 +3,7 @@ import type { Destination } from '../data/destinations';
 import { ASKED_CITIES } from '../data/askedCities';
 import type { ChatMessage } from '../types';
 import { foldArabic } from './arabic';
+import { englishCityNames } from './search';
 
 // Answers سند's simple "show me places" questions from the app's own places:
 // instant, free, and available to guests. Anything it doesn't fully understand
@@ -13,12 +14,12 @@ const MAX_CARDS = 5;
 const ENOUGH_CARDS = 3;
 
 const TYPE_WORDS: Partial<Record<PlaceType, string[]>> = {
-  food: ['مطعم', 'مطاعم', 'اكل', 'غدا', 'غداء', 'عشا', 'عشاء', 'فطور', 'اتغدي', 'نتغدي', 'اتعشي', 'نتعشي'],
-  cafe: ['كافيه', 'كافيهات', 'كوفي', 'كوفيات', 'قهوه', 'قهاوي', 'مقهي', 'مقاهي', 'اتقهوي', 'نتقهوي'],
-  hotels: ['فندق', 'فنادق', 'سكن', 'منتجع', 'منتجعات'],
-  shopping: ['تسوق', 'مول', 'مولات', 'سوق', 'اسواق'],
-  nature: ['طبيعه'],
-  landmarks: ['معلم', 'معالم', 'اثار', 'متحف', 'متاحف'],
+  food: ['مطعم', 'مطاعم', 'اكل', 'غدا', 'غداء', 'عشا', 'عشاء', 'فطور', 'اتغدي', 'نتغدي', 'اتعشي', 'نتعشي', 'جوعان', 'جوعانين', 'restaurant', 'restaurants', 'food'],
+  cafe: ['كافيه', 'كافيهات', 'كوفي', 'كوفيات', 'قهوه', 'قهاوي', 'مقهي', 'مقاهي', 'اتقهوي', 'نتقهوي', 'cafe', 'cafes', 'coffee'],
+  hotels: ['فندق', 'فنادق', 'سكن', 'منتجع', 'منتجعات', 'اسكن', 'نسكن', 'انام', 'ننام', 'hotel', 'hotels'],
+  shopping: ['تسوق', 'مول', 'مولات', 'سوق', 'اسواق', 'mall', 'malls'],
+  nature: ['طبيعه', 'طبيعيه', 'مناظر'],
+  landmarks: ['معلم', 'معالم', 'اثار', 'متحف', 'متاحف', 'اثريه', 'تاريخيه'],
   experiences: ['تجربه', 'تجارب'],
 };
 
@@ -26,8 +27,9 @@ const ANY_PLACE_WORDS = ['مكان', 'اماكن'];
 const TOURIST_WORDS = ['سياحي', 'سياحيه'];
 
 // "وش أسوي في العلا؟" and "وين نروح بجدة؟" ask for places to visit.
-const VISIT_WORDS = ['اسوي', 'نسوي', 'اشوف', 'نشوف', 'اروح', 'نروح', 'ازور', 'نزور'];
-const ASKING_WORDS = ['وش', 'ايش', 'شنو', 'وين', 'اين'];
+const VISIT_WORDS = ['اسوي', 'نسوي', 'اشوف', 'نشوف', 'اروح', 'نروح', 'ازور', 'نزور', 'اتمشي', 'نتمشي', 'تنزار', 'ينزار'];
+const WHAT_WORDS = ['وش', 'ايش', 'شنو', 'شو'];
+const ASKING_WORDS = [...WHAT_WORDS, 'وين', 'فين', 'اين'];
 const SIGHT_TYPES: PlaceType[] = ['landmarks', 'nature', 'experiences'];
 
 // Words that don't change what is being asked for.
@@ -35,7 +37,17 @@ export const FILLER_WORDS = new Set([
   'ابي', 'ابغي', 'ابغا', 'ابا', 'اريد', 'عطني', 'اعطني', 'وريني', 'ورني', 'دور', 'لي', 'لنا', 'اقترح', 'علي',
   'وش', 'ايش', 'شنو', 'ما', 'هي', 'هو', 'في', 'فيه', 'ب', 'من', 'عن', 'وين', 'اين', 'يا', 'سند', 'لو', 'سمحت',
   'افضل', 'احسن', 'اشهر', 'اهم', 'ابرز', 'حلو', 'حلوه', 'زين', 'زينه', 'بس', 'ودي', 'حاب', 'حابه', 'بغيت', 'هل',
+  'شو', 'فين', 'ايه', 'اكو', 'اعطيني', 'تكفي', 'شكرا', 'عندكم', 'عندك', 'فيها', 'يمدي', 'اقدر', 'نقدر', 'ممكن', 'الاشياء', 'اللي', 'الي',
+  'in', 'the', 'best', 'me', 'show',
 ]);
+
+// The ways people often write our cities.
+const CITY_SPELLINGS: Record<string, string[]> = {
+  الرياض: ['الرياظ', 'الرياص', 'الريض', 'الريظ'],
+  العلا: ['العلى'],
+  ماربيا: ['مربيا', 'ماربيلا'],
+};
+const cityNames = (name: string) => [name, ...(CITY_SPELLINGS[name] ?? []), ...englishCityNames(name)];
 
 export function tokenize(text: string): string[] {
   return foldArabic(text)
@@ -45,7 +57,9 @@ export function tokenize(text: string): string[] {
 }
 
 function dropArticle(word: string): string {
-  return word.length > 3 && word.startsWith('ال') ? word.slice(2) : word;
+  // "العلاء" is "العلا", and "عشاء" is "عشا".
+  const plain = word.length > 3 ? word.replace(/ء$/, '') : word;
+  return plain.length > 3 && plain.startsWith('ال') ? plain.slice(2) : plain;
 }
 
 // "بالعلا", "للرياض" and "وجدة" all name a city with letters attached to it.
@@ -74,9 +88,17 @@ function withoutPhrase(words: string[], name: string): string[] | null {
   return at < 0 ? null : [...words.slice(0, at), ...words.slice(at + phrase.length)];
 }
 
+function withoutCityName(words: string[], city: string): string[] | null {
+  for (const name of cityNames(city)) {
+    const rest = withoutPhrase(words, name);
+    if (rest) return rest;
+  }
+  return null;
+}
+
 function findDestination(words: string[], destinations: Destination[]) {
   for (const destination of destinations) {
-    const rest = withoutPhrase(words, destination.name);
+    const rest = withoutCityName(words, destination.name);
     if (rest) return { destination, rest };
   }
   return null;
@@ -87,7 +109,7 @@ export function findAskedCity(words: string[], destinations: Destination[]) {
   const own = findDestination(words, destinations);
   if (own) return { id: own.destination.id as string | null, name: own.destination.name, rest: own.rest };
   for (const name of ASKED_CITIES) {
-    const rest = withoutPhrase(words, name);
+    const rest = withoutCityName(words, name);
     if (rest) return { id: null, name, rest };
   }
   return null;
@@ -142,6 +164,20 @@ function onlyPlaceWords(words: string[], types: PlaceType[]): boolean {
   return words.every((w) => understood.some((t) => sameWord(w, t)));
 }
 
+// Too many places have these in their name to be found by them.
+const COMMON_NAME_WORDS = ['رحله', 'رحلات', 'البلده', 'المدينه', 'القديمه', 'مركز', 'حديقه', 'ساحه', 'شارع', 'المملكه', 'السعوديه'];
+
+/** "البوليفارد" for "بوليفارد رياض سيتي". One or two of ours by that name, or none. */
+function placesByPartOfName(name: string[], places: Place[]): Place[] {
+  const generic = [...COMMON_NAME_WORDS, ...ANY_PLACE_WORDS, ...TOURIST_WORDS, ...VISIT_WORDS, ...Object.values(TYPE_WORDS).flat()];
+  if (name.length === 0 || name.some((w) => dropArticle(w).length < 4 || generic.some((g) => sameWord(w, g)))) return [];
+  const found = places.filter((p) => {
+    const words = tokenize(p.name);
+    return words.some((_, i) => name.every((w, j) => i + j < words.length && sameWord(w, words[i + j])));
+  });
+  return found.length <= 2 ? found : [];
+}
+
 function byRating(a: Place, b: Place): number {
   return b.rating - a.rating;
 }
@@ -178,10 +214,21 @@ export function searchAppPlaces(
     return { complete: true, text: place.description || place.name, placeIds: [place.id] };
   }
 
+  const partly = placesByPartOfName(coreName, places);
+  if (partly.length > 0) {
+    const [place] = partly;
+    const text = partly.length === 1 ? place.description || place.name : 'هذي اللي عندنا بهالاسم، اضغط على اللي تقصده:';
+    return { complete: true, text, placeIds: partly.map((p) => p.id) };
+  }
+
   const found = findDestination(words, destinations);
   const rest = (found ? found.rest : words).filter((w) => !FILLER_WORDS.has(w));
 
-  const toVisit = rest.length === 1 && VISIT_WORDS.includes(rest[0]) && words.some((w) => ASKING_WORDS.includes(w));
+  const toVisit =
+    rest.length > 0
+      ? rest.every((w) => VISIT_WORDS.includes(w)) && words.some((w) => ASKING_WORDS.includes(w))
+      : // "وش في الرياض؟"
+        !!found && words.some((w) => WHAT_WORDS.includes(w));
   const tourist = asksForAnyPlace(rest) && rest.some((w) => TOURIST_WORDS.some((t) => sameWord(w, t)));
   const asksSights = toVisit || tourist;
   const types = asksSights ? SIGHT_TYPES : findTypes(rest);

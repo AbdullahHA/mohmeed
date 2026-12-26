@@ -92,7 +92,7 @@ export type ChatMessage = {
 };
 
 export type GuideCard = {
-  kind: 'event' | 'package' | 'tour_guide' | 'destination';
+  kind: 'event' | 'package' | 'template' | 'tour_guide' | 'destination';
   id: string;
   title: string;
   subtitle: string;
