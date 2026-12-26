@@ -34,8 +34,11 @@ const NEXT_TRIP_FIRST_DAYS = 7;
 
 export type HomeTrips = {
   phase: HomePhase;
-  /** The one going on, else the next one, else one still without dates. */
+  /** The one going on, else the next one, else one still without dates. Of two
+   * going on, the one that started last. */
   trip: Trip | null;
+  /** The others going on at the same time, such as one that ends today. */
+  alsoOn: Trip[];
   /** What comes after `trip`. */
   next: Trip | null;
   /** Ended a few days ago. */
@@ -44,7 +47,9 @@ export type HomeTrips = {
 
 /** `endedDays`: how long a trip that ended still shows. */
 export function homeTrips(trips: Trip[], now: Date, endedDays: number, isClosed: (trip: Trip) => boolean): HomeTrips {
-  const ongoing = trips.find((t) => tripPhase(t, now) === 'ongoing') ?? null;
+  const [ongoing = null, ...alsoOn] = trips
+    .filter((t) => tripPhase(t, now) === 'ongoing')
+    .sort((a, b) => b.startDate.localeCompare(a.startDate));
   const upcoming = trips.filter((t) => tripPhase(t, now) === 'upcoming').sort((a, b) => a.startDate.localeCompare(b.startDate));
   const undated = trips.find((t) => tripPhase(t, now) === 'undated') ?? null;
   const daysSince = (t: Trip) => (now.getTime() - parseIsoDate(t.endDate)!.getTime()) / 86400000 - 1;
@@ -57,5 +62,5 @@ export function homeTrips(trips: Trip[], now: Date, endedDays: number, isClosed:
   const next = (ongoing ? upcoming[0] : upcoming[1]) ?? null;
   const soon = !!upcoming[0] && (daysUntilTrip(upcoming[0], now) ?? 0) <= NEXT_TRIP_FIRST_DAYS;
   const phase = ongoing ? 'during' : ended && !soon ? 'after' : upcoming[0] ? 'before' : undated ? 'planning' : 'none';
-  return { phase, trip, next, ended };
+  return { phase, trip, alsoOn, next, ended };
 }

@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import type { NavigationState, PartialState } from '@react-navigation/native';
 import { supabase } from './supabase';
 
 // A trip-invite link (yallansafer://join/<code>) tapped while the person is
@@ -141,6 +142,57 @@ export async function consumePendingPlaceId(): Promise<string | null> {
   if (placeId) await AsyncStorage.removeItem(PLACE_KEY);
   return placeId;
 }
+
+// Where a guest was when they went to sign up, and the heart they pressed there.
+// Signing up replaces every screen, so both wait here. After a day neither is
+// what the person came for.
+const RETURN_KEY = 'pending_return_pages';
+const HEART_KEY = 'pending_heart';
+const WAITS_MS = 24 * 60 * 60 * 1000;
+
+const storeForADay = (key: string, value: unknown) => AsyncStorage.setItem(key, JSON.stringify({ savedAt: Date.now(), value }));
+
+async function readFromToday<T>(key: string): Promise<T | null> {
+  try {
+    const raw = await AsyncStorage.getItem(key);
+    if (!raw) return null;
+    const { savedAt, value } = JSON.parse(raw) as { savedAt: number; value: T };
+    return Date.now() - savedAt < WAITS_MS ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+export type SavedPages = PartialState<NavigationState>;
+
+/** The open pages by name and params only, which is what can be opened again.
+ * Tabs come back by which one is open: their params would open the one asked for before it. */
+export function pagesOf(state: NavigationState | SavedPages): SavedPages {
+  return {
+    index: state.index,
+    routes: state.routes.map(({ name, params, state: inner }) => ({
+      name,
+      ...(inner ? { state: pagesOf(inner) } : params ? { params } : null),
+    })),
+  };
+}
+
+export async function storeReturnPages(state: NavigationState | undefined) {
+  if (state) await storeForADay(RETURN_KEY, pagesOf(state));
+}
+
+export async function consumeReturnPages(): Promise<SavedPages | null> {
+  const pages = await readFromToday<SavedPages>(RETURN_KEY);
+  await AsyncStorage.removeItem(RETURN_KEY).catch(() => {});
+  return pages;
+}
+
+/** A place, a city from our list, or a city typed by hand. */
+export type PendingHeart = { kind: 'place' | 'city'; id: string } | { kind: 'typed'; name: string };
+
+export const storePendingHeart = (heart: PendingHeart) => storeForADay(HEART_KEY, heart);
+export const readPendingHeart = () => readFromToday<PendingHeart>(HEART_KEY);
+export const forgetPendingHeart = () => AsyncStorage.removeItem(HEART_KEY);
 
 // "عندي دعوة لرحلة" on the first screen: the page for typing the code opens
 // as soon as the app itself does.

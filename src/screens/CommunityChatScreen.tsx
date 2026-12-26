@@ -297,6 +297,7 @@ function CommunityMenu({
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { profile } = useAuth();
+  const { blockedUserIds } = useAppState();
   const mute = useMuteChat('community', community.id);
   const [members, setMembers] = useState<Person[]>([]);
   const [state, setState] = useState<'loading' | 'failed' | 'more' | 'done'>('loading');
@@ -325,7 +326,7 @@ function CommunityMenu({
     void load(0);
   }, [load]);
 
-  const others = members.filter((m) => m.id !== profile?.id);
+  const others = members.filter((m) => m.id !== profile?.id && !blockedUserIds.includes(m.id));
   return (
     <BottomSheet title={community.name} subtitle={community.tagline} onClose={onClose}>
       <CopyCommunityLink communityId={community.id} />

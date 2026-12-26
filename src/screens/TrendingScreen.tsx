@@ -187,7 +187,7 @@ export default function TrendingScreen() {
                 <View style={styles.ratingBadge}>
                   <Ionicons name="star" size={iconSize.xs} color={colors.accent} />
                   <Text style={styles.ratingText}>{r.rating.toFixed(1)}</Text>
-                  <Text style={styles.ratingCountText}>({(r.ratingCount ?? 0).toLocaleString('en-US')})</Text>
+                  <Text style={styles.ratingCountText}>({(r.ratingCount ?? 0).toLocaleString('en-US')}) من Google</Text>
                 </View>
               ) : null}
             </TouchableOpacity>

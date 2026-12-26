@@ -8,6 +8,8 @@ import PersonAvatar from '../PersonAvatar';
 import PollMessageCard from '../PollMessageCard';
 import { PersonName } from '../TeamBadge';
 import ChatPhoto from './ChatPhoto';
+import LiveLocationMessage from './LiveLocationMessage';
+import MessageText from './MessageText';
 import SharedPlaceCard from './SharedPlaceCard';
 import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../../theme/colors';
 import { useTheme } from '../../context/ThemeContext';
@@ -32,7 +34,7 @@ type Props = {
   showAvatar?: boolean;
   quote?: { name: string; text: string } | null;
   reactions?: Reaction[];
-  /** The other person in a private chat, for their live location. */
+  /** The other person in a private chat, for a live location. */
   friendId?: string;
   onLongPress: () => void;
   onRetry: () => void;
@@ -71,23 +73,8 @@ export default function MessageBubble({
     if (photo) return <ChatPhoto photo={photo} onLongPress={onLongPress} />;
     if (pollId) return <PollMessageCard pollId={pollId} meId={currentAccount() ?? ''} onLongPress={onLongPress} />;
     if (place) return <SharedPlaceCard placeId={place.placeId} name={place.name} mine={mine} onAdd={onAddPlace} onLongPress={onLongPress} />;
-    if (location && friendId) {
-      const ended = Date.now() >= location.expiresAtMs;
-      return (
-        <TouchableOpacity
-          style={styles.location}
-          activeOpacity={0.85}
-          accessibilityRole="button"
-          disabled={ended}
-          onLongPress={onLongPress}
-          onPress={() => navigation.navigate('LocationView', { channel: location.channel, friendId, expiresAtMs: location.expiresAtMs })}
-        >
-          <Ionicons name="location" size={iconSize.sm} color={mine ? colors.textOnPrimary : colors.primaryInk} />
-          <Text style={[styles.text, ink]}>{ended ? 'انتهت مشاركة الموقع' : mine ? 'تشارك موقعك' : 'موقع مباشر · اضغط للتتبع'}</Text>
-        </TouchableOpacity>
-      );
-    }
-    return <Text style={[styles.text, ink]}>{text}</Text>;
+    if (location && friendId) return <LiveLocationMessage location={location} friendId={friendId} mine={mine} onLongPress={onLongPress} />;
+    return <MessageText text={text} style={[styles.text, ink]} onLongPress={onLongPress} />;
   };
 
   const counts = [...new Set(reactions.map((r) => r.emoji))].map((emoji) => ({
@@ -180,7 +167,6 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   quoteMine: { borderRightColor: colors.textOnPrimary, backgroundColor: 'rgba(255,255,255,0.16)' },
   quoteName: { color: colors.primaryInk, fontSize: fontSize.small, fontWeight: '700', textAlign: 'right' },
   quoteText: { color: colors.textMuted, fontSize: fontSize.small, textAlign: 'right' },
-  location: { minHeight: 36, flexDirection: 'row-reverse', alignItems: 'center', gap: spacing.xs },
   meta: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginTop: 2 },
   time: { color: colors.textMuted, fontSize: fontSize.tiny },
   timeMine: { color: colors.textOnPrimary, opacity: 0.85 },

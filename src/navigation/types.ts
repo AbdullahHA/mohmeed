@@ -1,6 +1,7 @@
 import type { NavigatorScreenParams } from '@react-navigation/native';
 import type { PlaceSearchResult } from '../types';
 import type { PlaceType } from '../data/places';
+import type { TripItem } from '../lib/tripItem';
 
 export type MainTabParamList = {
   Discover: undefined;
@@ -18,7 +19,10 @@ export type RootStackParamList = {
   /** `tab`: the part to open on. */
   TripDetail: { tripId: string; tab?: 'schedule' | 'checklist' | 'budget' };
   /** `sameGroupAs`: a trip whose people come along to the new one. */
-  CreateTrip: { destinationId?: string; draft?: string; sameGroupAs?: string; startDate?: string; endDate?: string } | undefined;
+  /** `adding`: goes on its schedule once it is saved. */
+  CreateTrip:
+    | { destinationId?: string; draft?: string; sameGroupAs?: string; startDate?: string; endDate?: string; adding?: TripItem }
+    | undefined;
   /** Shown once, right after creating a trip with others. */
   /** `guideQuestion` goes to سند when his step is tapped. */
   TripReady: { tripId: string; guideQuestion?: string };

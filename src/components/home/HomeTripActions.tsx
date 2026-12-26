@@ -44,7 +44,7 @@ export default function HomeTripActions({ trip, during }: { trip: Trip; during: 
           {button('wallet-outline', 'الميزانية', () => navigation.navigate('TripDetail', { tripId: trip.id, tab: 'budget' }, { pop: true }))}
         </>
       )}
-      {expenseOpen ? <ExpenseSheet trip={trip} nameOf={nameOf} onClose={() => setExpenseOpen(false)} /> : null}
+      {expenseOpen ? <ExpenseSheet trip={trip} nameTrip nameOf={nameOf} onClose={() => setExpenseOpen(false)} /> : null}
     </View>
   );
 }

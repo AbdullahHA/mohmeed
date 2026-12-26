@@ -13,6 +13,7 @@ import { useAppState } from '../../context/AppState';
 import { useAuth } from '../../context/AuthContext';
 import { useContent } from '../../context/ContentContext';
 import { useTheme } from '../../context/ThemeContext';
+import { useRequireAccount } from '../../hooks/useRequireAccount';
 import { Alert } from '../../lib/alert';
 import { guideMessageText, placesForMessage, planPlaceFinder } from '../../lib/guideSearch';
 import type { RootStackParamList } from '../../navigation/types';
@@ -33,7 +34,8 @@ export default function GuideReply({ message, isWelcome, isLast, onMakeTrip, onS
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  const { session, exitGuestMode } = useAuth();
+  const { session } = useAuth();
+  const { signUp } = useRequireAccount();
   const { rateGuideReply } = useAppState();
   const { places, destinations } = useContent();
   const { planDays } = message;
@@ -125,7 +127,7 @@ export default function GuideReply({ message, isWelcome, isLast, onMakeTrip, onS
         )
       )}
       {message.needsAccount && !session && isLast ? (
-        <TouchableOpacity style={[styles.button, styles.buttonMain]} activeOpacity={0.85} accessibilityRole="button" onPress={exitGuestMode}>
+        <TouchableOpacity style={[styles.button, styles.buttonMain]} activeOpacity={0.85} accessibilityRole="button" onPress={() => void signUp()}>
           <Text style={[styles.buttonText, styles.buttonTextMain]}>أنشئ حساب مجاني</Text>
         </TouchableOpacity>
       ) : null}

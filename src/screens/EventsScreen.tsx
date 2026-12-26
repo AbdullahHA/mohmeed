@@ -7,10 +7,12 @@ import BackButton, { HeaderSpacer } from '../components/BackButton';
 import EmptyState from '../components/EmptyState';
 import EventRow from '../components/EventRow';
 import RtlScrollRow from '../components/RtlScrollRow';
+import { useContent } from '../context/ContentContext';
 import { useTheme } from '../context/ThemeContext';
 import { Alert } from '../lib/alert';
 import { loadUpcomingEvents, type EventRow as Event } from '../lib/events';
 import { inName } from '../lib/toName';
+import { findDestinationByName, sameCity } from '../lib/tripDestination';
 import { fontSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import type { RootStackParamList } from '../navigation/types';
 
@@ -19,6 +21,7 @@ export default function EventsScreen() {
   const { params } = useRoute<RouteProp<RootStackParamList, 'Events'>>();
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
+  const { destinations } = useContent();
   const [events, setEvents] = useState<Event[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -48,12 +51,17 @@ export default function EventsScreen() {
 
   const upcoming = useMemo(() => (events ?? []).filter((e) => Date.parse(e.ends_at) >= Date.now()), [events]);
   const cities = useMemo(() => {
-    const names = new Set(upcoming.map((e) => e.city));
+    // "جده" and "جدة" are one city, called what the app calls it.
+    const names: string[] = [];
+    const add = (typed: string) => {
+      if (!names.some((name) => sameCity(name, typed))) names.push(findDestinationByName(destinations, typed)?.name ?? typed.trim());
+    };
+    upcoming.forEach((e) => add(e.city));
     // The city it was opened for keeps its chip with nothing on.
-    if (params?.city) names.add(params.city);
-    return [...names];
-  }, [upcoming, params?.city]);
-  const shown = cityFilter ? upcoming.filter((e) => e.city === cityFilter) : upcoming;
+    if (params?.city) add(params.city);
+    return names;
+  }, [upcoming, params?.city, destinations]);
+  const shown = cityFilter ? upcoming.filter((e) => sameCity(e.city, cityFilter)) : upcoming;
 
   return (
     <SafeAreaView style={styles.container}>
@@ -66,7 +74,7 @@ export default function EventsScreen() {
       {upcoming.length > 0 && cities.length > 1 ? (
         <RtlScrollRow style={styles.chipsRow} contentContainerStyle={styles.chipsContent}>
           {[null, ...cities].map((city) => {
-            const active = cityFilter === city;
+            const active = city && cityFilter ? sameCity(city, cityFilter) : city === cityFilter;
             return (
               <TouchableOpacity
                 key={city ?? 'all'}

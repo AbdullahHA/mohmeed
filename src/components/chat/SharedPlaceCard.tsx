@@ -5,6 +5,7 @@ import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import Text from '../Text';
 import PlaceImage from '../PlaceImage';
+import { PlaceRating } from '../PlaceRow';
 import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../../theme/colors';
 import { useContent } from '../../context/ContentContext';
 import { useTheme } from '../../context/ThemeContext';
@@ -48,12 +49,11 @@ export default function SharedPlaceCard({ placeId, name, mine, onAdd, onLongPres
         <PlaceImage source={place.image} placeType={place.type} style={styles.photo} />
         <View style={styles.text}>
           <Text style={[styles.name, ink]} numberOfLines={2}>{place.name}</Text>
-          {place.rating > 0 ? (
-            <View style={styles.rating}>
-              <Ionicons name="star" size={iconSize.xs} color={mine ? colors.textOnPrimary : colors.accentDark} />
-              <Text style={[styles.ratingText, ink]}>{place.rating.toFixed(1)}</Text>
-            </View>
-          ) : null}
+          <PlaceRating
+            place={place}
+            color={mine ? colors.textOnPrimary : colors.textMuted}
+            starColor={mine ? colors.textOnPrimary : colors.accentDark}
+          />
         </View>
       </TouchableOpacity>
       <TouchableOpacity style={styles.add} activeOpacity={0.85} accessibilityRole="button" hitSlop={4} onPress={() => onAdd(place)}>
@@ -71,8 +71,6 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   text: { flex: 1 },
   name: { color: colors.text, fontSize: fontSize.body, fontWeight: '700', textAlign: 'right' },
   textMine: { color: colors.textOnPrimary },
-  rating: { flexDirection: 'row-reverse', alignItems: 'center', gap: spacing.xs, marginTop: 2 },
-  ratingText: { color: colors.textMuted, fontSize: fontSize.small, fontWeight: '600' },
   add: {
     minHeight: 36,
     flexDirection: 'row-reverse',

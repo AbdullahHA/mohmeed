@@ -14,6 +14,7 @@ import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/
 import { useTheme, type ThemeMode } from '../context/ThemeContext';
 import { useAuth } from '../context/AuthContext';
 import { useRegion } from '../context/RegionContext';
+import { useRequireAccount } from '../hooks/useRequireAccount';
 import { useSignOut } from '../hooks/useSignOut';
 import { ensureAiConsent, getAiConsent, setAiConsent } from '../lib/aiConsent';
 import { Alert } from '../lib/alert';
@@ -57,7 +58,8 @@ export default function SettingsScreen() {
   const navigation = useNavigation<Nav>();
   const { colors, mode } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  const { profile, session, deleteAccount, exitGuestMode, updateProfile } = useAuth();
+  const { profile, session, deleteAccount, updateProfile } = useAuth();
+  const { signUp } = useRequireAccount();
   const { country, currency } = useRegion();
   const confirmSignOut = useSignOut();
   const hasPassword = (session?.user?.app_metadata?.provider ?? 'email') === 'email';
@@ -209,7 +211,7 @@ export default function SettingsScreen() {
             />
           </Group>
         ) : (
-          <TouchableOpacity style={styles.guestCard} activeOpacity={0.85} accessibilityRole="button" onPress={() => exitGuestMode()}>
+          <TouchableOpacity style={styles.guestCard} activeOpacity={0.85} accessibilityRole="button" onPress={() => void signUp()}>
             <Ionicons name="log-in-outline" size={iconSize.lg} color={colors.primaryInk} />
             <View style={styles.guestText}>
               <Text style={styles.guestTitle}>سجّل دخول أو أنشئ حساب</Text>

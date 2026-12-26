@@ -13,6 +13,7 @@ import { hasStoredSession, readStoredSession, removeStoredSession, supabase } fr
 import { removeOtherPushTokens, removePushToken } from '../lib/pushNotifications';
 import { setBiometricLockEnabled } from '../lib/biometric';
 import { logEvent } from '../lib/analytics';
+import { stopSharing } from '../lib/liveLocation';
 import { Alert } from '../lib/alert';
 
 // Lets the web auth tab/window close itself and hand control back to the app
@@ -202,6 +203,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // Signed out for real, by the person or by the server: someone else may use
   // this phone next.
   const leaveAccount = async (deletedUserId?: string) => {
+    stopSharing();
     // Message previews still in the notification center.
     if (currentAccount() && Platform.OS !== 'web') Notifications.dismissAllNotificationsAsync().catch(() => {});
     showSession(null);
@@ -396,6 +398,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const signOut = async () => {
+    // While there is still a session to tell the friend with.
+    stopSharing();
     // Offline, the sign-out must still go through.
     await Promise.race([
       removePushToken().catch(() => {}),

@@ -4,7 +4,9 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from '../lib/supabase';
 import { destinations as localDestinations, type Destination } from '../data/destinations';
 import { places as localPlaces, type Place } from '../data/places';
+import { googleRating, loadPeopleRatings, withPeopleRating, type PeopleRating } from '../lib/placeRatings';
 import { NEUTRAL_COVER } from '../lib/tripDestination';
+import { useAuth } from './AuthContext';
 
 const CACHE_KEY = 'yalla-nsafer:content-cache:v1';
 
@@ -26,6 +28,8 @@ type ContentState = {
   refresh: () => Promise<void>;
   /** Loads a place someone shared that isn't in the list, and adds it. */
   openSharedPlace: (placeId: string) => Promise<boolean>;
+  /** After someone rated a place. */
+  reloadRatings: () => Promise<void>;
 };
 
 const ContentContext = createContext<ContentState | undefined>(undefined);
@@ -62,7 +66,7 @@ function mapPlaceRow(row: any): Place {
     name: row.name,
     description: row.description,
     image: { uri: row.image_url } as ImageSourcePropType,
-    rating: Number(row.rating),
+    rating: googleRating(row.id, row.rating),
     priceLevel: row.price_level,
     category: placeTag(row.category),
     type: row.type ?? 'experiences',
@@ -98,13 +102,27 @@ async function fetchHiddenCities(): Promise<string[] | null> {
 
 export function ContentProvider({ children }: { children: React.ReactNode }) {
   const [allDestinations, setDestinations] = useState<Destination[]>(localDestinations);
-  const [allPlaces, setPlaces] = useState<Place[]>(localPlaces);
+  const [listedPlaces, setPlaces] = useState<Place[]>(localPlaces);
+  const [people, setPeople] = useState<Map<string, PeopleRating>>(new Map());
   const [hidden, setHidden] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [synced, setSynced] = useState(false);
   const [offline, setOffline] = useState(false);
-  const latestRef = useRef({ destinations: allDestinations, places: allPlaces, hidden });
-  latestRef.current = { destinations: allDestinations, places: allPlaces, hidden };
+  const latestRef = useRef({ destinations: allDestinations, places: listedPlaces, hidden });
+  latestRef.current = { destinations: allDestinations, places: listedPlaces, hidden };
+
+  const userId = useAuth().session?.user.id;
+  const userRef = useRef(userId);
+  userRef.current = userId;
+  const reloadRatings = useCallback(async () => {
+    if (!userId) return setPeople(new Map());
+    const found = await loadPeopleRatings();
+    if (found && userRef.current === userId) setPeople(found);
+  }, [userId]);
+  useEffect(() => {
+    void reloadRatings();
+  }, [reloadRatings]);
+  const allPlaces = useMemo(() => listedPlaces.map((p) => withPeopleRating(p, people.get(p.id))), [listedPlaces, people]);
 
   const refresh = useCallback(async () => {
     try {
@@ -175,7 +193,8 @@ export function ContentProvider({ children }: { children: React.ReactNode }) {
         if (raw) {
           const cache: ContentCache = JSON.parse(raw);
           if (cache.destinations?.length) setDestinations(cache.destinations);
-          if (cache.places?.length) setPlaces(cache.places);
+          // Older versions kept every number the row had.
+          if (cache.places?.length) setPlaces(cache.places.map((p) => ({ ...p, rating: googleRating(p.id, p.rating) })));
           if (cache.hidden) setHidden(cache.hidden);
         }
       } catch {
@@ -184,6 +203,10 @@ export function ContentProvider({ children }: { children: React.ReactNode }) {
       refresh();
     })();
   }, [refresh]);
+
+  const refreshAll = useCallback(async () => {
+    await Promise.all([refresh(), reloadRatings()]);
+  }, [refresh, reloadRatings]);
 
   const hiddenCities = useMemo(() => new Set(hidden), [hidden]);
   const destinations = useMemo(() => allDestinations.filter((d) => !hiddenCities.has(d.id)), [allDestinations, hiddenCities]);
@@ -210,7 +233,7 @@ export function ContentProvider({ children }: { children: React.ReactNode }) {
   );
 
   return (
-    <ContentContext.Provider value={{ destinations, places, allDestinations, allPlaces, isHiddenCity, cityOf, loading, synced, offline, refresh, openSharedPlace }}>
+    <ContentContext.Provider value={{ destinations, places, allDestinations, allPlaces, isHiddenCity, cityOf, loading, synced, offline, refresh: refreshAll, openSharedPlace, reloadRatings }}>
       {children}
     </ContentContext.Provider>
   );

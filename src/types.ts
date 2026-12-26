@@ -522,7 +522,7 @@ export type PlaceQuickRating = {
   user: { name: string; avatarUrl: string | null } | null;
 };
 
-export type NotificationType = 'friend_request' | 'friend_request_accepted' | 'trip_joined' | 'trip_added' | 'new_follower' | 'guide_application' | 'guide_message' | 'direct_message' | 'community_reply' | 'person_post' | 'person_trip' | 'person_visit' | 'trip_message' | 'support_reply';
+export type NotificationType = 'friend_request' | 'friend_request_accepted' | 'trip_joined' | 'trip_added' | 'new_follower' | 'guide_application' | 'guide_message' | 'direct_message' | 'community_reply' | 'person_post' | 'person_trip' | 'person_visit' | 'trip_message' | 'support_reply' | 'staff_alert';
 
 export type AppNotification = {
   id: string;

@@ -23,13 +23,15 @@ type Props = {
   trip: Trip;
   /** The expense being changed; none when adding. */
   item?: BudgetItem;
+  /** Says which trip it goes to, where the page around it doesn't. */
+  nameTrip?: boolean;
   nameOf: (id: string) => string;
   onClose: () => void;
   onSaved?: (item: NewBudgetItem) => void;
 };
 
 /** One expense: what, how much, when, who paid and who shares it. */
-export default function ExpenseSheet({ trip, item, nameOf, onClose, onSaved }: Props) {
+export default function ExpenseSheet({ trip, item, nameTrip, nameOf, onClose, onSaved }: Props) {
   const { colors } = useTheme();
   const { profile } = useAuth();
   const { currency: phoneCurrency } = useRegion();
@@ -107,7 +109,7 @@ export default function ExpenseSheet({ trip, item, nameOf, onClose, onSaved }: P
 
   const note = [styles.note, { color: colors.textMuted }];
   return (
-    <BottomSheet title={item ? 'تعديل المصروف' : 'مصروف جديد'} onClose={onClose}>
+    <BottomSheet title={item ? 'تعديل المصروف' : 'مصروف جديد'} subtitle={nameTrip ? `في «${trip.title}»` : undefined} onClose={onClose}>
       <View style={styles.row}>
         <View style={[styles.column, styles.wide]}>
           <FieldLabel>وش كان؟</FieldLabel>

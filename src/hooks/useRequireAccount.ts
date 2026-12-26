@@ -1,4 +1,7 @@
+import { useContext } from 'react';
+import { NavigationContainerRefContext } from '@react-navigation/native';
 import { Alert } from '../lib/alert';
+import { storeReturnPages } from '../lib/pendingDeepLink';
 import { useAuth } from '../context/AuthContext';
 
 const MESSAGES: Record<string, string> = {
@@ -32,8 +35,18 @@ const MESSAGES: Record<string, string> = {
 export function useRequireAccount() {
   const { session, guestMode, exitGuestMode } = useAuth();
   const isGuest = !session && guestMode;
+  const container = useContext(NavigationContainerRefContext);
 
-  function requireAccount(action: keyof typeof MESSAGES | string, onAllowed: () => void, onSignUp?: () => Promise<void>) {
+  /** To the sign-up page, and back to this one once there is an account.
+   * `remember` keeps what else should happen then; a page of its own, such as
+   * the trip being joined, opens instead of this one (see App.tsx). */
+  async function signUp(remember?: () => Promise<void>) {
+    await storeReturnPages(container?.getRootState()).catch(() => {});
+    await remember?.().catch(() => {});
+    exitGuestMode();
+  }
+
+  function requireAccount(action: keyof typeof MESSAGES | string, onAllowed: () => void, remember?: () => Promise<void>) {
     if (session) {
       onAllowed();
       return;
@@ -42,13 +55,10 @@ export function useRequireAccount() {
       { text: 'مو الحين', style: 'cancel' },
       {
         text: 'سجّل الآن',
-        onPress: async () => {
-          await onSignUp?.().catch(() => {});
-          exitGuestMode();
-        },
+        onPress: () => void signUp(remember),
       },
     ]);
   }
 
-  return { isGuest, requireAccount };
+  return { isGuest, requireAccount, signUp };
 }

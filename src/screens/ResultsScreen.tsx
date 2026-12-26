@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   SafeAreaView,
   View,
@@ -21,12 +21,14 @@ import { distanceFromCity, formatDistance, haversineDistanceKm } from '../lib/ge
 import { PLACE_TYPE_LABELS, type Place } from '../data/places';
 import { useContent } from '../context/ContentContext';
 import CityRow from '../components/CityRow';
+import EventRow from '../components/EventRow';
 import NothingFound from '../components/NothingFound';
 import PlaceRow from '../components/PlaceRow';
 import PlacesMapView from '../components/PlacesMapView';
 import type { RootStackParamList } from '../navigation/types';
 import { countOf, PLACES, RESULTS } from '../lib/arabicCount';
-import { logMissedSearch, searchContent } from '../lib/search';
+import { loadUpcomingEvents, type EventRow as Event } from '../lib/events';
+import { countFound, logMissedSearch, searchContent } from '../lib/search';
 import { inName } from '../lib/toName';
 
 type Route = RouteProp<RootStackParamList, 'Results'>;
@@ -49,16 +51,33 @@ export default function ResultsScreen() {
   const [viewMode, setViewMode] = useState<ViewMode>('list');
   const [refreshing, setRefreshing] = useState(false);
 
+  // Only a search looks in the events. Null until they arrive.
+  const [events, setEvents] = useState<Event[] | null>(null);
+  const [eventsFailed, setEventsFailed] = useState(false);
+  const loadEvents = useCallback(async () => {
+    if (!query) return;
+    try {
+      setEvents(await loadUpcomingEvents());
+    } catch {
+      setEventsFailed(true);
+    }
+  }, [query]);
+  useEffect(() => {
+    void loadEvents();
+  }, [loadEvents]);
+
   const onRefresh = async () => {
     setRefreshing(true);
-    await refresh();
+    await Promise.all([refresh(), loadEvents()]);
     setRefreshing(false);
   };
 
-  const { cities, places: found } = useMemo(() => {
+  const all = useMemo(() => {
     const listed = places.filter((p) => (!category || p.type === category) && (!destinationId || p.destinationId === destinationId));
-    return query ? searchContent(query, destinations, listed) : { cities: [], places: listed };
-  }, [places, destinations, category, destinationId, query]);
+    return query ? searchContent(query, destinations, listed, events ?? []) : { cities: [], events: [], places: listed, otherEvents: [] };
+  }, [places, destinations, category, destinationId, query, events]);
+  const { places: found } = all;
+  const others = countFound(all) - found.length;
 
   const byDistance = sort === 'nearest' ? coords : null;
   const results = useMemo(
@@ -68,11 +87,12 @@ export default function ResultsScreen() {
         : found,
     [found, byDistance]
   );
-  const isEmpty = results.length + cities.length === 0;
+  const isEmpty = countFound(all) === 0;
+  const waiting = isEmpty && !!query && !events && !eventsFailed;
 
   useEffect(() => {
-    if (query && isEmpty) logMissedSearch(query);
-  }, [query, isEmpty]);
+    if (query && isEmpty && events) logMissedSearch(query);
+  }, [query, isEmpty, events]);
 
   const city = destinations.find((d) => d.id === destinationId);
   const whereIs = (place: Place) => {
@@ -95,7 +115,7 @@ export default function ResultsScreen() {
           <Text style={styles.headerTitle} numberOfLines={1}>{title}</Text>
           {isEmpty ? null : (
             <Text style={styles.headerCount}>
-              {cities.length > 0 ? countOf(results.length + cities.length, RESULTS) : countOf(results.length, PLACES)}
+              {others > 0 ? countOf(results.length + others, RESULTS) : countOf(results.length, PLACES)}
             </Text>
           )}
         </View>
@@ -131,7 +151,9 @@ export default function ResultsScreen() {
         </View>
       ) : null}
 
-      {isEmpty ? (
+      {waiting ? (
+        <ActivityIndicator color={colors.primaryInk} style={styles.waiting} />
+      ) : isEmpty ? (
         <NothingFound
           title={
             query
@@ -154,7 +176,12 @@ export default function ResultsScreen() {
           contentContainerStyle={styles.list}
           showsVerticalScrollIndicator={false}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primaryInk} />}
-          ListHeaderComponent={<>{cities.map((c) => <CityRow key={c.id} city={c} />)}</>}
+          ListHeaderComponent={
+            <>
+              {all.cities.map((c) => <CityRow key={c.id} city={c} />)}
+              {all.events.map((e) => <EventRow key={e.id} event={e} />)}
+            </>
+          }
           ListFooterComponent={
             category && destinationId ? (
               <TouchableOpacity
@@ -165,7 +192,9 @@ export default function ResultsScreen() {
               >
                 <Text style={styles.otherCitiesText}>شف {PLACE_TYPE_LABELS[category]} المدن الثانية</Text>
               </TouchableOpacity>
-            ) : undefined
+            ) : (
+              <>{all.otherEvents.map((e) => <EventRow key={e.id} event={e} />)}</>
+            )
           }
           renderItem={({ item }) => <PlaceRow place={item} where={whereIs(item)} friends={friends[item.id]} />}
         />
@@ -206,6 +235,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   filterChipText: { color: colors.text, fontSize: fontSize.base, fontWeight: '700' },
   filterChipTextActive: { color: colors.primaryInk },
   list: { paddingHorizontal: spacing.lg, paddingBottom: spacing.xxl },
+  waiting: { marginTop: spacing.xxl },
   otherCities: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   otherCitiesText: { color: colors.primaryInk, fontSize: fontSize.body, fontWeight: '700' },
 });

@@ -32,7 +32,7 @@ export default function PlaceTile({ place, where, friends, onPhotoFail }: Props)
       <View style={styles.body}>
         <Text style={styles.name} numberOfLines={2}>{place.name}</Text>
         <View style={styles.meta}>
-          <PlaceRating rating={place.rating} />
+          <PlaceRating place={place} />
           <Text style={styles.metaText} numberOfLines={1}>{[PLACE_TYPE_LABELS[place.type], where].filter(Boolean).join(' · ')}</Text>
         </View>
         {friendsLine ? <Text style={styles.friends} numberOfLines={1}>{friendsLine}</Text> : null}

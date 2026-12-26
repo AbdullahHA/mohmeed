@@ -12,6 +12,7 @@ import { useAppState } from '../context/AppState';
 import { useContent } from '../context/ContentContext';
 import { useSavedCities } from '../hooks/useSavedItems';
 import { Alert } from '../lib/alert';
+import { storePendingHeart } from '../lib/pendingDeepLink';
 import { matchesSearch } from '../lib/search';
 import { useRequireAccount } from '../hooks/useRequireAccount';
 import type { RootStackParamList } from '../navigation/types';
@@ -84,7 +85,7 @@ export default function FavoriteDestinationsScreen() {
               activeOpacity={0.85}
               accessibilityRole="button"
               disabled={saving}
-              onPress={() => requireAccount('favoriteDestination', saveTyped)}
+              onPress={() => requireAccount('favoriteDestination', saveTyped, () => storePendingHeart({ kind: 'typed', name: query }))}
             >
               <Ionicons name="heart" size={iconSize.md} color={colors.textOnPrimary} />
               <Text style={styles.saveTypedText}>احفظها في محفوظاتي</Text>
@@ -108,7 +109,9 @@ export default function FavoriteDestinationsScreen() {
                 activeOpacity={0.7}
                 hitSlop={10}
                 accessibilityLabel={active ? 'إزالة من محفوظاتي' : 'احفظ في محفوظاتي'}
-                onPress={() => requireAccount('favoriteDestination', () => savedCities.toggle(item))}
+                onPress={() =>
+                  requireAccount('favoriteDestination', () => savedCities.toggle(item), () => storePendingHeart({ kind: 'city', id: item.id }))
+                }
               >
                 <Ionicons name={active ? 'heart' : 'heart-outline'} size={iconSize.lg} color={colors.heart} />
               </TouchableOpacity>

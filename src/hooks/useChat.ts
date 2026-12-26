@@ -7,6 +7,8 @@ import { photoOf, removeChatPhoto } from '../lib/chatMedia';
 import { mergeLatest, mergeMessages } from '../lib/chatMessages';
 import { dropWaiting, retryMessage, sendMessage, setDraft } from '../lib/chatOutbox';
 import { chatTable, liveFilter, mapMessage, messagesPage, type ChatRef, type Message } from '../lib/chats';
+import { stopSharingWhen } from '../lib/liveLocation';
+import { parseLocationShareMessage } from '../lib/locationShare';
 import { setOpenChat } from '../lib/openChat';
 import { uniqueTopic } from '../lib/realtimeTopic';
 import { supabase } from '../lib/supabase';
@@ -169,6 +171,8 @@ export function useChat(chat: ChatRef, opening?: string) {
       return;
     }
     if (photo) void removeChatPhoto(photo);
+    const location = parseLocationShareMessage(message.text);
+    if (location) stopSharingWhen((share) => share.channel === location.channel);
     setMessages((prev) => prev.filter((m) => m.id !== message.id));
   };
 

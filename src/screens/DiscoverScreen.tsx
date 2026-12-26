@@ -31,7 +31,7 @@ import { Alert, type AlertButton } from '../lib/alert';
 import { distanceFromCity, nearestCity } from '../lib/geo';
 import { inName } from '../lib/toName';
 import { loadUpcomingEvents, type EventRow } from '../lib/events';
-import { logMissedSearch, searchContent } from '../lib/search';
+import { countFound, logMissedSearch, searchContent } from '../lib/search';
 import { currentTripCity } from '../lib/tripDestination';
 import { PLACE_TYPE_LABELS, type PlaceType } from '../data/places';
 import type { Destination } from '../data/destinations';
@@ -41,6 +41,7 @@ import { toIsoDate } from '../lib/tripDates';
 import type { RootStackParamList } from '../navigation/types';
 import CityGuides from '../components/CityGuides';
 import CityRow from '../components/CityRow';
+import EventLine from '../components/EventRow';
 import EmptyCity, { SuggestPlaceCard, useSuggestPlace } from '../components/EmptyCity';
 import IconTile from '../components/IconTile';
 import NothingFound from '../components/NothingFound';
@@ -148,10 +149,11 @@ export default function DiscoverScreen() {
   const placesTitle = currentCity ? `أماكن في ${currentCity.name}` : 'أماكن';
 
   const question = query.trim();
-  const found = useMemo(() => searchContent(question, destinations, places), [question, destinations, places]);
-  const nothingFound = !!question && found.cities.length + found.places.length === 0;
+  const found = useMemo(() => searchContent(question, destinations, places, events ?? []), [question, destinations, places, events]);
+  const nothingFound = !!question && countFound(found) === 0;
   const finishSearch = () => {
-    if (nothingFound) logMissedSearch(question);
+    // Without the events it isn't known yet.
+    if (nothingFound && events) logMissedSearch(question);
   };
 
   const cityName = (id: string) => destinations.find((d) => d.id === id)?.name;
@@ -285,7 +287,9 @@ export default function DiscoverScreen() {
             ) : question ? (
               <View style={styles.found}>
                 {found.cities.map((city) => <CityRow key={city.id} city={city} />)}
+                {found.events.map((event) => <EventLine key={event.id} event={event} />)}
                 <PlaceList places={found.places} keepOrder limit={SEARCH_LIMIT} whereOf={(place) => cityName(place.destinationId)} />
+                {found.otherEvents.slice(0, SEARCH_LIMIT).map((event) => <EventLine key={event.id} event={event} />)}
               </View>
             ) : (
               <>

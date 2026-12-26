@@ -1,6 +1,7 @@
 import type { Ionicons } from '@expo/vector-icons';
 import type { ComponentProps } from 'react';
 import type { HomeCardSettings, HomeCardTexts } from './homeCards';
+import { toIsoDate } from './tripDates';
 
 // The seasonal card on Home and the page it opens. Dates come from fixed
 // lists, so the same day gives the same occasion on every phone. The dashboard
@@ -50,6 +51,12 @@ type Definition = {
 // Umm al-Qura calendar, first day of each.
 const RAMADAN = ['2027-02-08', '2028-01-28', '2029-01-16', '2030-01-05', '2030-12-26', '2031-12-16', '2032-12-04', '2033-11-23', '2034-11-12', '2035-11-01'];
 const EID_FITR = ['2027-03-09', '2028-02-26', '2029-02-14', '2030-02-04', '2031-01-24', '2032-01-14', '2033-01-03', '2033-12-23', '2034-12-12', '2035-12-01'];
+/** By the same dates, on the day `date` is on this phone. */
+export function isRamadan(date: Date): boolean {
+  const today = toIsoDate(date);
+  return RAMADAN.some((start, i) => today >= start && today < EID_FITR[i]);
+}
+
 const EID_ADHA = ['2027-05-16', '2028-05-05', '2029-04-24', '2030-04-13', '2031-04-02', '2032-03-22', '2033-03-12', '2034-03-01', '2035-02-19'];
 
 const DEFINITIONS: Definition[] = [

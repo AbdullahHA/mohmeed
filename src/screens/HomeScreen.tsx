@@ -69,7 +69,7 @@ export default function HomeScreen() {
     }, [profileId, hasInterests, navigation])
   );
 
-  const { phase, trip, next, ended } = homeTrips(
+  const { phase, trip, alsoOn, next, ended } = homeTrips(
     trips,
     now,
     cards.settings['trip-return'].lastsDays,
@@ -85,7 +85,7 @@ export default function HomeScreen() {
   };
 
   const tripSection = () => {
-    if (trip) return <HomeTripCard trip={trip} next={next} />;
+    if (trip) return <HomeTripCard trip={trip} alsoOn={alsoOn} next={next} />;
     if (session && trips.length === 0) {
       if (tripsLoading) return <ActivityIndicator style={styles.tripLoading} color={colors.primary} />;
       if (tripsFailed) {

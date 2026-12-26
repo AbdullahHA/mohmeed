@@ -24,12 +24,15 @@ import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/
 import { useTheme } from '../context/ThemeContext';
 import { useAppState } from '../context/AppState';
 import { useAuth } from '../context/AuthContext';
+import { useContent } from '../context/ContentContext';
 import { maybeRequestPushPermission } from '../lib/pushNotifications';
 import { useRequireAccount } from '../hooks/useRequireAccount';
 import EmptyState from '../components/EmptyState';
 import {
   DOCUMENT_KIND_META,
+  documentTripNote,
   getDocumentExpiryStatus,
+  tripsAbroad,
   type DocumentExpiryStatus,
 } from '../lib/personalDocuments';
 import type { PersonalDocument, PersonalDocumentKind } from '../types';
@@ -71,9 +74,11 @@ export default function PersonalDocumentsScreen() {
   const navigation = useNavigation<Nav>();
   const { colors, scheme } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  const { personalDocuments, addPersonalDocument, updatePersonalDocument, removePersonalDocument, refreshReminders } = useAppState();
+  const { trips, personalDocuments, addPersonalDocument, updatePersonalDocument, removePersonalDocument, refreshReminders } = useAppState();
   const { profile } = useAuth();
   const { requireAccount } = useRequireAccount();
+  const { allDestinations } = useContent();
+  const abroad = useMemo(() => tripsAbroad(trips, allDestinations), [trips, allDestinations]);
 
   const [formVisible, setFormVisible] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -155,6 +160,7 @@ export default function PersonalDocumentsScreen() {
           {personalDocuments.map((doc) => {
             const status = getDocumentExpiryStatus(doc.expiryDate);
             const meta = DOCUMENT_KIND_META[doc.kind];
+            const forTrip = documentTripNote(doc, abroad);
             return (
               <TouchableOpacity
                 key={doc.id}
@@ -168,8 +174,14 @@ export default function PersonalDocumentsScreen() {
                 <View style={styles.textWrap}>
                   <Text style={styles.title}>{doc.title}</Text>
                   <Text style={styles.subtitle}>{formatDisplayDate(doc.expiryDate)}</Text>
+                  {forTrip ? (
+                    <View style={styles.forTrip}>
+                      <StatusPill tone="waiting" label={forTrip.label} />
+                      <Text style={styles.subtitle}>{forTrip.note}</Text>
+                    </View>
+                  ) : null}
                 </View>
-                <StatusPill tone={STATUS_TONE[status]} label={STATUS_META[status].label} />
+                {forTrip ? null : <StatusPill tone={STATUS_TONE[status]} label={STATUS_META[status].label} />}
                 <TouchableOpacity
                   onPress={() => handleDelete(doc)}
                   activeOpacity={0.7}
@@ -328,6 +340,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   textWrap: { flex: 1 },
   title: { color: colors.text, fontSize: fontSize.body, fontWeight: '700', textAlign: 'right' },
   subtitle: { color: colors.textMuted, fontSize: fontSize.base, textAlign: 'right', marginTop: 1 },
+  forTrip: { alignItems: 'flex-end', gap: spacing.xs, marginTop: spacing.sm },
   backdrop: { flex: 1, backgroundColor: colors.overlay, justifyContent: 'flex-end' },
   sheet: {
     backgroundColor: colors.surface,

@@ -7,7 +7,7 @@ import { useContent } from '../../context/ContentContext';
 import type useHomeCards from '../../hooks/useHomeCards';
 import useSeasonCard from '../../hooks/useSeasonCard';
 import { countOf, DAYS } from '../../lib/arabicCount';
-import { daysUntilExpiry, documentWarning, getUrgentPersonalDocuments, tripNeedingDocument, tripsAbroad } from '../../lib/personalDocuments';
+import { daysUntilExpiry, documentWarning, homeDocument, tripNeedingDocument, tripsAbroad } from '../../lib/personalDocuments';
 import type { RootStackParamList } from '../../navigation/types';
 
 /** From here a document can't wait: renewing one takes weeks. */
@@ -22,7 +22,7 @@ export default function HomeNotices({ cards, currentHour, during }: Props) {
   const { allDestinations } = useContent();
   const season = useSeasonCard(cards, currentHour);
   const abroad = useMemo(() => tripsAbroad(trips, allDestinations), [trips, allDestinations]);
-  const document = useMemo(() => getUrgentPersonalDocuments(personalDocuments, abroad)[0], [personalDocuments, abroad]);
+  const document = useMemo(() => homeDocument(personalDocuments, abroad), [personalDocuments, abroad]);
   const days = document ? daysUntilExpiry(document.expiryDate) : 0;
   const stopsTrip = !!document && !!tripNeedingDocument(document, abroad);
   const urgent = stopsTrip || days <= URGENT_DAYS;

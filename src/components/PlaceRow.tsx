@@ -8,7 +8,9 @@ import PlaceImage from './PlaceImage';
 import { useAppState } from '../context/AppState';
 import { useTheme } from '../context/ThemeContext';
 import { useRequireAccount } from '../hooks/useRequireAccount';
+import { storePendingHeart } from '../lib/pendingDeepLink';
 import { friendsRatedLine } from '../hooks/useFriendRatings';
+import { ratingText } from '../lib/placeRatings';
 import { PLACE_TYPE_LABELS, type Place } from '../data/places';
 import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import type { RootStackParamList } from '../navigation/types';
@@ -39,7 +41,7 @@ export default function PlaceRow({ place, where, friends, onPhotoFail }: Props) 
       <View style={styles.words}>
         <Text style={styles.name} numberOfLines={2}>{place.name}</Text>
         <View style={styles.meta}>
-          <PlaceRating rating={place.rating} />
+          <PlaceRating place={place} />
           <Text style={styles.metaText} numberOfLines={2}>{[PLACE_TYPE_LABELS[place.type], where].filter(Boolean).join(' · ')}</Text>
         </View>
         {friendsLine ? <Text style={styles.friends} numberOfLines={1}>{friendsLine}</Text> : null}
@@ -49,13 +51,14 @@ export default function PlaceRow({ place, where, friends, onPhotoFail }: Props) 
   );
 }
 
-export function PlaceRating({ rating }: { rating: number }) {
+export function PlaceRating({ place, color, starColor }: { place: Place; color?: string; starColor?: string }) {
   const { colors } = useTheme();
-  if (rating <= 0) return null;
+  const text = ratingText(place);
+  if (!text) return null;
   return (
     <View style={shared.rating}>
-      <Ionicons name="star" size={iconSize.xs} color={colors.accent} />
-      <Text style={{ color: colors.accentDark, fontSize: fontSize.base, fontWeight: '700' }}>{rating.toFixed(1)}</Text>
+      <Ionicons name="star" size={iconSize.xs} color={starColor ?? colors.accent} />
+      <Text style={{ color: color ?? colors.accentDark, fontSize: fontSize.base, fontWeight: '700' }}>{text}</Text>
     </View>
   );
 }
@@ -71,7 +74,7 @@ export function SaveButton({ placeId, color, style }: { placeId: string; color: 
       activeOpacity={0.7}
       accessibilityRole="button"
       accessibilityLabel={saved ? 'إزالة من محفوظاتي' : 'احفظ في محفوظاتي'}
-      onPress={() => requireAccount('recommend', () => toggleRecommended(placeId))}
+      onPress={() => requireAccount('recommend', () => toggleRecommended(placeId), () => storePendingHeart({ kind: 'place', id: placeId }))}
     >
       <Ionicons name={saved ? 'heart' : 'heart-outline'} size={iconSize.md} color={saved ? colors.heart : color} />
     </TouchableOpacity>

@@ -5,11 +5,13 @@ import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import Text from './Text';
 import PlaceImage from './PlaceImage';
+import { PlaceRating } from './PlaceRow';
 import RtlScrollRow from './RtlScrollRow';
 import SectionHeader from './SectionHeader';
 import TourGuideCard from './TourGuideCard';
 import { useContent } from '../context/ContentContext';
 import { useTheme } from '../context/ThemeContext';
+import { sameCity } from '../lib/tripDestination';
 import { eventDates, eventPrice, loadUpcomingEvents, type EventRow } from '../lib/events';
 import { loadApprovedGuides, type TourGuideRow } from '../lib/tourGuides';
 import { PLACE_TYPE_LABELS } from '../data/places';
@@ -36,7 +38,7 @@ export default function CommunityCity({ destinationId }: { destinationId: string
     if (!cityName) return;
     let cancelled = false;
     loadUpcomingEvents()
-      .then((all) => !cancelled && setEvents(all.filter((e) => e.city.trim() === cityName.trim()).slice(0, 5)))
+      .then((all) => !cancelled && setEvents(all.filter((e) => sameCity(e.city, cityName)).slice(0, 5)))
       .catch(() => {});
     loadApprovedGuides(destinationId)
       .then((all) => !cancelled && setGuides(all.slice(0, 8)))
@@ -68,10 +70,8 @@ export default function CommunityCity({ destinationId }: { destinationId: string
                 <PlaceImage source={place.image} placeType={place.type} style={styles.placeImage} />
                 <Text style={styles.name} numberOfLines={1}>{place.name}</Text>
                 <View style={styles.meta}>
-                  {place.rating > 0 ? <Ionicons name="star" size={iconSize.xs} color={colors.accent} /> : null}
-                  <Text style={styles.metaText} numberOfLines={1}>
-                    {place.rating > 0 ? `${place.rating.toFixed(1)} · ` : ''}{PLACE_TYPE_LABELS[place.type]}
-                  </Text>
+                  <PlaceRating place={place} />
+                  <Text style={styles.metaText} numberOfLines={1}>{PLACE_TYPE_LABELS[place.type]}</Text>
                 </View>
               </TouchableOpacity>
             ))}

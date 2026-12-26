@@ -34,9 +34,11 @@ type Props = {
   onSelect: (iso: string | null) => void;
   /** The first choice: every day, or none. */
   noneLabel?: string;
+  /** Days that can't be picked, shown faded. */
+  isOff?: (iso: string) => boolean;
 };
 
-export default function DayPicker({ days, selected, onSelect, noneLabel = 'الكل' }: Props) {
+export default function DayPicker({ days, selected, onSelect, noneLabel = 'الكل', isOff }: Props) {
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
 
@@ -52,11 +54,15 @@ export default function DayPicker({ days, selected, onSelect, noneLabel = 'ال�
       {days.map((date) => {
         const iso = formatIsoDate(date);
         const active = selected === iso;
+        const off = !!isOff?.(iso);
         return (
           <TouchableOpacity
             key={iso}
-            style={[styles.dayChip, active && styles.chipActive]}
+            style={[styles.dayChip, active && styles.chipActive, off && styles.off]}
             activeOpacity={0.8}
+            disabled={off}
+            accessibilityRole="button"
+            accessibilityState={{ selected: active, disabled: off }}
             onPress={() => onSelect(iso)}
           >
             <Text style={[styles.dayWeekday, active && styles.chipTextActive]}>{WEEKDAY_SHORT[date.getDay()]}</Text>
@@ -91,6 +97,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     alignItems: 'center',
     gap: 2,
   },
+  off: { opacity: 0.4 },
   chipActive: { backgroundColor: colors.primarySoft, borderColor: colors.primary },
   chipTextActive: { color: colors.primaryInk },
   dayWeekday: { color: colors.textMuted, fontSize: fontSize.tiny, fontWeight: '600' },

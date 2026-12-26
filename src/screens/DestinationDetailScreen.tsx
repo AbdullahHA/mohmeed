@@ -21,6 +21,7 @@ import { useNavigation, useRoute, type RouteProp } from '@react-navigation/nativ
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
+import { storePendingHeart } from '../lib/pendingDeepLink';
 import { toName } from '../lib/toName';
 import { useColumnWidth } from '../lib/columns';
 import { Alert } from '../lib/alert';
@@ -92,11 +93,11 @@ export default function DestinationDetailScreen() {
     communities,
     removeTravelPost,
   } = useAppState();
-  const { session, exitGuestMode } = useAuth();
+  const { session } = useAuth();
   const myId = session?.user.id;
   const { destinations, places, refresh, isHiddenCity } = useContent();
   const savedCities = useSavedCities();
-  const { requireAccount } = useRequireAccount();
+  const { requireAccount, signUp } = useRequireAccount();
   const destination = destinations.find((d) => d.id === route.params.destinationId);
   const community = communities.find((c) => c.destinationId === route.params.destinationId);
   const [activeType, setActiveType] = useState<TypeFilter>('all');
@@ -288,7 +289,11 @@ export default function DestinationDetailScreen() {
                 icon={isSaved ? 'heart' : 'heart-outline'}
                 color={isSaved ? colors.heart : undefined}
                 label={isSaved ? 'إزالة من محفوظاتي' : 'احفظ في محفوظاتي'}
-                onPress={() => requireAccount('favoriteDestination', () => savedCities.toggle(destination))}
+                onPress={() =>
+                  requireAccount('favoriteDestination', () => savedCities.toggle(destination), () =>
+                    storePendingHeart({ kind: 'city', id: destination.id })
+                  )
+                }
               />
             </View>
           </View>
@@ -367,7 +372,7 @@ export default function DestinationDetailScreen() {
 
           {destination.latitude && destination.longitude ? (
             <PrayerTimesCard
-              coordinate={{ latitude: destination.latitude, longitude: destination.longitude }}
+              coordinate={{ latitude: destination.latitude, longitude: destination.longitude, country: destination.country }}
               timezone={timeZoneOf(destination)}
             />
           ) : null}
@@ -522,7 +527,7 @@ export default function DestinationDetailScreen() {
               title="سجّل عشان تشوف صور المسافرين"
               subtitle="الصور والآراء للي عندهم حساب، والتسجيل مجاني."
               actionLabel="سجّل الآن"
-              onAction={exitGuestMode}
+              onAction={() => void signUp()}
             />
           ) : postsLoading && shownPosts.length === 0 ? (
             <ActivityIndicator color={colors.primaryInk} style={styles.postsLoading} />

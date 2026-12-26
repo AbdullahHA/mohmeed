@@ -126,7 +126,7 @@ export default function TripDetailScreen() {
       const destCoord = findDestinationByName(allDestinations, trip.destination);
       const coordinate =
         destCoord && destCoord.latitude != null && destCoord.longitude != null
-          ? { latitude: destCoord.latitude, longitude: destCoord.longitude }
+          ? { latitude: destCoord.latitude, longitude: destCoord.longitude, country: destCoord.country }
           : null;
       scheduleTripReminders(
         trip,

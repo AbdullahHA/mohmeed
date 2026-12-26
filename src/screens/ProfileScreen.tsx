@@ -81,8 +81,8 @@ function Profile() {
     reloadAll,
   } = useAppState();
   const { allPlaces, cityOf, refresh } = useContent();
-  const { profile, exitGuestMode, updateProfile, refreshProfile } = useAuth();
-  const { requireAccount } = useRequireAccount();
+  const { profile, updateProfile, refreshProfile } = useAuth();
+  const { requireAccount, signUp } = useRequireAccount();
   const offerGuestProfile = useGuestProfileOffer();
   const stats = useMyTravelStats();
   const cover = profile?.coverUrl ? { uri: profile.coverUrl } : stats.stamps.find((s) => s.image)?.image;
@@ -253,7 +253,7 @@ function Profile() {
               <View style={styles.guestBanner}>
                 <Text style={styles.guestBannerTitle}>أنت تتصفح كضيف</Text>
                 <Text style={styles.guestBannerText}>بحساب مجاني تخطط رحلاتك مع ربعك وتبقى محفوظة لك.</Text>
-                <TouchableOpacity style={styles.guestButton} activeOpacity={0.85} accessibilityRole="button" onPress={() => exitGuestMode()}>
+                <TouchableOpacity style={styles.guestButton} activeOpacity={0.85} accessibilityRole="button" onPress={() => void signUp()}>
                   <Text style={styles.btnPrimaryText}>أنشئ حساب أو سجّل دخولك</Text>
                 </TouchableOpacity>
               </View>

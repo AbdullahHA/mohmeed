@@ -6,6 +6,7 @@ import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { fontSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
+import { useAppState } from '../context/AppState';
 import { useAuth } from '../context/AuthContext';
 import EmptyState from '../components/EmptyState';
 import PersonAvatar from '../components/PersonAvatar';
@@ -18,6 +19,8 @@ type Nav = NativeStackNavigationProp<RootStackParamList>;
 type Row = {
   id: string;
   guideId: string;
+  /** The other person's account. */
+  personId: string | null;
   asGuide: boolean;
   name: string;
   avatarUrl: string | null;
@@ -32,6 +35,7 @@ export default function TourGuideInboxScreen() {
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { session } = useAuth();
   const userId = session?.user.id;
+  const { blockedUserIds } = useAppState();
   const [rows, setRows] = useState<Row[] | null>(null);
   const [loadError, setLoadError] = useState(false);
 
@@ -48,7 +52,7 @@ export default function TourGuideInboxScreen() {
       const { data, error } = await supabase
         .from('tour_guide_conversations')
         .select(
-          'id,guide_id,tourist_user_id,last_message_at,guide:tour_guides(full_name,photo_url),tourist:profiles(name,avatar_url),messages:tour_guide_messages(body,created_at)'
+          'id,guide_id,tourist_user_id,last_message_at,guide:tour_guides(full_name,photo_url,applicant_id),tourist:profiles(name,avatar_url),messages:tour_guide_messages(body,created_at)'
         )
         .or(filter)
         .order('last_message_at', { ascending: false })
@@ -62,6 +66,7 @@ export default function TourGuideInboxScreen() {
             return {
               id: c.id,
               guideId: c.guide_id,
+              personId: (asGuide ? c.tourist_user_id : c.guide?.applicant_id) ?? null,
               asGuide,
               name: (asGuide ? c.tourist?.name : c.guide?.full_name) ?? (asGuide ? 'مسافر' : 'مرشد غير متاح حاليًا'),
               avatarUrl: (asGuide ? c.tourist?.avatar_url : c.guide?.photo_url) ?? null,
@@ -84,6 +89,8 @@ export default function TourGuideInboxScreen() {
     }, [load])
   );
 
+  const shown = rows?.filter((r) => !r.personId || !blockedUserIds.includes(r.personId)) ?? null;
+
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
@@ -100,11 +107,11 @@ export default function TourGuideInboxScreen() {
           actionLabel="إعادة المحاولة"
           onAction={load}
         />
-      ) : rows === null ? (
+      ) : shown === null ? (
         <View style={styles.center}>
           <ActivityIndicator color={colors.primaryInk} />
         </View>
-      ) : rows.length === 0 ? (
+      ) : shown.length === 0 ? (
         <EmptyState
           icon="chatbubbles-outline"
           title="ما فيه محادثات للحين"
@@ -112,7 +119,7 @@ export default function TourGuideInboxScreen() {
         />
       ) : (
         <FlatList
-          data={rows}
+          data={shown}
           keyExtractor={(r) => r.id}
           contentContainerStyle={styles.list}
           renderItem={({ item }) => (

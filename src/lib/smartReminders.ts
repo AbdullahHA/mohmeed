@@ -4,9 +4,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { countOf, TASKS } from './arabicCount';
 import { currentAccount } from './accountData';
 import { Platform } from 'react-native';
-import { getPrayerTimesForDay, PRAYER_LABELS } from './prayerTimes';
+import { getPrayerTimesForDay, PRAYER_LABELS, type PrayerPlace } from './prayerTimes';
 import { toIsoDate } from './tripDates';
-import type { Coordinate } from './geo';
 import { isChatOpenWith } from './openChat';
 import { nextDocumentReminders } from './personalDocuments';
 import type { PersonalDocument, Trip, TripDocument } from '../types';
@@ -162,7 +161,7 @@ function inTurn(work: () => Promise<void>): Promise<void> {
 export function scheduleTripReminders(
   trip: Trip,
   flightDocuments: Pick<TripDocument, 'startsAt'>[] | null,
-  coordinate: Coordinate | null
+  coordinate: PrayerPlace | null
 ): Promise<void> {
   return inTurn(() => setTripReminders(trip, flightDocuments, coordinate));
 }
@@ -173,7 +172,7 @@ export function scheduleTripReminders(
  * the flights. */
 export function refreshTripReminders(
   trips: Trip[],
-  coordinateOf: (trip: Trip) => Coordinate | null,
+  coordinateOf: (trip: Trip) => PrayerPlace | null,
   flightsOf?: (trip: Trip) => Promise<Pick<TripDocument, 'startsAt'>[] | null>
 ): Promise<void> {
   return inTurn(async () => {
@@ -204,7 +203,7 @@ export function refreshTripReminders(
 async function setTripReminders(
   trip: Trip,
   flightDocuments: Pick<TripDocument, 'startsAt'>[] | null,
-  coordinate: Coordinate | null
+  coordinate: PrayerPlace | null
 ): Promise<void> {
   const account = currentAccount();
   const kept = flightDocuments ? [] : await waitingFlightReminders(trip.id);

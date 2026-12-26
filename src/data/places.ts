@@ -18,8 +18,11 @@ export type Place = {
   name: string;
   description: string;
   image: ImageSourcePropType;
-  /** 0 means nobody has rated it yet, and no stars are shown. */
+  /** From people here, or from Google. 0 means neither, and no stars are shown.
+   * Never typed by hand: see lib/placeRatings. */
   rating: number;
+  /** How many people here rated it. Missing when the rating is Google's. */
+  ratingCount?: number;
   priceLevel: 1 | 2 | 3;
   category: string;
   type: PlaceType;
@@ -38,11 +41,11 @@ export const places: Place[] = [
     description:
       'فندق كيمبتون كافد الرياض من آي إتش جي هو فندق فاخر يقع في الرياض، ويقدم تجربة إقامة مميزة للضيوف.',
     image: require('../assets/images/kimpton-hotel.png'),
-    rating: 4.9,
+    rating: 0,
     priceLevel: 3,
     category: '',
     type: 'hotels',
-    coordinate: { latitude: 24.7743, longitude: 46.6389 },
+    coordinate: { latitude: 24.76563, longitude: 46.64051 },
     website: 'https://www.ihg.com',
     destinationId: 'riyadh',
   },
@@ -52,11 +55,11 @@ export const places: Place[] = [
     description:
       'وجهة ترفيهية متكاملة تضم مطاعم عالمية وفعاليات موسمية وأجواء عائلية على مدار العام.',
     image: require('../assets/images/riyadh.png'),
-    rating: 4.6,
+    rating: 0,
     priceLevel: 2,
     category: '',
     type: 'experiences',
-    coordinate: { latitude: 24.7690, longitude: 46.6560 },
+    coordinate: { latitude: 24.75028, longitude: 46.61333 },
     destinationId: 'riyadh',
   },
   {
@@ -65,11 +68,11 @@ export const places: Place[] = [
     description:
       'تشكيل صخري مذهل يطل على امتداد الصحراء، وجهة مثالية لمحبي المغامرة والتصوير عند الغروب.',
     image: require('../assets/images/edge-of-the-world.png'),
-    rating: 4.8,
+    rating: 0,
     priceLevel: 1,
     category: '',
     type: 'nature',
-    coordinate: { latitude: 24.9601, longitude: 45.9739 },
+    coordinate: { latitude: 24.946, longitude: 45.9912 },
     destinationId: 'riyadh',
   },
   {
@@ -78,7 +81,7 @@ export const places: Place[] = [
     description:
       'مشروع تراثي وثقافي ضخم يعيد إحياء موطن الدولة السعودية الأولى بأجواء أصيلة ومطاعم راقية.',
     image: require('../assets/images/diriyah.png'),
-    rating: 4.9,
+    rating: 0,
     priceLevel: 2,
     category: '',
     type: 'landmarks',
@@ -91,11 +94,11 @@ export const places: Place[] = [
     description:
       'جزر خاصة ومياه فيروزية ومنتجعات فاخرة تقدم تجربة استجمام استثنائية على ساحل البحر الأحمر.',
     image: require('../assets/images/redsea.png'),
-    rating: 4.9,
+    rating: 0,
     priceLevel: 3,
     category: '',
     type: 'hotels',
-    coordinate: { latitude: 25.5000, longitude: 36.5000 },
+    coordinate: { latitude: 25.50417, longitude: 36.9575 },
     destinationId: 'redsea',
   },
   {
@@ -104,11 +107,11 @@ export const places: Place[] = [
     description:
       'أول موقع سعودي مسجل في قائمة التراث العالمي لليونسكو: مدينة أثرية نبطية منحوتة في الصخر الرملي بقلب العلا.',
     image: require('../assets/images/alula.png'),
-    rating: 4.9,
+    rating: 0,
     priceLevel: 2,
     category: '',
     type: 'landmarks',
-    coordinate: { latitude: 26.7917, longitude: 37.9544 },
+    coordinate: { latitude: 26.77029, longitude: 37.94558 },
     destinationId: 'alula',
   },
   {
@@ -117,11 +120,11 @@ export const places: Place[] = [
     description:
       'تشكيل صخري طبيعي بشكل فيل يرتفع عن الأرض، من أشهر معالم العلا ووجهة مفضلة لمشاهدة الغروب.',
     image: NO_PHOTO,
-    rating: 4.8,
+    rating: 0,
     priceLevel: 1,
     category: '',
     type: 'nature',
-    coordinate: { latitude: 26.6403, longitude: 37.8702 },
+    coordinate: { latitude: 26.6892, longitude: 37.9816 },
     destinationId: 'alula',
   },
   {
@@ -130,11 +133,11 @@ export const places: Place[] = [
     description:
       'أكبر مبنى مكسو بالمرايا في العالم، يقع في وادي أشار ويستضيف الحفلات والفعاليات الثقافية.',
     image: NO_PHOTO,
-    rating: 4.8,
+    rating: 0,
     priceLevel: 2,
     category: '',
     type: 'landmarks',
-    coordinate: { latitude: 26.7191, longitude: 37.8661 },
+    coordinate: { latitude: 26.74301, longitude: 37.86637 },
     website: 'https://www.maraya.sa',
     destinationId: 'alula',
   },
@@ -144,11 +147,11 @@ export const places: Place[] = [
     description:
       'حي تاريخي من الطوب اللبن بأزقة ضيقة ومحلات حرفية ومقاهٍ، شاهد على حياة العلا قبل قرن من الزمان.',
     image: NO_PHOTO,
-    rating: 4.7,
+    rating: 0,
     priceLevel: 1,
     category: '',
     type: 'landmarks',
-    coordinate: { latitude: 26.6177, longitude: 37.9212 },
+    coordinate: { latitude: 26.62436, longitude: 37.91635 },
     destinationId: 'alula',
   },
   {
@@ -157,11 +160,11 @@ export const places: Place[] = [
     description:
       'منتجع صديق للبيئة بين الصخور الرملية في وادي عشار، يجمع بين التصميم العصري والطبيعة الصحراوية.',
     image: NO_PHOTO,
-    rating: 4.8,
+    rating: 0,
     priceLevel: 3,
     category: '',
     type: 'hotels',
-    coordinate: { latitude: 26.7322, longitude: 37.8494 },
+    coordinate: { latitude: 26.7621, longitude: 37.8589 },
     website: 'https://ourhabitas.com/alula',
     destinationId: 'alula',
   },
@@ -171,11 +174,11 @@ export const places: Place[] = [
     description:
       'منتجع فاخر محاط بالتشكيلات الصخرية في وادي عشار، يقدم إقامة راقية قريبة من أبرز معالم العلا.',
     image: NO_PHOTO,
-    rating: 4.9,
+    rating: 0,
     priceLevel: 3,
     category: '',
     type: 'hotels',
-    coordinate: { latitude: 26.7279, longitude: 37.8509 },
+    coordinate: { latitude: 26.75536, longitude: 37.86289 },
     website: 'https://www.banyantree.com/saudi-arabia/al-ula',
     destinationId: 'alula',
   },
@@ -185,11 +188,11 @@ export const places: Place[] = [
     description:
       'مقهى بأجواء دافئة في قلب البلدة القديمة، محطة مريحة للاستراحة بين جولات التجول والتصوير.',
     image: NO_PHOTO,
-    rating: 4.5,
+    rating: 0,
     priceLevel: 2,
     category: '',
     type: 'cafe',
-    coordinate: { latitude: 26.6177, longitude: 37.9212 },
+    coordinate: { latitude: 26.62436, longitude: 37.91635 },
     destinationId: 'alula',
   },
   {
@@ -198,11 +201,11 @@ export const places: Place[] = [
     description:
       'تحليق بالمنطاد عند الفجر فوق الصحراء والتشكيلات الصخرية، من أشهر الأنشطة السياحية في الوجهة.',
     image: NO_PHOTO,
-    rating: 4.9,
+    rating: 0,
     priceLevel: 3,
     category: '',
     type: 'experiences',
-    coordinate: { latitude: 26.6300, longitude: 37.9000 },
+    coordinate: { latitude: 26.66471, longitude: 37.90502 },
     destinationId: 'alula',
   },
 ];

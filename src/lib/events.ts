@@ -1,4 +1,5 @@
 import { supabase } from './supabase';
+import { toIsoDate } from './tripDates';
 
 export type EventRow = {
   id: string;
@@ -69,9 +70,9 @@ export function eventDays(startsAt: string, endsAt: string, timeZone?: string): 
   return isOneDay(startsAt, endsAt, timeZone) ? day(startsAt) : `${day(startsAt)} إلى ${day(endsAt)}`;
 }
 
-/** The event's start as its city's clock shows it, for the trip's schedule. */
-export function eventLocalStart(startsAt: string, timeZone?: string): Date {
-  return new Date(new Date(startsAt).toLocaleString('sv-SE', { timeZone }).replace(' ', 'T'));
+/** A moment as its city's clock shows it. */
+function localTime(iso: string, timeZone?: string): Date {
+  return new Date(new Date(iso).toLocaleString('sv-SE', { timeZone }).replace(' ', 'T'));
 }
 
 /** For a line in a list: "الأحد 3 يناير، 4 العصر", "25 ديسمبر إلى 3 يناير", or
@@ -90,4 +91,15 @@ export function eventDates(startsAt: string, endsAt: string, timeZone?: string):
 export function eventPrice(from: number | null | undefined): string | null {
   if (from === null || from === undefined) return null;
   return Number(from) === 0 ? 'مجاني' : `من ${Number(from)} ريال`;
+}
+
+/** Its first and last day and the hour it starts, by its city's clock, for a trip's schedule. */
+export function eventForTrip(startsAt: string, endsAt: string, timeZone?: string): { from: string; to: string; startsAt: string | null } {
+  const start = localTime(startsAt, timeZone);
+  const from = toIsoDate(start);
+  return {
+    from,
+    to: isOneDay(startsAt, endsAt, timeZone) ? from : toIsoDate(localTime(endsAt, timeZone)),
+    startsAt: eventHours(startsAt, endsAt, timeZone) ? start.toTimeString().slice(0, 5) : null,
+  };
 }

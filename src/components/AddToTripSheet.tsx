@@ -10,37 +10,29 @@ import SlotPicker, { SLOT_LABELS } from './SlotPicker';
 import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
+import { formatClock } from '../lib/itineraryTime';
 import { toName } from '../lib/toName';
-import { formatTripDateRange, itemDayName, planLength, sortTrips, toIsoDate, tripPhase } from '../lib/tripDates';
+import { formatTripDateRange, itemDayName, planLength, sortTrips, tripPhase } from '../lib/tripDates';
 import { sameCity } from '../lib/tripDestination';
+import { canGoOn, eventTime, missesTrip, suggestedDay, type ChosenDay, type TripItem } from '../lib/tripItem';
 import type { ItinerarySlot, Trip } from '../types';
 
-/** The day chosen for it: a date, or a day's number in a trip without dates. */
-export type ChosenDay = { itemDate: string | null; dayNumber: number | null };
-
 type Props = {
-  visible: boolean;
-  placeName: string;
-  /** The place's city: a trip to it comes first. */
-  cityName?: string;
-  isRestaurant: boolean;
+  /** Open while there is one. */
+  item: TripItem | null;
   trips: Trip[];
   onClose: () => void;
   onAdd: (trip: Trip, day: ChosenDay, slot: ItinerarySlot | null, notifyGroup: boolean) => void;
   onNewTrip: () => void;
 };
 
-export default function AddToTripSheet({ visible, ...rest }: Props) {
+export default function AddToTripSheet({ item, ...rest }: Props) {
   // Rendered fresh every time, so it always opens on its own suggestion.
-  return visible ? <Sheet {...rest} /> : null;
+  return item ? <Sheet item={item} {...rest} /> : null;
 }
 
-const suggestedDay = (trip: Trip | undefined): ChosenDay => ({
-  itemDate: trip && tripPhase(trip) === 'ongoing' ? toIsoDate(new Date()) : null,
-  dayNumber: null,
-});
-
-function Sheet({ placeName, cityName, isRestaurant, trips, onClose, onAdd, onNewTrip }: Omit<Props, 'visible'>) {
+function Sheet({ item, trips, onClose, onAdd, onNewTrip }: Props & { item: TripItem }) {
+  const { title, cityName, isRestaurant } = item;
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { profile } = useAuth();
@@ -54,8 +46,13 @@ function Sheet({ placeName, cityName, isRestaurant, trips, onClose, onAdd, onNew
     return [...open.filter(here), ...open.filter((t) => !here(t))];
   }, [trips, cityName, profile?.id]);
 
-  const [tripId, setTripId] = useState(choices[0]?.id ?? null);
-  const [day, setDay] = useState<ChosenDay>(() => suggestedDay(choices[0]));
+  // An event starts on a trip it falls in, unless that takes it to another city.
+  const [first] = useState(() => {
+    const here = choices.filter((t) => !!cityName && sameCity(t.destination, cityName));
+    return (here.length > 0 ? here : choices).find((t) => !missesTrip(t, item)) ?? choices[0];
+  });
+  const [tripId, setTripId] = useState(first?.id ?? null);
+  const [day, setDay] = useState<ChosenDay>(() => suggestedDay(first, item));
   const [slot, setSlot] = useState<ItinerarySlot | null>(null);
   const [notifyGroup, setNotifyGroup] = useState(true);
   const [adding, setAdding] = useState(false);
@@ -64,12 +61,17 @@ function Sheet({ placeName, cityName, isRestaurant, trips, onClose, onAdd, onNew
   const dates = trip ? tripDateRange(trip.startDate, trip.endDate) : [];
   const numberedDays = trip && dates.length === 0 ? planLength(trip.itinerary) : 0;
   const others = (trip?.members ?? []).filter((m) => m.id !== profile?.id);
-  const chosen = [day.itemDate || day.dayNumber ? itemDayName(day.itemDate, day.dayNumber) : null, slot && SLOT_LABELS[slot]]
+  const misses = !!trip && missesTrip(trip, item);
+  const time = eventTime(item, day, slot);
+  const chosen = [
+    day.itemDate || day.dayNumber ? itemDayName(day.itemDate, day.dayNumber) : null,
+    slot ? SLOT_LABELS[slot] : time && formatClock(time),
+  ]
     .filter(Boolean)
     .join(' · ');
 
   return (
-    <BottomSheet title={`أضف «${placeName}» لرحلتك`} subtitle="عشان يطلع في جدولك ويذكّرك فيه" onClose={onClose}>
+    <BottomSheet title={`أضف «${title}» لرحلتك`} subtitle="عشان يطلع في جدولك ويذكّرك فيه" onClose={onClose}>
       <Text style={styles.label}>{choices.length > 0 ? 'أي رحلة؟' : 'ما عندك رحلة جاية تنضاف لها'}</Text>
       <View style={styles.trips}>
         {choices.map((choice) => {
@@ -83,7 +85,7 @@ function Sheet({ placeName, cityName, isRestaurant, trips, onClose, onAdd, onNew
               accessibilityState={{ checked: active }}
               onPress={() => {
                 setTripId(choice.id);
-                setDay(suggestedDay(choice));
+                setDay(suggestedDay(choice, item));
                 setSlot(null);
               }}
             >
@@ -109,11 +111,18 @@ function Sheet({ placeName, cityName, isRestaurant, trips, onClose, onAdd, onNew
         </TouchableOpacity>
       </View>
 
-      {trip ? (
+      {misses ? <Text style={styles.misses}>هالفعالية مو بتواريخ رحلتك</Text> : null}
+      {trip && !misses ? (
         <>
           <Text style={styles.label}>أي يوم؟</Text>
           {dates.length > 0 ? (
-            <DayPicker days={dates} selected={day.itemDate} noneLabel="بدون يوم" onSelect={(itemDate) => setDay({ itemDate, dayNumber: null })} />
+            <DayPicker
+              days={dates}
+              selected={day.itemDate}
+              noneLabel="بدون يوم"
+              isOff={(iso) => !canGoOn(item, iso)}
+              onSelect={(itemDate) => setDay({ itemDate, dayNumber: null })}
+            />
           ) : numberedDays > 0 ? (
             <RtlScrollRow contentContainerStyle={styles.days}>
               {[null, ...Array.from({ length: numberedDays }, (_, i) => i + 1)].map((dayNumber) => {
@@ -156,10 +165,10 @@ function Sheet({ placeName, cityName, isRestaurant, trips, onClose, onAdd, onNew
       ) : null}
 
       <TouchableOpacity
-        style={[styles.submit, (!trip || adding) && styles.disabled]}
+        style={[styles.submit, (!trip || misses || adding) && styles.disabled]}
         activeOpacity={0.85}
         accessibilityRole="button"
-        disabled={!trip || adding}
+        disabled={!trip || misses || adding}
         onPress={() => {
           if (!trip) return;
           setAdding(true);
@@ -201,6 +210,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     paddingHorizontal: spacing.md,
   },
   newTripText: { color: colors.primaryInk, fontSize: fontSize.body, fontWeight: '700' },
+  misses: { color: colors.warningDark, fontSize: fontSize.body, fontWeight: '700', textAlign: 'right' },
   hint: { color: colors.textMuted, fontSize: fontSize.base, textAlign: 'right' },
   days: { flexDirection: 'row-reverse', gap: spacing.sm },
   day: {

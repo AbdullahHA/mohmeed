@@ -13,7 +13,7 @@ import { useTheme } from '../context/ThemeContext';
 import { timeZoneOf } from '../data/destinations';
 import { useAddToTrip } from '../hooks/useAddToTrip';
 import { Alert } from '../lib/alert';
-import { eventDays, eventHours, eventLocalStart, eventPrice, type EventRow } from '../lib/events';
+import { eventDays, eventForTrip, eventHours, eventPrice, type EventRow } from '../lib/events';
 import { openLink } from '../lib/openLink';
 import { refreshPushToken } from '../lib/pushNotifications';
 import { cancelEventReminder, eventReminderTime, hasEventReminder, remindAboutEvent } from '../lib/smartReminders';
@@ -183,8 +183,8 @@ export default function EventDetailScreen() {
               addToTrip.open({
                 title: event.name,
                 placeId: event.place_id,
-                cityName: city?.name,
-                startsAt: eventHours(event.starts_at, event.ends_at, timeZone) ? eventLocalStart(event.starts_at, timeZone) : undefined,
+                cityName: city?.name ?? event.city,
+                event: eventForTrip(event.starts_at, event.ends_at, timeZone),
               })
             }>
             <Ionicons name="add" size={iconSize.md} color={colors.textOnPrimary} />

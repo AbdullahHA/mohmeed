@@ -12,6 +12,7 @@ import { useAppState } from '../context/AppState';
 import { useTheme } from '../context/ThemeContext';
 import { COUNTRY_OPTIONS, flagForRegion } from '../data/countryFlags';
 import { useMyTravelStats } from '../hooks/useTravelStats';
+import { useUnsavedChanges } from '../hooks/useUnsavedChanges';
 import { matchesSearch } from '../lib/search';
 import { COUNTRIES, countOf } from '../lib/arabicCount';
 import { searchCities, type CitySuggestion } from '../lib/googlePlaces';
@@ -22,12 +23,12 @@ import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/
 type Mode = 'country' | 'city';
 type Search = 'idle' | 'loading' | 'failed' | CitySuggestion[];
 
-/** «وين سافرت؟»: tick every country in one go, or add one city. */
+/** «وين سافرت؟»: tick every country in one go, and add one city with them or alone. */
 export default function AddVisitedPlaceScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  const { addManualVisitedPlace, addVisitedCountries, manualVisitedPlaces } = useAppState();
+  const { addVisitedPlaces, manualVisitedPlaces } = useAppState();
   const stats = useMyTravelStats();
 
   const [mode, setMode] = useState<Mode>('country');
@@ -64,7 +65,6 @@ export default function AddVisitedPlaceScreen() {
   const switchMode = (next: Mode) => {
     setMode(next);
     setQuery('');
-    setCity(null);
     setError(null);
   };
 
@@ -73,17 +73,25 @@ export default function AddVisitedPlaceScreen() {
 
   const have = !!city && alreadyVisited(stats, manualVisitedPlaces, 'city', city.name, city.region);
 
+  const cityToAdd = city && !have ? city : null;
+  const adding = [picked.length > 0 ? countOf(picked.length, COUNTRIES) : null, cityToAdd ? (picked.length > 0 ? 'مدينة' : 'المدينة') : null]
+    .filter(Boolean)
+    .join(' و');
+  const markSaved = useUnsavedChanges(!!adding, 'اللي اخترته ما انحفظ، ولو طلعت بيروح.');
+
   const save = async () => {
     if (saving) return;
     setSaving(true);
     setError(null);
-    const ok =
-      mode === 'country'
-        ? await addVisitedCountries(picked)
-        : !!city && (await addManualVisitedPlace(city.region ? `${city.name}، ${city.region}` : city.name, 'city', city.region || null));
+    const ok = await addVisitedPlaces(
+      picked,
+      cityToAdd && { name: cityToAdd.region ? `${cityToAdd.name}، ${cityToAdd.region}` : cityToAdd.name, country: cityToAdd.region || null }
+    );
     setSaving(false);
-    if (ok) navigation.goBack();
-    else setError('ما انحفظت. تأكد من الاتصال وحاول مرة ثانية.');
+    if (ok) {
+      markSaved();
+      navigation.goBack();
+    } else setError('ما انحفظت. تأكد من الاتصال وحاول مرة ثانية.');
   };
 
   return (
@@ -110,9 +118,9 @@ export default function AddVisitedPlaceScreen() {
               style={styles.searchInput}
               placeholder={mode === 'country' ? 'ابحث عن دولة...' : 'مثال: باريس'}
               placeholderTextColor={colors.textFaint}
-              value={city ? city.name : query}
+              value={mode === 'city' && city ? city.name : query}
               onChangeText={(text) => {
-                setCity(null);
+                if (mode === 'city') setCity(null);
                 setQuery(text);
               }}
               textAlign="right"
@@ -197,11 +205,11 @@ export default function AddVisitedPlaceScreen() {
         )}
 
         <FormFooter
-          label={mode === 'city' ? 'أضف المدينة' : picked.length > 0 ? `أضف ${countOf(picked.length, COUNTRIES)}` : 'أضف الدول'}
+          label={`أضف ${adding || (mode === 'city' ? 'المدينة' : 'الدول')}`}
           loading={saving}
-          disabled={mode === 'country' ? picked.length === 0 : !city || have}
+          disabled={!adding}
           error={error}
-          hint={have ? 'هذي المدينة موجودة في جوازك' : null}
+          hint={mode === 'city' && have ? 'هذي المدينة موجودة في جوازك' : null}
           onPress={save}
         />
       </KeyboardAvoidingView>

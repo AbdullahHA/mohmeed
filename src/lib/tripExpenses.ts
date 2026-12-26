@@ -35,21 +35,33 @@ export function ownShare(trip: Trip, personId: string): number {
   );
 }
 
-/** What each trip still owes `meId`, above zero, or is owed by them, below it. */
-export function walletBalances(trips: Trip[], meId: string | undefined, phoneCurrency: Currency) {
+/** What others still owe me, and what I still owe. Never taken from each other:
+ * they are different people, and each is waiting for their own. */
+export type WalletSides = { currency: Currency; owedToMe: number; owedByMe: number };
+
+/** Every trip with something still open with anyone. */
+export function walletBalances(trips: Trip[], meId: string | undefined, phoneCurrency: Currency): (WalletSides & { trip: Trip })[] {
   if (!meId) return [];
-  return trips
-    .map((trip) => ({ trip, currency: tripCurrency(trip, phoneCurrency), net: openBalances(trip, meId).reduce((sum, b) => sum + b.net, 0) }))
-    .filter((b) => Math.abs(b.net) >= 0.05);
+  return trips.flatMap((trip) => {
+    const open = openBalances(trip, meId);
+    if (open.length === 0) return [];
+    const side = (sign: 1 | -1) => toHalalas(open.reduce((sum, b) => sum + Math.max(0, sign * b.net), 0));
+    return [{ trip, currency: tripCurrency(trip, phoneCurrency), owedToMe: side(1), owedByMe: side(-1) }];
+  });
 }
 
-/** One total for each currency: riyals and liras don't add up. */
-export function walletTotals(trips: Trip[], meId: string | undefined, phoneCurrency: Currency): { currency: Currency; net: number }[] {
-  const byCode = new Map<string, { currency: Currency; net: number }>();
-  for (const { currency, net } of walletBalances(trips, meId, phoneCurrency)) {
-    byCode.set(currency.code, { currency, net: (byCode.get(currency.code)?.net ?? 0) + net });
+/** The two totals of each currency: riyals and liras don't add up. */
+export function walletTotals(trips: Trip[], meId: string | undefined, phoneCurrency: Currency): WalletSides[] {
+  const byCode = new Map<string, WalletSides>();
+  for (const { currency, owedToMe, owedByMe } of walletBalances(trips, meId, phoneCurrency)) {
+    const sum = byCode.get(currency.code);
+    byCode.set(currency.code, {
+      currency,
+      owedToMe: toHalalas((sum?.owedToMe ?? 0) + owedToMe),
+      owedByMe: toHalalas((sum?.owedByMe ?? 0) + owedByMe),
+    });
   }
-  return [...byCode.values()].filter((total) => Math.abs(total.net) >= 0.05);
+  return [...byCode.values()];
 }
 
 /** Everyone `meId` still has something to settle with, people who left the trip

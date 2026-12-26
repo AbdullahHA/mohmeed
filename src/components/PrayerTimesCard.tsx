@@ -13,13 +13,13 @@ import {
   formatTime,
   getNextPrayer,
   getPrayerTimesForDay,
-  getQiblaBearing,
+  qiblaSide,
   type PrayerName,
+  type PrayerPlace,
 } from '../lib/prayerTimes';
-import type { Coordinate } from '../lib/geo';
 
 /** Without a `timezone` the times are by the phone's clock, and the card says so. */
-type Props = { coordinate: Coordinate; timezone?: string };
+type Props = { coordinate: PrayerPlace; timezone?: string };
 
 const PRAYER_ORDER: PrayerName[] = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'];
 
@@ -35,7 +35,8 @@ export default function PrayerTimesCard({ coordinate, timezone }: Props) {
 
   const todayTimes = useMemo(() => getPrayerTimesForDay(coordinate, now), [coordinate, now]);
   const next = useMemo(() => getNextPrayer(coordinate, now), [coordinate, now]);
-  const qibla = useMemo(() => getQiblaBearing(coordinate), [coordinate]);
+  const qibla = useMemo(() => qiblaSide(coordinate), [coordinate]);
+  const note = [qibla && `القبلة جهة ${qibla}`, timezone ? null : 'المواقيت بتوقيت جوالك'].filter(Boolean).join(' · ');
 
   return (
     <View style={styles.card}>
@@ -56,11 +57,7 @@ export default function PrayerTimesCard({ coordinate, timezone }: Props) {
         ))}
       </View>
 
-      <View style={styles.qiblaRow}>
-        <Ionicons name="navigate" size={iconSize.xs} color={colors.textMuted} style={{ transform: [{ rotate: `${qibla}deg` }] }} />
-        <Text style={styles.qiblaText}>اتجاه القبلة {Math.round(qibla)}° من الشمال</Text>
-        {timezone ? null : <Text style={styles.qiblaText}>· بتوقيت جوالك</Text>}
-      </View>
+      {note ? <Text style={styles.note}>{note}</Text> : null}
     </View>
   );
 }
@@ -83,6 +80,5 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   timeLabel: { color: colors.textMuted, fontSize: fontSize.small, fontWeight: '600' },
   timeLabelActive: { color: colors.primaryInk },
   timeValue: { color: colors.text, fontSize: fontSize.base, fontWeight: '700', marginTop: 2 },
-  qiblaRow: { flexDirection: 'row-reverse', alignItems: 'center', gap: spacing.xs, marginTop: spacing.sm },
-  qiblaText: { color: colors.textMuted, fontSize: fontSize.small },
+  note: { color: colors.textMuted, fontSize: fontSize.small, textAlign: 'right', marginTop: spacing.sm },
 });

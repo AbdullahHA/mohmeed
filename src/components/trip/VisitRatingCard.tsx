@@ -28,7 +28,7 @@ export default function VisitRatingCard({ trip }: { trip: Trip }) {
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { session } = useAuth();
   const myId = session?.user.id;
-  const { places } = useContent();
+  const { places, reloadRatings } = useContent();
   // Null until it's known what they already rated or closed.
   const [settled, setSettled] = useState<string[] | null>(null);
   const [thanksFor, setThanksFor] = useState<string | null>(null);
@@ -83,6 +83,7 @@ export default function VisitRatingCard({ trip }: { trip: Trip }) {
     }
     setSettled([...settled, place.id]);
     setThanksFor(place.id);
+    void reloadRatings();
   };
 
   return (

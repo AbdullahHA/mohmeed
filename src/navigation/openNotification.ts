@@ -1,3 +1,4 @@
+import { Linking } from 'react-native';
 import type { RootStackParamList } from './types';
 
 type Navigate = <Name extends keyof RootStackParamList>(name: Name, params?: RootStackParamList[Name]) => void;
@@ -63,6 +64,13 @@ export function openNotification(navigate: Navigate, type: string, data: Record<
     const ticketId = text('ticketId');
     if (ticketId) navigate('SupportTicket', { ticketId });
     return Boolean(ticketId);
+  }
+  if (type === 'staff_alert') {
+    // Reports and support are handled in the dashboard. Only its own pages.
+    const page = text('path');
+    if (!page || !/^\/[a-z-]+$/.test(page)) return false;
+    Linking.openURL(`https://abdullahha.github.io/mohmeed${page}`).catch(() => {});
+    return true;
   }
   if (type === 'documents') {
     navigate('PersonalDocuments');

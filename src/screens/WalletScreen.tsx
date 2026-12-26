@@ -74,12 +74,20 @@ export default function WalletScreen() {
               <Text style={styles.balanceValue}>0 {phoneCurrency.symbol}</Text>
             </>
           ) : (
-            totals.map(({ currency, net }, index) => (
+            totals.map(({ currency, owedToMe, owedByMe }, index) => (
               <View key={currency.code} style={[styles.total, index > 0 && styles.totalBorder]}>
-                <Text style={styles.balanceLabel}>{net > 0 ? 'لك عند الشلة' : 'عليك للشلة'}</Text>
-                <Text style={[styles.balanceValue, net < 0 && styles.balanceValueNegative]}>
-                  {formatAmount(Math.abs(net))} {currency.symbol}
-                </Text>
+                <View style={styles.totalSide}>
+                  <Text style={styles.balanceLabel}>لك</Text>
+                  <Text style={[styles.sideValue, owedToMe === 0 && styles.sideValueZero]}>
+                    {formatAmount(owedToMe)} {currency.symbol}
+                  </Text>
+                </View>
+                <View style={styles.totalSide}>
+                  <Text style={styles.balanceLabel}>عليك</Text>
+                  <Text style={[styles.sideValue, owedByMe === 0 ? styles.sideValueZero : styles.balanceValueNegative]}>
+                    {formatAmount(owedByMe)} {currency.symbol}
+                  </Text>
+                </View>
               </View>
             ))
           )}
@@ -87,7 +95,7 @@ export default function WalletScreen() {
 
         {tripBalances.length > 0 ? (
           <View style={{ gap: spacing.sm, marginTop: spacing.sm }}>
-            {tripBalances.map(({ trip, currency, net }) => (
+            {tripBalances.map(({ trip, currency, owedToMe, owedByMe }) => (
               <TouchableOpacity
                 key={trip.id}
                 style={styles.row}
@@ -98,9 +106,18 @@ export default function WalletScreen() {
                   <Text style={styles.airline}>{trip.title}</Text>
                   <Text style={styles.number}>{trip.destination}</Text>
                 </View>
-                <Text style={[styles.tripNet, net < 0 && styles.tripNetNegative]}>
-                  {net > 0 ? 'لك' : 'عليك'} {formatAmount(Math.abs(net))} {currency.symbol}
-                </Text>
+                <View>
+                  {owedToMe > 0 ? (
+                    <Text style={styles.tripNet}>
+                      لك {formatAmount(owedToMe)} {currency.symbol}
+                    </Text>
+                  ) : null}
+                  {owedByMe > 0 ? (
+                    <Text style={[styles.tripNet, styles.tripNetNegative]}>
+                      عليك {formatAmount(owedByMe)} {currency.symbol}
+                    </Text>
+                  ) : null}
+                </View>
               </TouchableOpacity>
             ))}
           </View>
@@ -187,13 +204,16 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     alignItems: 'center',
     gap: spacing.xs,
   },
-  total: { alignSelf: 'stretch', alignItems: 'center', gap: spacing.xs },
+  total: { alignSelf: 'stretch', flexDirection: 'row-reverse', gap: spacing.md },
+  totalSide: { flex: 1, alignItems: 'center', gap: spacing.xs },
   totalBorder: { borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.18)', paddingTop: spacing.sm, marginTop: spacing.xs },
   balanceLabel: { color: 'rgba(255,255,255,0.8)', fontSize: fontSize.base, fontWeight: '600' },
   // The card is navy in both modes, so its numbers use the dark-mode shades.
   balanceValue: { color: darkColors.successDark, fontSize: fontSize.heading, fontWeight: '700' },
+  sideValue: { color: darkColors.successDark, fontSize: fontSize.title, fontWeight: '700', textAlign: 'center' },
+  sideValueZero: { color: 'rgba(255,255,255,0.8)' },
   balanceValueNegative: { color: darkColors.redDark },
-  tripNet: { color: colors.successDark, fontSize: fontSize.body, fontWeight: '700' },
+  tripNet: { color: colors.successDark, fontSize: fontSize.body, fontWeight: '700', textAlign: 'left' },
   tripNetNegative: { color: colors.redDark },
   emptyNote: { color: colors.textFaint, fontSize: fontSize.base, textAlign: 'center', marginTop: spacing.sm },
   row: {

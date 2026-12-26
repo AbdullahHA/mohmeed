@@ -2,6 +2,7 @@ import React from 'react';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import CustomTabBar from './CustomTabBar';
+import { WithLocationShareBar } from '../components/LocationShareBar';
 import HomeScreen from '../screens/HomeScreen';
 import DiscoverScreen from '../screens/DiscoverScreen';
 import TripsScreen from '../screens/TripsScreen';
@@ -126,6 +127,7 @@ function MainTabs() {
 export default function RootNavigator() {
   return (
     <Stack.Navigator
+      screenLayout={({ route, children }) => <WithLocationShareBar page={route.name}>{children}</WithLocationShareBar>}
       screenOptions={({ route, navigation }) => ({
         headerShown: false,
         ...(opensFullScreen(route, navigation.getState().routes) ? { presentation: 'fullScreenModal' as const } : null),

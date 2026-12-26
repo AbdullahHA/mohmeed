@@ -22,7 +22,9 @@ import QuickRateSheet from '../components/QuickRateSheet';
 import PersonAvatar from '../components/PersonAvatar';
 import PlaceStatusBanner from '../components/PlaceStatusBanner';
 import { getMapsUrl } from '../utils/place';
+import { averageOf, ratingText, withPeopleRating } from '../lib/placeRatings';
 import { placeShareText } from '../lib/placeShare';
+import { storePendingHeart } from '../lib/pendingDeepLink';
 import { fetchPlaceStatusFlag, type PlaceStatusFlag } from '../lib/placeStatus';
 import { logEvent } from '../lib/analytics';
 import { Alert } from '../lib/alert';
@@ -54,10 +56,10 @@ export default function PlaceDetailScreen() {
   const styles = useMemo(() => createStyles(colors), [colors]);
   const topImage = useTopImage(300);
   const { recommendedPlaceIds, toggleRecommended, followingIds } = useAppState();
-  const { profile, exitGuestMode } = useAuth();
-  const { requireAccount, isGuest } = useRequireAccount();
+  const { profile } = useAuth();
+  const { requireAccount, signUp, isGuest } = useRequireAccount();
   const sendToChat = useSendToChat();
-  const { places, allPlaces, destinations, openSharedPlace } = useContent();
+  const { places, allPlaces, destinations, openSharedPlace, reloadRatings } = useContent();
   const { placeId } = route.params;
   const place = places.find((p) => p.id === placeId);
   // Someone can share a place this phone doesn't have in its list yet.
@@ -148,6 +150,7 @@ export default function PlaceDetailScreen() {
     }
     setRateSheetVisible(false);
     void loadRatings();
+    void reloadRatings();
   };
 
   if (!place && searching) {
@@ -168,8 +171,8 @@ export default function PlaceDetailScreen() {
   const kind = [PLACE_TYPE_LABELS[place.type], destination ? `في ${destination.name}` : ''].filter(Boolean).join(' ');
   const fromCity = distanceFromCity(place.coordinate, destination);
   const hasPhoto = !photoFailed && !isPhotoMissing(place.image);
-  // Its rating came with it.
-  const isFromGoogle = place.id.startsWith('g-');
+  // The opinions below are newer than the number in the lists.
+  const stars = ratingText(shownRatings.length > 0 ? withPeopleRating(place, averageOf(shownRatings.map((r) => r.stars))) : place);
   const headerVariant = hasPhoto ? 'overlay' : 'plain';
 
   const headerButtons = (
@@ -198,7 +201,9 @@ export default function PlaceDetailScreen() {
           icon={isRecommended ? 'heart' : 'heart-outline'}
           color={isRecommended ? colors.heart : undefined}
           label={isRecommended ? 'إزالة من محفوظاتي' : 'احفظ في محفوظاتي'}
-          onPress={() => requireAccount('recommend', () => toggleRecommended(place.id))}
+          onPress={() =>
+            requireAccount('recommend', () => toggleRecommended(place.id), () => storePendingHeart({ kind: 'place', id: place.id }))
+          }
         />
       </View>
     </>
@@ -227,11 +232,10 @@ export default function PlaceDetailScreen() {
               <Text style={styles.name}>{place.name}</Text>
               <View style={styles.subRow}>
                 <Text style={styles.kind}>{[kind, place.category].filter(Boolean).join(' · ')}</Text>
-                {place.rating > 0 ? (
+                {stars ? (
                   <View style={styles.subRate}>
                     <Ionicons name="star" size={iconSize.xs} color={colors.accentDark} />
-                    <Text style={styles.subRateText}>{place.rating.toFixed(1)}</Text>
-                    {isFromGoogle ? <Text style={styles.kind}>من Google</Text> : null}
+                    <Text style={styles.subRateText}>{stars}</Text>
                   </View>
                 ) : null}
               </View>
@@ -274,7 +278,7 @@ export default function PlaceDetailScreen() {
           </View>
 
           {isGuest ? (
-            <TouchableOpacity style={styles.notice} activeOpacity={0.8} accessibilityRole="button" onPress={exitGuestMode}>
+            <TouchableOpacity style={styles.notice} activeOpacity={0.8} accessibilityRole="button" onPress={() => void signUp()}>
               <Text style={styles.noticeText}>سجّل عشان تشوف آراء المسافرين</Text>
               <Text style={styles.link}>سجّل الآن</Text>
             </TouchableOpacity>

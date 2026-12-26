@@ -30,6 +30,7 @@ import { countOf, MEMBERS } from '../lib/arabicCount';
 import { countDays, formatTripDate, formatTripDateRange, parseIsoDate, toIsoDate as formatDate } from '../lib/tripDates';
 import DaysStepper from '../components/DaysStepper';
 import { cleanCityName, findDestinationByName, MAX_CITY_LENGTH, NEUTRAL_COVER } from '../lib/tripDestination';
+import { missesTrip, scheduleItem, suggestedDay } from '../lib/tripItem';
 import { needPreparations, needsPhrase } from '../lib/tripPeople';
 import { foldArabic } from '../lib/arabic';
 import type { RootStackParamList } from '../navigation/types';
@@ -59,7 +60,7 @@ export default function CreateTripScreen() {
   const route = useRoute<Route>();
   const { colors, scheme } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  const { friends, trips, createTrip, addSameGroup, addChecklistItem, sendGuideMessage } = useAppState();
+  const { friends, trips, createTrip, addSameGroup, addChecklistItem, addItineraryItem, sendGuideMessage } = useAppState();
   const { destinations } = useContent();
   const { isGuest, requireAccount } = useRequireAccount();
 
@@ -69,11 +70,17 @@ export default function CreateTripScreen() {
   const groupTrip = trips.find((t) => t.id === route.params?.sameGroupAs);
   const groupIds = (groupTrip?.memberIds ?? []).filter((id) => id !== profile?.id);
 
+  // From «أضف لرحلتي» on a place or an event.
+  const adding = route.params?.adding;
+
   // Step 1: وين؟
   const [query, setQuery] = useState('');
-  const [destination, setDestination] = useState<TripCity | null>(
-    destinations.find((d) => d.id === preselectedDestinationId) ?? null
-  );
+  const [destination, setDestination] = useState<TripCity | null>(() => {
+    const listed = destinations.find((d) => d.id === preselectedDestinationId);
+    const name = cleanCityName(adding?.cityName ?? '');
+    if (listed || !name) return listed ?? null;
+    return findDestinationByName(destinations, name) ?? { id: null, name, image: NEUTRAL_COVER };
+  });
   const [step, setStep] = useState(destination ? 2 : 1);
 
   // Step 2: متى؟
@@ -157,6 +164,13 @@ export default function CreateTripScreen() {
     return null;
   }, [datesMode, startDate, endDate, flexibleMonthIndex, flexibleDays]);
 
+  const addingMissed =
+    !!adding &&
+    datesMode === 'exact' &&
+    !!startDate &&
+    !!endDate &&
+    missesTrip({ startDate: formatDate(startDate), endDate: formatDate(endDate) }, adding);
+
   const whoSummary = travelerType ? TRAVELER_TYPE_LABELS[travelerType] : null;
 
   const canSubmit = !!destination && !!datesMode && (datesMode !== 'exact' || (!!startDate && !!endDate)) && !!travelerType && !creating;
@@ -217,6 +231,11 @@ export default function CreateTripScreen() {
       if (missing > 0 && !added) Alert.alert('ما قدرنا نضيف الشلة', 'رحلتك جاهزة. أرسل لهم الدعوة من هذي الصفحة.');
       else if (added !== null && added < missing) Alert.alert('ما انضاف كل الشلة', `انضاف ${added} من ${missing}. أرسل للباقين الدعوة من هذي الصفحة.`);
     }
+    if (adding && missesTrip(trip, adding)) {
+      Alert.alert('هالفعالية مو بتواريخ رحلتك', `انحفظت الرحلة بدون «${adding.title}».`);
+    } else if (adding && !(await addItineraryItem(trip.id, scheduleItem(adding, suggestedDay(trip, adding), null)))) {
+      Alert.alert(`ما انضاف «${adding.title}»`, 'رحلتك محفوظة. حاول مرة ثانية من صفحته.');
+    }
     // One that doesn't save is still suggested on the checklist.
     await Promise.all(
       needPreparations(trip).map((item) => addChecklistItem(trip.id, { ...item, assigneeId: null, dueDate: null }))
@@ -272,6 +291,13 @@ export default function CreateTripScreen() {
             <Text style={styles.groupNoteText}>
               مع نفس شلة «{groupTrip.title}» ({countOf(groupIds.length + 1, MEMBERS)}). بنضيفهم لك أول ما تنشئ الرحلة
             </Text>
+          </View>
+        ) : null}
+
+        {adding ? (
+          <View style={styles.groupNote}>
+            <Ionicons name={adding.event ? 'calendar' : 'location'} size={iconSize.sm} color={colors.textOnSoft} />
+            <Text style={styles.groupNoteText}>{addingMissed ? 'هالفعالية مو بتواريخ رحلتك' : `بنضيف ${adding.title} لها`}</Text>
           </View>
         ) : null}
 

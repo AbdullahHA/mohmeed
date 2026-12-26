@@ -34,8 +34,8 @@ export default function TourGuidesScreen() {
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { cityOf } = useContent();
-  const { session, exitGuestMode } = useAuth();
-  const { requireAccount } = useRequireAccount();
+  const { session } = useAuth();
+  const { requireAccount, signUp } = useRequireAccount();
   const userId = session?.user.id;
   const [myStatus, setMyStatus] = useState<GuideStatus | null>(null);
   const [guides, setGuides] = useState<TourGuideRow[] | null>(null);
@@ -145,7 +145,7 @@ export default function TourGuidesScreen() {
           title="سجّل عشان تشوف المرشدين"
           subtitle="قائمة المرشدين ومراسلتهم للمسجّلين بس."
           actionLabel="سجّل الآن"
-          onAction={exitGuestMode}
+          onAction={() => void signUp()}
         />
       ) : guides.length === 0 ? (
         <EmptyState

@@ -3,7 +3,7 @@ import { COUNTRIES } from '../data/countries';
 import { canonicalCountry } from '../data/countryFlags';
 import type { Destination } from '../data/destinations';
 import { countOf, DAYS } from './arabicCount';
-import { toIsoDate } from './tripDates';
+import { formatTripDate, toIsoDate } from './tripDates';
 import { findDestinationByName } from './tripDestination';
 import type { PersonalDocument, PersonalDocumentKind, Trip } from '../types';
 
@@ -93,6 +93,31 @@ export function getUrgentPersonalDocuments(documents: PersonalDocument[], trips:
   return documents
     .filter((d) => getDocumentExpiryStatus(d.expiryDate) !== 'valid' || tripNeedingDocument(d, trips))
     .sort((a, b) => rank(a) - rank(b) || a.expiryDate.localeCompare(b.expiryDate));
+}
+
+/** Past this, a document that ran out is one its owner knows about or no longer uses. */
+const OLD_AFTER_DAYS = 30;
+
+/** The one document Home shows. One that ran out over a month ago stays on the
+ * documents page, unless it is the passport for a trip ahead. */
+export function homeDocument(documents: PersonalDocument[], trips: Trip[]): PersonalDocument | undefined {
+  return getUrgentPersonalDocuments(documents, trips).find(
+    (d) => daysUntilExpiry(d.expiryDate) >= -OLD_AFTER_DAYS || (d.kind === 'passport' && tripNeedingDocument(d, trips))
+  );
+}
+
+/** For a document still valid today but too short for a trip ahead: which trip,
+ * how long is left and when to renew it. */
+export function documentTripNote(document: PersonalDocument, trips: Trip[]): { label: string; note: string } | null {
+  const days = daysUntilExpiry(document.expiryDate);
+  const trip = days < 0 ? null : tripNeedingDocument(document, trips);
+  if (!trip) return null;
+  const [short, renew] = document.kind === 'passport' ? ['قصير', 'جدّده'] : ['قصيرة', 'جدّدها'];
+  const left = days === 0 ? 'آخر يوم اليوم' : `باقي ${countOf(days, DAYS)}`;
+  return {
+    label: `${short} على رحلة ${trip.destination}`,
+    note: trip.startDate > toIsoDate(new Date()) ? `${left}، ${renew} قبل ${formatTripDate(trip.startDate)}` : left,
+  };
 }
 
 /** What to say on the home page about a document that needs a look. */

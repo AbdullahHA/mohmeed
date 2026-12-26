@@ -10,6 +10,8 @@ import { useAuth } from './AuthContext';
 import { useRegion } from './RegionContext';
 import { supabase } from '../lib/supabase';
 import { saveForAccount, STATE_KEY } from '../lib/accountData';
+import { stopSharingWhen } from '../lib/liveLocation';
+import { useShownAlerts } from '../hooks/useShownAlerts';
 import { uniqueTopic } from '../lib/realtimeTopic';
 import { maybeRequestPushPermission, refreshPushToken } from '../lib/pushNotifications';
 import { logEvent } from '../lib/analytics';
@@ -69,6 +71,7 @@ import type {
   TripNeed,
   TripDatesMode,
   AppNotification,
+  NotificationType,
 } from '../types';
 import type { ChatKind } from '../lib/chats';
 import { ensureAiConsent } from '../lib/aiConsent';
@@ -284,6 +287,8 @@ type AppStateValue = {
   toggleVisited: (destinationId: string) => Promise<void>;
   toggleRecommended: (placeId: string) => void;
   toggleFavoriteDestination: (destinationId: string) => Promise<void>;
+  /** Saves it even while the list isn't here yet, and leaves it saved if it was. */
+  saveFavoriteDestination: (destinationId: string) => Promise<boolean>;
   addLoyaltyMembership: (input: Omit<LoyaltyMembership, 'id'>) => Promise<boolean>;
   removeLoyaltyMembership: (id: string) => Promise<void>;
   addWishlistItem: (name: string) => Promise<boolean>;
@@ -291,9 +296,8 @@ type AppStateValue = {
   addPersonalDocument: (input: Omit<PersonalDocument, 'id'>) => Promise<boolean>;
   updatePersonalDocument: (id: string, input: Omit<PersonalDocument, 'id'>) => Promise<boolean>;
   removePersonalDocument: (id: string) => Promise<void>;
-  /** Several countries at once. */
-  addVisitedCountries: (names: string[]) => Promise<boolean>;
-  addManualVisitedPlace: (name: string, kind: 'country' | 'city', country: string | null) => Promise<boolean>;
+  /** Several countries and a city at once: all of them are saved or none. */
+  addVisitedPlaces: (countries: string[], city: { name: string; country: string | null } | null) => Promise<boolean>;
   removeManualVisitedPlace: (id: string) => Promise<void>;
   addTripTemplate: (input: NewTripTemplateInput) => TripTemplate;
   removeTripTemplate: (id: string) => void;
@@ -344,6 +348,15 @@ function limitMessage(error: { message: string } | null): string | null {
   // The database speaks English, except for what our own rules say.
   return error && /[\u0600-\u06FF]/.test(error.message) ? error.message : null;
 }
+
+/** What makes two alerts be about one chat. Same as one_alert_per_chat in 0100. */
+const ALERT_KEYS: Partial<Record<NotificationType, string[]>> = {
+  direct_message: ['senderId'],
+  trip_message: ['tripId'],
+  guide_message: ['conversationId'],
+  community_reply: ['communityId', 'senderId'],
+  staff_alert: ['kind'],
+};
 
 function uid(prefix: string) {
   return `${prefix}-${Date.now()}-${Math.floor(Math.random() * 10000)}`;
@@ -464,7 +477,7 @@ const LIST_OF: Partial<Record<keyof AppStateValue, ListName | ListName[]>> = {
   wishlist: 'saved',
   recommendedPlaceIds: 'savedPlaces',
   personalDocuments: 'documents',
-  notifications: 'notifications',
+  notifications: ['notifications', 'blocked'],
   myCheckIns: 'checkIns',
   followingIds: 'follows',
   followingCount: 'follows',
@@ -513,6 +526,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   const [incomingRequests, setIncomingRequests] = useState<Friend[]>([]);
   const [outgoingRequests, setOutgoingRequests] = useState<Friend[]>([]);
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
+  const shownNotifications = useShownAlerts(notifications, blockedUserIds);
   const [notificationsState, setNotificationsState] = useState<AppStateValue['notificationsState']>('loading');
   const [trips, setTrips] = useState<Trip[]>([]);
   const [tripsLoading, setTripsLoading] = useState(true);
@@ -1460,7 +1474,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
 
   const coordinateOfTrip = (trip: Trip) => {
     const city = findDestinationByName(allDestinations, trip.destination);
-    return city?.latitude != null && city.longitude != null ? { latitude: city.latitude, longitude: city.longitude } : null;
+    return city?.latitude != null && city.longitude != null ? { latitude: city.latitude, longitude: city.longitude, country: city.country } : null;
   };
 
   const refreshReminders = async () => {
@@ -1952,7 +1966,12 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         { event: 'INSERT', schema: 'public', table: 'notifications', filter: `user_id=eq.${profile.id}` },
         (payload) => {
           const row = mapNotificationRow(payload.new);
-          setNotifications((prev) => (prev.some((n) => n.id === row.id) ? prev : [row, ...prev]));
+          // A chat keeps one unread alert: the server removed the one before it.
+          const isSame = (n: AppNotification) =>
+            n.type === row.type && !n.read && ALERT_KEYS[row.type]!.every((key) => n.data?.[key] === row.data?.[key]);
+          setNotifications((prev) =>
+            prev.some((n) => n.id === row.id) ? prev : [row, ...(ALERT_KEYS[row.type] ? prev.filter((n) => !isSame(n)) : prev)]
+          );
           if (row.type === 'trip_joined' || row.type === 'trip_added') loadTrips({ quiet: true });
         }
       )
@@ -2065,6 +2084,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
 
   const blockUser = async (friendId: string): Promise<{ error: string | null }> => {
     if (!profile) return { error: 'سجّل دخولك أولاً' };
+    stopSharingWhen((share) => share.friendId === friendId);
     const { error } = await supabase
       .from('blocked_users')
       .insert({ blocker_id: profile.id, blocked_id: friendId });
@@ -3247,6 +3267,17 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
+  const saveFavoriteDestination = async (destinationId: string): Promise<boolean> => {
+    if (!profile) return false;
+    const { error } = await supabase
+      .from('favorite_destinations')
+      .upsert({ profile_id: profile.id, destination_id: destinationId }, { onConflict: 'profile_id,destination_id', ignoreDuplicates: true });
+    if (error) return false;
+    // The list on screen may have been read before it.
+    await loadUserLists();
+    return true;
+  };
+
   const addLoyaltyMembership = async (input: Omit<LoyaltyMembership, 'id'>): Promise<boolean> => {
     if (!profile) return false;
     const airline = input.airline.trim();
@@ -3375,7 +3406,11 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  const addVisited = async (rows: Pick<ManualVisitedPlace, 'name' | 'kind' | 'country'>[]): Promise<boolean> => {
+  const addVisitedPlaces: AppStateValue['addVisitedPlaces'] = async (countries, city) => {
+    const rows: Pick<ManualVisitedPlace, 'name' | 'kind' | 'country'>[] = [
+      ...countries.map((name) => ({ name, kind: 'country' as const, country: name })),
+      ...(city ? [{ name: city.name.trim(), kind: 'city' as const, country: canonicalCountry(city.country) }] : []),
+    ];
     if (!profile || rows.length === 0) return false;
     // One insert: friends who follow this get one alert, not one per country.
     const { data, error } = await supabase
@@ -3386,16 +3421,6 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     setManualVisitedPlaces((prev) => [...(data as any[]).map(mapVisitedPlaceRow), ...prev]);
     return true;
   };
-
-  const addManualVisitedPlace = async (name: string, kind: 'country' | 'city', country: string | null) => {
-    const trimmed = name.trim();
-    if (!trimmed) return false;
-    const listed = canonicalCountry(country);
-    return addVisited([{ name: kind === 'country' ? listed ?? trimmed : trimmed, kind, country: listed }]);
-  };
-
-  const addVisitedCountries = (names: string[]) =>
-    addVisited(names.map((name) => ({ name, kind: 'country' as const, country: name })));
 
   const removeManualVisitedPlace = async (id: string) => {
     if (!profile) return;
@@ -3590,7 +3615,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       blockedUserIds,
       incomingRequests,
       outgoingRequests,
-      notifications,
+      notifications: shownNotifications,
       notificationsState,
       markChatRead,
       markNotificationRead,
@@ -3679,6 +3704,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       toggleVisited,
       toggleRecommended,
       toggleFavoriteDestination,
+      saveFavoriteDestination,
       addLoyaltyMembership,
       removeLoyaltyMembership,
       addWishlistItem,
@@ -3686,8 +3712,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       addPersonalDocument,
       updatePersonalDocument,
       removePersonalDocument,
-      addManualVisitedPlace,
-      addVisitedCountries,
+      addVisitedPlaces,
       removeManualVisitedPlace,
       addTripTemplate,
       removeTripTemplate,
@@ -3729,7 +3754,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       blockedUserIds,
       incomingRequests,
       outgoingRequests,
-      notifications,
+      shownNotifications,
       notificationsState,
       communitiesFailed,
       guideRemaining,

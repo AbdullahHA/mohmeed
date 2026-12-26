@@ -38,13 +38,12 @@ export default function ProfileTiles() {
 
   const urgent = getUrgentPersonalDocuments(personalDocuments, tripsAbroad(trips, allDestinations)).length;
   const totals = useMemo(() => walletTotals(trips, profile?.id, currency), [trips, profile?.id, currency]);
-  // With more than one currency there's no single number to show.
-  const wallet =
-    totals.length === 0
-      ? 'كل شي متوازن'
-      : totals.length > 1
-        ? 'فيها مبالغ تنتظرك'
-        : `${totals[0].net > 0 ? 'لك' : 'عليك'} ${formatAmount(Math.abs(totals[0].net))} ${totals[0].currency.symbol}`;
+  // With more than one amount there's no single number to show.
+  const amounts = totals.flatMap(({ currency: { symbol }, owedToMe, owedByMe }) => [
+    ...(owedToMe > 0 ? [`لك ${formatAmount(owedToMe)} ${symbol}`] : []),
+    ...(owedByMe > 0 ? [`عليك ${formatAmount(owedByMe)} ${symbol}`] : []),
+  ]);
+  const wallet = amounts.length === 0 ? 'كل شي متوازن' : amounts.length > 1 ? 'فيها مبالغ تنتظرك' : amounts[0];
 
   const tiles: Tile[] = [
     {

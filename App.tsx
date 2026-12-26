@@ -16,6 +16,7 @@ import {
   DefaultTheme,
   DarkTheme,
   createNavigationContainerRef,
+  getStateFromPath,
   type LinkingOptions,
 } from '@react-navigation/native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -31,6 +32,8 @@ import { hideSplash } from './src/lib/splash';
 import { countGuest } from './src/lib/analytics';
 import BiometricLockGate from './src/components/BiometricLockGate';
 import AlertHost from './src/components/AlertHost';
+import { LocationShareGuard } from './src/components/LocationShareBar';
+import PendingHeart from './src/components/PendingHeart';
 import UpdateNotice from './src/components/UpdateNotice';
 import EmptyState from './src/components/EmptyState';
 import NotificationTapHandler from './src/components/NotificationTapHandler';
@@ -55,6 +58,8 @@ import {
   consumePendingPlaceId,
   extractPlaceId,
   storePendingPlaceId,
+  consumeReturnPages,
+  type SavedPages,
 } from './src/lib/pendingDeepLink';
 
 /** Whose link this is. Null once the person was told why it doesn't open;
@@ -78,6 +83,10 @@ async function ownerOfProfileLink(username: string): Promise<string | null> {
     return null;
   }
 }
+
+/** Opens the pages a guest was on when they went to sign up. */
+const RETURN_PATH = 'return';
+let returnPages: SavedPages | null = null;
 
 // The link shapes wired up: a place link (yallansafer://place/<id>), a
 // community link
@@ -107,6 +116,8 @@ const linking: LinkingOptions<RootStackParamList> = {
   // capture effect below) — it's replayed from storage the moment this
   // NavigationContainer mounts, instead of being silently lost.
   async getInitialURL() {
+    // Read every time, so one that something below comes before isn't left for another day.
+    returnPages = await consumeReturnPages();
     const pendingCode = await consumePendingJoinCode();
     if (pendingCode) return `yallansafer://join/${pendingCode}`;
     const pendingUsername = await consumePendingProfileUsername();
@@ -128,6 +139,7 @@ const linking: LinkingOptions<RootStackParamList> = {
     if (pendingPlaceId) return `yallansafer://place/${pendingPlaceId}`;
     if (await consumePendingInvitePage()) return 'yallansafer://join';
     if (await hasTripDraft()) return 'yallansafer://new-trip/1';
+    if (returnPages) return `yallansafer://${RETURN_PATH}`;
     const url = await Linking.getInitialURL();
     if (!url) return undefined;
     const liveUsername = extractProfileUsername(url);
@@ -137,6 +149,8 @@ const linking: LinkingOptions<RootStackParamList> = {
     }
     return url;
   },
+  getStateFromPath: (path, options) =>
+    path === RETURN_PATH ? returnPages ?? undefined : getStateFromPath(path, options),
   subscribe(listener) {
     const sub = Linking.addEventListener('url', ({ url }) => {
       const username = extractProfileUsername(url);
@@ -309,6 +323,8 @@ function Gate() {
             </NavigationContainer>
             {navigationReady && Platform.OS !== 'web' ? <NotificationTapHandler navigationRef={navigationRef} /> : null}
             {navigationReady ? <UpdateNotice /> : null}
+            <PendingHeart />
+            <LocationShareGuard />
           </ChatsProvider>
         </AppStateProvider>
       </ContentProvider>
