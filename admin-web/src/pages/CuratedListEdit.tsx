@@ -10,7 +10,6 @@ import { missingFields } from '../lib/missingFields';
 
 type FormState = {
   title: string;
-  subtitle: string;
   icon: string;
   method: 'manual' | 'seasonal';
   season_start: string;
@@ -18,7 +17,7 @@ type FormState = {
   is_published: boolean;
 };
 
-const EMPTY: FormState = { title: '', subtitle: '', icon: '✨', method: 'manual', season_start: '', season_end: '', is_published: false };
+const EMPTY: FormState = { title: '', icon: '✨', method: 'manual', season_start: '', season_end: '', is_published: false };
 
 type Item = { place_id: string; name: string; image_url: string; sort_order: number };
 
@@ -52,13 +51,12 @@ export default function CuratedListEdit() {
     (async () => {
       const { data } = await supabase
         .from('curated_lists')
-        .select('title,subtitle,icon,method,season_start,season_end,is_published')
+        .select('title,icon,method,season_start,season_end,is_published')
         .eq('id', id)
         .single();
       if (data) {
         setForm({
           title: data.title,
-          subtitle: data.subtitle ?? '',
           icon: data.icon,
           method: data.method,
           season_start: data.season_start ?? '',
@@ -91,7 +89,6 @@ export default function CuratedListEdit() {
     setError(null);
     const payload = {
       title: form.title.trim(),
-      subtitle: form.subtitle.trim() || null,
       icon: form.icon.trim() || '✨',
       method: form.method,
       season_start: form.method === 'seasonal' ? form.season_start || null : null,
@@ -177,9 +174,6 @@ export default function CuratedListEdit() {
       <div className="surface-card mb-6 flex flex-col gap-4 p-5">
         <Field label="العنوان">
           <input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} className="input" />
-        </Field>
-        <Field label="وصف فرعي (اختياري)">
-          <input value={form.subtitle} onChange={(e) => setForm({ ...form, subtitle: e.target.value })} className="input" />
         </Field>
         <Field label="الأيقونة">
           <IconPicker value={form.icon} onChange={(icon) => setForm({ ...form, icon })} />

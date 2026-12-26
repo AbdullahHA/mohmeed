@@ -72,9 +72,9 @@ export default function Team() {
   const [memberError, setMemberError] = useState<string | null>(null);
 
   const load = async () => {
-    const { data } = await supabase.rpc('admin_list_profiles');
+    // Only the team is asked for: the server stops at 1000 rows, and the rest of them are travelers.
+    const { data } = await supabase.rpc('admin_list_profiles').eq('is_admin', true).order('id');
     const admins = ((data ?? []) as any[])
-      .filter((r) => r.is_admin)
       .sort((a, b) => a.name.localeCompare(b.name))
       .map((r) => ({ id: r.id, name: r.name, username: r.username, admin_role: r.admin_role }));
     const { data: badges } = await supabase

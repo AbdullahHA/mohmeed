@@ -85,7 +85,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signInWithGoogle: AuthState['signInWithGoogle'] = async () => {
     const { error } = await supabase.auth.signInWithOAuth({
       provider: 'google',
-      options: { redirectTo: window.location.origin + window.location.pathname },
+      // Always asks which account, or Google goes straight back into the last one.
+      options: { redirectTo: window.location.origin + window.location.pathname, queryParams: { prompt: 'select_account' } },
     });
     if (error) return { error: error.message };
     return { error: null };

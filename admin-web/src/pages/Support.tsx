@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { supabase, HANDLED_READ_HEADER } from '../lib/supabase';
 import { logAction } from '../lib/auditLog';
+import { countOf, DAYS, HOURS } from '../lib/arabicCount';
 import Drawer from '../components/Drawer';
 import DataTable, { type DataTableColumn } from '../components/DataTable';
 import { useToast } from '../context/ToastContext';
@@ -17,6 +18,8 @@ type Ticket = {
   created_at: string;
   updated_at: string;
   user_name?: string;
+  /** When the person wrote and we have not answered. Missing until the column is added. */
+  waiting_since?: string | null;
 };
 
 type Message = {
@@ -52,12 +55,30 @@ const STATUS_CLASS: Record<Ticket['status'], string> = {
   closed: 'bg-success-soft text-success-ink',
 };
 
+const COLUMNS = 'id,user_id,subject,type,status,app_version,device,satisfaction,created_at,updated_at';
+
+/** The person wrote last and the ticket is still open. */
+const isWaiting = (t: Ticket) => t.status !== 'closed' && !!t.waiting_since;
+
+/** Who waits for us first, the longest wait on top. The rest keep their order. */
+function waitingFirst(tickets: Ticket[]): Ticket[] {
+  const since = (t: Ticket) => (isWaiting(t) ? Date.parse(t.waiting_since!) : Infinity);
+  return [...tickets].sort((a, b) => (since(a) === since(b) ? 0 : since(a) - since(b)));
+}
+
 // Same severity-by-age idea CommunityReports.tsx uses for reports, applied
 // to how long a ticket has sat without being closed: a ticket open for days
 // with no resolution is effectively high-priority even with no explicit
 // priority field on support_tickets.
 function ageBadge(ticket: Ticket, now: number): { text: string; className: string } | null {
   if (ticket.status === 'closed') return null;
+  // Once we know who is waiting, only their wait gets a color.
+  if (ticket.waiting_since) {
+    const waited = (now - Date.parse(ticket.waiting_since)) / 3_600_000;
+    const text = waited < 24 ? countOf(Math.max(1, Math.round(waited)), HOURS) : countOf(Math.round(waited / 24), DAYS);
+    return { text: `من ${text}`, className: waited < 24 ? 'bg-success-soft text-success-ink' : waited < 72 ? 'bg-warning-soft text-warning-ink' : 'bg-destructive-soft text-destructive-ink' };
+  }
+  if (ticket.waiting_since === null) return null;
   const openedMs = now - new Date(ticket.created_at).getTime();
   const hours = openedMs / (1000 * 60 * 60);
   if (hours < 24) return { text: `مفتوحة منذ ${Math.max(1, Math.round(hours))} س`, className: 'bg-success-soft text-success-ink' };
@@ -84,18 +105,17 @@ export default function Support() {
   }, []);
 
   const load = async () => {
-    const { data } = await supabase
-      .from('support_tickets')
-      .select('id,user_id,subject,type,status,app_version,device,satisfaction,created_at,updated_at')
-      .order('updated_at', { ascending: false });
-    const rows = data ?? [];
+    const read = (columns: string) =>
+      supabase.from('support_tickets').select(columns).order('updated_at', { ascending: false }).overrideTypes<Ticket[], { merge: false }>();
+    const withWaiting = await read(`${COLUMNS},waiting_since`).setHeader(HANDLED_READ_HEADER, '1');
+    const rows = (withWaiting.error ? (await read(COLUMNS)).data : withWaiting.data) ?? [];
     const userIds = Array.from(new Set(rows.map((r) => r.user_id)));
     const { data: profiles } = userIds.length
       ? await supabase.from('profiles').select('id,name').in('id', userIds)
       : { data: [] };
     const names: Record<string, string> = {};
     (profiles ?? []).forEach((p: any) => (names[p.id] = p.name));
-    setTickets(rows.map((r) => ({ ...r, user_name: names[r.user_id] ?? r.user_id })));
+    setTickets(waitingFirst(rows.map((r) => ({ ...r, user_name: names[r.user_id] ?? r.user_id }))));
   };
 
   useEffect(() => {
@@ -218,7 +238,8 @@ export default function Support() {
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <span className="font-bold text-foreground">{t.subject}</span>
-              <span className={`shrink-0 badge ${STATUS_CLASS[t.status]}`}>{STATUS_LABEL[t.status]}</span>
+              {isWaiting(t) ? <span className="shrink-0 badge bg-warning-soft text-warning-ink">ينتظر ردك</span> : null}
+              <span className={`shrink-0 badge ${t.waiting_since !== undefined && t.status !== 'closed' ? 'bg-muted text-muted-foreground' : STATUS_CLASS[t.status]}`}>{STATUS_LABEL[t.status]}</span>
               {age ? <span className={`num shrink-0 badge ${age.className}`}>{age.text}</span> : null}
             </div>
             <div className="mt-0.5 text-xs text-muted-foreground">

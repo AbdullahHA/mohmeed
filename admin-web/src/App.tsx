@@ -20,6 +20,8 @@ import CommunityReports from './pages/CommunityReports';
 import UserReports from './pages/UserReports';
 import Users from './pages/Users';
 import Notifications from './pages/Notifications';
+import TripPackages from './pages/TripPackages';
+import TripPackageEdit from './pages/TripPackageEdit';
 import Events from './pages/Events';
 import EventEdit from './pages/EventEdit';
 import Support from './pages/Support';
@@ -44,7 +46,7 @@ import SystemHealth from './pages/SystemHealth';
 import RequireRole from './components/RequireRole';
 
 function Gate({ children }: { children: React.ReactNode }) {
-  const { session, profile, loading, needsCode, profileError, retryProfile } = useAuth();
+  const { session, profile, loading, needsCode, profileError, retryProfile, signOut } = useAuth();
 
   if (loading) {
     return <div className="flex min-h-screen items-center justify-center text-sm text-muted-foreground">جاري التحميل...</div>;
@@ -63,9 +65,14 @@ function Gate({ children }: { children: React.ReactNode }) {
   }
   if (!profile?.isAdmin) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center gap-2 bg-background p-6 text-center">
-        <p className="text-sm font-semibold text-foreground">هذا الحساب غير مصرّح له بدخول لوحة الإدارة</p>
-        <p className="text-xs text-muted-foreground">سجّل بحساب إداري (is_admin = true)</p>
+      <div className="flex min-h-screen flex-col items-center justify-center gap-3 bg-background p-6 text-center">
+        <p className="text-sm font-semibold text-foreground">هذا الحساب مو من الفريق</p>
+        <button
+          onClick={signOut}
+          className="rounded-lg whitespace-nowrap bg-primary px-5 py-2 text-sm font-bold text-primary-foreground transition-colors hover:bg-primary/90"
+        >
+          ادخل بحساب ثاني
+        </button>
       </div>
     );
   }
@@ -123,6 +130,8 @@ function Router() {
         <Route path="tour-guides" element={<RequireRole page="/tour-guides"><TourGuides /></RequireRole>} />
         <Route path="curated-lists" element={<RequireRole page="/curated-lists"><CuratedLists /></RequireRole>} />
         <Route path="curated-lists/:id" element={<RequireRole page="/curated-lists"><CuratedListEdit /></RequireRole>} />
+        <Route path="trip-packages" element={<RequireRole page="/trip-packages"><TripPackages /></RequireRole>} />
+        <Route path="trip-packages/:id" element={<RequireRole page="/trip-packages"><TripPackageEdit /></RequireRole>} />
         <Route path="home-cards" element={<RequireRole page="/home-cards"><HomeCards /></RequireRole>} />
         <Route path="school-holidays" element={<RequireRole page="/school-holidays"><SchoolHolidays /></RequireRole>} />
         <Route path="season-highlights" element={<RequireRole page="/season-highlights"><SeasonHighlights /></RequireRole>} />

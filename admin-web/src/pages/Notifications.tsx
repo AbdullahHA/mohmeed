@@ -5,7 +5,7 @@ import { logAction } from '../lib/auditLog';
 import { fetchTripStats } from '../lib/tripStats';
 import { fetchAll } from '../lib/fetchAll';
 import { fetchPushDevices } from '../lib/adminActivity';
-import { countOf, PEOPLE } from '../lib/arabicCount';
+import { countOf, DEVICES, PEOPLE } from '../lib/arabicCount';
 import { useConfirm } from '../context/ConfirmContext';
 
 type LogEntry = { id: string; title: string; body: string; recipient_count: number; sent_at: string };
@@ -35,6 +35,7 @@ export default function Notifications() {
   const [tokenCount, setTokenCount] = useState<number | null>(null);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [sentNote, setSentNote] = useState<string | null>(null);
   const [log, setLog] = useState<LogEntry[]>([]);
   // Empty until 0094_release_january.sql is run.
   const [reach, setReach] = useState<Map<string, Reach>>(new Map());
@@ -95,6 +96,7 @@ export default function Notifications() {
     if (!canSubmit || !profile) return;
     setSending(true);
     setError(null);
+    setSentNote(null);
 
     let audience: Awaited<ReturnType<typeof loadAudience>>;
     try {
@@ -154,6 +156,8 @@ export default function Notifications() {
     setSending(false);
     if (failure) setError(`وصل الإشعار إلى ${delivered} جهاز ثم توقف: ${failure}. لا تعيد الإرسال للكل، بيتكرر عليهم.`);
     else if (logError) setError('انرسل الإشعار، لكن ما انحفظ في السجل تحت. لا تعيد إرساله.');
+    else if (delivered === 0) setError('راح الإشعار، لكن ما وصل لأي جهاز.');
+    else setSentNote(`انرسل ${delivered > 2 ? 'لـ ' : 'ل'}${countOf(delivered, DEVICES)}`);
     logAction({
       type: 'data',
       action: 'إرسال إشعار جماعي',
@@ -200,6 +204,7 @@ export default function Notifications() {
           <textarea value={body} onChange={(e) => setBody(e.target.value)} rows={3} className="input" placeholder="اكتب محتوى الإشعار هنا..." />
         </div>
         {error ? <p className="text-sm text-destructive">{error}</p> : null}
+        {sentNote ? <p role="status" className="text-sm font-semibold text-success-ink">{sentNote}</p> : null}
         <button
           onClick={handleSend}
           disabled={!canSubmit}

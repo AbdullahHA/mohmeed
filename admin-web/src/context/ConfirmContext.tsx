@@ -7,6 +7,8 @@ type ConfirmOptions = {
   confirmLabel?: string;
   cancelLabel?: string;
   destructive?: boolean;
+  /** The button works only after this is typed. */
+  typeToConfirm?: string;
 };
 
 type PendingConfirm = ConfirmOptions & { resolve: (value: boolean) => void };
@@ -19,10 +21,13 @@ const ConfirmContext = createContext<ConfirmState | undefined>(undefined);
 
 export function ConfirmProvider({ children }: { children: ReactNode }) {
   const [pending, setPending] = useState<PendingConfirm | null>(null);
+  const [typed, setTyped] = useState('');
+  const locked = !!pending?.typeToConfirm && typed.trim().replace(/^@/, '').toLowerCase() !== pending.typeToConfirm.toLowerCase();
 
   const confirm = useCallback((options: ConfirmOptions | string) => {
     const opts = typeof options === 'string' ? { title: options } : options;
     return new Promise<boolean>((resolve) => {
+      setTyped('');
       setPending({ ...opts, resolve });
     });
   }, []);
@@ -66,11 +71,29 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
                   ) : (
                     <div className="mb-5" />
                   )}
+                  {pending.typeToConfirm ? (
+                    <label className="mb-5 block text-xs font-semibold text-foreground">
+                      <span className="mb-1 block">
+                        اكتب المعرّف <bdi className="select-all">{pending.typeToConfirm}</bdi> للتأكيد
+                      </span>
+                      <input
+                        autoFocus
+                        dir="ltr"
+                        autoComplete="off"
+                        autoCapitalize="none"
+                        spellCheck={false}
+                        value={typed}
+                        onChange={(e) => setTyped(e.target.value)}
+                        className="input"
+                      />
+                    </label>
+                  ) : null}
                   <div className="flex items-center justify-end gap-3">
                     <button
-                      autoFocus
+                      autoFocus={!pending.typeToConfirm}
+                      disabled={locked}
                       onClick={() => close(true)}
-                      className={`rounded-lg whitespace-nowrap px-4 py-2 text-xs font-bold text-white transition-colors ${
+                      className={`rounded-lg disabled:opacity-50 whitespace-nowrap px-4 py-2 text-xs font-bold text-white transition-colors ${
                         pending.destructive ? 'bg-destructive hover:bg-destructive/90' : 'bg-primary hover:bg-primary/90'
                       }`}
                     >

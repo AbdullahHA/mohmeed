@@ -3,6 +3,7 @@ import { supabase } from '../lib/supabase';
 import { logAction } from '../lib/auditLog';
 import { useToast } from '../context/ToastContext';
 import { useConfirm } from '../context/ConfirmContext';
+import PhotoViewer from '../components/PhotoViewer';
 import DataTable, { type DataTableColumn } from '../components/DataTable';
 
 type Post = {
@@ -33,6 +34,7 @@ export default function PostsReviews() {
   const [tab, setTab] = useState<Tab>('posts');
   const [posts, setPosts] = useState<Post[] | null>(null);
   const [reviews, setReviews] = useState<Review[] | null>(null);
+  const [viewing, setViewing] = useState<Post | null>(null);
   const { showToast } = useToast();
   const confirm = useConfirm();
 
@@ -122,10 +124,17 @@ export default function PostsReviews() {
       key: 'content',
       label: 'المنشور',
       render: (p) => (
-        <div className="flex items-center gap-3">
-          <img src={p.image_url} alt="" className="h-10 w-10 shrink-0 rounded-md object-cover" />
-          <div>
-            <div className="max-w-xs truncate text-foreground">{p.caption || <span className="text-muted-foreground">بدون نص</span>}</div>
+        <div className="flex items-start gap-3">
+          <button
+            type="button"
+            onClick={() => setViewing(p)}
+            aria-label="تكبير الصورة"
+            className="shrink-0 cursor-zoom-in overflow-hidden rounded-md transition-opacity hover:opacity-85"
+          >
+            <img src={p.image_url} alt="" className="h-14 w-14 object-cover" />
+          </button>
+          <div className="min-w-0 flex-1">
+            <div className="leading-6 whitespace-pre-line text-foreground [overflow-wrap:anywhere]">{p.caption || <span className="text-muted-foreground">بدون نص</span>}</div>
             <div className="text-xs text-muted-foreground">{p.user_name} · {new Date(p.created_at).toLocaleDateString('ar-SA-u-ca-gregory-nu-latn')}</div>
           </div>
         </div>
@@ -166,7 +175,7 @@ export default function PostsReviews() {
           <div className="flex items-center gap-1 font-bold text-foreground">
             {r.place_name ?? r.place_id} <span className="text-gold-ink">{'★'.repeat(r.stars)}</span>
           </div>
-          {r.note ? <div className="max-w-xs truncate text-xs text-muted-foreground">{r.note}</div> : null}
+          {r.note ? <div className="text-xs leading-5 whitespace-pre-line text-muted-foreground [overflow-wrap:anywhere]">{r.note}</div> : null}
           <div className="text-xs text-muted-foreground">{r.user_name} · {new Date(r.created_at).toLocaleDateString('ar-SA-u-ca-gregory-nu-latn')}</div>
         </div>
       ),
@@ -225,6 +234,7 @@ export default function PostsReviews() {
       ) : (
         <DataTable columns={reviewColumns} rows={reviews} rowKey={(r) => r.id} emptyMessage="ما فيه تقييمات بعد" />
       )}
+      {viewing ? <PhotoViewer url={viewing.image_url} caption={viewing.caption} onClose={() => setViewing(null)} /> : null}
     </div>
   );
 }

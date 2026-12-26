@@ -3,6 +3,9 @@ type Forms = { one: string; two: string; few: string; many: string };
 export const PLACES: Forms = { one: 'مكان واحد', two: 'مكانين', few: 'أماكن', many: 'مكان' };
 export const STAMPS: Forms = { one: 'ختم سفر واحد', two: 'ختمين سفر', few: 'أختام سفر', many: 'ختم سفر' };
 export const PEOPLE: Forms = { one: 'شخص واحد', two: 'شخصين', few: 'أشخاص', many: 'شخص' };
+export const DEVICES: Forms = { one: 'جهاز واحد', two: 'جهازين', few: 'أجهزة', many: 'جهاز' };
+export const HOURS: Forms = { one: 'ساعة', two: 'ساعتين', few: 'ساعات', many: 'ساعة' };
+export const DAYS: Forms = { one: 'يوم واحد', two: 'يومين', few: 'أيام', many: 'يوم' };
 export const REPORTS: Forms = { one: 'بلاغ واحد', two: 'بلاغين', few: 'بلاغات', many: 'بلاغ' };
 
 /** Arabic counting: مكان واحد، مكانين، 5 أماكن، 12 مكان. Same rule as src/lib/arabicCount.ts in the app. */

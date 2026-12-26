@@ -34,6 +34,25 @@ async function countHidden(): Promise<number | null> {
   return count ?? (error ? null : 0);
 }
 
+/** Tickets where the person wrote last. Null while the column for it is missing. */
+async function countWaitingTickets(): Promise<number | null> {
+  const { count } = await supabase
+    .from('support_tickets')
+    .select('id', { count: 'exact', head: true })
+    .not('waiting_since', 'is', null)
+    .neq('status', 'closed')
+    .setHeader(HANDLED_READ_HEADER, '1');
+  return count;
+}
+
+async function countSource(source: Source): Promise<{ label: string; count: number | null }> {
+  if (source.table === 'support_tickets') {
+    const waiting = await countWaitingTickets();
+    if (waiting !== null) return { label: 'تذاكر تنتظر ردك', count: waiting };
+  }
+  return { label: source.label, count: await countOpen(source) };
+}
+
 export type Alerts = {
   /** What is waiting. Null until the first counts arrive. */
   sources: AlertSource[] | null;
@@ -56,11 +75,11 @@ export function useAlertSources(role: AdminRole, refreshKey: string): Alerts {
       const counted = [
         // Support can see these but not decide on them.
         ...(['owner', 'mod'].includes(role)
-          ? [{ to: '/user-reports' as PageKey, label: 'محتوى انخفى وينتظر قرارك', count: countHidden }]
+          ? [{ to: '/user-reports' as PageKey, count: async () => ({ label: 'محتوى انخفى وينتظر قرارك', count: await countHidden() }) }]
           : []),
-        ...SOURCES.filter((s) => !s.roles || s.roles.includes(role)).map((s) => ({ to: s.to, label: s.label, count: () => countOpen(s) })),
+        ...SOURCES.filter((s) => !s.roles || s.roles.includes(role)).map((s) => ({ to: s.to, count: () => countSource(s) })),
       ].filter((s) => canAccess(role, s.to));
-      const results = await Promise.all(counted.map(async (s) => ({ ...s, count: await s.count() })));
+      const results = await Promise.all(counted.map(async (s) => ({ to: s.to, ...(await s.count()) })));
       if (cancelled) return;
       setLoaded({
         role,

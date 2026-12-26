@@ -69,3 +69,19 @@ export const TIME_ZONES: [zone: string, label: string][] = [
   ['America/Vancouver', 'كندا (فانكوفر)'],
   ['America/Sao_Paulo', 'البرازيل (ساو باولو)'],
 ];
+
+/** What a city without a time zone of its own is shown in. */
+export const DEFAULT_ZONE = 'Asia/Riyadh';
+
+/** What the clock at that place shows, as a datetime-local field takes it: "2027-01-03T20:00". */
+export const wallTime = (iso: string, zone: string) =>
+  new Date(iso).toLocaleString('sv-SE', { timeZone: zone }).slice(0, 16).replace(' ', 'T');
+
+/** The moment that place's clock shows this. The opposite of wallTime. */
+export function momentOf(wall: string, zone: string): string {
+  const asUtc = Date.parse(`${wall}Z`);
+  const offsetAt = (ms: number) => Date.parse(`${wallTime(new Date(ms).toISOString(), zone)}Z`) - Math.floor(ms / 60000) * 60000;
+  // The second pass is for a day the clocks change.
+  const guess = asUtc - offsetAt(asUtc);
+  return new Date(asUtc - offsetAt(guess)).toISOString();
+}

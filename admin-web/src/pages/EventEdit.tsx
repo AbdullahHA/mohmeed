@@ -1,25 +1,28 @@
 import { useEffect, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { fetchAll } from '../lib/fetchAll';
 import { logAction } from '../lib/auditLog';
 import { friendlyDbError } from '../lib/friendlyError';
 import ImageSearchPicker from '../components/ImageSearchPicker';
 import { missingFields } from '../lib/missingFields';
+import { fetchCities, findCity, type City } from '../lib/cities';
+import { DEFAULT_ZONE, momentOf, wallTime } from '../lib/timeZones';
 
 type Place = { id: string; name: string };
 
 type FormState = {
   name: string;
+  /** The destination's name when it is one of ours. */
   city: string;
   category: string;
+  /** What the clock in the event's city shows, as is the end. */
   starts_at: string;
   ends_at: string;
   place_id: string;
   official_url: string;
   audience: 'public' | 'internal' | 'kids' | 'women_only';
   is_draft: boolean;
-  notify_interested: boolean;
   image_url: string;
   price_from: string;
 };
@@ -34,16 +37,11 @@ const EMPTY: FormState = {
   official_url: '',
   audience: 'public',
   is_draft: true,
-  notify_interested: true,
   image_url: '',
   price_from: '',
 };
 
-function toLocalInput(iso: string) {
-  const d = new Date(iso);
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-}
+const zoneOf = (city: City | undefined) => city?.time_zone ?? DEFAULT_ZONE;
 
 export default function EventEdit() {
   const { id } = useParams();
@@ -51,6 +49,11 @@ export default function EventEdit() {
   const navigate = useNavigate();
   const [form, setForm] = useState<FormState>(EMPTY);
   const [places, setPlaces] = useState<Place[]>([]);
+  const [cities, setCities] = useState<City[]>([]);
+  /** The times as they are in the database. */
+  const [saved, setSaved] = useState<{ starts_at: string; ends_at: string } | null>(null);
+  /** The event's city when it isn't one of our destinations. It stays in the list. */
+  const [otherCity, setOtherCity] = useState<string | null>(null);
   const [loading, setLoading] = useState(!isNew);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -65,25 +68,27 @@ export default function EventEdit() {
   }, []);
 
   useEffect(() => {
+    const readCities = fetchCities();
+    readCities.then(setCities);
     if (isNew) return;
     (async () => {
-      const { data } = await supabase
-        .from('events')
-        .select('*')
-        .eq('id', id)
-        .single();
+      // The times can't be shown before the city's time zone is known.
+      const [{ data }, allCities] = await Promise.all([supabase.from('events').select('*').eq('id', id).single(), readCities]);
       if (data) {
+        const eventCity = findCity(allCities, data.city);
+        const zone = zoneOf(eventCity);
+        if (!eventCity) setOtherCity(data.city);
+        setSaved({ starts_at: data.starts_at, ends_at: data.ends_at });
         setForm({
           name: data.name,
-          city: data.city,
+          city: eventCity?.name ?? data.city,
           category: data.category,
-          starts_at: toLocalInput(data.starts_at),
-          ends_at: toLocalInput(data.ends_at),
+          starts_at: wallTime(data.starts_at, zone),
+          ends_at: wallTime(data.ends_at, zone),
           place_id: data.place_id ?? '',
           official_url: data.official_url ?? '',
           audience: data.audience,
           is_draft: data.is_draft,
-          notify_interested: data.notify_interested,
           image_url: data.image_url ?? '',
           price_from: data.price_from == null ? '' : String(data.price_from),
         });
@@ -91,6 +96,10 @@ export default function EventEdit() {
       setLoading(false);
     })();
   }, [id, isNew]);
+
+  const city = findCity(cities, form.city);
+  const zone = zoneOf(city);
+  const clockName = city?.time_zone ? `بتوقيت ${city.name}` : 'بتوقيت السعودية';
 
   const handleSave = async () => {
     const missing = missingFields({
@@ -101,7 +110,12 @@ export default function EventEdit() {
       إلى: form.ends_at,
     });
     if (missing) return setError(missing);
-    if (new Date(form.ends_at) < new Date(form.starts_at)) {
+    // A time nobody touched is sent back exactly as it was.
+    const toSave = (key: 'starts_at' | 'ends_at') =>
+      saved && wallTime(saved[key], zone) === form[key] ? saved[key] : momentOf(form[key], zone);
+    const starts_at = toSave('starts_at');
+    const ends_at = toSave('ends_at');
+    if (new Date(ends_at) < new Date(starts_at)) {
       setError('تاريخ الانتهاء لازم يكون بعد تاريخ البداية');
       return;
     }
@@ -116,13 +130,12 @@ export default function EventEdit() {
       name: form.name.trim(),
       city: form.city.trim(),
       category: form.category.trim(),
-      starts_at: new Date(form.starts_at).toISOString(),
-      ends_at: new Date(form.ends_at).toISOString(),
+      starts_at,
+      ends_at,
       place_id: form.place_id || null,
       official_url: form.official_url.trim() || null,
       audience: form.audience,
       is_draft: form.is_draft,
-      notify_interested: form.notify_interested,
       image_url: form.image_url.trim() || null,
       price_from: price,
     };
@@ -158,14 +171,27 @@ export default function EventEdit() {
         </Field>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label="المدينة">
-            <input value={form.city} onChange={(e) => setForm({ ...form, city: e.target.value })} className="input" />
+            <select aria-label="المدينة" value={form.city} onChange={(e) => setForm({ ...form, city: e.target.value })} className="input">
+              <option value="">اختر المدينة</option>
+              {otherCity ? <option value={otherCity}>{otherCity}</option> : null}
+              {cities.map((c) => (
+                <option key={c.id} value={c.name}>{c.name}</option>
+              ))}
+            </select>
+            <p className="mt-1 text-xs text-muted-foreground">
+              ما لقيت المدينة؟ أضفها من{' '}
+              <Link to="/destinations" className="font-bold text-primary-ink underline underline-offset-2">
+                الوجهات
+              </Link>
+              .
+            </p>
           </Field>
           <Field label="التصنيف">
             <input value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} className="input" />
           </Field>
         </div>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <Field label="من">
+          <Field label="من" note={clockName}>
             <input
               type="datetime-local"
               value={form.starts_at}
@@ -174,7 +200,7 @@ export default function EventEdit() {
               className="input"
             />
           </Field>
-          <Field label="إلى">
+          <Field label="إلى" note={clockName}>
             <input
               type="datetime-local"
               value={form.ends_at}
@@ -184,6 +210,14 @@ export default function EventEdit() {
             />
           </Field>
         </div>
+        {city && !city.time_zone ? (
+          <p className="-mt-2 text-xs text-muted-foreground">
+            ما تحددت المنطقة الزمنية لهذي المدينة.{' '}
+            <Link to={`/destinations/${city.id}`} className="font-bold text-primary-ink underline underline-offset-2">
+              حددها من صفحتها
+            </Link>
+          </p>
+        ) : null}
         <Field label="صورة الفعالية (اختياري)">
           <div className="flex items-center gap-2">
             <input
@@ -267,14 +301,6 @@ export default function EventEdit() {
           <input type="checkbox" checked={form.is_draft} onChange={(e) => setForm({ ...form, is_draft: e.target.checked })} />
           مسودة (ما تظهر في التطبيق لين تُنشر)
         </label>
-        <label className="flex items-center gap-2 text-sm font-semibold text-foreground">
-          <input
-            type="checkbox"
-            checked={form.notify_interested}
-            onChange={(e) => setForm({ ...form, notify_interested: e.target.checked })}
-          />
-          تفعيل زر «مهتم» في التطبيق
-        </label>
 
         {error ? <p className="text-sm text-destructive">{error}</p> : null}
 
@@ -292,10 +318,13 @@ export default function EventEdit() {
   );
 }
 
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
+function Field({ label, note, children }: { label: string; note?: string; children: React.ReactNode }) {
   return (
     <div>
-      <label className="mb-1 block text-xs font-semibold text-muted-foreground">{label}</label>
+      <label className="mb-1 block text-xs font-semibold text-muted-foreground">
+        {label}
+        {note ? <span className="font-normal"> {note}</span> : null}
+      </label>
       {children}
     </div>
   );

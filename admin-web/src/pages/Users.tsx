@@ -10,7 +10,9 @@ import { useToast } from '../context/ToastContext';
 import { useConfirm } from '../context/ConfirmContext';
 import { usePreviewRole } from '../context/PreviewRoleContext';
 import { matchesSearch } from '../lib/foldArabic';
+import { friendlyDbError } from '../lib/friendlyError';
 import { downloadCsv } from '../lib/csv';
+import { deleteAccount, downloadAccountData, findAccountByEmail } from '../lib/accountData';
 import Drawer from '../components/Drawer';
 import DataTable, { type DataTableColumn } from '../components/DataTable';
 
@@ -30,12 +32,19 @@ export default function Users() {
   const { showToast } = useToast();
   const confirm = useConfirm();
   const { displayRole } = usePreviewRole();
+  const isOwner = displayRole === 'owner';
   const location = useLocation();
+  // An email is looked up on the server: this page never loads anyone's.
+  const email = isOwner && /^\S+@\S+\.\S+$/.test(query.trim()) ? query.trim().toLowerCase() : null;
+  const [byEmail, setByEmail] = useState<{ email: string; people: Row[]; error: string | null } | null>(null);
+  const [dataBusy, setDataBusy] = useState<'copy' | 'delete' | null>(null);
+  const [dataError, setDataError] = useState<string | null>(null);
   const openUserId = (location.state as { openUserId?: string } | null)?.openUserId;
 
   const openUser = async (u: Row) => {
     setSelected(u);
     setReason('');
+    setDataError(null);
     setStats(null);
     const [trips, checkIns] = await Promise.all([
       fetchTripStats().catch(() => null),
@@ -68,6 +77,52 @@ export default function Users() {
   };
 
   useEffect(() => {
+    if (!email) return;
+    let active = true;
+    // After the typing stops.
+    const timer = setTimeout(async () => {
+      const { ids, error } = await findAccountByEmail(email);
+      const found = ids.length ? await supabase.rpc('admin_list_profiles').in('id', ids) : null;
+      if (active) setByEmail({ email, people: (found?.data ?? []) as Row[], error: error ?? (found?.error ? friendlyDbError(found.error) : null) });
+    }, 600);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [email]);
+
+  const downloadData = async (u: Row) => {
+    setDataError(null);
+    setDataBusy('copy');
+    const error = await downloadAccountData(u.id, u.username);
+    setDataBusy(null);
+    if (error) return setDataError(error);
+    showToast('نزلت النسخة على جهازك');
+    logAction({ type: 'data', action: 'تنزيل نسخة من بيانات شخص', target: `@${u.username}` });
+  };
+
+  const removeAccount = async (u: Row) => {
+    setDataError(null);
+    const sure = await confirm({
+      title: `حذف حساب ${u.name} نهائيًا؟`,
+      description: 'ينحذف الحساب وكل اللي فيه: الرحلات والصور والرسائل والوثائق. وما يرجع أبدًا.\nإذا انطلبت نسخة من البيانات، نزّلها قبل الحذف.',
+      confirmLabel: 'حذف نهائي',
+      destructive: true,
+      typeToConfirm: u.username,
+    });
+    if (!sure) return;
+    setDataBusy('delete');
+    const error = await deleteAccount(u.id);
+    setDataBusy(null);
+    if (error) return setDataError(error);
+    showToast('انحذف الحساب');
+    logAction({ type: 'data', action: 'حذف حساب شخص', target: `@${u.username}` });
+    setSelected(null);
+    setRows((prev) => prev && prev.filter((r) => r.id !== u.id));
+    setByEmail((prev) => prev && { ...prev, people: prev.people.filter((r) => r.id !== u.id) });
+  };
+
+  useEffect(() => {
     fetchSuspended().then(setSuspendedIds);
     (async () => {
       const data = await fetchAll<any>((from, to) =>
@@ -84,9 +139,10 @@ export default function Users() {
   // Not the numbers of whoever was opened before.
   const shownStats = stats?.userId === selected?.id ? stats : null;
 
-  const filtered = (rows ?? []).filter((r) => {
-    return matchesSearch(r.name, query) || matchesSearch(r.username, query);
-  });
+  const emailResult = email && byEmail?.email === email ? byEmail : null;
+  const filtered = email
+    ? emailResult?.people ?? []
+    : (rows ?? []).filter((r) => matchesSearch(r.name, query) || matchesSearch(r.username, query));
 
   const columns: DataTableColumn<Row>[] = [
     {
@@ -125,7 +181,7 @@ export default function Users() {
         <input
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="بحث بالاسم أو المعرّف..."
+          placeholder={isOwner ? 'بحث بالاسم أو المعرّف أو الإيميل...' : 'بحث بالاسم أو المعرّف...'}
           className="input min-w-0 flex-1 sm:max-w-sm"
         />
         <button
@@ -155,10 +211,10 @@ export default function Users() {
 
       <DataTable
         columns={columns}
-        rows={rows === null ? null : filtered}
+        rows={rows === null || (email && !emailResult) ? null : filtered}
         rowKey={(u) => u.id}
         onRowClick={openUser}
-        emptyMessage="ما فيه نتائج"
+        emptyMessage={emailResult ? emailResult.error ?? 'ما فيه حساب بهذا الإيميل. لازم يكون الإيميل كامل.' : 'ما فيه نتائج'}
       />
 
       <Drawer open={selected != null} onClose={() => setSelected(null)} title={selected?.name ?? ''}>
@@ -221,6 +277,32 @@ export default function Users() {
                     </button>
                   </>
                 )}
+              </div>
+            ) : null}
+
+            {isOwner ? (
+              <div className="mt-6 border-t border-border pt-4">
+                <h3 className="mb-1 text-xs font-bold text-muted-foreground">بيانات الشخص</h3>
+                <p className="mb-3 text-xs leading-5 text-muted-foreground">
+                  إذا وصلك طلب بالإيميل، تأكد إنه من إيميل الحساب نفسه.
+                </p>
+                <div className="flex flex-col gap-2">
+                  <button
+                    onClick={() => downloadData(selected)}
+                    disabled={dataBusy !== null}
+                    className="min-h-11 rounded-lg whitespace-nowrap border border-border px-4 py-2 text-sm font-bold text-foreground transition-colors hover:bg-muted disabled:opacity-50"
+                  >
+                    {dataBusy === 'copy' ? 'جاري التجهيز...' : 'تنزيل نسخة من البيانات'}
+                  </button>
+                  {selected.is_admin ? (
+                    <p className="text-xs leading-5 text-muted-foreground">هذا الحساب من الفريق. لحذفه أزله من صفحة الفريق أول.</p>
+                  ) : (
+                    <button onClick={() => removeAccount(selected)} disabled={dataBusy !== null} className="btn-danger">
+                      {dataBusy === 'delete' ? 'جاري الحذف...' : 'حذف الحساب نهائيًا'}
+                    </button>
+                  )}
+                </div>
+                {dataError ? <p role="alert" className="mt-3 text-sm text-destructive">{dataError}</p> : null}
               </div>
             ) : null}
           </div>

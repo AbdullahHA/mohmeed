@@ -10,6 +10,7 @@ import Switch from '../components/Switch';
 import { countOf, PLACES, STAMPS } from '../lib/arabicCount';
 import { friendlyDbError } from '../lib/friendlyError';
 import { missingFields } from '../lib/missingFields';
+import { MONTHS } from '../lib/months';
 import { TIME_ZONES } from '../lib/timeZones';
 
 type FormState = {
@@ -19,14 +20,18 @@ type FormState = {
   tagline: string;
   image_url: string;
   why_visit: string;
-  trending: boolean;
+  /** 1 to 12. */
+  best_months: number[];
+  interests: string[];
   latitude: string;
   longitude: string;
   /** IANA name, empty when not set. */
   time_zone: string;
 };
 
-const COLUMNS = 'id,name,country,tagline,image_url,why_visit,trending,latitude,longitude,time_zone';
+const COLUMNS = 'id,name,country,tagline,image_url,why_visit,best_months,interests,latitude,longitude,time_zone';
+// Same words as INTEREST_TAGS in the app's src/data/destinations.ts: a city suits a person when the words match.
+const INTERESTS = ['مغامرة', 'شواطئ', 'ثقافة', 'عائلي', 'رومانسي', 'طبيعة'];
 // What fits on the city's card in the app.
 const TAGLINE_LIMIT = 25;
 
@@ -57,7 +62,8 @@ const EMPTY: FormState = {
   tagline: '',
   image_url: '',
   why_visit: '',
-  trending: false,
+  best_months: [],
+  interests: [],
   latitude: '',
   longitude: '',
   time_zone: '',
@@ -98,6 +104,8 @@ export default function DestinationEdit() {
       if (data) {
         setForm({
           ...(data as any),
+          best_months: data.best_months ?? [],
+          interests: data.interests ?? [],
           latitude: data.latitude != null ? String(data.latitude) : '',
           longitude: data.longitude != null ? String(data.longitude) : '',
           time_zone: data.time_zone ?? '',
@@ -127,7 +135,8 @@ export default function DestinationEdit() {
       tagline: form.tagline.trim(),
       image_url: form.image_url.trim(),
       why_visit: form.why_visit.trim(),
-      trending: form.trending,
+      best_months: form.best_months,
+      interests: form.interests,
       latitude,
       longitude,
       time_zone: form.time_zone || null,
@@ -244,6 +253,21 @@ export default function DestinationEdit() {
             className="input"
           />
         </Field>
+        <Choices
+          label="أحسن الأشهر"
+          options={MONTHS.map((name, i) => ({ value: i + 1, name }))}
+          chosen={form.best_months}
+          onChange={(best_months) => setForm({ ...form, best_months })}
+          emptyNote="ما اخترت ولا شهر، فالمدينة ما تطلع لحالها في صفحة الشهر بالتطبيق."
+        />
+        <Choices
+          label="الاهتمامات"
+          // A word saved before that isn't in the list stays, and can be taken off.
+          options={[...new Set([...INTERESTS, ...form.interests])].map((name) => ({ value: name, name }))}
+          chosen={form.interests}
+          onChange={(interests) => setForm({ ...form, interests })}
+          emptyNote="ما اخترت ولا اهتمام، فالمدينة تنزل آخر الترشيحات."
+        />
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label="خط العرض (latitude)">
             <input
@@ -278,10 +302,6 @@ export default function DestinationEdit() {
             ))}
           </select>
         </Field>
-        <label className="flex items-center gap-2 text-sm font-semibold text-foreground">
-          <input type="checkbox" checked={form.trending} onChange={(e) => setForm({ ...form, trending: e.target.checked })} />
-          رائجة الآن
-        </label>
         {savedHidden !== null ? (
           <div className="flex items-center justify-between gap-4 border-t border-border pt-4">
             <div>
@@ -331,5 +351,45 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
       <label className="mb-1 block text-xs font-semibold text-muted-foreground">{label}</label>
       {children}
     </div>
+  );
+}
+
+function Choices<T extends string | number>({
+  label,
+  options,
+  chosen,
+  onChange,
+  emptyNote,
+}: {
+  label: string;
+  options: { value: T; name: string }[];
+  chosen: T[];
+  onChange: (chosen: T[]) => void;
+  /** What leaving it empty does in the app. */
+  emptyNote: string;
+}) {
+  return (
+    <fieldset>
+      <legend className="mb-1 text-xs font-semibold text-muted-foreground">{label}</legend>
+      <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+        {options.map(({ value, name }) => {
+          const on = chosen.includes(value);
+          return (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={on}
+              onClick={() => onChange(on ? chosen.filter((v) => v !== value) : [...chosen, value])}
+              className={`rounded-lg border px-2 py-2 text-xs font-semibold transition-colors ${
+                on ? 'border-primary bg-secondary text-primary-ink' : 'border-border text-foreground hover:bg-muted'
+              }`}
+            >
+              {name}
+            </button>
+          );
+        })}
+      </div>
+      {chosen.length === 0 ? <p className="mt-2 rounded-md bg-gold-soft px-3 py-2 text-xs font-semibold leading-5 text-gold-ink">{emptyNote}</p> : null}
+    </fieldset>
   );
 }

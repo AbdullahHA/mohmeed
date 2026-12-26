@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
+import { fetchCities, findCity, type City } from '../lib/cities';
+import { DEFAULT_ZONE } from '../lib/timeZones';
 import { downloadCsv } from '../lib/csv';
 import { logAction } from '../lib/auditLog';
 import { useToast } from '../context/ToastContext';
@@ -55,13 +57,14 @@ function computeStatus(row: Row): Status {
   return 'ongoing';
 }
 
-function fmtDate(iso: string) {
-  return new Date(iso).toLocaleDateString('ar-SA-u-ca-gregory-nu-latn', { day: 'numeric', month: 'short', year: 'numeric' });
+function fmtDate(iso: string, timeZone: string) {
+  return new Date(iso).toLocaleDateString('ar-SA-u-ca-gregory-nu-latn', { timeZone, day: 'numeric', month: 'short', year: 'numeric' });
 }
 
 export default function Events() {
   const navigate = useNavigate();
   const [rows, setRows] = useState<Row[] | null>(null);
+  const [cities, setCities] = useState<City[]>([]);
   const [tab, setTab] = useState<Tab>('all');
   const { showToast } = useToast();
   const confirm = useConfirm();
@@ -76,6 +79,7 @@ export default function Events() {
 
   useEffect(() => {
     load();
+    fetchCities().then(setCities);
   }, []);
 
   const withStatus = useMemo(() => (rows ?? []).map((r) => ({ ...r, status: computeStatus(r) })), [rows]);
@@ -112,7 +116,10 @@ export default function Events() {
       key: 'dates',
       label: 'التاريخ',
       className: 'num text-xs text-muted-foreground',
-      render: (e) => `${fmtDate(e.starts_at)} — ${fmtDate(e.ends_at)}`,
+      render: (e) => {
+        const zone = findCity(cities, e.city)?.time_zone ?? DEFAULT_ZONE;
+        return `${fmtDate(e.starts_at, zone)} – ${fmtDate(e.ends_at, zone)}`;
+      },
     },
     {
       key: 'actions',
@@ -165,8 +172,7 @@ export default function Events() {
         </div>
       </div>
       <p className="mb-4 text-sm text-muted-foreground">
-        التطبيق يعرض الرابط الرسمي فقط — بلا حجز ولا أسعار ولا دفع. التذكير الآلي قبل الفعالية بيومين لسه ما بُني (يحتاج جدولة تلقائية
-        غير موجودة بالمشروع حالياً)، بس «مهتم» يسجَّل فعليًا من التطبيق استعدادًا له.
+        التطبيق يعرض الفعالية ورابطها الرسمي، والحجز والدفع من موقعها.
       </p>
 
       <div className="mb-4 flex gap-1 overflow-x-auto">

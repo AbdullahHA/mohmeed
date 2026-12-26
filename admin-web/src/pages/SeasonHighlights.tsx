@@ -4,6 +4,7 @@ import { supabase } from '../lib/supabase';
 import { logAction } from '../lib/auditLog';
 import { friendlyDbError } from '../lib/friendlyError';
 import { missingFields } from '../lib/missingFields';
+import { MONTHS } from '../lib/months';
 import { storePhoto } from '../lib/dashboardPhotos';
 import { useConfirm } from '../context/ConfirmContext';
 import { useToast } from '../context/ToastContext';
@@ -22,7 +23,6 @@ type Row = {
 type Destination = { id: string; name: string; image_url: string };
 type Form = Omit<Row, 'id' | 'sort_order'> & { id: string | null };
 
-const MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 const EMPTY: Form = { id: null, label: '', image_url: null, destination_id: '', months: [], is_active: true };
 const LABEL_LIMIT = 40;
 // Shown at 80pt in the app, up to 3x on an iPhone.

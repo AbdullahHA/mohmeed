@@ -33,6 +33,7 @@ export type PageKey =
   | '/notifications'
   | '/events'
   | '/curated-lists'
+  | '/trip-packages'
   | '/season-highlights'
   | '/home-cards'
   | '/school-holidays'
@@ -64,6 +65,8 @@ export const PAGE_ROLES: Record<PageKey, AdminRole[] | '*'> = {
   '/notifications': ['owner', 'editor'],
   '/events': ['owner', 'editor', 'mod'],
   '/curated-lists': ['owner', 'editor'],
+  // Same roles as the policy in 0097_staff_roles_and_guest_counts.sql.
+  '/trip-packages': ['owner', 'editor'],
   // Same roles as the policies in 0083_message_alerts_and_season_photos.sql.
   '/season-highlights': ['owner', 'editor'],
   // Same roles as the policy in 0088_home_cards.sql.

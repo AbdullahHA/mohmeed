@@ -7,7 +7,6 @@ import DataTable, { type DataTableColumn } from '../components/DataTable';
 type Row = {
   id: string;
   title: string;
-  subtitle: string | null;
   icon: string;
   method: 'manual' | 'seasonal';
   season_start: string | null;
@@ -26,7 +25,7 @@ export default function CuratedLists() {
     (async () => {
       const { data } = await supabase
         .from('curated_lists')
-        .select('id,title,subtitle,icon,method,season_start,season_end,is_published')
+        .select('id,title,icon,method,season_start,season_end,is_published')
         .order('sort_order', { ascending: true });
       const lists = data ?? [];
       const { data: items } = await supabase.from('curated_list_items').select('list_id');
@@ -43,10 +42,7 @@ export default function CuratedLists() {
       render: (r) => (
         <div className="flex items-center gap-3">
           <IconTile emoji={r.icon} size={36} />
-          <div>
-            <div className="font-bold text-foreground">{r.title}</div>
-            {r.subtitle ? <div className="text-xs text-muted-foreground">{r.subtitle}</div> : null}
-          </div>
+          <div className="font-bold text-foreground">{r.title}</div>
         </div>
       ),
     },
