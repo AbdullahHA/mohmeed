@@ -81,6 +81,15 @@ type UserContext = {
   ageApprox?: number | null;
 };
 
+const MONTHS = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"];
+
+/** Today in Saudi Arabia: «السبت، 26 ديسمبر 2026 (17 رجب 1448 هـ)». */
+function todayText(now = new Date()): string {
+  const day = (calendar: string, options: Intl.DateTimeFormatOptions) =>
+    now.toLocaleDateString(`ar-SA-u-ca-${calendar}-nu-latn`, { ...options, day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Riyadh" });
+  return `${day("gregory", { weekday: "long" })} (${day("islamic-umalqura", {})})`;
+}
+
 function buildSystemPrompt(
   destinations: DestinationContext[],
   canSearchPlaces: boolean,
@@ -91,7 +100,8 @@ function buildSystemPrompt(
     .map((d) => {
       const hotels = (d.topHotels ?? []).join("، ");
       const restaurants = (d.topRestaurants ?? []).join("، ");
-      return `- ${d.name}: ${d.whyVisit ?? ""} أفضل الفنادق: ${hotels || "غير متوفر"}. أفضل المطاعم: ${restaurants || "غير متوفر"}.`;
+      const months = (d.bestMonths ?? []).map((m) => MONTHS[m - 1]).join("، ");
+      return `- ${d.name}: ${d.whyVisit ?? ""} أحسن الشهور: ${months || "غير متوفر"}. أفضل الفنادق: ${hotels || "غير متوفر"}. أفضل المطاعم: ${restaurants || "غير متوفر"}.`;
     })
     .join("\n");
 
@@ -134,6 +144,10 @@ function buildSystemPrompt(
 - بعده من 3 إلى 5 أسطر، كل خيار أو معلومة في سطر لحاله يبدأ بـ "• " ثم كلمة عربية، وفيه الاسم وسبب قصير (مثال: "• مطعم صحارى: أكل محلي وجلسة هادية"). لا تجمعها في فقرة وحدة.
 - السطر الأخير: سؤال أو اقتراح واحد قصير يكمل طلبه.
 إذا كان السؤال جوابه معلومة وحدة، يكفي سطر أو سطرين بدون نقاط. لا تستخدم ** ولا عناوين، ولا تعيد كلام قلته في رد سابق.
+
+التاريخ:
+- اليوم ${todayText()}. احسب منه "الشهر الجاي" و"الإجازة الجاية" وأي موعد يقوله المستخدم، ولا تكتب تاريخ اليوم إلا إذا سألك عنه.
+- لو سألك وين يسافر في وقت معين، اختر الوجهات اللي هذا الوقت من أحسن شهورها أدناه. ولو اختار هو مدينة في غير موسمها، قل له كيف جوّها وقتها وساعده فيها.
 
 الدقة:
 - المكان الواحد يُذكر مرة وحدة، حتى لو جاء اسمه في البيانات بالعربي والإنجليزي (مثل "سموير" و"Somewhere Cafe").
@@ -480,6 +494,7 @@ Deno.serve(async (req) => {
         whyVisit: text(d.whyVisit, 400),
         topHotels: names(d.topHotels),
         topRestaurants: names(d.topRestaurants),
+        bestMonths: Array.isArray(d.bestMonths) ? [...new Set<number>(d.bestMonths.filter((m: unknown) => Number.isInteger(m) && (m as number) >= 1 && (m as number) <= 12))] : [],
       }));
     const system = buildSystemPrompt(safeDestinations, canSearchPlaces, safeUserContext, !!firstName);
 

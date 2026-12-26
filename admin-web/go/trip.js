@@ -81,14 +81,17 @@ function showSchedule() {
   for (const item of trip.schedule) {
     // An item left on a day the trip no longer has counts as without a day.
     const outside = dayOf(trip.start_date) && dayOf(trip.end_date) && (item.date < trip.start_date || item.date > trip.end_date);
-    const day = item.date && !outside ? item.date : '';
+    // A trip without dates counts its days instead: «اليوم 1»، «اليوم 2».
+    const numbered = !item.date && /\d/.test(item.day ?? '') ? item.day : '';
+    const day = item.date && !outside ? item.date : numbered;
     days.set(day, [...(days.get(day) ?? []), item]);
   }
+  const rank = (day) => (!day ? 2 : dayOf(day) ? 0 : 1);
   const at = (item) => minutesOf(item.time) ?? SLOTS[item.slot]?.[1] ?? Infinity;
   const blocks = [...days]
-    .sort(([a], [b]) => (a || '9').localeCompare(b || '9'))
+    .sort(([a], [b]) => rank(a) - rank(b) || a.localeCompare(b, 'en', { numeric: true }))
     .flatMap(([day, items]) => [
-      el('h3', '', day ? formatDay(dayOf(day), { weekday: 'long', month: 'long' }) : 'بدون يوم محدد'),
+      el('h3', '', dayOf(day) ? formatDay(dayOf(day), { weekday: 'long', month: 'long' }) : day || 'بدون يوم محدد'),
       ...items
         .sort((a, b) => (at(a) === at(b) ? 0 : at(a) - at(b)))
         .map((item) => {
