@@ -27,6 +27,11 @@ const TOPIC_WORDS: Record<GuideTopic, string[]> = {
 const READY_WORDS = ['جاهز', 'جاهزه'];
 const PLAN_WORDS = ['رحله', 'رحلات', 'برنامج', 'برامج', 'خطه', 'خطط', 'جدول', 'جداول'];
 
+// "رحلات عائلية" are among the ready ones, whichever of these words their names use.
+const MANY_PLANS = ['رحلات', 'برامج'];
+const FAMILY_WORDS = ['عائله', 'عائلات', 'عائلي', 'عائليه', 'عوايل', 'عوائل', 'اهل', 'اطفال', 'عيال'];
+const DAY_COUNTS = [['ثلاث', 'ثلاثه', '3'], ['اربع', 'اربعه', '4'], ['خمس', 'خمسه', '5']];
+
 // What people ask about an event that its card answers.
 const EVENT_DETAILS = ['يبدا', 'تبدا', 'ينتهي', 'تنتهي', 'يخلص', 'تخلص', 'موعد', 'مواعيد'];
 const PRICE_WORDS = ['كم', 'بكم', 'سعر', 'اسعار', 'تذكره', 'تذاكر'];
@@ -168,7 +173,7 @@ export function readCatalogQuestion(
   const core = timed.rest.filter((w) => !FILLER_WORDS.has(w) && !EXTRA_FILLER.some((f) => sameWord(w, f)));
 
   const says = (list: string[]) => afterCity.some((w) => list.some((t) => sameWord(w, t)));
-  const ready = says(READY_WORDS) && says(PLAN_WORDS);
+  const ready = (says(READY_WORDS) && says(PLAN_WORDS)) || (says(MANY_PLANS) && says(FAMILY_WORDS));
 
   const topics = (Object.keys(TOPIC_WORDS) as GuideTopic[]).filter((topic) =>
     core.some((w) => TOPIC_WORDS[topic].some((t) => sameWord(w, t)))
@@ -207,7 +212,7 @@ const alike = (typed: string, target: string) => sameWord(typed, target) || same
 function matchesFilters(filters: string[], ...texts: (string | null | undefined)[]): boolean {
   const words = texts.flatMap((t) => tokenize(t ?? ''));
   return filters.every((filter) => {
-    const kind = EVENT_KINDS.find((k) => k.some((w) => sameWord(filter, w)));
+    const kind = [...EVENT_KINDS, FAMILY_WORDS, ...DAY_COUNTS].find((k) => k.some((w) => sameWord(filter, w)));
     return words.some((w) => (kind ? kind.some((k) => sameWord(w, k)) : alike(filter, w) || alike(w, filter)));
   });
 }
