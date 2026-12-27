@@ -43,6 +43,7 @@ import {
   AutoThemeIcon,
   GrowthIcon,
   SettingsIcon,
+  SidebarIcon,
 } from './icons';
 
 type Icon = ComponentType<{ size?: number }>;
@@ -108,6 +109,10 @@ const THEMES = {
   light: { label: 'فاتح', icon: SunIcon, next: 'system' },
 } as const;
 
+const MINI_MENU_KEY = 'yalla-admin:mini-menu';
+/** For words the icons-only menu leaves out, though a screen reader still says them. */
+const WORDS = 'md:group-data-mini/menu:sr-only';
+
 export default function Layout() {
   const { profile } = useAuth();
   const realRole = effectiveRole(profile?.adminRole ?? null);
@@ -124,6 +129,10 @@ function LayoutInner() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [sectionQuery, setSectionQuery] = useState('');
   const menuRef = useRef<HTMLElement>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
+  // Icons only, on a computer. The phone's menu is always whole.
+  const [mini, setMini] = useState(() => localStorage.getItem(MINI_MENU_KEY) === '1');
+  const [tip, setTip] = useState<{ label: string; top: number } | null>(null);
   const navigate = useNavigate();
   const [loadFailed, setLoadFailed] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
@@ -154,12 +163,29 @@ function LayoutInner() {
   const closeMenu = () => {
     setMobileOpen(false);
     setSectionQuery('');
+    setTip(null);
+  };
+  const showMini = (next: boolean) => {
+    setMini(next);
+    setSectionQuery('');
+    setTip(null);
+    localStorage.setItem(MINI_MENU_KEY, next ? '1' : '0');
+  };
+  /** The name of an icon beside the narrow menu, while it's pointed at. */
+  const named = (label: string) => {
+    if (!mini) return {};
+    const show = (e: { currentTarget: HTMLElement }) => {
+      const box = e.currentTarget.getBoundingClientRect();
+      setTip({ label, top: box.top + box.height / 2 });
+    };
+    const hide = () => setTip(null);
+    return { onMouseEnter: show, onFocus: show, onMouseLeave: hide, onBlur: hide };
   };
 
   // The menu is long, so it opens where the person is.
   useEffect(() => {
     menuRef.current?.querySelector('[aria-current="page"]')?.scrollIntoView({ block: 'nearest' });
-  }, [mobileOpen, location.pathname]);
+  }, [mobileOpen, mini, location.pathname]);
 
   const allVisibleItems = visibleGroups.flatMap((g) => g.items);
   const currentLabel = allVisibleItems.find((item) => (item.end ? location.pathname === item.to : location.pathname.startsWith(item.to)))?.label;
@@ -168,21 +194,43 @@ function LayoutInner() {
 
   const sidebarContent = (
     <>
-      <div className="flex items-center gap-3 px-4 pb-4 pt-5">
+      <div className="flex items-center gap-3 px-4 pb-4 pt-5 md:group-data-mini/menu:flex-col md:group-data-mini/menu:px-2 md:group-data-mini/menu:pb-2">
         <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md bg-primary">
           <img src={logo} alt="" className="h-7 w-auto brightness-0 invert" />
         </div>
-        <div className="min-w-0 flex-1">
+        <div className={`min-w-0 flex-1 ${WORDS}`}>
           <div className="text-lg font-bold leading-tight text-foreground">يلا نسافر</div>
           <div className="text-xs text-muted-foreground">لوحة الإدارة</div>
         </div>
         <button onClick={closeMenu} aria-label="إغلاق القائمة" className="rounded-md p-2.5 text-foreground hover:bg-muted md:hidden">
           <CloseIcon />
         </button>
+        <button
+          onClick={() => showMini(!mini)}
+          aria-label={mini ? 'توسيع القائمة' : 'تصغير القائمة'}
+          aria-expanded={!mini}
+          title={mini ? undefined : 'تصغير القائمة'}
+          {...named('توسيع القائمة')}
+          className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground md:flex"
+        >
+          <SidebarIcon />
+        </button>
       </div>
 
+      <button
+        onClick={() => {
+          showMini(false);
+          // Once the field is back on the page.
+          setTimeout(() => searchRef.current?.focus(), 0);
+        }}
+        aria-label="بحث في الأقسام"
+        {...named('بحث في الأقسام')}
+        className="mx-auto hidden h-10 w-10 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground md:group-data-mini/menu:flex"
+      >
+        <SearchIcon />
+      </button>
       <form
-        className="relative mx-4 mb-2"
+        className="relative mx-4 mb-2 md:group-data-mini/menu:hidden"
         onSubmit={(e) => {
           e.preventDefault();
           const first = shownGroups[0]?.items[0];
@@ -195,6 +243,7 @@ function LayoutInner() {
           <SearchIcon size={18} />
         </span>
         <input
+          ref={searchRef}
           type="search"
           value={sectionQuery}
           onChange={(e) => setSectionQuery(e.target.value)}
@@ -204,14 +253,14 @@ function LayoutInner() {
         />
       </form>
 
-      <nav aria-label="الأقسام" className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-4">
+      <nav aria-label="الأقسام" className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-4 [scrollbar-color:var(--color-border)_transparent] [scrollbar-width:thin]" onScroll={() => setTip(null)}>
         {shownGroups.map((group) => (
-          <div key={group.label} className="pt-3">
-            <div className="flex items-center gap-2 px-2 pb-1.5 text-xs font-bold text-muted-foreground">
-              <span className="text-primary-ink">
+          <div key={group.label} className="pt-3 md:group-data-mini/menu:pt-2">
+            <div className="flex items-center gap-2 px-2 pb-1.5 text-xs font-bold text-muted-foreground md:group-data-mini/menu:pb-2">
+              <span className="text-primary-ink md:group-data-mini/menu:hidden">
                 <group.icon size={16} />
               </span>
-              {group.label}
+              <span className={WORDS}>{group.label}</span>
               <span className="h-px flex-1 bg-border" />
             </div>
             <div className="flex flex-col gap-0.5">
@@ -223,8 +272,9 @@ function LayoutInner() {
                     to={item.to}
                     end={item.end}
                     onClick={closeMenu}
+                    {...named(item.label)}
                     className={({ isActive }) =>
-                      `flex min-h-11 items-center gap-3 rounded-md px-3 text-sm font-semibold transition-colors md:min-h-10 ${
+                      `relative flex min-h-11 items-center gap-3 rounded-md px-3 text-sm font-semibold transition-colors md:min-h-10 md:group-data-mini/menu:justify-center md:group-data-mini/menu:px-0 ${
                         isActive ? 'bg-primary text-primary-foreground' : 'text-foreground hover:bg-muted'
                       }`
                     }
@@ -234,9 +284,9 @@ function LayoutInner() {
                         <span className={isActive ? '' : 'text-muted-foreground'}>
                           <item.icon />
                         </span>
-                        <span className="flex-1">{item.label}</span>
+                        <span className={`flex-1 ${WORDS}`}>{item.label}</span>
                         {count > 0 ? (
-                          <span className={`badge num ${isActive ? 'bg-card text-foreground' : 'bg-destructive-soft text-destructive-ink'}`}>
+                          <span className={`badge num md:group-data-mini/menu:absolute md:group-data-mini/menu:-top-0.5 md:group-data-mini/menu:left-0 md:group-data-mini/menu:min-w-5 md:group-data-mini/menu:justify-center md:group-data-mini/menu:px-1 md:group-data-mini/menu:py-0 md:group-data-mini/menu:text-[11px] ${isActive ? 'bg-card text-foreground' : 'bg-destructive-soft text-destructive-ink'}`}>
                             {count > 99 ? '99+' : count}
                             <span className="sr-only"> تنتظر</span>
                           </span>
@@ -251,7 +301,7 @@ function LayoutInner() {
         ))}
         {shownGroups.length === 0 ? <p className="px-3 py-6 text-center text-sm text-muted-foreground">ما فيه قسم بهذا الاسم</p> : null}
         {canPreview && !sectionQuery ? (
-          <div className="mt-4 px-1">
+          <div className="mt-4 px-1 md:group-data-mini/menu:hidden">
             <label htmlFor="previewRole" className="mb-1.5 block text-xs font-semibold text-muted-foreground">
               معاينة كدور (صلاحياتك الحقيقية لا تتغير)
             </label>
@@ -272,12 +322,12 @@ function LayoutInner() {
       </nav>
 
       <div className="border-t border-border px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3">
-        <div className="flex items-center gap-2">
-          <Link to="/account" onClick={closeMenu} className="flex min-w-0 flex-1 items-center gap-3 rounded-md px-2 py-1.5 hover:bg-muted">
+        <div className="flex items-center gap-2 md:group-data-mini/menu:flex-col md:group-data-mini/menu:gap-1">
+          <Link to="/account" onClick={closeMenu} {...named('الحساب')} className="flex min-w-0 flex-1 items-center gap-3 rounded-md px-2 py-1.5 hover:bg-muted">
             <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-secondary text-sm font-bold text-primary-ink">
               {profile?.name.charAt(0)}
             </span>
-            <span className="min-w-0">
+            <span className={`min-w-0 ${WORDS}`}>
               <span className="block truncate text-sm font-bold text-foreground">{profile?.name}</span>
               <span className="block text-xs text-muted-foreground">{ROLE_LABELS[realRole]} · الحساب</span>
             </span>
@@ -285,7 +335,8 @@ function LayoutInner() {
           <button
             onClick={() => setTheme(THEMES[theme].next)}
             aria-label={`المظهر: ${THEMES[theme].label}`}
-            title={`المظهر: ${THEMES[theme].label}`}
+            title={mini ? undefined : `المظهر: ${THEMES[theme].label}`}
+            {...named(`المظهر: ${THEMES[theme].label}`)}
             className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted"
           >
             <ThemeIcon />
@@ -293,10 +344,11 @@ function LayoutInner() {
         </div>
         <button
           onClick={() => signOut()}
-          className="mt-1 flex min-h-11 w-full items-center gap-3 rounded-md px-3 text-sm font-semibold text-destructive-ink hover:bg-destructive-soft md:min-h-10"
+          {...named('تسجيل الخروج')}
+          className="mt-1 flex md:group-data-mini/menu:justify-center md:group-data-mini/menu:px-0 min-h-11 w-full items-center gap-3 rounded-md px-3 text-sm font-semibold text-destructive-ink hover:bg-destructive-soft md:min-h-10"
         >
           <LogOutIcon />
-          تسجيل الخروج
+          <span className={WORDS}>تسجيل الخروج</span>
         </button>
       </div>
     </>
@@ -329,12 +381,22 @@ function LayoutInner() {
       {/* Always dark, whichever look the pages use. */}
       <aside
         ref={menuRef}
-        className={`dark fixed inset-y-0 right-0 z-50 flex w-[82vw] max-w-80 shrink-0 flex-col border-l border-border bg-background text-foreground transition-[translate,visibility] duration-200 [color-scheme:dark] md:visible md:sticky md:top-0 md:z-auto md:h-dvh md:w-64 md:translate-x-0 ${
+        data-mini={mini ? '' : undefined}
+        className={`group/menu dark fixed inset-y-0 right-0 z-50 flex w-[82vw] max-w-80 shrink-0 flex-col border-l border-border bg-background text-foreground transition-[translate,visibility,width] duration-200 motion-reduce:transition-none [color-scheme:dark] md:visible md:sticky md:top-0 md:z-auto md:h-dvh md:w-64 md:translate-x-0 md:data-mini:w-[72px] ${
           mobileOpen ? 'visible translate-x-0' : 'invisible translate-x-full'
         }`}
       >
         {sidebarContent}
       </aside>
+      {mini && tip ? (
+        <div
+          aria-hidden="true"
+          style={{ top: tip.top }}
+          className="surface-float pointer-events-none fixed right-20 z-50 hidden -translate-y-1/2 whitespace-nowrap rounded-md px-3 py-1.5 text-sm font-semibold text-foreground md:block"
+        >
+          {tip.label}
+        </div>
+      ) : null}
 
       <main className="min-w-0 flex-1 overflow-y-auto p-4 pt-20 md:p-6 md:pt-6">
         {isPreviewing ? (
