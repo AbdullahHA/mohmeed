@@ -157,29 +157,30 @@ export default function TripsScreen() {
   return (
     <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
       <OfflineBar />
-      <View style={styles.headerRow}>
-        <Text style={styles.headerTitle}>رحلاتي</Text>
+      <Text style={styles.headerTitle}>رحلاتي</Text>
+      {/* The page without trips has these two in its own words. */}
+      {tripsLoading || tripsFailed || trips.length > 0 ? (
         <View style={styles.headerActions}>
           <TouchableOpacity
-            style={[styles.newButton, styles.joinButton]}
+            style={styles.headerButton}
+            activeOpacity={0.85}
+            accessibilityRole="button"
+            onPress={() => navigation.navigate('CreateTrip')}
+          >
+            <Ionicons name="add" size={iconSize.sm} color={colors.textOnPrimary} />
+            <Text style={styles.headerButtonText}>رحلة جديدة</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.headerButton, styles.joinButton]}
             activeOpacity={0.85}
             accessibilityRole="button"
             onPress={() => navigation.navigate('JoinTrip')}
           >
-            <Text style={[styles.newButtonText, styles.joinButtonText]}>انضم برمز</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={styles.newButton}
-            activeOpacity={0.85}
-            accessibilityRole="button"
-            accessibilityLabel="رحلة جديدة"
-            onPress={() => navigation.navigate('CreateTrip')}
-          >
-            <Ionicons name="add" size={iconSize.sm} color={colors.textOnPrimary} />
-            <Text style={styles.newButtonText}>جديدة</Text>
+            <Ionicons name="ticket-outline" size={iconSize.sm} color={colors.primaryInk} />
+            <Text style={[styles.headerButtonText, styles.joinButtonText]}>انضم برمز</Text>
           </TouchableOpacity>
         </View>
-      </View>
+      ) : null}
 
       {tripsLoading ? (
         <View style={styles.loadingWrap}>
@@ -259,29 +260,32 @@ export default function TripsScreen() {
 const createStyles = (colors: ThemeColors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
   loadingWrap: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  headerRow: {
-    flexDirection: 'row-reverse',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+  headerTitle: {
+    color: colors.text,
+    fontSize: fontSize.heading,
+    fontWeight: '700',
+    textAlign: 'right',
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.sm,
     marginBottom: spacing.md,
   },
-  headerTitle: { color: colors.text, fontSize: fontSize.heading, fontWeight: '700' },
-  headerActions: { flexDirection: 'row-reverse', alignItems: 'center', gap: spacing.sm },
-  newButton: {
+  // Two halves as tall as the tabs under them, so both rows line up.
+  headerActions: { flexDirection: 'row-reverse', gap: spacing.sm, paddingHorizontal: spacing.lg, marginBottom: spacing.md },
+  headerButton: {
+    flex: 1,
     flexDirection: 'row-reverse',
     alignItems: 'center',
+    justifyContent: 'center',
     gap: spacing.xs,
-    minHeight: 44,
+    minHeight: 48,
     backgroundColor: colors.primary,
     borderRadius: radius.button,
     borderWidth: 1,
     borderColor: colors.primary,
-    paddingHorizontal: spacing.md,
+    paddingHorizontal: spacing.sm,
   },
   joinButton: { backgroundColor: colors.surface },
-  newButtonText: { color: colors.textOnPrimary, fontSize: fontSize.base, fontWeight: '700' },
+  headerButtonText: { flexShrink: 1, color: colors.textOnPrimary, fontSize: fontSize.body, fontWeight: '700', textAlign: 'center' },
   joinButtonText: { color: colors.primaryInk },
   failed: { flexGrow: 1, justifyContent: 'center', paddingBottom: 140 },
   sectionTitle: { color: colors.text, fontSize: fontSize.subtitle, fontWeight: '700', textAlign: 'right', marginBottom: spacing.sm },
