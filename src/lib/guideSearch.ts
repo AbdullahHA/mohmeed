@@ -189,7 +189,36 @@ export type GuideSearchResult = {
   placeIds: string[];
 };
 
+/** Our places the question names among other words: "متى يفتح جبل الفيل". What
+ * was asked still needs an answer, and the place's card goes beside it. */
+function placesMentioned(question: string, destinations: Destination[], places: Place[]): GuideSearchResult | null {
+  const words = tokenize(question);
+  const mentioned = places.filter((p) =>
+    p.name.split(/[()]/).some((alias) => {
+      const name = tokenize(alias);
+      // A place called after its city would come up in every question about it.
+      return name.join('').length >= 4 && !!(findDestination(name, destinations)?.rest ?? name).length && findPhrase(words, name) >= 0;
+    })
+  );
+  if (mentioned.length === 0) return null;
+  const shown = [...mentioned].sort(byRating).slice(0, MAX_CARDS);
+  return {
+    complete: false,
+    text: shown.map((p) => p.description || p.name).join('\n\n'),
+    placeIds: shown.map((p) => p.id),
+  };
+}
+
 export function searchAppPlaces(
+  question: string,
+  earlierQuestions: string[],
+  destinations: Destination[],
+  places: Place[]
+): GuideSearchResult | null {
+  return findPlaces(question, earlierQuestions, destinations, places) ?? placesMentioned(question, destinations, places);
+}
+
+function findPlaces(
   question: string,
   earlierQuestions: string[],
   destinations: Destination[],

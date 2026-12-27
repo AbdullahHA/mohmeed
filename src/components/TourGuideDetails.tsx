@@ -7,10 +7,10 @@ import { useTheme } from '../context/ThemeContext';
 import { useContent } from '../context/ContentContext';
 import { useGuideChat } from '../hooks/useGuideChat';
 import { duration } from '../lib/arabicCount';
+import { firstName } from '../lib/firstName';
 import { supabase } from '../lib/supabase';
 import { formatTripMonth } from '../lib/tripDates';
-import { westernDigits } from '../lib/parseNumber';
-import type { TourGuideRow } from '../lib/tourGuides';
+import { guidePrice, type TourGuideRow } from '../lib/tourGuides';
 
 /** What a guide offers, at the top of their profile: the city, the price and how
  * fast they answer, with the button right under it. */
@@ -32,10 +32,9 @@ export function GuideOffer({ guide, name, mine }: { guide: TourGuideRow; name: s
     };
   }, [guide.id]);
 
-  const price = westernDigits(guide.price_label.trim());
   const facts = [
     { value: cityOf(guide.destination_id)?.name, label: 'المدينة' },
-    { value: /^[\d.,]+$/.test(price) ? `${price} ريال` : price, label: 'السعر' },
+    { value: guidePrice(guide.price_label), label: 'السعر' },
     replyMinutes !== null
       ? { value: `خلال ${duration(replyMinutes)}`, label: 'يرد غالبًا' }
       : { value: guide.rating_count > 0 ? `${guide.rating_avg.toFixed(1)} من 5` : '', label: 'التقييم' },
@@ -66,7 +65,7 @@ export function GuideOffer({ guide, name, mine }: { guide: TourGuideRow; name: s
             ) : (
               <>
                 <Ionicons name="chatbubble-ellipses-outline" size={iconSize.md} color={colors.textOnPrimary} />
-                <Text style={styles.chatText}>راسل {name}</Text>
+                <Text style={styles.chatText}>راسل {firstName(name)}</Text>
               </>
             )}
           </TouchableOpacity>
@@ -169,6 +168,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     gap: spacing.sm,
     minHeight: 50,
     paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.sm,
     borderRadius: radius.button,
     backgroundColor: colors.primary,
   },

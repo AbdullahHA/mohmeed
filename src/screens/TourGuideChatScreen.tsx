@@ -10,6 +10,7 @@ import type { ThemeColors } from '../theme/colors';
 import { useAppState } from '../context/AppState';
 import { useAuth } from '../context/AuthContext';
 import { useChats } from '../context/ChatsContext';
+import { useContent } from '../context/ContentContext';
 import { useTheme } from '../context/ThemeContext';
 import { useChat } from '../hooks/useChat';
 import { useContentReport } from '../hooks/useContentReport';
@@ -17,6 +18,9 @@ import { useMuteChat } from '../hooks/useMuteChat';
 import { Alert } from '../lib/alert';
 import { maybeRequestPushPermission } from '../lib/pushNotifications';
 import { supabase } from '../lib/supabase';
+import { toName } from '../lib/toName';
+import { findDestinationByName } from '../lib/tripDestination';
+import { formatTripDateRange, sortTrips, tripPhase } from '../lib/tripDates';
 import type { RootStackParamList } from '../navigation/types';
 
 export default function TourGuideChatScreen() {
@@ -25,7 +29,8 @@ export default function TourGuideChatScreen() {
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { session } = useAuth();
-  const { reportUser } = useAppState();
+  const { reportUser, trips } = useAppState();
+  const { cityOf, allDestinations } = useContent();
   const { find } = useChats();
   const userId = session?.user.id ?? '';
   const chat = useChat({
@@ -36,22 +41,36 @@ export default function TourGuideChatScreen() {
   const mute = useMuteChat('guide', conversationId);
   const report = useContentReport();
   const [otherId, setOtherId] = useState<string | null>(null);
+  const [cityId, setCityId] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
     supabase
       .from('tour_guide_conversations')
-      .select('tourist_user_id,guide:tour_guides(applicant_id)')
+      .select('tourist_user_id,guide:tour_guides(applicant_id,destination_id)')
       .eq('id', conversationId)
       .maybeSingle()
       .then(({ data }) => {
-        const row = data as unknown as { tourist_user_id: string; guide: { applicant_id: string | null } | null } | null;
-        if (active) setOtherId((asGuide ? row?.tourist_user_id : row?.guide?.applicant_id) ?? null);
+        const row = data as unknown as { tourist_user_id: string; guide: { applicant_id: string | null; destination_id: string } | null } | null;
+        if (!active) return;
+        setOtherId((asGuide ? row?.tourist_user_id : row?.guide?.applicant_id) ?? null);
+        setCityId(row?.guide?.destination_id ?? null);
       });
     return () => {
       active = false;
     };
   }, [conversationId, asGuide]);
+
+  // Their nearest trip to the guide's city says when they need one.
+  const city = cityOf(cityId)?.name;
+  const trip = sortTrips(trips.filter((t) => findDestinationByName(allDestinations, t.destination)?.id === cityId)).find((t) => ['upcoming', 'ongoing'].includes(tripPhase(t)));
+  const starters = [
+    city && trip
+      ? `هلا، عندي رحلة ${toName(city)} ${formatTripDateRange(trip.startDate, trip.endDate)}. عندك وقت فيها؟`
+      : 'هلا، أبي أرتب جولة معك. متى عندك وقت؟',
+    'كم سعر الجولة، ووش يشمل؟',
+    'معي عائلة، وش تنصحني فيه؟',
+  ];
 
   const openOptions = () =>
     Alert.alert(guideName, undefined, [
@@ -98,7 +117,8 @@ export default function TourGuideChatScreen() {
         chat={chat}
         other={{ id: otherId, name: guideName }}
         placeholder="اكتب رسالتك..."
-        emptyText={`ابدأ المحادثة مع ${guideName}`}
+        emptyText={asGuide ? `ابدأ المحادثة مع ${guideName}` : 'اختر بداية وعدّل عليها، أو اكتب رسالتك'}
+        starters={asGuide ? undefined : starters}
         onSent={() => {
           if (!asGuide) void maybeRequestPushPermission(userId, 'انرسلت رسالتك. فعّل الإشعارات عشان يوصلك رد المرشد.');
         }}

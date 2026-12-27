@@ -38,6 +38,9 @@ function followUps(message: ChatMessage, question: string, places: Place[], dest
     const hasFood = !shown.some((p) => p.type === 'food') && places.some((p) => p.destinationId === city && p.type === 'food');
     return [...(shown.length > 1 ? ['قارن لي بينها'] : []), 'أماكن للعوائل', ...(hasFood ? ['اقترح مطاعم'] : []), 'رتبها لي في يوم'];
   }
+  if (message.cards?.some((c) => c.kind === 'tour_guide')) {
+    return [...(/سعر|بكم|كم/.test(question) ? [] : ['كم سعر المرشد؟']), 'كيف أحجز مرشد؟', 'رتب لي يوم كامل هناك'];
+  }
   if (message.cards?.length) return ['رتب لي يوم كامل هناك', 'كم تكلف؟'];
   const city = cityAskedAbout([question, message.text], destinations);
   return city ? [`رتب لي يومين في ${city}`, 'كم تكلف؟', 'أماكن للعوائل'] : [];

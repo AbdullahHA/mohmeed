@@ -8,13 +8,14 @@ import PersonAvatar from '../PersonAvatar';
 import { fontSize, iconSize, spacing, type ThemeColors } from '../../theme/colors';
 import { useTheme } from '../../context/ThemeContext';
 import { CITIES, COUNTRIES, countOf, FOLLOWERS } from '../../lib/arabicCount';
+import { firstName } from '../../lib/firstName';
 import type { TravelStats } from '../../lib/travelStats';
 import type { ProfileHead } from '../../types';
 import type { RootStackParamList } from '../../navigation/types';
 
 /** «نورة وفهد»، «نورة وفهد و3 غيرهم» */
 function namesOf(friends: { name: string }[]): string {
-  const first = friends.slice(0, 2).map((f) => f.name.trim().split(/\s+/)[0]).join(' و');
+  const first = friends.slice(0, 2).map((f) => firstName(f.name)).join(' و');
   return friends.length > 2 ? `${first} و${friends.length - 2} غيرهم` : first;
 }
 

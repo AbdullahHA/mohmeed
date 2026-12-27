@@ -2932,7 +2932,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       if (hasCards || fromPlaces || (own && !written)) {
         const reply = {
           text: fromPlaces?.text ?? own?.text ?? '',
-          ...(fromPlaces ? { placeIds: fromPlaces.placeIds } : { cards: own?.cards }),
+          ...(fromPlaces ? { placeIds: fromPlaces.placeIds } : { cards: own?.cards, needsAccount: own?.needsAccount }),
           ...(described ? { logged: 'app' as const } : null),
         };
         if (answer(reply)) logGuideReply(described, guideMessageText({ id: '', fromId: 'guide', at: 0, ...reply }, contentPlaces), 'app');

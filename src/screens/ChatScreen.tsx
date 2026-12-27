@@ -32,6 +32,7 @@ import { foldArabic } from '../lib/arabic';
 import { countOf, MEMBERS } from '../lib/arabicCount';
 import { chatListTime } from '../lib/chatTime';
 import type { ChatKind } from '../lib/chats';
+import { firstName } from '../lib/firstName';
 import { messagePreview } from '../lib/messagePreview';
 import { loadMyGuideApplication } from '../lib/tourGuides';
 import { findDestinationByName } from '../lib/tripDestination';
@@ -127,7 +128,7 @@ export default function ChatScreen() {
     }
     const text = messagePreview(chat.lastText);
     if (chat.lastMine) return `أنت: ${text}`;
-    return chat.lastName && (chat.kind === 'trip' || chat.kind === 'community') ? `${chat.lastName.split(' ')[0]}: ${text}` : text;
+    return chat.lastName && (chat.kind === 'trip' || chat.kind === 'community') ? `${firstName(chat.lastName)}: ${text}` : text;
   };
 
   const picture = (chat: ChatSummary) => {

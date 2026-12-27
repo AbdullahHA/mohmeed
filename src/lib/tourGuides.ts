@@ -1,3 +1,4 @@
+import { westernDigits } from './parseNumber';
 import { supabase } from './supabase';
 
 // Matches supabase/migrations/0074_tour_guides.sql. Only approved guides are
@@ -16,6 +17,12 @@ export type TourGuideRow = {
   rating_avg: number;
   rating_count: number;
 };
+
+/** The price as the guide wrote it. A bare number is riyals. */
+export function guidePrice(label: string): string {
+  const price = westernDigits(label.trim());
+  return /^[\d.,]+$/.test(price) ? `${price} ريال` : price;
+}
 
 const GUIDE_COLUMNS =
   'id,applicant_id,full_name,bio,destination_id,languages,specialties,price_label,photo_url,rating_avg,rating_count';

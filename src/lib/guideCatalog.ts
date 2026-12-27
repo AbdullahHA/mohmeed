@@ -5,7 +5,7 @@ import { foldArabic } from './arabic';
 import { eventDates, eventPrice, loadUpcomingEvents, type EventRow } from './events';
 import { FILLER_WORDS, findAskedCity, sameWord, tokenize } from './guideSearch';
 import { supabase } from './supabase';
-import { loadApprovedGuides, type TourGuideRow } from './tourGuides';
+import { guidePrice, loadApprovedGuides, type TourGuideRow } from './tourGuides';
 import { countDays } from './tripDates';
 
 // سند's answers about events, trip packages and tour guides, from the app's own
@@ -17,10 +17,11 @@ export type GuideTopic = 'events' | 'packages' | 'tour_guides';
 const MAX_CARDS = 6;
 const LOAD_WAIT_MS = 6000;
 
+const GUIDE_WORDS = ['مرشد', 'مرشده', 'مرشدين', 'مرشدون', 'مرشدات', 'دليل', 'دليله', 'ادلاء'];
 const TOPIC_WORDS: Record<GuideTopic, string[]> = {
   events: ['فعاليه', 'فعاليات', 'ايفنت', 'ايفنتات'],
   packages: ['باقه', 'باقات', 'بكج', 'بكجات', 'باكج', 'باكجات'],
-  tour_guides: ['مرشد', 'مرشده', 'مرشدين', 'مرشدون', 'مرشدات', 'دليل', 'دليله', 'ادلاء'],
+  tour_guides: GUIDE_WORDS,
 };
 
 // «رحلات جاهزة» is what the app calls them. "رحلة" alone asks for a plan.
@@ -35,6 +36,13 @@ const DAY_COUNTS = [['ثلاث', 'ثلاثه', '3'], ['اربع', 'اربعه', 
 // What people ask about an event that its card answers.
 const EVENT_DETAILS = ['يبدا', 'تبدا', 'ينتهي', 'تنتهي', 'يخلص', 'تخلص', 'موعد', 'مواعيد'];
 const PRICE_WORDS = ['كم', 'بكم', 'سعر', 'اسعار', 'تذكره', 'تذاكر'];
+
+// What people ask about a guide. Their page and the chat with them answer it.
+const GUIDE_PRICE_WORDS = [...PRICE_WORDS, 'سعره', 'سعرهم', 'يكلف', 'تكلفه', 'اجره', 'اجرته', 'يكلفني', 'ياخذ', 'رخيص', 'رخيصه', 'ارخص'];
+const GUIDE_BOOKING_WORDS = ['احجز', 'نحجز', 'حجز', 'اتواصل', 'نتواصل', 'تواصل', 'اكلم', 'نكلم', 'اراسل', 'نراسل', 'اتفق', 'نتفق'];
+const GUIDE_APPLY_WORDS = ['اصير', 'اكون', 'اشتغل', 'اسجل', 'انضم'];
+const GUIDE_FILLER = ['كيف', 'كويس', 'كويسه', 'ممتاز', 'ممتازه', 'موثوق', 'موثوقه', 'طريقه', 'معكم', 'انا', 'باليوم', 'الساعه'];
+const ENGLISH = ['انجليزي', 'انجليزيه', 'انقليزي', 'انقليزيه', 'انقلش', 'انجلش', 'english'];
 
 // Kinds of events. They only count when an event of ours goes by that word:
 // "متى موسم الرياض" does, "متى موسم الأمطار" is a question for guide-chat.
@@ -156,6 +164,8 @@ export type CatalogQuestion = {
   filters: string[];
   /** Asked what it costs, too. */
   asksPrice: boolean;
+  /** What a question about guides wants, besides seeing them. */
+  guideAsk: 'price' | 'booking' | 'apply' | null;
   /** No clear word for events, so only a real match counts as understood. */
   needsMatch: boolean;
 };
@@ -189,8 +199,16 @@ export function readCatalogQuestion(
     topic = 'events';
     needsMatch = !asksWhatsOn;
   }
+  const coreSays = (list: string[]) => core.some((w) => list.some((t) => sameWord(w, t)));
+  const guideAsk =
+    topic !== 'tour_guides' ? null
+    : coreSays(GUIDE_APPLY_WORDS) || words.some((w, i) => w === 'انا' && GUIDE_WORDS.some((t) => sameWord(words[i + 1] ?? '', t))) ? 'apply'
+    : coreSays(GUIDE_BOOKING_WORDS) ? 'booking'
+    : coreSays(GUIDE_PRICE_WORDS) ? 'price'
+    : null;
   const asked = [
     ...TOPIC_WORDS[topic],
+    ...(topic === 'tour_guides' ? [...GUIDE_PRICE_WORDS, ...GUIDE_BOOKING_WORDS, ...GUIDE_APPLY_WORDS, ...GUIDE_FILLER] : []),
     ...(topic === 'packages' && ready ? [...READY_WORDS, ...PLAN_WORDS] : []),
     ...(topic === 'events' ? [...EVENT_DETAILS, ...PRICE_WORDS] : []),
   ];
@@ -202,7 +220,7 @@ export function readCatalogQuestion(
   for (let i = earlierQuestions.length - 1; !city && filters.length === 0 && i >= 0; i -= 1) {
     city = findAskedCity(tokenize(earlierQuestions[i]), destinations);
   }
-  return { topic, city, period: timed.period, filters, asksPrice, needsMatch };
+  return { topic, city, period: timed.period, filters, asksPrice, guideAsk, needsMatch };
 }
 
 // "فرنسي" and "الفرنسية" are one language, "بحري" and "بحرية" one kind of trip.
@@ -212,7 +230,7 @@ const alike = (typed: string, target: string) => sameWord(typed, target) || same
 function matchesFilters(filters: string[], ...texts: (string | null | undefined)[]): boolean {
   const words = texts.flatMap((t) => tokenize(t ?? ''));
   return filters.every((filter) => {
-    const kind = [...EVENT_KINDS, FAMILY_WORDS, ...DAY_COUNTS].find((k) => k.some((w) => sameWord(filter, w)));
+    const kind = [...EVENT_KINDS, FAMILY_WORDS, ENGLISH, ...DAY_COUNTS].find((k) => k.some((w) => sameWord(filter, w)));
     return words.some((w) => (kind ? kind.some((k) => sameWord(w, k)) : alike(filter, w) || alike(w, filter)));
   });
 }
@@ -245,7 +263,12 @@ async function cached<T>(name: string, load: () => Promise<T[]>): Promise<T[]> {
   return rows;
 }
 
-export type CatalogAnswer = { text: string; cards: GuideCard[] };
+export type CatalogAnswer = {
+  text: string;
+  cards: GuideCard[];
+  /** The guest gets the sign-in button under it. */
+  needsAccount?: boolean;
+};
 
 const join = (...parts: (string | null | undefined | false)[]) => parts.filter(Boolean).join(' · ');
 
@@ -267,7 +290,7 @@ export async function answerFromCatalog(
 }
 
 async function answer(
-  { topic, city, period, filters, asksPrice, needsMatch }: CatalogQuestion,
+  { topic, city, period, filters, asksPrice, guideAsk, needsMatch }: CatalogQuestion,
   destinations: Destination[],
   userId: string | null,
   isHiddenCity: (id: string | null) => boolean
@@ -348,8 +371,14 @@ async function answer(
     };
   }
 
+  if (guideAsk === 'apply') {
+    return {
+      text: 'حياك. افتح «اكتشف» ثم «مرشدين سياحيين»، واضغط «أنت مرشد سياحي؟ سجّل معنا». فريقنا يراجع طلبك، وإذا انقبل يظهر ملفك للمسافرين ويراسلونك من التطبيق.',
+      cards: [],
+    };
+  }
   // The database lists guides to signed-in users only.
-  if (!userId) return { text: 'المرشدين السياحيين يظهرون لك بعد ما تسجّل دخولك.', cards: [] };
+  if (!userId) return { text: 'المرشدين السياحيين يظهرون لك بعد ما تسجّل دخولك.', cards: [], needsAccount: true };
   const rows = await cached<TourGuideRow>(`guides:${userId}`, () => loadApprovedGuides());
   const wanted = rows.filter(
     (g) => (!city || g.destination_id === city.id) && matchesFilters(filters, ...g.languages, ...g.specialties, g.full_name)
@@ -357,13 +386,21 @@ async function answer(
   if (wanted.length === 0) {
     return filters.length > 0 ? null : { text: `ما عندنا مرشدين معتمدين${inCity} حاليًا.${placesHint}`, cards: [] };
   }
+  const next =
+    guideAsk === 'booking' ? 'اضغط على اللي يناسبك وراسله من ملفه، وتتفقون على اليوم والسعر'
+    : guideAsk === 'price' ? 'والسعر تحت كل اسم. اضغط على اللي يناسبك وراسله من ملفه'
+    : 'اضغط على أي واحد وشوف ملفه';
   return {
-    text: `هذولا المرشدين المعتمدين${inCity}، اضغط على أي واحد وشوف ملفه:`,
+    text: `هذولا المرشدين المعتمدين${inCity}، ${next}:`,
     cards: wanted.slice(0, MAX_CARDS).map((g) => ({
       kind: 'tour_guide',
       id: g.id,
       title: g.full_name,
-      subtitle: join('مرشد سياحي', cityName(g.destination_id), g.languages.slice(0, 2).join('، ')),
+      subtitle: join(
+        guideAsk === 'price' ? guidePrice(g.price_label) || 'السعر بالسؤال' : 'مرشد سياحي',
+        !(city && guideAsk === 'price') && cityName(g.destination_id),
+        g.languages.slice(0, 2).join('، ')
+      ),
       imageUrl: g.photo_url,
     })),
   };

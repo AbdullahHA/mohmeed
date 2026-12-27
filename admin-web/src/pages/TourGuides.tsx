@@ -4,6 +4,7 @@ import { logAction } from '../lib/auditLog';
 import { useConfirm } from '../context/ConfirmContext';
 import DataTable, { type DataTableColumn } from '../components/DataTable';
 import { friendlyDbError } from '../lib/friendlyError';
+import { guidePrice } from '../lib/guidePrice';
 
 type Status = 'pending' | 'approved' | 'rejected' | 'suspended';
 
@@ -17,6 +18,7 @@ type Row = {
   price_label: string;
   photo_url: string | null;
   status: Status;
+  /** Null for an old application from the website form, which has no app account behind it. */
   applicant?: { username: string } | null;
   contact?: { phone: string; license_number: string | null } | null;
   submitted_at: string;
@@ -133,13 +135,20 @@ export default function TourGuides() {
     setBusyId(row.id);
     setError(null);
     const { data: auth } = await supabase.auth.getUser();
-    const { error: updateError } = await supabase
+    const { data: changed, error: updateError } = await supabase
       .from('tour_guides')
       .update({ status, reviewed_at: new Date().toISOString(), reviewed_by: auth.user?.id })
-      .eq('id', row.id);
+      .eq('id', row.id)
+      .eq('status', row.status)
+      .select('id');
     setBusyId(null);
     if (updateError) {
       setError(friendlyDbError(updateError));
+      return;
+    }
+    if (changed.length === 0) {
+      setError('حالة المرشد تغيّرت وأنت تراجعه. الحالة الجديدة ظاهرة الحين.');
+      load();
       return;
     }
     logAction({ type: 'mod', action, target: row.full_name, diff: { status: { before: row.status, after: status } } });
@@ -179,6 +188,8 @@ export default function TourGuides() {
                   {' · '}
                   <bdi>@{r.applicant.username}</bdi>
                 </>
+              ) : r.applicant === null ? (
+                ' · طلب قديم بدون حساب'
               ) : null}
             </div>
           </div>
@@ -231,7 +242,7 @@ export default function TourGuides() {
         </div>
       ),
     },
-    { key: 'price', label: 'السعر', className: 'text-xs text-muted-foreground', render: (r) => r.price_label || '—' },
+    { key: 'price', label: 'السعر', className: 'text-xs text-muted-foreground', render: (r) => guidePrice(r.price_label ?? '') || '—' },
     {
       key: 'rating',
       label: 'التقييم',
@@ -269,7 +280,8 @@ export default function TourGuides() {
               <button
                 onClick={(e) => {
                   e.stopPropagation();
-                  review(r, true);
+                  if (r.applicant === null) setError(REVIEW_ERRORS.no_account);
+                  else review(r, true);
                 }}
                 disabled={busyId === r.id}
                 className="rounded-lg whitespace-nowrap bg-primary px-3 py-1.5 text-xs font-bold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
@@ -353,8 +365,8 @@ export default function TourGuides() {
         rows={rows === null ? null : filtered}
         rowKey={(r) => r.id}
         emptyMessage="ما فيه طلبات بهذي الحالة."
-        searchPlaceholder="بحث بالاسم أو اسم المستخدم أو الجوال..."
-        searchFields={(r) => [r.full_name, r.destination_name, r.applicant?.username, r.contact?.phone, ...r.languages, ...r.specialties]}
+        searchPlaceholder="بحث بالاسم أو الجوال أو رقم الرخصة..."
+        searchFields={(r) => [r.full_name, r.destination_name, r.applicant?.username, r.contact?.phone, r.contact?.license_number, ...r.languages, ...r.specialties]}
       />
     </div>
   );

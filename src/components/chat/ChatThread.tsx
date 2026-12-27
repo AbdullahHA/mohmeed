@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, KeyboardAvoidingView, Platform, StyleSheet, View, type TextInput } from 'react-native';
+import { ActivityIndicator, FlatList, KeyboardAvoidingView, Platform, StyleSheet, TouchableOpacity, View, type TextInput } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { useIsFocused } from '@react-navigation/native';
 import Text from '../Text';
@@ -31,6 +31,8 @@ type Props = {
   other?: { id: string | null; name: string };
   placeholder: string;
   emptyText: string;
+  /** First messages to pick from in an empty chat. They fill the box and wait for the send button. */
+  starters?: string[];
   attach?: Attach;
   /** In place of the composer, when this person can only read. */
   readOnly?: React.ReactNode;
@@ -45,7 +47,7 @@ const REPORT_KIND: Partial<Record<Chat['ref']['kind'], ReportedContent['kind']>>
 };
 
 /** The messages, the long press on them and the composer. Every chat has this one. */
-export default function ChatThread({ chat, other, placeholder, emptyText, attach, readOnly, onSent }: Props) {
+export default function ChatThread({ chat, other, placeholder, emptyText, starters, attach, readOnly, onSent }: Props) {
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { kind, id } = chat.ref;
@@ -205,6 +207,21 @@ export default function ChatThread({ chat, other, placeholder, emptyText, attach
       ) : messages.length === 0 ? (
         <View style={styles.center}>
           <Text style={styles.empty}>{emptyText}</Text>
+          {chat.draft ? null : starters?.map((text) => (
+            <TouchableOpacity
+              key={text}
+              style={styles.starter}
+              activeOpacity={0.8}
+              accessibilityRole="button"
+              accessibilityHint="تنكتب لك في خانة الرسالة، وترسلها أنت"
+              onPress={() => {
+                chat.setDraft(text);
+                input.current?.focus();
+              }}
+            >
+              <Text style={styles.starterText}>{text}</Text>
+            </TouchableOpacity>
+          ))}
         </View>
       ) : (
         <FlatList
@@ -252,8 +269,19 @@ export default function ChatThread({ chat, other, placeholder, emptyText, attach
 
 const createStyles = (colors: ThemeColors) => StyleSheet.create({
   flex: { flex: 1 },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: spacing.xl },
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.sm, padding: spacing.xl },
   empty: { color: colors.textMuted, fontSize: fontSize.body, textAlign: 'center' },
+  starter: {
+    minHeight: 44,
+    justifyContent: 'center',
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.sm,
+    borderRadius: radius.button,
+    borderWidth: 1,
+    borderColor: colors.primary,
+    backgroundColor: colors.surface,
+  },
+  starterText: { color: colors.primaryInk, fontSize: fontSize.body, fontWeight: '600', textAlign: 'center' },
   list: { paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
   close: { marginTop: spacing.xs },
   apart: { marginTop: spacing.md },
