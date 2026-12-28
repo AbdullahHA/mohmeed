@@ -32,33 +32,38 @@ export default function NewSupportTicketScreen() {
   const [message, setMessage] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // A ticket that opened without its message: sending again goes to it.
+  const [openedId, setOpenedId] = useState<string | null>(null);
 
   const submit = async () => {
     if (!session?.user.id || !subject.trim() || !message.trim()) return;
     setSaving(true);
     setError(null);
-    const { data: ticket, error: ticketError } = await supabase
-      .from('support_tickets')
-      .insert({
-        user_id: session.user.id,
-        subject: subject.trim(),
-        type,
-        app_version: Constants.expoConfig?.version ?? null,
-        device: Platform.OS,
-      })
+    const tickets = supabase.from('support_tickets');
+    const about = { subject: subject.trim(), type };
+    const { data: ticket, error: ticketError } = await (openedId
+      ? tickets.update(about).eq('id', openedId)
+      : tickets.insert({
+          ...about,
+          user_id: session.user.id,
+          app_version: Constants.expoConfig?.version ?? null,
+          device: Platform.OS,
+        })
+    )
       .select('id')
       .single();
     if (ticketError || !ticket) {
       setSaving(false);
-      setError('تعذّر إرسال التذكرة. تأكد من الاتصال وحاول مرة ثانية.');
+      setError('ما انرسلت. تأكد من اتصالك وحاول مرة ثانية.');
       return;
     }
+    setOpenedId(ticket.id);
     const { error: messageError } = await supabase
       .from('support_messages')
       .insert({ ticket_id: ticket.id, author_id: session.user.id, from_admin: false, text: message.trim() });
     setSaving(false);
     if (messageError) {
-      setError('انفتحت التذكرة بس رسالتك ما وصلت. افتحها من صفحة الدعم واكتبها من جديد.');
+      setError('رسالتك ما وصلت. تأكد من اتصالك واضغط «إرسال» مرة ثانية.');
       return;
     }
     navigation.replace('SupportTicket', { ticketId: ticket.id });

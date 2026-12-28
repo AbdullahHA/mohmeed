@@ -1,16 +1,17 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { SafeAreaView, View, StyleSheet, ScrollView, TouchableOpacity, RefreshControl } from 'react-native';
 import Text from '../components/Text';
 import BackButton, { HeaderButton } from '../components/BackButton';
 import StatusPill from '../components/StatusPill';
 import { Ionicons } from '@expo/vector-icons';
-import { useNavigation } from '@react-navigation/native';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/AuthContext';
 import { useRequireAccount } from '../hooks/useRequireAccount';
 import EmptyState from '../components/EmptyState';
+import RetryRow from '../components/RetryRow';
 import { supabase } from '../lib/supabase';
 import type { RootStackParamList } from '../navigation/types';
 
@@ -32,24 +33,31 @@ export default function SupportScreen() {
   const { session } = useAuth();
   const { requireAccount } = useRequireAccount();
   const [tickets, setTickets] = useState<Ticket[] | null>(null);
+  const [failed, setFailed] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const userId = session?.user.id;
 
-  const load = async () => {
-    if (!session?.user.id) {
+  const load = useCallback(async () => {
+    setFailed(false);
+    if (!userId) {
       setTickets([]);
       return;
     }
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from('support_tickets')
       .select('id,subject,status,updated_at')
-      .eq('user_id', session.user.id)
+      .eq('user_id', userId)
       .order('updated_at', { ascending: false });
-    setTickets(data ?? []);
-  };
+    if (error) setFailed(true);
+    else setTickets(data ?? []);
+  }, [userId]);
 
-  useEffect(() => {
-    load();
-  }, [session?.user.id]);
+  // On the way back too: a ticket may have just been opened or answered.
+  useFocusEffect(
+    useCallback(() => {
+      void load();
+    }, [load])
+  );
 
   const onRefresh = async () => {
     setRefreshing(true);
@@ -65,9 +73,17 @@ export default function SupportScreen() {
         <HeaderButton icon="add-circle-outline" label="تذكرة جديدة" color={colors.primaryInk} onPress={() => requireAccount('support', () => navigation.navigate('NewSupportTicket'))} />
       </View>
 
-      {tickets === null ? (
+      {tickets === null && failed ? (
+        <EmptyState
+          icon="cloud-offline-outline"
+          title="ما قدرنا نحمّل تذاكرك"
+          subtitle="تأكد من اتصالك بالإنترنت"
+          actionLabel="حاول مرة ثانية"
+          onAction={load}
+        />
+      ) : tickets === null ? (
         <Text style={styles.emptyText}>جاري التحميل...</Text>
-      ) : tickets.length === 0 ? (
+      ) : tickets.length === 0 && !failed ? (
         <EmptyState
           icon="chatbubbles-outline"
           title="ما عندك تذاكر دعم"
@@ -81,6 +97,7 @@ export default function SupportScreen() {
         contentContainerStyle={styles.list}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primaryInk} />}
       >
+          {failed ? <RetryRow text="ما قدرنا نحمّل تذاكرك" onRetry={load} /> : null}
           {tickets.map((t) => (
             <TouchableOpacity
               key={t.id}

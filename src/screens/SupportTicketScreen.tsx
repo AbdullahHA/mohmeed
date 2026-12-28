@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  ActivityIndicator,
   SafeAreaView,
   View,
   StyleSheet,
@@ -23,7 +24,9 @@ import { uniqueTopic } from '../lib/realtimeTopic';
 import { Alert } from '../lib/alert';
 import type { RootStackParamList } from '../navigation/types';
 import SendIcon from '../components/SendIcon';
+import EmptyState from '../components/EmptyState';
 import NotFound from '../components/NotFound';
+import RetryRow from '../components/RetryRow';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 type Route = RouteProp<RootStackParamList, 'SupportTicket'>;
@@ -51,22 +54,17 @@ export default function SupportTicketScreen() {
     setLoading(true);
     setLoadError(false);
     try {
-      const { data: t, error: ticketError } = await supabase
-        .from('support_tickets')
-        .select('id,subject,status,satisfaction')
-        .eq('id', route.params.ticketId)
-        .single();
-      if (ticketError || !t) {
-        setLoadError(true);
-        return;
-      }
-      setTicket(t);
-      const { data: m } = await supabase
-        .from('support_messages')
-        .select('id,from_admin,text,created_at')
-        .eq('ticket_id', route.params.ticketId)
-        .order('created_at', { ascending: true });
-      setMessages(m ?? []);
+      const [ticketRes, messagesRes] = await Promise.all([
+        supabase.from('support_tickets').select('id,subject,status,satisfaction').eq('id', route.params.ticketId).single(),
+        supabase
+          .from('support_messages')
+          .select('id,from_admin,text,created_at')
+          .eq('ticket_id', route.params.ticketId)
+          .order('created_at', { ascending: true }),
+      ]);
+      if (ticketRes.data) setTicket(ticketRes.data);
+      if (messagesRes.data) setMessages(messagesRes.data);
+      setLoadError(!!ticketRes.error || !!messagesRes.error);
     } catch {
       setLoadError(true);
     } finally {
@@ -112,7 +110,7 @@ export default function SupportTicketScreen() {
       .insert({ ticket_id: route.params.ticketId, author_id: session.user.id, from_admin: false, text });
     setSending(false);
     if (error) {
-      Alert.alert('تعذّر إرسال الرد', 'حاول مرة ثانية.');
+      Alert.alert('ما انرسل ردك', 'تأكد من اتصالك وحاول مرة ثانية.');
       return;
     }
     setReply('');
@@ -125,7 +123,7 @@ export default function SupportTicketScreen() {
     const { error } = await supabase.from('support_tickets').update({ satisfaction: value }).eq('id', route.params.ticketId);
     if (error) {
       setRating(prevRating);
-      Alert.alert('تعذّر إرسال التقييم', 'حاول مرة ثانية.');
+      Alert.alert('ما انرسل تقييمك', 'تأكد من اتصالك وحاول مرة ثانية.');
     }
   };
 
@@ -155,6 +153,18 @@ export default function SupportTicketScreen() {
 
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
+          {messages.length === 0 && loading ? <ActivityIndicator color={colors.primaryInk} /> : null}
+          {loadError && messages.length === 0 ? (
+            <EmptyState
+              icon="cloud-offline-outline"
+              title="ما قدرنا نحمّل الرسائل"
+              subtitle="تأكد من اتصالك بالإنترنت"
+              actionLabel="حاول مرة ثانية"
+              onAction={load}
+            />
+          ) : loadError ? (
+            <RetryRow text="ما قدرنا نحمّل الرسائل" onRetry={load} />
+          ) : null}
           {messages.map((m) => (
             <View key={m.id} style={[styles.bubble, m.from_admin ? styles.bubbleAdmin : styles.bubbleUser]}>
               <Text style={[styles.bubbleText, m.from_admin && { color: colors.text }]}>{m.text}</Text>
@@ -221,7 +231,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   },
   headerTitle: { color: colors.text, fontSize: fontSize.subtitle, fontWeight: '700', flex: 1, textAlign: 'center' },
   statusLine: { alignItems: 'center', paddingVertical: spacing.sm },
-  body: { padding: spacing.lg, gap: spacing.sm },
+  body: { flexGrow: 1, padding: spacing.lg, gap: spacing.sm },
   bubble: { maxWidth: '85%', borderRadius: radius.lg, padding: spacing.sm },
   bubbleUser: { alignSelf: 'flex-end', backgroundColor: colors.primary },
   bubbleAdmin: { alignSelf: 'flex-start', backgroundColor: colors.surfaceAlt },
