@@ -13,6 +13,11 @@ export function clockTime(at: number): string {
   return new Date(at).toLocaleTimeString(LOCALE, { hour: 'numeric', minute: '2-digit', hour12: true });
 }
 
+/** A time still to come: 10:00 م، بكرة 10:00 م */
+export function comingTime(at: number): string {
+  return daysAgo(at) === -1 ? `بكرة ${clockTime(at)}` : clockTime(at);
+}
+
 /** The heading above a day's messages: اليوم، أمس، الأحد 20 ديسمبر. */
 export function chatDay(at: number): string {
   const days = daysAgo(at);
