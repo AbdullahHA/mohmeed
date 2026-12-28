@@ -31,7 +31,7 @@ import { Alert, type AlertButton } from '../lib/alert';
 import { distanceFromCity, nearestCity } from '../lib/geo';
 import { inName } from '../lib/toName';
 import { loadUpcomingEvents, type EventRow } from '../lib/events';
-import { countFound, logMissedSearch, searchContent } from '../lib/search';
+import { countFound, logMissedSearch, missingCity, searchContent } from '../lib/search';
 import { currentTripCity } from '../lib/tripDestination';
 import { PLACE_TYPE_LABELS, type PlaceType } from '../data/places';
 import type { Destination } from '../data/destinations';
@@ -151,6 +151,7 @@ export default function DiscoverScreen() {
   const question = query.trim();
   const found = useMemo(() => searchContent(question, destinations, places, events ?? []), [question, destinations, places, events]);
   const nothingFound = !!question && countFound(found) === 0;
+  const missing = nothingFound ? missingCity(question, destinations, places) : null;
   const finishSearch = () => {
     // Without the events it isn't known yet.
     if (nothingFound && events) logMissedSearch(question);
@@ -278,10 +279,10 @@ export default function DiscoverScreen() {
           >
             {nothingFound ? (
               <NothingFound
-                title={`ما لقينا «${question}»`}
-                subtitle="جرّب اسم أقصر، أو اسأل سند، أو اقترحه علينا."
+                title={missing ? `${missing} مو عندنا للحين` : `ما لقينا «${question}»`}
+                subtitle={missing ? 'اسأل سند عنها، أو اقترح علينا مكان فيها.' : 'جرّب اسم أقصر، أو اسأل سند، أو اقترحه علينا.'}
                 question={question}
-                suggest={{ name: question }}
+                suggest={missing ? { city: missing } : { name: question }}
                 onLeave={finishSearch}
               />
             ) : question ? (

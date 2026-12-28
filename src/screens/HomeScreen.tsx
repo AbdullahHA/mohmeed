@@ -33,6 +33,7 @@ import useHomeCards from '../hooks/useHomeCards';
 import { saveForAccount } from '../lib/accountData';
 import { countOf, TASKS } from '../lib/arabicCount';
 import { HOME_ORDER, homeTrips, type HomeSection } from '../lib/homeSections';
+import { hasApprovedGuides } from '../lib/tourGuides';
 import type { RootStackParamList } from '../navigation/types';
 
 const ONBOARDING_QUIZ_SEEN_PREFIX = 'yalla-nsafer:onboarding-quiz-seen:';
@@ -69,6 +70,21 @@ export default function HomeScreen() {
     }, [profileId, hasInterests, navigation])
   );
 
+  // The door to the guides shows once there is someone behind it.
+  const userId = session?.user.id;
+  const [guidesFor, setGuidesFor] = useState<string | null>(null);
+  const hasGuides = !!userId && guidesFor === userId;
+  const checkGuides = useCallback(async () => {
+    if (!userId) return;
+    // A failure leaves the row as it was.
+    await hasApprovedGuides().then((any) => setGuidesFor(any ? userId : null), () => {});
+  }, [userId]);
+  useFocusEffect(
+    useCallback(() => {
+      if (!hasGuides) void checkGuides();
+    }, [hasGuides, checkGuides])
+  );
+
   const { phase, trip, alsoOn, next, ended } = homeTrips(
     trips,
     now,
@@ -80,7 +96,7 @@ export default function HomeScreen() {
 
   const onRefresh = async () => {
     setRefreshing(true);
-    await Promise.all([reloadAll(), refreshContent(), followingIds.length > 0 ? feed.reload() : null]).catch(() => {});
+    await Promise.all([reloadAll(), refreshContent(), checkGuides(), followingIds.length > 0 ? feed.reload() : null]).catch(() => {});
     setRefreshing(false);
   };
 
@@ -150,7 +166,7 @@ export default function HomeScreen() {
     quick: () => <HomeQuickActions />,
     month: () => <HomeMonth now={now} />,
     feed: () => followingIds.length > 0 && <HomeFeed feed={feed} />,
-    guides: () => (
+    guides: () => hasGuides && (
       <HomeRow icon="person-outline" title="مرشدين نعرفهم، اسألهم قبل ما تروح" onPress={() => navigation.navigate('TourGuides')} />
     ),
   };

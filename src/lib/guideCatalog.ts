@@ -268,6 +268,8 @@ export type CatalogAnswer = {
   cards: GuideCard[];
   /** The guest gets the sign-in button under it. */
   needsAccount?: boolean;
+  /** Asked how to become a guide: the button to apply goes under it. */
+  guideApply?: boolean;
 };
 
 const join = (...parts: (string | null | undefined | false)[]) => parts.filter(Boolean).join(' · ');
@@ -297,7 +299,6 @@ async function answer(
 ): Promise<CatalogAnswer | null> {
   const inCity = city ? ` في ${city.name}` : '';
   const cityName = (id: string | null) => destinations.find((d) => d.id === id)?.name;
-  const placesHint = city ? ` اكتب «أماكن في ${city.name}» وأعطيك أماكن تزورها.` : '';
 
   if (topic === 'events') {
     const upcoming = await cached<EventRow>('events', loadUpcomingEvents);
@@ -331,7 +332,7 @@ async function answer(
     if (wanted.length > 0) {
       return { text: `ما عندنا فعاليات${inCity}${when}. هذي أقرب الفعاليات الجاية:`, cards: wanted.slice(0, 3).map(card) };
     }
-    return { text: `ما عندنا فعاليات مسجلة${inCity}${when} حاليًا.${placesHint}`, cards: [] };
+    return { text: `ما عندنا فعاليات مسجلة${inCity}${when} حاليًا.`, cards: [] };
   }
 
   if (topic === 'packages') {
@@ -373,18 +374,21 @@ async function answer(
 
   if (guideAsk === 'apply') {
     return {
-      text: 'حياك. افتح «اكتشف» ثم «مرشدين سياحيين»، واضغط «أنت مرشد سياحي؟ سجّل معنا». فريقنا يراجع طلبك، وإذا انقبل يظهر ملفك للمسافرين ويراسلونك من التطبيق.',
+      text: 'حياك. سجّل معنا وفريقنا يراجع طلبك، وإذا انقبل يظهر ملفك للمسافرين ويراسلونك من التطبيق.',
       cards: [],
+      guideApply: true,
     };
   }
-  // The database lists guides to signed-in users only.
-  if (!userId) return { text: 'المرشدين السياحيين يظهرون لك بعد ما تسجّل دخولك.', cards: [], needsAccount: true };
+  // The database lists guides to signed-in users only, so a guest isn't promised any.
+  if (!userId) {
+    return { text: 'قائمة المرشدين تطلع للمسجّلين بس، ويمكن ما فيه أحد للحين. نضيف كل مرشد بعد ما نراجع طلبه.', cards: [], needsAccount: true };
+  }
   const rows = await cached<TourGuideRow>(`guides:${userId}`, () => loadApprovedGuides());
   const wanted = rows.filter(
     (g) => (!city || g.destination_id === city.id) && matchesFilters(filters, ...g.languages, ...g.specialties, g.full_name)
   );
   if (wanted.length === 0) {
-    return filters.length > 0 ? null : { text: `ما عندنا مرشدين معتمدين${inCity} حاليًا.${placesHint}`, cards: [] };
+    return filters.length > 0 ? null : { text: `ما عندنا مرشدين معتمدين${inCity} حاليًا.`, cards: [] };
   }
   const next =
     guideAsk === 'booking' ? 'اضغط على اللي يناسبك وراسله من ملفه، وتتفقون على اليوم والسعر'

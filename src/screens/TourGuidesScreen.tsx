@@ -140,10 +140,11 @@ export default function TourGuidesScreen() {
           <ActivityIndicator color={colors.primaryInk} />
         </View>
       ) : guides.length === 0 && !userId ? (
+        // The list comes back empty to a guest either way, so none are promised.
         <EmptyState
           icon="person-outline"
-          title="سجّل عشان تشوف المرشدين"
-          subtitle="قائمة المرشدين ومراسلتهم للمسجّلين بس."
+          title="القائمة للمسجّلين بس"
+          subtitle="ويمكن ما فيه مرشدين للحين."
           actionLabel="سجّل الآن"
           onAction={() => void signUp()}
         />
