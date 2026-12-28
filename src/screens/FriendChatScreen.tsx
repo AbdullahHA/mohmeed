@@ -56,15 +56,17 @@ export default function FriendChatScreen() {
             onAction={openProfile}
           />
         )}
+        {report.sheet}
       </SafeAreaView>
     );
   }
 
+  const who = { userId: friendId, name, label: name };
   const openOptions = () =>
     Alert.alert(name, undefined, [
       ...(canWrite ? [{ text: mute.label, onPress: mute.choose }] : []),
-      { text: 'إبلاغ', onPress: () => report.report({ userId: friendId, name, label: name }) },
-      { text: 'حظر', style: 'destructive', onPress: () => report.block({ userId: friendId, name }, () => navigation.goBack()) },
+      { text: 'إبلاغ', onPress: () => report.report(who) },
+      { text: 'حظر', style: 'destructive', onPress: () => report.block(who, () => navigation.goBack()) },
       { text: 'إلغاء', style: 'cancel' },
     ]);
 

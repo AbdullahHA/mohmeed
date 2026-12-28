@@ -107,6 +107,7 @@ export type ReportedContent = {
     | 'trip_message'
     | 'direct_message'
     | 'guide_message'
+    | 'check_in'
     | 'check_in_comment'
     | 'place_rating'
     | 'guide_review'

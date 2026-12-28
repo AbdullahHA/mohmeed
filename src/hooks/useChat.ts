@@ -4,7 +4,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { currentAccount } from '../lib/accountData';
 import { Alert } from '../lib/alert';
 import { photoOf, removeChatPhoto } from '../lib/chatMedia';
-import { mergeLatest, mergeMessages } from '../lib/chatMessages';
+import { mergeLatest, mergeMessages, missingFrom } from '../lib/chatMessages';
 import { dropWaiting, retryMessage, sendMessage, setDraft } from '../lib/chatOutbox';
 import { chatTable, liveFilter, mapMessage, messagesPage, type ChatRef, type Message } from '../lib/chats';
 import { stopSharingWhen } from '../lib/liveLocation';
@@ -36,6 +36,18 @@ export function useChat(chat: ChatRef, opening?: string) {
   const [loadingOlder, setLoadingOlder] = useState(false);
   const busyOlder = useRef(false);
   const reacts = kind !== 'guide';
+  const shown = useRef(messages);
+  shown.current = messages;
+
+  // Deleted while this chat is open. Kept, because a page asked for before that
+  // still has them.
+  const gone = useRef(new Set<string>());
+  const stillThere = (list: Message[]) => list.filter((m) => !gone.current.has(m.id));
+  const drop = useCallback((ids: string[]) => {
+    ids.forEach((m) => gone.current.add(m));
+    setMessages((prev) => (prev.some((m) => ids.includes(m.id)) ? stillThere(prev) : prev));
+    setQuoted((prev) => (ids.some((m) => prev[m]) ? Object.fromEntries(Object.entries(prev).filter(([m]) => !ids.includes(m))) : prev));
+  }, []);
 
   const loadReactions = useCallback(
     async (ids: string[]) => {
@@ -50,19 +62,22 @@ export function useChat(chat: ChatRef, opening?: string) {
   );
 
   const loadLatest = useCallback(async () => {
+    const before = shown.current;
     const { data, error } = await messagesPage(ref, PAGE_SIZE);
     setLoading(false);
     setFailed(!!error);
     if (!data) return;
     const page = data.map((row) => mapMessage(ref, row));
+    drop(missingFrom(before, page, PAGE_SIZE));
     setMessages((prev) => {
-      const next = mergeLatest(prev, page, PAGE_SIZE);
+      const next = stillThere(mergeLatest(prev, page, PAGE_SIZE));
       // Whatever is older than this page is only known when some of it is kept.
-      if (next.length === page.length) setHasOlder(page.length === PAGE_SIZE);
+      const oldest = page[page.length - 1];
+      if (!oldest || !next.some((m) => m.at < oldest.at)) setHasOlder(page.length === PAGE_SIZE);
       return next;
     });
     void loadReactions(page.map((m) => m.id));
-  }, [ref, loadReactions]);
+  }, [ref, loadReactions, drop]);
 
   const loadOlder = async () => {
     const oldest = messages[messages.length - 1];
@@ -75,7 +90,7 @@ export function useChat(chat: ChatRef, opening?: string) {
     if (!data) return;
     setHasOlder(data.length === PAGE_SIZE);
     const page = data.map((row) => mapMessage(ref, row));
-    setMessages((prev) => mergeMessages(prev, page));
+    setMessages((prev) => stillThere(mergeMessages(prev, page)));
     void loadReactions(page.map((m) => m.id));
   };
 
@@ -110,7 +125,9 @@ export function useChat(chat: ChatRef, opening?: string) {
         const message = mapMessage(ref, payload.new);
         if (kind === 'direct' && message.fromId !== id) return;
         setMessages((prev) => mergeMessages(prev, [message]));
-      });
+      })
+      // These can't be filtered, and only say the id.
+      .on('postgres_changes', { event: 'DELETE', schema: 'public', table: chatTable(kind) }, ({ old }) => drop([(old as { id: string }).id]));
     if (reacts) {
       channel = channel.on('postgres_changes', { event: '*', schema: 'public', table: 'message_reactions', filter: `kind=eq.${kind}` }, (payload) => {
         const row = (payload.eventType === 'DELETE' ? payload.old : payload.new) as { message_id: string; profile_id: string; emoji: string };
@@ -129,13 +146,13 @@ export function useChat(chat: ChatRef, opening?: string) {
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [ref, kind, id, reacts]);
+  }, [ref, kind, id, reacts, drop]);
 
   // A message that reached the server moves from the waiting ones to the list.
   const arrived = box.waiting.filter((m) => !m.status || messages.some((x) => x.id === m.id));
   useEffect(() => {
     if (arrived.length === 0) return;
-    setMessages((prev) => mergeMessages(arrived.filter((m) => !m.status), prev));
+    setMessages((prev) => stillThere(mergeMessages(arrived.filter((m) => !m.status), prev)));
     setReactions((prev) => ({ ...Object.fromEntries(arrived.map((m) => [m.id, []])), ...prev }));
     dropWaiting(box, new Set(arrived.map((m) => m.id)));
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -173,7 +190,13 @@ export function useChat(chat: ChatRef, opening?: string) {
     if (photo) void removeChatPhoto(photo);
     const location = parseLocationShareMessage(message.text);
     if (location) stopSharingWhen((share) => share.channel === location.channel);
-    setMessages((prev) => prev.filter((m) => m.id !== message.id));
+    drop([message.id]);
+  };
+
+  /** Back to the box to be changed, before anything typed since. */
+  const edit = (message: Message) => {
+    setDraft(box, [message.text, box.draft.trim()].filter(Boolean).join('\n'));
+    dropWaiting(box, new Set([message.id]));
   };
 
   /** Choosing the same one again takes it back. */
@@ -212,8 +235,10 @@ export function useChat(chat: ChatRef, opening?: string) {
     /** Resolves to whether it reached the server. */
     send: (content: { text: string; imagePath?: string | null; replyTo?: string | null }) => sendMessage(box, content),
     retry: (message: Message) => retryMessage(box, message),
+    edit,
     remove,
     react,
+    isGone: (messageId: string) => gone.current.has(messageId),
     findMessage: (messageId: string | null) => (messageId ? messages.find((m) => m.id === messageId) ?? quoted[messageId] : undefined),
   };
 }

@@ -25,6 +25,7 @@ import PersonAvatar from '../components/PersonAvatar';
 import CheckInLikeButton from '../components/CheckInLikeButton';
 import CheckInCommentButton from '../components/CheckInCommentButton';
 import CheckInCommentsSheet from '../components/CheckInCommentsSheet';
+import ReportButton from '../components/ReportButton';
 import { VENUE_CATEGORY_ICON, VENUE_CATEGORY_LABEL } from '../utils/venueCategory';
 import { computeCheckInBadges } from '../utils/checkInBadges';
 import { computeLeaderboard, type LeaderboardEntry } from '../utils/checkInLeaderboard';
@@ -32,6 +33,7 @@ import { lightMapStyle } from '../theme/mapStyle';
 import { MapView, Marker } from '../components/mapModule';
 import DangerButton from '../components/DangerButton';
 import { Alert } from '../lib/alert';
+import { useContentReport } from '../hooks/useContentReport';
 import type { CheckInRecord } from '../types';
 import type { RootStackParamList } from '../navigation/types';
 import { timeAgo } from '../lib/arabicCount';
@@ -70,12 +72,17 @@ export default function MyCheckInsScreen() {
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { myCheckIns, myCheckInsLoading, removeCheckIn, loadFriendsCheckInFeed, loadWeeklyCheckIns } = useAppState();
   const { profile } = useAuth();
+  const report = useContentReport();
   const [viewMode, setViewMode] = useState<ViewMode>('list');
   const [friendFeed, setFriendFeed] = useState<CheckInRecord[] | null>(null);
   const [friendFeedLoading, setFriendFeedLoading] = useState(false);
   const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[] | null>(null);
   const [leaderboardLoading, setLeaderboardLoading] = useState(false);
   const [commentsSheetFor, setCommentsSheetFor] = useState<string | null>(null);
+
+  const feed = friendFeed?.filter((c) => !report.isBlocked(c.user?.id));
+  const board = leaderboard?.filter((e) => !report.isBlocked(e.userId));
+  const openProfile = (userId: string) => navigation.navigate('UserProfile', { userId });
 
   const badges = useMemo(() => computeCheckInBadges(myCheckIns), [myCheckIns]);
   const sections = useMemo(() => groupByDay(myCheckIns), [myCheckIns]);
@@ -195,20 +202,32 @@ export default function MyCheckInsScreen() {
               <View style={styles.centerState}>
                 <ActivityIndicator color={colors.primaryInk} />
               </View>
-            ) : !friendFeed || friendFeed.length === 0 ? (
+            ) : !feed || feed.length === 0 ? (
               <Text style={styles.emptyMapText}>ما فيه نشاط من أصدقائك لين الحين</Text>
             ) : (
               <FlatList
-                data={friendFeed}
+                data={feed}
                 keyExtractor={(item) => item.id}
                 contentContainerStyle={styles.list}
-                renderItem={({ item }) => (
+                renderItem={({ item: { user, ...item } }) => (
                   <View style={styles.feedCard}>
                     <View style={styles.feedRow}>
-                      <PersonAvatar avatarUrl={item.user?.avatarUrl} name={item.user?.name} size={40} />
+                      <TouchableOpacity
+                        activeOpacity={0.7}
+                        hitSlop={4}
+                        disabled={!user}
+                        accessibilityRole="button"
+                        accessibilityLabel={`ملف ${user?.name ?? 'صديق'}`}
+                        onPress={() => user && openProfile(user.id)}
+                      >
+                        <PersonAvatar avatarUrl={user?.avatarUrl} name={user?.name} size={40} />
+                      </TouchableOpacity>
                       <View style={styles.rowTextWrap}>
                         <Text style={styles.rowName}>
-                          <Text style={styles.feedActorName}>{item.user?.name ?? 'صديق'}</Text> سجّل وصوله في {item.venueName}
+                          <Text style={styles.feedActorName} accessibilityRole="link" onPress={user ? () => openProfile(user.id) : undefined}>
+                            {user?.name ?? 'صديق'}
+                          </Text>{' '}
+                          سجّل وصوله في {item.venueName}
                         </Text>
                         {item.note ? <Text style={styles.feedNote}>{item.note}</Text> : null}
                         <Text style={styles.rowMeta}>
@@ -227,6 +246,20 @@ export default function MyCheckInsScreen() {
                       <View style={styles.actionsRow}>
                         <CheckInLikeButton checkInId={item.id} meId={profile.id} />
                         <CheckInCommentButton checkInId={item.id} onPress={() => setCommentsSheetFor(item.id)} />
+                        {user ? (
+                          <View style={styles.end}>
+                            <ReportButton
+                              onPress={() =>
+                                report.open({
+                                  userId: user.id,
+                                  name: user.name,
+                                  label: 'تسجيل الوصول',
+                                  content: { kind: 'check_in', id: item.id, text: item.note || item.venueName },
+                                })
+                              }
+                            />
+                          </View>
+                        ) : null}
                       </View>
                     ) : null}
                   </View>
@@ -238,11 +271,11 @@ export default function MyCheckInsScreen() {
               <View style={styles.centerState}>
                 <ActivityIndicator color={colors.primaryInk} />
               </View>
-            ) : !leaderboard || leaderboard.every((e) => e.count === 0) ? (
+            ) : !board || board.every((e) => e.count === 0) ? (
               <Text style={styles.emptyMapText}>ما فيه تسجيلات وصول هالأسبوع. ابدأها أنت!</Text>
             ) : (
               <FlatList
-                data={leaderboard}
+                data={board}
                 keyExtractor={(item) => item.userId}
                 contentContainerStyle={styles.list}
                 renderItem={({ item, index }) => (
@@ -335,7 +368,7 @@ export default function MyCheckInsScreen() {
                     <View style={styles.actionsRow}>
                       <CheckInLikeButton checkInId={item.id} meId={profile.id} />
                       <CheckInCommentButton checkInId={item.id} onPress={() => setCommentsSheetFor(item.id)} />
-                      <DangerButton label="حذف" icon="trash-outline" small style={styles.remove} onPress={() => confirmRemove(item)} />
+                      <DangerButton label="حذف" icon="trash-outline" small style={styles.end} onPress={() => confirmRemove(item)} />
                     </View>
                   ) : null}
                 </View>
@@ -353,6 +386,7 @@ export default function MyCheckInsScreen() {
           onClose={() => setCommentsSheetFor(null)}
         />
       ) : null}
+      {report.sheet}
     </SafeAreaView>
   );
 }
@@ -480,7 +514,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     gap: spacing.md,
     marginTop: 2,
   },
-  remove: { marginRight: 'auto' },
+  end: { marginRight: 'auto' },
   feedActorName: { color: colors.primaryInk, fontWeight: '700' },
   feedNote: { color: colors.textMuted, fontSize: fontSize.base, textAlign: 'right', marginTop: 2 },
   feedIcon: {
