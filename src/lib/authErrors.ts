@@ -19,6 +19,7 @@ export function friendlyAuthError(result: AuthResult, fallback: string) {
     return 'ما فيه اتصال. تأكد من الإنترنت وحاول مرة ثانية.';
   }
   if (result.code === 'server') return 'الخدمة ما ردّت الحين، وبياناتك ما لها علاقة. حاول بعد شوي.';
+  if (result.code === 'username_wait') return 'محاولات كثيرة بهالاسم. ادخل بإيميلك الحين، أو انتظر ربع ساعة.';
   if (isRateLimitError(rawMessage)) {
     return 'طلبات كثيرة بوقت قصير. انتظر دقيقة وحاول مرة ثانية.';
   }

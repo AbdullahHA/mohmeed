@@ -110,6 +110,10 @@ export function buildTravelStats(
 export const stampPage = (stamp: Stamp, ours: Destination[]): string | undefined =>
   stamp.destinationId ?? (stamp.cityKey && ours.find((d) => cityKey(d.name, canonicalCountry(d.country)) === stamp.cityKey)?.id);
 
+/** The stamp someone wrote by hand for one of our cities. */
+export const cityByHand = (manual: ManualVisitedPlace[], name: string, region: string | null) =>
+  manual.find((p) => p.kind === 'city' && cityKey(p.name, countryOfPlace(p)) === cityKey(name, canonicalCountry(region)));
+
 /** Is it in the passport already, whichever way it was written? */
 export function alreadyVisited(stats: TravelStats, manual: ManualVisitedPlace[], kind: 'country' | 'city', name: string, region: string | null): boolean {
   if (kind === 'country') {
@@ -118,7 +122,7 @@ export function alreadyVisited(stats: TravelStats, manual: ManualVisitedPlace[],
   }
   const key = cityKey(name, canonicalCountry(region));
   return (
-    manual.some((p) => p.kind === 'city' && cityKey(p.name, countryOfPlace(p)) === key) ||
+    cityByHand(manual, name, region) !== undefined ||
     stats.destinations.some((d) => cityKey(d.name, canonicalCountry(d.country)) === key)
   );
 }

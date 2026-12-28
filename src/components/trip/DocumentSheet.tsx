@@ -167,7 +167,7 @@ export default function DocumentSheet({ trip, userId, kind, isViewer, onClose, o
       <FieldLabel>مين يشوفه؟</FieldLabel>
       {onlyMine ? (
         <Text style={[styles.note, { color: colors.textMuted }]}>
-          {isViewer && kind !== 'personal' ? 'أنت تشوف الرحلة بس، فاللي تضيفه يبقى لك وحدك.' : 'أنت بس، وما يطلع لأحد من الرحلة.'}
+          {isViewer && kind !== 'personal' ? 'أنت تشوف الرحلة بس، فاللي تضيفه يبقى لك وحدك.' : 'ما يطلع لأحد من الرحلة.'}
         </Text>
       ) : (
         <ChipRow>
