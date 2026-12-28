@@ -5,7 +5,7 @@ import { foldArabic } from './arabic';
 import { eventDates, eventPrice, loadUpcomingEvents, type EventRow } from './events';
 import { FILLER_WORDS, findAskedCity, sameWord, tokenize } from './guideSearch';
 import { supabase } from './supabase';
-import { guidePrice, loadApprovedGuides, type TourGuideRow } from './tourGuides';
+import { guidePrice, hasApprovedGuides, loadApprovedGuides, type TourGuideRow } from './tourGuides';
 import { countDays } from './tripDates';
 
 // سند's answers about events, trip packages and tour guides, from the app's own
@@ -379,8 +379,11 @@ async function answer(
       guideApply: true,
     };
   }
-  // The database lists guides to signed-in users only, so a guest isn't promised any.
+  // The database lists guides to signed-in users only, so a guest is asked to sign up only when there may be some.
   if (!userId) {
+    const any = await hasApprovedGuides();
+    if (any === false) return { text: 'ما فيه مرشدين للحين. نضيف كل مرشد بعد ما نراجع طلبه.', cards: [] };
+    if (any) return { text: 'عندنا مرشدين معتمدين، وقائمتهم تطلع للمسجّلين.', cards: [], needsAccount: true };
     return { text: 'قائمة المرشدين تطلع للمسجّلين بس، ويمكن ما فيه أحد للحين. نضيف كل مرشد بعد ما نراجع طلبه.', cards: [], needsAccount: true };
   }
   const rows = await cached<TourGuideRow>(`guides:${userId}`, () => loadApprovedGuides());

@@ -71,14 +71,12 @@ export default function HomeScreen() {
   );
 
   // The door to the guides shows once there is someone behind it.
-  const userId = session?.user.id;
-  const [guidesFor, setGuidesFor] = useState<string | null>(null);
-  const hasGuides = !!userId && guidesFor === userId;
+  const [hasGuides, setHasGuides] = useState(false);
   const checkGuides = useCallback(async () => {
-    if (!userId) return;
+    const any = await hasApprovedGuides();
     // A failure leaves the row as it was.
-    await hasApprovedGuides().then((any) => setGuidesFor(any ? userId : null), () => {});
-  }, [userId]);
+    if (any !== null) setHasGuides(any);
+  }, []);
   useFocusEffect(
     useCallback(() => {
       if (!hasGuides) void checkGuides();
