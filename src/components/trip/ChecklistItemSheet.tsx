@@ -39,11 +39,10 @@ export default function ChecklistItemSheet({ trip, item, groups, members, nameOf
   const [saving, setSaving] = useState(false);
 
   const handleSave = async () => {
-    // One answer in two fields: someone with an account, or without.
-    const who = { assigneeId, ...(trip.people ? { personId } : null) };
     // Only what was changed: someone else may have edited the rest meanwhile.
     const change = item && {
-      ...(assigneeId !== item.assigneeId || personId !== (item.personId ?? null) ? who : null),
+      ...(assigneeId !== item.assigneeId ? { assigneeId } : null),
+      ...(personId !== (item.personId ?? null) ? { personId } : null),
       ...(dueDate !== item.dueDate ? { dueDate } : null),
     };
     if (change && Object.keys(change).length === 0) {
@@ -55,7 +54,7 @@ export default function ChecklistItemSheet({ trip, item, groups, members, nameOf
       item && change
         ? await updateChecklistItem(trip.id, item.id, change)
         : {
-            error: (await addChecklistItem(trip.id, { group, title: title.trim(), dueDate, ...who }))
+            error: (await addChecklistItem(trip.id, { group, title: title.trim(), assigneeId, dueDate, ...(trip.people ? { personId } : null) }))
               ? null
               : 'تأكد من الاتصال وحاول مرة ثانية.',
           };
