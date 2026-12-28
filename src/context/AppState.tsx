@@ -2880,7 +2880,10 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     guideTurnRef.current += 1;
     const turn = guideTurnRef.current;
     const userMessage: ChatMessage = { id: uid('gmsg'), fromId: 'me', text: trimmed, at: Date.now() };
-    const forGuest = session ? null : answerForGuest(trimmed, destinations);
+    const earlierQuestions = guideMessages.filter((m) => m.fromId === 'me').map((m) => m.text);
+    const fromApp = searchAppPlaces(trimmed, earlierQuestions, destinations, contentPlaces);
+    const catalogQuestion = readCatalogQuestion(trimmed, earlierQuestions, destinations);
+    const forGuest = session || fromApp || catalogQuestion ? null : answerForGuest(trimmed, earlierQuestions, destinations);
     if (forGuest) {
       setGuideMessages((prev) => [
         ...prev,
@@ -2889,9 +2892,6 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       ]);
       return true;
     }
-    const earlierQuestions = guideMessages.filter((m) => m.fromId === 'me').map((m) => m.text);
-    const fromApp = searchAppPlaces(trimmed, earlierQuestions, destinations, contentPlaces);
-    const catalogQuestion = readCatalogQuestion(trimmed, earlierQuestions, destinations);
     const described = describeGuideQuestion(trimmed, earlierQuestions, destinations, catalogQuestion);
     // One about events is counted below, once it's known whether we have any.
     const teamAnswer = catalogQuestion ? null : logGuideQuestion(described, !!fromApp?.complete);
@@ -2932,7 +2932,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       if (hasCards || fromPlaces || (own && !written)) {
         const reply = {
           text: fromPlaces?.text ?? own?.text ?? '',
-          ...(fromPlaces ? { placeIds: fromPlaces.placeIds } : { cards: own?.cards, needsAccount: own?.needsAccount }),
+          ...(fromPlaces ? { placeIds: fromPlaces.placeIds } : { cards: own?.cards, needsAccount: own?.needsAccount, guideApply: own?.guideApply, empty: !hasCards }),
           ...(described ? { logged: 'app' as const } : null),
         };
         if (answer(reply)) logGuideReply(described, guideMessageText({ id: '', fromId: 'guide', at: 0, ...reply }, contentPlaces), 'app');
@@ -3025,6 +3025,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
             }
           : null),
         ...(failure === 'guest' ? { needsAccount: true } : null),
+        ...(replyText ? null : { empty: true }),
         ...(replyText && described ? { logged: 'ai' as const } : null),
       };
       if (answer(reply) && replyText) logGuideReply(described, replyText, 'ai', profile?.name);

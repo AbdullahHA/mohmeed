@@ -21,7 +21,8 @@ import { Alert } from '../lib/alert';
 import { countOf, DAYS, QUESTIONS } from '../lib/arabicCount';
 import { setDraft } from '../lib/chatOutbox';
 import type { ChatRef } from '../lib/chats';
-import { cityAskedAbout, guideMessageText } from '../lib/guideSearch';
+import { readCatalogQuestion } from '../lib/guideCatalog';
+import { cityAskedAbout, guideMessageText, tokenize } from '../lib/guideSearch';
 import type { ChatMessage } from '../types';
 
 // Only the draft is kept here; the conversation itself lives in AppState.
@@ -29,8 +30,13 @@ const SANAD: ChatRef = { kind: 'guide', id: 'sanad' };
 
 type Suggestion = { text: string; icon: keyof typeof Ionicons.glyphMap };
 
-/** The next questions that make sense after an answer. */
+/** The next questions that make sense after an answer, without the one just asked. */
 function followUps(message: ChatMessage, question: string, places: Place[], destinations: Destination[]): string[] {
+  const words = (text: string) => tokenize(text).join(' ');
+  return nextQuestions(message, question, places, destinations).filter((text) => words(text) !== words(question));
+}
+
+function nextQuestions(message: ChatMessage, question: string, places: Place[], destinations: Destination[]): string[] {
   if (message.planDays?.length) return [`خلها ${countOf(message.planDays.length + 1, DAYS)}`, 'وين أسكن؟', 'كم تكلف؟'];
   const shown = places.filter((p) => message.placeIds?.includes(p.id));
   if (shown.length > 0) {
@@ -39,11 +45,19 @@ function followUps(message: ChatMessage, question: string, places: Place[], dest
     return [...(shown.length > 1 ? ['قارن لي بينها'] : []), 'أماكن للعوائل', ...(hasFood ? ['اقترح مطاعم'] : []), 'رتبها لي في يوم'];
   }
   if (message.cards?.some((c) => c.kind === 'tour_guide')) {
-    return [...(/سعر|بكم|كم/.test(question) ? [] : ['كم سعر المرشد؟']), 'كيف أحجز مرشد؟', 'رتب لي يوم كامل هناك'];
+    const asked = readCatalogQuestion(question, [], destinations)?.guideAsk;
+    return [
+      ...(asked === 'price' ? [] : ['كم سعر المرشد؟']),
+      ...(asked === 'booking' ? [] : ['كيف أحجز مرشد؟']),
+      'رتب لي يوم كامل هناك',
+    ];
   }
   if (message.cards?.length) return ['رتب لي يوم كامل هناك', 'كم تكلف؟'];
+  if (message.guideApply) return [];
   const city = cityAskedAbout([question, message.text], destinations);
-  return city ? [`رتب لي يومين في ${city}`, 'كم تكلف؟', 'أماكن للعوائل'] : [];
+  const cityId = destinations.find((d) => d.name === city)?.id;
+  const hasPlaces = !!message.empty && places.some((p) => p.destinationId === cityId);
+  return city ? [...(hasPlaces ? [`أماكن في ${city}`] : []), `رتب لي يومين في ${city}`, 'كم تكلف؟', 'أماكن للعوائل'] : [];
 }
 
 export default function GuideChatScreen() {
