@@ -6,7 +6,6 @@ export const MEMBERS: Forms = { one: 'عضو واحد', two: 'عضوين', few: 
 export const QUESTIONS: Forms = { one: 'سؤال واحد', two: 'سؤالين', few: 'أسئلة', many: 'سؤال' };
 export const PEOPLE: Forms = { one: 'شخص واحد', two: 'شخصين', few: 'أشخاص', many: 'شخص' };
 export const FRIENDS: Forms = { one: 'صديق واحد', two: 'صديقين', few: 'أصدقاء', many: 'صديق' };
-export const REVIEWS: Forms = { one: 'تقييم واحد', two: 'تقييمين', few: 'تقييمات', many: 'تقييم' };
 export const COUNTRIES: Forms = { one: 'دولة واحدة', two: 'دولتين', few: 'دول', many: 'دولة' };
 export const CITIES: Forms = { one: 'مدينة واحدة', two: 'مدينتين', few: 'مدن', many: 'مدينة' };
 export const CHANGES: Forms = { one: 'تغيير واحد', two: 'تغييرين', few: 'تغييرات', many: 'تغيير' };

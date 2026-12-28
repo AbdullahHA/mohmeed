@@ -28,6 +28,7 @@ import { useRequireAccount } from '../hooks/useRequireAccount';
 import PersonAvatar from '../components/PersonAvatar';
 import ReportButton from '../components/ReportButton';
 import RtlScrollRow from '../components/RtlScrollRow';
+import RetryRow from '../components/RetryRow';
 import { VENUE_CATEGORY_ICON, VENUE_CATEGORY_LABEL } from '../utils/venueCategory';
 import { pickAndUploadCheckInPhoto } from '../lib/checkInPhoto';
 import type { CheckInRecord } from '../types';
@@ -50,6 +51,8 @@ export default function CheckInVenueScreen() {
   const report = useContentReport();
   const [peers, setPeers] = useState<CheckInRecord[]>([]);
   const [peersLoading, setPeersLoading] = useState(true);
+  const [peersFailed, setPeersFailed] = useState(false);
+  const [peersTry, setPeersTry] = useState(0);
   const [submitting, setSubmitting] = useState(false);
   const [isPrivate, setIsPrivate] = useState(false);
   const [note, setNote] = useState('');
@@ -81,9 +84,11 @@ export default function CheckInVenueScreen() {
 
   useEffect(() => {
     let active = true;
+    setPeersLoading(true);
     loadVenueCheckIns(venue.id).then((list) => {
       if (active) {
-        setPeers(list);
+        setPeers(list ?? []);
+        setPeersFailed(!list);
         setPeersLoading(false);
       }
     });
@@ -91,7 +96,7 @@ export default function CheckInVenueScreen() {
       active = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [venue.id]);
+  }, [venue.id, peersTry]);
 
   const handlePickPhoto = async () => {
     if (!profile || uploadingPhoto) return;
@@ -218,6 +223,8 @@ export default function CheckInVenueScreen() {
         <Text style={styles.sectionTitle}>مين سجّل وصوله هنا من أصدقائك</Text>
         {peersLoading ? (
           <ActivityIndicator color={colors.primaryInk} style={{ marginTop: spacing.lg }} />
+        ) : peersFailed ? (
+          <RetryRow text="ما قدرنا نحمّل تسجيلات أصدقائك" onRetry={() => setPeersTry((n) => n + 1)} />
         ) : peers.length === 0 ? (
           <Text style={styles.emptyPeers}>محد من أصدقائك سجّل وصوله هنا لين الحين</Text>
         ) : (

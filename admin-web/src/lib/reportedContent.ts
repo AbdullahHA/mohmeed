@@ -25,7 +25,7 @@ const RULES: Record<string, Rule> = {
   guide_review: { label: 'تقييم مرشد', table: 'guide_reviews', author: 'tourist_user_id', text: 'comment', action: 'delete', roles: ['owner', 'mod'] },
   community_message: { label: 'رسالة في مجتمع', table: 'community_messages', author: 'from_id', text: 'text', action: 'delete', roles: ['owner', 'mod', 'support'] },
   check_in: { label: 'تسجيل وصول', table: 'check_ins', author: 'user_id', text: 'note', image: 'photo_url', action: 'delete', roles: ['owner', 'mod'] },
-  check_in_comment: { label: 'تعليق على تسجيل حضور', table: 'check_in_comments', author: 'user_id', text: 'text', action: 'delete', roles: ['owner', 'mod'] },
+  check_in_comment: { label: 'تعليق على تسجيل وصول', table: 'check_in_comments', author: 'user_id', text: 'text', action: 'delete', roles: ['owner', 'mod'] },
   trip_message: { label: 'رسالة في محادثة رحلة', table: 'trip_messages', author: 'from_id', text: 'text', action: 'delete', roles: ['owner', 'mod'] },
   // Staff can't open trips, so a published one is read the way the app reads it.
   published_trip: { label: 'رحلة منشورة', table: 'trips', author: 'owner_id', text: 'title', action: 'unpublish', roles: ['owner', 'mod'] },

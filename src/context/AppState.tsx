@@ -317,10 +317,9 @@ type AppStateValue = {
     extra?: { note?: string; photoUrl?: string | null; taggedIds?: string[] }
   ) => Promise<{ error: string | null }>;
   removeCheckIn: (id: string) => Promise<{ error: string | null }>;
-  loadVenueCheckIns: (venueId: string) => Promise<CheckInRecord[]>;
-  loadDestinationCheckIns: (destinationId: string) => Promise<CheckInRecord[]>;
-  loadFriendsCheckInFeed: () => Promise<CheckInRecord[]>;
-  loadWeeklyCheckIns: () => Promise<CheckInRecord[]>;
+  loadVenueCheckIns: (venueId: string) => Promise<CheckInRecord[] | null>;
+  loadFriendsCheckInFeed: () => Promise<CheckInRecord[] | null>;
+  loadWeeklyCheckIns: () => Promise<CheckInRecord[] | null>;
   loadTrips: (options?: { quiet?: boolean }) => Promise<void>;
   loadFriends: () => Promise<void>;
   loadFriendRequests: () => Promise<void>;
@@ -3565,9 +3564,9 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     return { error: null };
   };
 
-  const loadVenueCheckIns = async (venueId: string): Promise<CheckInRecord[]> => {
+  const loadVenueCheckIns = async (venueId: string): Promise<CheckInRecord[] | null> => {
     try {
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from('check_ins')
         .select(
           'id,venue_id,venue_name,venue_address,venue_category,lat,lng,is_private,note,photo_url,tagged_ids,created_at,user:profiles!check_ins_user_id_fkey(id,name,emoji,color,avatar_url)'
@@ -3575,34 +3574,9 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         .eq('venue_id', venueId)
         .order('created_at', { ascending: false })
         .limit(30);
-      return (data ?? []).map(mapCheckInRow);
+      return error ? null : data.map(mapCheckInRow);
     } catch {
-      return [];
-    }
-  };
-
-  // "مسافرين هنا الحين" on a destination page: real check-ins (not the old
-  // static demo list) at any real place within that destination, in the
-  // last 24h. RLS on check_ins only exposes your own + friends' rows, so
-  // this surfaces friends who are actually there — not a public city count,
-  // which the DB doesn't let us compute without inventing a number.
-  const loadDestinationCheckIns = async (destinationId: string): Promise<CheckInRecord[]> => {
-    try {
-      const placeIds = contentPlaces.filter((p) => p.destinationId === destinationId).map((p) => p.id);
-      if (placeIds.length === 0) return [];
-      const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
-      const { data } = await supabase
-        .from('check_ins')
-        .select(
-          'id,venue_id,venue_name,venue_address,venue_category,note,photo_url,tagged_ids,created_at,user:profiles!check_ins_user_id_fkey(id,name,emoji,color,avatar_url)'
-        )
-        .in('venue_id', placeIds)
-        .gte('created_at', since)
-        .order('created_at', { ascending: false })
-        .limit(30);
-      return (data ?? []).map(mapCheckInRow);
-    } catch {
-      return [];
+      return null;
     }
   };
 
@@ -3611,10 +3585,10 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   // ordered by time is already the correct "people I follow" feed — we
   // just exclude the caller's own rows client-side (those live in "My
   // check-ins" already).
-  const loadFriendsCheckInFeed = async (): Promise<CheckInRecord[]> => {
+  const loadFriendsCheckInFeed = async (): Promise<CheckInRecord[] | null> => {
     if (!profile) return [];
     try {
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from('check_ins')
         .select(
           'id,venue_id,venue_name,venue_address,venue_category,lat,lng,is_private,note,photo_url,tagged_ids,created_at,user:profiles!check_ins_user_id_fkey(id,name,emoji,color,avatar_url)'
@@ -3622,20 +3596,20 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         .neq('user_id', profile.id)
         .order('created_at', { ascending: false })
         .limit(50);
-      return (data ?? []).map(mapCheckInRow);
+      return error ? null : data.map(mapCheckInRow);
     } catch {
-      return [];
+      return null;
     }
   };
 
   // Last 7 days of check-ins visible to the caller (own + friends', same
   // RLS scope as above) — the raw data a weekly leaderboard is computed
   // from client-side in utils/checkInLeaderboard.ts.
-  const loadWeeklyCheckIns = async (): Promise<CheckInRecord[]> => {
+  const loadWeeklyCheckIns = async (): Promise<CheckInRecord[] | null> => {
     if (!profile) return [];
     try {
       const since = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from('check_ins')
         .select(
           'id,venue_id,venue_name,venue_address,venue_category,lat,lng,is_private,note,photo_url,tagged_ids,created_at,user:profiles!check_ins_user_id_fkey(id,name,emoji,color,avatar_url)'
@@ -3643,9 +3617,9 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         .gte('created_at', since)
         .order('created_at', { ascending: false })
         .limit(300);
-      return (data ?? []).map(mapCheckInRow);
+      return error ? null : data.map(mapCheckInRow);
     } catch {
-      return [];
+      return null;
     }
   };
 
@@ -3766,7 +3740,6 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       checkInToVenue,
       removeCheckIn,
       loadVenueCheckIns,
-      loadDestinationCheckIns,
       loadFriendsCheckInFeed,
       loadWeeklyCheckIns,
       loadTrips,

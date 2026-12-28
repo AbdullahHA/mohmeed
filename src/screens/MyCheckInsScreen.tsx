@@ -21,6 +21,7 @@ import { useAppState } from '../context/AppState';
 import { useAuth } from '../context/AuthContext';
 import EmptyState from '../components/EmptyState';
 import RtlScrollRow from '../components/RtlScrollRow';
+import RetryRow from '../components/RetryRow';
 import PersonAvatar from '../components/PersonAvatar';
 import CheckInLikeButton from '../components/CheckInLikeButton';
 import CheckInCommentButton from '../components/CheckInCommentButton';
@@ -36,7 +37,7 @@ import { Alert } from '../lib/alert';
 import { useContentReport } from '../hooks/useContentReport';
 import type { CheckInRecord } from '../types';
 import type { RootStackParamList } from '../navigation/types';
-import { timeAgo } from '../lib/arabicCount';
+import { PLACES, countOf, timeAgo } from '../lib/arabicCount';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 type ViewMode = 'list' | 'map' | 'friends' | 'leaderboard';
@@ -91,7 +92,8 @@ export default function MyCheckInsScreen() {
     [myCheckIns]
   );
 
-  useEffect(() => {
+  // Both stay null when they couldn't be loaded, so opening the tab again retries.
+  const loadView = () => {
     if (viewMode === 'friends' && friendFeed === null) {
       setFriendFeedLoading(true);
       loadFriendsCheckInFeed().then((list) => {
@@ -102,12 +104,14 @@ export default function MyCheckInsScreen() {
     if (viewMode === 'leaderboard' && leaderboard === null && profile) {
       setLeaderboardLoading(true);
       loadWeeklyCheckIns().then((list) => {
-        setLeaderboard(computeLeaderboard(list, profile.id, profile.name));
+        setLeaderboard(list && computeLeaderboard(list, profile.id, profile.name));
         setLeaderboardLoading(false);
       });
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [viewMode]);
+  };
+
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(loadView, [viewMode]);
 
   const confirmRemove = (item: CheckInRecord) =>
     Alert.alert('حذف تسجيل الوصول؟', `بيُحذف «${item.venueName}» وصورته وتعليقاته، وما يشوفه أصدقاؤك.`, [
@@ -202,7 +206,11 @@ export default function MyCheckInsScreen() {
               <View style={styles.centerState}>
                 <ActivityIndicator color={colors.primaryInk} />
               </View>
-            ) : !feed || feed.length === 0 ? (
+            ) : !feed ? (
+              <View style={styles.failed}>
+                <RetryRow text="ما قدرنا نحمّل نشاط أصدقائك" onRetry={loadView} />
+              </View>
+            ) : feed.length === 0 ? (
               <Text style={styles.emptyMapText}>ما فيه نشاط من أصدقائك لين الحين</Text>
             ) : (
               <FlatList
@@ -271,7 +279,11 @@ export default function MyCheckInsScreen() {
               <View style={styles.centerState}>
                 <ActivityIndicator color={colors.primaryInk} />
               </View>
-            ) : !board || board.every((e) => e.count === 0) ? (
+            ) : !board ? (
+              <View style={styles.failed}>
+                <RetryRow text="ما قدرنا نحمّل المتصدرين" onRetry={loadView} />
+              </View>
+            ) : board.every((e) => e.count === 0) ? (
               <Text style={styles.emptyMapText}>ما فيه تسجيلات وصول هالأسبوع. ابدأها أنت!</Text>
             ) : (
               <FlatList
@@ -286,7 +298,7 @@ export default function MyCheckInsScreen() {
                     <PersonAvatar avatarUrl={item.avatarUrl} name={item.name} size={40} />
                     <View style={styles.rowTextWrap}>
                       <Text style={styles.rowName}>{item.userId === profile?.id ? 'أنت' : item.name}</Text>
-                      <Text style={styles.rowMeta}>{item.distinctVenues} {item.distinctVenues === 1 ? 'مكان' : 'أماكن'} مختلفة</Text>
+                      <Text style={styles.rowMeta}>{countOf(item.distinctVenues, PLACES)}</Text>
                     </View>
                     <Text style={styles.rankPoints}>{item.count}</Text>
                   </View>
@@ -448,6 +460,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   map: { height: 320, marginHorizontal: spacing.lg, borderRadius: radius.md, overflow: 'hidden' },
   webFallback: { alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surfaceAlt },
   webFallbackText: { color: colors.textMuted, fontSize: fontSize.body },
+  failed: { padding: spacing.lg },
   emptyMapText: { color: colors.textFaint, fontSize: fontSize.body, textAlign: 'center', padding: spacing.xl },
   mapPin: {
     width: 26,

@@ -245,7 +245,7 @@ export default function Users() {
               </div>
               <div className="surface-card p-3 text-center">
                 <div className="num text-lg font-bold text-foreground">{shownStats?.checkIns ?? '—'}</div>
-                <div className="mt-0.5 text-xs text-muted-foreground">تسجيل حضور، مع الخاص</div>
+                <div className="mt-0.5 text-xs text-muted-foreground">تسجيل وصول، مع الخاص</div>
               </div>
             </div>
 

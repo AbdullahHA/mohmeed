@@ -35,7 +35,7 @@ const ANY_PLACE_WORDS = ['مكان', 'اماكن'];
 const TOURIST_WORDS = ['سياحي', 'سياحيه'];
 
 // "وش أسوي في العلا؟" and "وين نروح بجدة؟" ask for places to visit.
-const VISIT_WORDS = ['اسوي', 'نسوي', 'اشوف', 'نشوف', 'اروح', 'نروح', 'ازور', 'نزور', 'اتمشي', 'نتمشي', 'تنزار', 'ينزار'];
+const VISIT_WORDS = ['اسوي', 'نسوي', 'اشوف', 'نشوف', 'اروح', 'نروح', 'ازور', 'نزور', 'اتمشي', 'نتمشي', 'اطلع', 'نطلع', 'تنزار', 'ينزار'];
 const WHAT_WORDS = ['وش', 'ايش', 'شنو', 'شو'];
 const ASKING_WORDS = [...WHAT_WORDS, 'وين', 'فين', 'اين'];
 const SIGHT_TYPES: PlaceType[] = ['landmarks', 'nature', 'experiences'];
@@ -44,13 +44,16 @@ const SIGHT_TYPES: PlaceType[] = ['landmarks', 'nature', 'experiences'];
 const LIST_NAMES: Partial<Record<PlaceType, string>> = { shopping: 'أماكن تسوّق', nature: 'أماكن طبيعية' };
 
 // Words that don't change what is being asked for.
-export const FILLER_WORDS = new Set([
+const FILLER_WORDS = new Set([
   'ابي', 'ابغي', 'ابغا', 'ابا', 'اريد', 'عطني', 'اعطني', 'وريني', 'ورني', 'دور', 'لي', 'لنا', 'اقترح', 'علي',
   'وش', 'ايش', 'شنو', 'ما', 'هي', 'هو', 'في', 'فيه', 'ب', 'من', 'عن', 'وين', 'اين', 'يا', 'سند', 'لو', 'سمحت',
   'افضل', 'احسن', 'اشهر', 'اهم', 'ابرز', 'حلو', 'حلوه', 'زين', 'زينه', 'بس', 'ودي', 'حاب', 'حابه', 'بغيت', 'هل',
   'شو', 'فين', 'ايه', 'اكو', 'اعطيني', 'تكفي', 'شكرا', 'عندكم', 'عندك', 'فيها', 'يمدي', 'اقدر', 'نقدر', 'ممكن', 'الاشياء', 'اللي', 'الي',
+  'طيب', 'بعد', 'كمان', 'برضو', 'ياسند',
   'in', 'the', 'best', 'me', 'show',
 ]);
+/** "وفيه مولات؟" carries on from the answer before it: "و" changes nothing in a word that says nothing. */
+export const isFiller = (word: string) => FILLER_WORDS.has(word) || (word.startsWith('و') && FILLER_WORDS.has(word.slice(1)));
 
 // The ways people often write our cities.
 const CITY_SPELLINGS: Record<string, string[]> = {
@@ -59,7 +62,8 @@ const CITY_SPELLINGS: Record<string, string[]> = {
   ماربيا: ['مربيا', 'ماربيلا'],
 };
 // «اقترح علي» and "علاء" aren't العلا. «العلى» is, with its article: folded, both end in "علي".
-const NOT_A_CITY = /^[وفبلك]?(?:علي|علاء)$/;
+// "هند" is someone's name, and الهند is the country.
+const NOT_A_CITY = /^[وفبلك]?(?:علي|علاء|هند)$/;
 const cityNames = (name: string) => [name, ...(CITY_SPELLINGS[name] ?? []), ...englishCityNames(name)];
 
 export function tokenize(text: string): string[] {
@@ -83,8 +87,11 @@ function wordForms(word: string): string[] {
   return forms.map(dropArticle);
 }
 
+// "مداين صالح" is how most people write "مدائن صالح".
+const oneSeat = (word: string) => word.replace(/ئ/g, 'ي');
+
 export function sameWord(typed: string, target: string): boolean {
-  return wordForms(typed).includes(dropArticle(target));
+  return wordForms(oneSeat(typed)).includes(dropArticle(oneSeat(target)));
 }
 
 function findPhrase(words: string[], phrase: string[]): number {
@@ -199,10 +206,15 @@ const COMMON_NAME_WORDS = ['رحله', 'رحلات', 'البلده', 'المدي
 /** "البوليفارد" for "بوليفارد رياض سيتي". One or two of ours by that name, or none. */
 function placesByPartOfName(name: string[], places: Place[]): Place[] {
   const generic = [...COMMON_NAME_WORDS, ...ANY_PLACE_WORDS, ...TOURIST_WORDS, ...VISIT_WORDS, ...Object.values(TYPE_WORDS).flat()];
-  if (name.length === 0 || name.some((w) => dropArticle(w).length < 4 || generic.some((g) => sameWord(w, g)))) return [];
+  // "المتحف الوطني" names one museum, though "متحف" alone is any.
+  const own = name.filter((w) => !generic.some((g) => sameWord(w, g)));
+  if (own.length === 0) return [];
+  // "تيم لاب" is two short words, so they have to be how the name starts.
+  const short = own.some((w) => dropArticle(w).length < 4);
+  if (short && (name.length < 2 || name.join('').length < 6)) return [];
   const found = places.filter((p) => {
     const words = tokenize(p.name);
-    return words.some((_, i) => name.every((w, j) => i + j < words.length && sameWord(w, words[i + j])));
+    return words.some((_, i) => (i === 0 || !short) && name.every((w, j) => i + j < words.length && sameWord(w, words[i + j])));
   });
   return found.length <= 2 ? found : [];
 }
@@ -265,7 +277,7 @@ function findPlaces(
   places: Place[]
 ): GuideSearchResult | null {
   // A place asked for by name: "مدائن صالح" or "وين جبل الفيل".
-  const core = words.filter((w) => !FILLER_WORDS.has(w));
+  const core = words.filter((w) => !isFiller(w));
   if (core.length === 0) return null;
   const withoutCity = (list: string[]) => findDestination(list, destinations)?.rest ?? list;
   const coreName = withoutCity(core);
@@ -285,7 +297,9 @@ function findPlaces(
     return { complete: true, text: place.description || place.name, placeIds: [place.id] };
   }
 
-  const partly = placesByPartOfName(coreName, places);
+  // "المتحف الوطني بجدة" isn't the one in الرياض.
+  const askedCity = findAskedCity(core, destinations);
+  const partly = placesByPartOfName(coreName, places).filter((p) => !askedCity || askedCity.id === p.destinationId || !!withoutCityName(tokenize(p.name), askedCity.name));
   if (partly.length > 0) {
     const [place] = partly;
     const text = partly.length === 1 ? place.description || place.name : 'هذي اللي عندنا بهالاسم، اضغط على اللي تقصده:';
@@ -293,7 +307,7 @@ function findPlaces(
   }
 
   const found = findDestination(words, destinations);
-  const rest = (found ? found.rest : words).filter((w) => !FILLER_WORDS.has(w));
+  const rest = (found ? found.rest : words).filter((w) => !isFiller(w));
 
   const toVisit =
     rest.length > 0
@@ -391,7 +405,7 @@ export function describeGuideQuestion(
   const words = tokenize(text);
   const found = findAskedCity(words, destinations);
   let city: { id: string | null; name: string } | null = found ?? catalog?.city ?? null;
-  const core = (found ? found.rest : words).filter((w) => !FILLER_WORDS.has(w));
+  const core = (found ? found.rest : words).filter((w) => !isFiller(w));
   const types = findTypes(core);
   const asksPlaces = types.length > 0 || asksForAnyPlace(core);
   // "اقترح مطاعم بس" is about the city asked about before it. With a word left

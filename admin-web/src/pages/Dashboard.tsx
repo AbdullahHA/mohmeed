@@ -208,7 +208,7 @@ export default function Dashboard() {
           icon={<PinIcon />}
           iconBg="var(--color-success-soft)"
           iconColor="var(--color-success-ink)"
-          label="تسجيلات حضور (آخر 7 أيام)"
+          label="تسجيلات وصول (آخر 7 أيام)"
           value={kpis?.checkIns.curr ?? null}
           deltaPercent={kpis ? percentDelta(kpis.checkIns.curr, kpis.checkIns.prev) : null}
           deltaLabel="مقابل الأسبوع اللي قبله"

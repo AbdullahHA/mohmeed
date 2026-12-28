@@ -729,16 +729,21 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     justifyContent: 'center',
   },
   passwordInput: {
-    paddingLeft: spacing.xxl,
+    paddingLeft: 44,
   },
+  // As tall as the field and 44 wide, so it is easy to hit.
   eyeButton: {
     position: 'absolute',
-    left: spacing.sm,
-    padding: spacing.xs,
+    left: 0,
+    top: 0,
+    bottom: 0,
+    width: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   error: { color: colors.redDark, fontSize: fontSize.base, textAlign: 'right', marginTop: spacing.sm },
   info: { color: colors.successDark, fontSize: fontSize.base, textAlign: 'right', marginTop: spacing.sm },
-  forgotLink: { alignItems: 'flex-end', marginTop: spacing.sm },
+  forgotLink: { alignSelf: 'flex-end', minHeight: 44, justifyContent: 'center' },
   forgotLinkText: { color: colors.primaryInk, fontSize: fontSize.base, fontWeight: '600' },
   submitButton: {
     backgroundColor: colors.primary,

@@ -3,7 +3,7 @@ import { teamPlansFor } from '../data/tripTemplates';
 import type { GuideCard } from '../types';
 import { foldArabic } from './arabic';
 import { eventDates, eventPrice, loadUpcomingEvents, type EventRow } from './events';
-import { FILLER_WORDS, findAskedCity, sameWord, tokenize } from './guideSearch';
+import { isFiller, findAskedCity, sameWord, tokenize } from './guideSearch';
 import { supabase } from './supabase';
 import { guidePrice, hasApprovedGuides, loadApprovedGuides, type TourGuideRow } from './tourGuides';
 import { countDays } from './tripDates';
@@ -180,7 +180,7 @@ export function readCatalogQuestion(
   const found = findAskedCity(words, destinations);
   const afterCity = found ? found.rest : words;
   const timed = readPeriod(afterCity);
-  const core = timed.rest.filter((w) => !FILLER_WORDS.has(w) && !EXTRA_FILLER.some((f) => sameWord(w, f)));
+  const core = timed.rest.filter((w) => !isFiller(w) && !EXTRA_FILLER.some((f) => sameWord(w, f)));
 
   const says = (list: string[]) => afterCity.some((w) => list.some((t) => sameWord(w, t)));
   const ready = (says(READY_WORDS) && says(PLAN_WORDS)) || (says(MANY_PLANS) && says(FAMILY_WORDS));

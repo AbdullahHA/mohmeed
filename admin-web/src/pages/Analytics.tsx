@@ -119,7 +119,7 @@ export default function Analytics() {
       setFunnel([
         { label: 'سجّلوا حساب', count: allUsers.length },
         { label: 'أنشأوا رحلة', count: allUsers.filter((u: any) => tripUsers.has(u.id)).length },
-        { label: 'سجّلوا حضور', count: allUsers.filter((u: any) => checkInUsers.has(u.id)).length },
+        { label: 'سجّلوا وصولهم', count: allUsers.filter((u: any) => checkInUsers.has(u.id)).length },
       ]);
 
       if (returned) {

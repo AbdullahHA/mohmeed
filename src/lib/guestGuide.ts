@@ -1,7 +1,7 @@
 import type { Destination } from '../data/destinations';
 import type { GuideCard } from '../types';
 import { haversineDistanceKm } from './geo';
-import { FILLER_WORDS, findAskedCity, sameWord, tokenize } from './guideSearch';
+import { isFiller, findAskedCity, sameWord, tokenize } from './guideSearch';
 
 const RIYADH = { latitude: 24.7136, longitude: 46.6753 };
 const MAX_CARDS = 4;
@@ -43,7 +43,7 @@ export function answerForGuest(
   const general = words.every(
     (w, i) =>
       i === riyadh ||
-      FILLER_WORDS.has(w) ||
+      isFiller(w) ||
       /^\d+$/.test(w) ||
       [FAMILY, BUDGET, NEAR].some((kind) => kind.test(w)) ||
       [...GO_WORDS, ...PLACE_WORDS, ...OTHER_WORDS].some((t) => sameWord(w, t))

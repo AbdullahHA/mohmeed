@@ -21,9 +21,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastContext.Provider value={{ showToast }}>
       {children}
-      <div className="fixed bottom-4 left-4 z-[200] flex flex-col gap-2">
+      {/* At the top on a phone, where the save buttons sit at the bottom of a window. */}
+      <div role="status" className="pointer-events-none fixed inset-x-4 top-4 z-[200] flex flex-col gap-2 sm:inset-x-auto sm:top-auto sm:bottom-4 sm:left-4">
         {toasts.map((t) => (
-          <div key={t.id} className="flex items-center gap-3 rounded-md bg-navy px-4 py-2.5 text-sm text-white shadow-lg">
+          <div key={t.id} className="pointer-events-auto flex items-center justify-between gap-3 rounded-md bg-navy px-4 py-2.5 text-sm text-white shadow-lg">
             <span>{t.message}</span>
             {t.undo ? (
               <button
@@ -31,7 +32,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                   t.undo?.();
                   setToasts((prev) => prev.filter((x) => x.id !== t.id));
                 }}
-                className="rounded-md bg-white/15 px-2.5 py-1 text-xs font-bold hover:bg-white/25"
+                className="min-h-9 shrink-0 rounded-md bg-white/15 px-3 text-xs font-bold hover:bg-white/25"
               >
                 تراجع
               </button>
