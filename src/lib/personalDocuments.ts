@@ -84,7 +84,7 @@ export function tripNeedingDocument(document: PersonalDocument, trips: Trip[]): 
 
 /** A passport that stops a trip comes first. A visa that ran out may be from an
  * old trip, so it never hides anything else. */
-export function getUrgentPersonalDocuments(documents: PersonalDocument[], trips: Trip[]): PersonalDocument[] {
+function getUrgentPersonalDocuments(documents: PersonalDocument[], trips: Trip[]): PersonalDocument[] {
   const rank = (d: PersonalDocument) => {
     if (d.kind === 'visa' && daysUntilExpiry(d.expiryDate) < 0) return 3;
     if (!tripNeedingDocument(d, trips)) return 2;
@@ -98,7 +98,7 @@ export function getUrgentPersonalDocuments(documents: PersonalDocument[], trips:
 /** Past this, a document that ran out is one its owner knows about or no longer uses. */
 const OLD_AFTER_DAYS = 30;
 
-/** The one document Home shows. One that ran out over a month ago stays on the
+/** The one document Home shows, and what turns «وثائقي» red. One that ran out over a month ago stays on the
  * documents page, unless it is the passport for a trip ahead. */
 export function homeDocument(documents: PersonalDocument[], trips: Trip[]): PersonalDocument | undefined {
   return getUrgentPersonalDocuments(documents, trips).find(

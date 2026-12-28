@@ -6,6 +6,7 @@ import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import Text from '../components/Text';
 import BackButton, { HeaderButton, HeaderSpacer } from '../components/BackButton';
+import MenuSheet from '../components/MenuSheet';
 import OfflineBar from '../components/OfflineBar';
 import PassportView from '../components/profile/PassportView';
 import { LightStatusBar, TOP_IMAGE_EDGES } from '../components/useTopImage';
@@ -17,6 +18,7 @@ import { useRequireAccount } from '../hooks/useRequireAccount';
 import { useMyTravelStats } from '../hooks/useTravelStats';
 import { Alert } from '../lib/alert';
 import type { Stamp } from '../lib/travelStats';
+import { formatTripDate, toIsoDate } from '../lib/tripDates';
 import { visitChoice } from '../lib/visitPrivacy';
 import type { RootStackParamList } from '../navigation/types';
 
@@ -32,6 +34,8 @@ export default function PassportScreen() {
   const { requireAccount } = useRequireAccount();
   const stats = useMyTravelStats();
   const [refreshing, setRefreshing] = useState(false);
+  const [opened, setOpened] = useState<Stamp | null>(null);
+  const addedOn = opened ? new Date(opened.timestamp) : null;
 
   const onRefresh = async () => {
     setRefreshing(true);
@@ -71,7 +75,7 @@ export default function PassportScreen() {
           stats={stats}
           level={{ label: stats.level.label, progress: stats.progress, caption: stats.caption }}
           emptyText="جوازك فاضي. اضغط «أضف» وعلّم الدول والمدن اللي زرتها"
-          onManualStamp={askToDelete}
+          onManualStamp={setOpened}
           action={
             <TouchableOpacity
               style={styles.linkButton}
@@ -101,6 +105,14 @@ export default function PassportScreen() {
           }
         />
       </ScrollView>
+      {opened && addedOn ? (
+        <MenuSheet
+          title={opened.name}
+          subtitle={`أضفته لجوازك في ${formatTripDate(toIsoDate(addedOn))} ${addedOn.getFullYear()}`}
+          items={[{ icon: 'trash-outline', label: 'حذف الختم', danger: true, onPress: () => askToDelete(opened) }]}
+          onClose={() => setOpened(null)}
+        />
+      ) : null}
     </SafeAreaView>
   );
 }

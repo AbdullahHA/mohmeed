@@ -12,7 +12,7 @@ import { useContent } from '../../context/ContentContext';
 import { useRegion } from '../../context/RegionContext';
 import useSavedItems from '../../hooks/useSavedItems';
 import { countOf, DOCUMENTS, FRIENDS, SAVED, REQUESTS } from '../../lib/arabicCount';
-import { getUrgentPersonalDocuments, tripsAbroad } from '../../lib/personalDocuments';
+import { homeDocument, tripsAbroad } from '../../lib/personalDocuments';
 import { formatAmount, walletTotals } from '../../lib/tripExpenses';
 import type { RootStackParamList } from '../../navigation/types';
 
@@ -36,7 +36,7 @@ export default function ProfileTiles() {
   const { currency } = useRegion();
   const saved = useSavedItems().length;
 
-  const urgent = getUrgentPersonalDocuments(personalDocuments, tripsAbroad(trips, allDestinations)).length;
+  const urgent = !!homeDocument(personalDocuments, tripsAbroad(trips, allDestinations));
   const totals = useMemo(() => walletTotals(trips, profile?.id, currency), [trips, profile?.id, currency]);
   // With more than one amount there's no single number to show.
   const amounts = totals.flatMap(({ currency: { symbol }, owedToMe, owedByMe }) => [
