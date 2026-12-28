@@ -3,8 +3,9 @@ import { Modal, Platform, Pressable, ScrollView, StyleSheet, TouchableOpacity, V
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Text from './Text';
-import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
+import { fontSize, iconSize, maxWidth, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
+import { useSheetSides } from '../lib/columns';
 
 export type Option = {
   icon: keyof typeof Ionicons.glyphMap;
@@ -29,10 +30,11 @@ const CLOSING_MS = Platform.OS === 'ios' ? 400 : 0;
 export default function OptionsSheet({ visible, title, options, onClose }: Props) {
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
+  const sides = useSheetSides();
   const insets = useSafeAreaInsets();
   return (
     <Modal visible={visible} transparent animationType="fade" statusBarTranslucent onRequestClose={onClose}>
-      <View style={styles.root}>
+      <View style={[styles.root, sides]}>
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityRole="button" accessibilityLabel="إغلاق" />
         <View style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, spacing.md) + spacing.sm }]} accessibilityViewIsModal>
           <View style={styles.handle} />
@@ -69,7 +71,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   root: { flex: 1, justifyContent: 'flex-end', alignItems: 'center', backgroundColor: colors.overlay },
   sheet: {
     width: '100%',
-    maxWidth: 520,
+    maxWidth: maxWidth.sheet,
     maxHeight: '85%',
     backgroundColor: colors.surface,
     borderTopLeftRadius: radius.sheet,

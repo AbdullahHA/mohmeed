@@ -152,6 +152,14 @@ export const radius = {
   pill: 999,
 };
 
+// On a wide screen (iPad, an open foldable) nothing runs from side to side: a
+// page stays in a column in the middle, and a bottom sheet or the tab bar is
+// narrower. No phone is this wide.
+export const maxWidth = {
+  page: 700,
+  sheet: 520,
+};
+
 // A single soft shadow every card can share, instead of each screen
 // inventing its own shadow values — keeps elevation calm and consistent.
 export const cardShadow = {

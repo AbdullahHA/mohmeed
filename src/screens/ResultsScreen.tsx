@@ -24,6 +24,7 @@ import CityRow from '../components/CityRow';
 import EventRow from '../components/EventRow';
 import NothingFound from '../components/NothingFound';
 import PlaceRow from '../components/PlaceRow';
+import { useFullWidth } from '../components/PageColumn';
 import PlacesMapView from '../components/PlacesMapView';
 import type { RootStackParamList } from '../navigation/types';
 import { countOf, PLACES, RESULTS } from '../lib/arabicCount';
@@ -89,6 +90,8 @@ export default function ResultsScreen() {
   );
   const isEmpty = countFound(all) === 0;
   const waiting = isEmpty && !!query && !events && !eventsFailed;
+  const mapOpen = viewMode === 'map' && results.length > 0;
+  useFullWidth(mapOpen);
 
   useEffect(() => {
     if (query && isEmpty && events) logMissedSearch(query);
@@ -164,7 +167,7 @@ export default function ResultsScreen() {
           question={query || `وش أفضل ${category ? PLACE_TYPE_LABELS[category] : 'أماكن'}${city ? ` ${inName(city.name)}` : ''}؟`}
           suggest={{ name: query || undefined, city: city?.name }}
         />
-      ) : viewMode === 'map' && results.length > 0 ? (
+      ) : mapOpen ? (
         <PlacesMapView
           places={results}
           onMarkerPress={(place) => navigation.navigate('PlaceDetail', { placeId: place.id })}

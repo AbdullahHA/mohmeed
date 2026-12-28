@@ -9,8 +9,9 @@ import {
   Platform,
 } from 'react-native';
 import Text from './Text';
-import { fontSize, radius, spacing, type ThemeColors } from '../theme/colors';
+import { fontSize, maxWidth, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
+import { useSheetSides } from '../lib/columns';
 
 const REASONS = ['محتوى غير مناسب', 'إزعاج أو سبام', 'تحرش', 'معلومات مضللة', 'أخرى'];
 
@@ -24,6 +25,7 @@ type Props = {
 export default function ReportSheet({ visible, title, onClose, onSubmit }: Props) {
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
+  const sides = useSheetSides();
   const [reason, setReason] = useState<string | null>(null);
   const [note, setNote] = useState('');
 
@@ -44,7 +46,7 @@ export default function ReportSheet({ visible, title, onClose, onSubmit }: Props
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={close}>
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <Pressable style={styles.backdrop} onPress={close}>
+        <Pressable style={[styles.backdrop, sides]} onPress={close}>
           <Pressable style={styles.sheet} onPress={(e) => e.stopPropagation()}>
             <Text style={styles.title}>{title}</Text>
           <View style={styles.reasonsWrap}>
@@ -78,6 +80,9 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   flex: { flex: 1 },
   backdrop: { flex: 1, backgroundColor: colors.overlay, justifyContent: 'flex-end' },
   sheet: {
+    width: '100%',
+    maxWidth: maxWidth.sheet,
+    alignSelf: 'center',
     backgroundColor: colors.surface,
     borderTopLeftRadius: radius.sheet,
     borderTopRightRadius: radius.sheet,

@@ -16,8 +16,9 @@ import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FullWindowOverlay } from 'react-native-screens';
 import Text from './Text';
-import { colors as light, fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
+import { colors as light, fontSize, iconSize, maxWidth, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
+import { useSheetSides } from '../lib/columns';
 import { useAppLocked } from '../lib/appLock';
 import { setAlertHandler, type AlertButton, type AlertIcon } from '../lib/alert';
 
@@ -75,6 +76,7 @@ export default function AlertHost() {
 function Sheet({ payload, onClose, onDismiss }: { payload: Payload; onClose: (button: AlertButton) => void; onDismiss: () => void }) {
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
+  const sides = useSheetSides();
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
   const shown = useRef(new Animated.Value(0)).current;
@@ -100,7 +102,7 @@ function Sheet({ payload, onClose, onDismiss }: { payload: Payload; onClose: (bu
   const danger = icon === 'alert-circle-outline' || (!list && actions.some((b) => b.style === 'destructive'));
 
   return (
-    <View style={styles.root} accessibilityViewIsModal>
+    <View style={[styles.root, sides]} accessibilityViewIsModal>
       <Animated.View style={[StyleSheet.absoluteFill, styles.overlay, { opacity: shown }]}>
         <Pressable style={styles.fill} onPress={onDismiss} accessible={false} />
       </Animated.View>
@@ -165,7 +167,7 @@ const createStyles = (colors: ThemeColors) =>
     overlay: { backgroundColor: colors.overlay },
     sheet: {
       width: '100%',
-      maxWidth: 520,
+      maxWidth: maxWidth.sheet,
       backgroundColor: colors.surface,
       borderTopLeftRadius: radius.sheet,
       borderTopRightRadius: radius.sheet,

@@ -156,7 +156,12 @@ export default function YearWrappedScreen() {
           showsVerticalScrollIndicator={false}
           contentContainerStyle={[
             styles.body,
-            { paddingTop: insets.top + HEADER_BUTTON_SIZE + spacing.xxl, paddingBottom: Math.max(insets.bottom, spacing.md) + spacing.md },
+            {
+              paddingTop: insets.top + HEADER_BUTTON_SIZE + spacing.xxl,
+              paddingBottom: Math.max(insets.bottom, spacing.md) + spacing.md,
+              paddingLeft: insets.left + spacing.xl,
+              paddingRight: insets.right + spacing.xl,
+            },
           ]}
         >
           {/* Tap the left half for the next page and the right half for the one before, as it reads. */}
@@ -237,7 +242,7 @@ export default function YearWrappedScreen() {
       </KeyboardAvoidingView>
 
       <View
-        style={[styles.segments, { top: insets.top + spacing.xs }]}
+        style={[styles.segments, { top: insets.top + spacing.xs, left: insets.left + spacing.lg, right: insets.right + spacing.lg }]}
         accessible
         accessibilityLabel={`صفحة ${index + 1} من ${pages.length}`}
       >
@@ -249,11 +254,11 @@ export default function YearWrappedScreen() {
         variant="overlay"
         icon="close"
         onPress={() => navigation.goBack()}
-        style={[styles.close, { top: insets.top + spacing.lg }]}
+        style={[styles.close, { top: insets.top + spacing.lg, right: insets.right + spacing.lg }]}
       />
       {last && pages.length > 1 ? (
         <TouchableOpacity
-          style={[styles.previous, { top: insets.top + spacing.lg }]}
+          style={[styles.previous, { top: insets.top + spacing.lg, left: insets.left + spacing.lg }]}
           activeOpacity={0.7}
           accessibilityRole="button"
           onPress={() => setIndex((i) => Math.max(i - 1, 0))}
@@ -313,7 +318,7 @@ const styles = StyleSheet.create({
   brand: { flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'center', gap: spacing.sm },
   logo: { width: 18, height: 26, tintColor: '#fff' },
   brandText: { color: '#fff', fontSize: fontSize.subtitle, fontWeight: '700' },
-  body: { flexGrow: 1, paddingHorizontal: spacing.xl, gap: spacing.xl, justifyContent: 'space-between' },
+  body: { flexGrow: 1, gap: spacing.xl, justifyContent: 'space-between' },
   halves: { flexDirection: 'row' },
   content: { flexGrow: 1, justifyContent: 'center', gap: spacing.xxl },
   center: { alignItems: 'center', gap: spacing.xs },
@@ -375,10 +380,10 @@ const styles = StyleSheet.create({
   buttonSoft: { backgroundColor: GLASS },
   buttonText: { color: light.primaryInk, fontSize: fontSize.subtitle, fontWeight: '700', textAlign: 'center' },
   buttonTextSoft: { color: '#fff' },
-  segments: { position: 'absolute', left: spacing.lg, right: spacing.lg, flexDirection: 'row-reverse', gap: spacing.xs },
+  segments: { position: 'absolute', flexDirection: 'row-reverse', gap: spacing.xs },
   segment: { flex: 1, height: 3, borderRadius: radius.pill, backgroundColor: 'rgba(255,255,255,0.3)' },
   segmentOn: { backgroundColor: '#fff' },
-  close: { position: 'absolute', right: spacing.lg },
-  previous: { position: 'absolute', left: spacing.lg, minHeight: HEADER_BUTTON_SIZE, justifyContent: 'center', paddingHorizontal: spacing.sm },
+  close: { position: 'absolute' },
+  previous: { position: 'absolute', minHeight: HEADER_BUTTON_SIZE, justifyContent: 'center', paddingHorizontal: spacing.sm },
   previousText: { color: '#fff', fontSize: fontSize.subtitle, fontWeight: '700' },
 });

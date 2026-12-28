@@ -18,11 +18,12 @@ import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useFullWidth } from '../components/PageColumn';
 import PlacesMapView from '../components/PlacesMapView';
 import RtlScrollRow from '../components/RtlScrollRow';
-import { fontSize, iconSize, radius, spacing, fixedColors, type ThemeColors } from '../theme/colors';
+import { fontSize, iconSize, maxWidth, radius, spacing, fixedColors, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
-import { useColumnWidth } from '../lib/columns';
+import { useColumnWidth, useSheetSides } from '../lib/columns';
 import { useAppState } from '../context/AppState';
 import { useTabBarScroll } from '../context/TabBarScrollContext';
 import { useRequireAccount } from '../hooks/useRequireAccount';
@@ -65,6 +66,7 @@ export default function DiscoverScreen() {
   const navigation = useNavigation<Nav>();
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
+  const sides = useSheetSides();
   const destinationWidth = useColumnWidth(3, spacing.sm, spacing.lg);
   const guideWidth = useColumnWidth(1, 0, spacing.lg);
   const { places, destinations, refresh } = useContent();
@@ -149,6 +151,8 @@ export default function DiscoverScreen() {
   const placesTitle = currentCity ? `أماكن في ${currentCity.name}` : 'أماكن';
 
   const question = query.trim();
+  const mapOpen = viewMode === 'map' && !question && cityPlaces.length > 0;
+  useFullWidth(mapOpen);
   const found = useMemo(() => searchContent(question, destinations, places, events ?? []), [question, destinations, places, events]);
   const nothingFound = !!question && countFound(found) === 0;
   const finishSearch = () => {
@@ -259,7 +263,7 @@ export default function DiscoverScreen() {
           </View>
         </View>
 
-        {viewMode === 'map' && !question && cityPlaces.length > 0 ? (
+        {mapOpen ? (
           <View style={styles.flex}>
             <View style={[styles.secTitle, styles.mapTitle]}>
               <Text style={styles.secTitleText}>{placesTitle}</Text>
@@ -415,7 +419,7 @@ export default function DiscoverScreen() {
         )}
 
       <Modal visible={cityPickerVisible} transparent animationType="fade" onRequestClose={() => setCityPickerVisible(false)}>
-        <Pressable style={styles.cityBackdrop} onPress={() => setCityPickerVisible(false)}>
+        <Pressable style={[styles.cityBackdrop, sides]} onPress={() => setCityPickerVisible(false)}>
           <Pressable style={styles.citySheet} onPress={(e) => e.stopPropagation()}>
             <Text style={styles.citySheetTitle}>اختر مدينتك</Text>
             <TouchableOpacity style={styles.cityOption} activeOpacity={0.8} accessibilityRole="button" disabled={locating} onPress={useMyLocation}>
@@ -497,6 +501,9 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   cityPhotoName: { color: '#fff', fontSize: fontSize.heading, fontWeight: '700', textAlign: 'right', padding: spacing.lg },
   cityBackdrop: { flex: 1, backgroundColor: colors.overlay, justifyContent: 'flex-end' },
   citySheet: {
+    width: '100%',
+    maxWidth: maxWidth.sheet,
+    alignSelf: 'center',
     backgroundColor: colors.surface,
     borderTopLeftRadius: radius.sheet,
     borderTopRightRadius: radius.sheet,

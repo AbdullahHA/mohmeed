@@ -5,11 +5,12 @@ import BackButton, { HeaderSpacer } from '../components/BackButton';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
+import { fontSize, iconSize, maxWidth, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import { useContent } from '../context/ContentContext';
 import { useRequireAccount } from '../hooks/useRequireAccount';
 import { useUserLocation } from '../hooks/useUserLocation';
+import { useSheetSides } from '../lib/columns';
 import { inName } from '../lib/toName';
 import { nearestCity } from '../lib/geo';
 import { currentTripCity } from '../lib/tripDestination';
@@ -36,6 +37,7 @@ export default function TrendingScreen() {
   const navigation = useNavigation<Nav>();
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
+  const sides = useSheetSides();
   const { destinations } = useContent();
   const { requireAccount } = useRequireAccount();
   const { trips } = useAppState();
@@ -196,7 +198,7 @@ export default function TrendingScreen() {
       )}
 
       <Modal visible={cityPickerVisible} transparent animationType="fade" onRequestClose={() => setCityPickerVisible(false)}>
-        <Pressable style={styles.cityBackdrop} onPress={() => setCityPickerVisible(false)}>
+        <Pressable style={[styles.cityBackdrop, sides]} onPress={() => setCityPickerVisible(false)}>
           <View style={styles.citySheet}>
             <TouchableOpacity
               style={styles.cityOption}
@@ -316,6 +318,9 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   ratingCountText: { color: colors.textFaint, fontSize: fontSize.small },
   cityBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'flex-end' },
   citySheet: {
+    width: '100%',
+    maxWidth: maxWidth.sheet,
+    alignSelf: 'center',
     backgroundColor: colors.surface,
     borderTopLeftRadius: radius.lg,
     borderTopRightRadius: radius.lg,
