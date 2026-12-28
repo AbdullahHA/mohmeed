@@ -8,7 +8,7 @@ import PersonAvatar from '../PersonAvatar';
 import { ChipRow, DateField, FieldLabel, FormChip, FormInput, SaveButton } from '../FormParts';
 import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../../theme/colors';
 import { useTheme } from '../../context/ThemeContext';
-import { useAppState } from '../../context/AppState';
+import { useAppState, type EditResult } from '../../context/AppState';
 import { Alert } from '../../lib/alert';
 import { toIsoDate } from '../../lib/tripDates';
 import type { TripMember } from '../../hooks/useTripMembers';
@@ -39,14 +39,28 @@ export default function ChecklistItemSheet({ trip, item, groups, members, nameOf
   const [saving, setSaving] = useState(false);
 
   const handleSave = async () => {
+    // Only what was changed: someone else may have edited the rest meanwhile.
+    const change = item && {
+      ...(assigneeId !== item.assigneeId ? { assigneeId } : null),
+      ...(personId !== (item.personId ?? null) ? { personId } : null),
+      ...(dueDate !== item.dueDate ? { dueDate } : null),
+    };
+    if (change && Object.keys(change).length === 0) {
+      onClose();
+      return;
+    }
     setSaving(true);
-    const choices = { assigneeId, dueDate, ...(trip.people ? { personId } : null) };
-    const saved = item
-      ? await updateChecklistItem(trip.id, item.id, choices)
-      : await addChecklistItem(trip.id, { group, title: title.trim(), ...choices });
+    const { error, gone }: EditResult =
+      item && change
+        ? await updateChecklistItem(trip.id, item.id, change)
+        : {
+            error: (await addChecklistItem(trip.id, { group, title: title.trim(), assigneeId, dueDate, ...(trip.people ? { personId } : null) }))
+              ? null
+              : 'تأكد من الاتصال وحاول مرة ثانية.',
+          };
     setSaving(false);
-    if (saved) onClose();
-    else Alert.alert(item ? 'ما انحفظ التعديل' : 'ما انحفظت الإضافة', 'تأكد من الاتصال وحاول مرة ثانية.');
+    if (!error) onClose();
+    else Alert.alert(item ? 'ما انحفظ التعديل' : 'ما انحفظت الإضافة', error, gone ? [{ text: 'موافق', onPress: onClose }] : undefined);
   };
 
   const handleRemove = (task: ChecklistItem) => {

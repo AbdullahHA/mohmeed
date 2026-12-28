@@ -308,7 +308,7 @@ export default function CreateTripScreen() {
             activeOpacity={destination ? 0.7 : 1}
             onPress={() => destination && setStep(1)}
           >
-            <Text style={styles.questionTitle}>١. وين؟</Text>
+            <Text style={styles.questionTitle}>1. وين؟</Text>
             {destination ? <Ionicons name="pencil" size={iconSize.sm} color={colors.textMuted} /> : null}
           </TouchableOpacity>
 
@@ -395,7 +395,7 @@ export default function CreateTripScreen() {
               activeOpacity={datesMode ? 0.7 : 1}
               onPress={() => datesMode && setStep(2)}
             >
-              <Text style={styles.questionTitle}>٢. متى؟</Text>
+              <Text style={styles.questionTitle}>2. متى؟</Text>
               {datesMode ? <Ionicons name="pencil" size={iconSize.sm} color={colors.textMuted} /> : null}
             </TouchableOpacity>
 
@@ -524,7 +524,7 @@ export default function CreateTripScreen() {
               activeOpacity={travelerType ? 0.7 : 1}
               onPress={() => travelerType && setStep(3)}
             >
-              <Text style={styles.questionTitle}>٣. مين معك؟</Text>
+              <Text style={styles.questionTitle}>3. مين معك؟</Text>
               {travelerType ? <Ionicons name="pencil" size={iconSize.sm} color={colors.textMuted} /> : null}
             </TouchableOpacity>
 

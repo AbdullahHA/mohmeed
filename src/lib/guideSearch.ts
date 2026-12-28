@@ -23,6 +23,14 @@ const TYPE_WORDS: Partial<Record<PlaceType, string[]>> = {
   experiences: ['تجربه', 'تجارب'],
 };
 
+/** What people ask for by a narrower word than our types: a museum isn't any landmark. */
+type Kind = { words: string[]; many: string; one: string; types: PlaceType[]; describedAs: string[] };
+const KINDS: Kind[] = [
+  { words: ['متحف', 'متاحف'], many: 'متاحف', one: 'متحف واحد', types: ['landmarks', 'experiences'], describedAs: ['museum', 'museums'] },
+  { words: ['سوق', 'اسواق'], many: 'أسواق', one: 'سوق واحد', types: ['shopping'], describedAs: ['souq', 'souk'] },
+  { words: ['مول', 'مولات', 'mall', 'malls'], many: 'مولات', one: 'مول واحد', types: ['shopping'], describedAs: ['مجمع'] },
+];
+
 const ANY_PLACE_WORDS = ['مكان', 'اماكن'];
 const TOURIST_WORDS = ['سياحي', 'سياحيه'];
 
@@ -31,6 +39,9 @@ const VISIT_WORDS = ['اسوي', 'نسوي', 'اشوف', 'نشوف', 'اروح',
 const WHAT_WORDS = ['وش', 'ايش', 'شنو', 'شو'];
 const ASKING_WORDS = [...WHAT_WORDS, 'وين', 'فين', 'اين'];
 const SIGHT_TYPES: PlaceType[] = ['landmarks', 'nature', 'experiences'];
+
+// The types whose label doesn't name a list of places.
+const LIST_NAMES: Partial<Record<PlaceType, string>> = { shopping: 'أماكن تسوّق', nature: 'أماكن طبيعية' };
 
 // Words that don't change what is being asked for.
 export const FILLER_WORDS = new Set([
@@ -47,6 +58,8 @@ const CITY_SPELLINGS: Record<string, string[]> = {
   العلا: ['العلى'],
   ماربيا: ['مربيا', 'ماربيلا'],
 };
+// «اقترح علي» and "علاء" aren't العلا. «العلى» is, with its article: folded, both end in "علي".
+const NOT_A_CITY = /^[وفبلك]?(?:علي|علاء)$/;
 const cityNames = (name: string) => [name, ...(CITY_SPELLINGS[name] ?? []), ...englishCityNames(name)];
 
 export function tokenize(text: string): string[] {
@@ -82,16 +95,12 @@ function findPhrase(words: string[], phrase: string[]): number {
   return -1;
 }
 
-function withoutPhrase(words: string[], name: string): string[] | null {
-  const phrase = tokenize(name);
-  const at = findPhrase(words, phrase);
-  return at < 0 ? null : [...words.slice(0, at), ...words.slice(at + phrase.length)];
-}
-
 function withoutCityName(words: string[], city: string): string[] | null {
+  const readable = words.map((w) => (NOT_A_CITY.test(w) ? '' : w));
   for (const name of cityNames(city)) {
-    const rest = withoutPhrase(words, name);
-    if (rest) return rest;
+    const phrase = tokenize(name);
+    const at = findPhrase(readable, phrase);
+    if (at >= 0) return [...words.slice(0, at), ...words.slice(at + phrase.length)];
   }
   return null;
 }
@@ -124,6 +133,11 @@ export function cityAskedAbout(texts: string[], destinations: Destination[]): st
   return null;
 }
 
+// «الحجر الأسود» and «حجر إسماعيل» are at the Kaaba, not in العلا.
+const KAABA_WORD = /^[وفبلك]?(?:ال|لل)?(?:اسو+د|اسعد|اسماع.*|كعب.*|حرم|طواف|مطاف|[اني]طوف|حطيم|ركن|عمره|[اني]عتمر|مكه|زمزم)$/;
+const aboutKaaba = (words: string[]) => words.some((w) => KAABA_WORD.test(w));
+const isHijr = (name: string[]) => name.length === 1 && sameWord(name[0], 'حجر');
+
 /** What a plan calls a place: "الحِجر" for "الحجر (مدائن صالح)", and "البلدة القديمة" for "البلدة القديمة بالعلا". */
 function shortNames(place: Place, city: string): string[][] {
   const names = place.name.split(/[()]/).map((part) => tokenize(part));
@@ -139,9 +153,12 @@ export function planPlaceFinder(plan: ChatMessage, destinations: Destination[], 
   const name = plan.planCity ?? cityAskedAbout([plan.text], destinations);
   const city = destinations.find((d) => d.name === name);
   if (!city) return () => null;
+  const all = [plan.text, ...(plan.planDays ?? []).flatMap((day) => [day.label, ...day.activities])];
+  const kaaba = aboutKaaba(all.flatMap(tokenize));
   const named = places
     .filter((p) => p.destinationId === city.id)
     .flatMap((place) => shortNames(place, city.name).map((phrase) => ({ place, phrase })))
+    .filter(({ phrase }) => !(kaaba && isHijr(phrase)))
     .sort((x, y) => y.phrase.length - x.phrase.length);
   return (line) => {
     const words = tokenize(line);
@@ -162,6 +179,18 @@ function asksForAnyPlace(words: string[]): boolean {
 function onlyPlaceWords(words: string[], types: PlaceType[]): boolean {
   const understood = [...ANY_PLACE_WORDS, ...types.flatMap((type) => TYPE_WORDS[type]!)];
   return words.every((w) => understood.some((t) => sameWord(w, t)));
+}
+
+/** Whether a place is one of those: by its name, or by how its description opens ("متحف فن رقمي",
+ * "اليوم متحف", "من أكبر مولات جدة"). One that only is near a market isn't one. */
+function isKind(place: Place, kind: Kind): boolean {
+  if (!kind.types.includes(place.type)) return false;
+  const says = (word: string | undefined) => !!word && [...kind.words, ...kind.describedAs].includes(dropArticle(word));
+  if (tokenize(place.name).some(says)) return true;
+  return place.description.split(/[.،:؛\n]/).some((part) => {
+    const [first, second, third] = tokenize(part);
+    return says(first) || (first === 'اليوم' && says(second)) || (first === 'من' && says(third));
+  });
 }
 
 // Too many places have these in their name to be found by them.
@@ -189,13 +218,20 @@ export type GuideSearchResult = {
   placeIds: string[];
 };
 
+// Names of one word that mean nothing else. Any other, like "مرايا" or "الحجر", is a word people use every day.
+const OWN_WORDS = ['دادان'];
+const isEverydayWord = (name: string[]) => name.length === 1 && !OWN_WORDS.includes(name[0]);
+
 /** Our places the question names among other words: "متى يفتح جبل الفيل". What
  * was asked still needs an answer, and the place's card goes beside it. */
-function placesMentioned(question: string, destinations: Destination[], places: Place[]): GuideSearchResult | null {
-  const words = tokenize(question);
+function placesMentioned(words: string[], kaaba: boolean, destinations: Destination[], places: Place[]): GuideSearchResult | null {
   const mentioned = places.filter((p) =>
     p.name.split(/[()]/).some((alias) => {
       const name = tokenize(alias);
+      if (kaaba && isHijr(name)) return false;
+      // "مرايا" is ours beside the name of its city: "أبي مرايا للسيارة" isn't about it.
+      const city = destinations.find((d) => d.id === p.destinationId);
+      if (isEverydayWord(name) && !(city && withoutCityName(words, city.name))) return false;
       // A place called after its city would come up in every question about it.
       return name.join('').length >= 4 && !!(findDestination(name, destinations)?.rest ?? name).length && findPhrase(words, name) >= 0;
     })
@@ -215,17 +251,19 @@ export function searchAppPlaces(
   destinations: Destination[],
   places: Place[]
 ): GuideSearchResult | null {
-  return findPlaces(question, earlierQuestions, destinations, places) ?? placesMentioned(question, destinations, places);
+  const words = tokenize(question);
+  // "والحجر؟" right after a question about the Kaaba is still about it.
+  const kaaba = aboutKaaba([...words, ...earlierQuestions.slice(-2).flatMap(tokenize)]);
+  return findPlaces(words, kaaba, earlierQuestions, destinations, places) ?? placesMentioned(words, kaaba, destinations, places);
 }
 
 function findPlaces(
-  question: string,
+  words: string[],
+  kaaba: boolean,
   earlierQuestions: string[],
   destinations: Destination[],
   places: Place[]
 ): GuideSearchResult | null {
-  const words = tokenize(question);
-
   // A place asked for by name: "مدائن صالح" or "وين جبل الفيل".
   const core = words.filter((w) => !FILLER_WORDS.has(w));
   if (core.length === 0) return null;
@@ -239,6 +277,10 @@ function findPlaces(
     })
   );
   if (named.length > 0) {
+    // "مرايا بجدة" is for mirrors, and "والحجر؟" may still be about the Kaaba.
+    const cityId = findDestination(core, destinations)?.destination.id;
+    if (isEverydayWord(coreName) && cityId && named.every((p) => p.destinationId !== cityId)) return null;
+    if (kaaba && isHijr(coreName)) return null;
     const place = [...named].sort(byRating)[0];
     return { complete: true, text: place.description || place.name, placeIds: [place.id] };
   }
@@ -278,16 +320,27 @@ function findPlaces(
 
   // جبل الفيل is saved as nature, and people still call it one of العلا's معالم.
   const wantsNature = rest.some((w) => sameWord(w, 'معالم') || sameWord(w, 'معلم'));
-  const matches = places
-    .filter(
-      (p) =>
-        p.destinationId === destinationId &&
-        (types.length === 0 || types.includes(p.type) || (wantsNature && p.type === 'nature'))
-    )
+  const inCity = places.filter((p) => p.destinationId === destinationId);
+
+  const kindOf = (w: string) => KINDS.find((kind) => kind.words.some((t) => sameWord(w, t)));
+  const kindWords = placeWords.filter((w) => !asksForAnyPlace([w]));
+  if (!asksSights && kindWords.length > 0 && kindWords.every(kindOf)) {
+    const kinds = KINDS.filter((kind) => kindWords.some((w) => kindOf(w) === kind));
+    const ofKind = inCity.filter((p) => kinds.some((kind) => isKind(p, kind))).sort(byRating);
+    if (ofKind.length === 0) return null;
+    const text =
+      ofKind.length === 1
+        ? `عندنا ${kinds.find((kind) => isKind(ofKind[0], kind))!.one} في ${destinationName}:`
+        : `هذي ${kinds.map((kind) => kind.many).join(' و')} ${destinationName}، اضغط على أي واحد وشوف تفاصيله:`;
+    return { complete: true, text, placeIds: ofKind.slice(0, MAX_CARDS).map((p) => p.id) };
+  }
+
+  const matches = inCity
+    .filter((p) => types.length === 0 || types.includes(p.type) || (wantsNature && p.type === 'nature'))
     .sort(byRating);
   if (matches.length === 0) return null;
 
-  const what = types.length > 0 && !asksSights ? types.map((type) => PLACE_TYPE_LABELS[type]).join(' و') : 'أماكن';
+  const what = types.length > 0 && !asksSights ? types.map((type) => LIST_NAMES[type] ?? PLACE_TYPE_LABELS[type]).join(' و') : 'أماكن';
   return {
     complete: matches.length >= ENOUGH_CARDS,
     text: `هذي ${what} من عندنا في ${destinationName}، اضغط على أي واحد وشوف تفاصيله:`,

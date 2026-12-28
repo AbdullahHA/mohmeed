@@ -128,7 +128,7 @@ export default function WalletScreen() {
         <View style={[styles.sectionHeaderRow, { marginTop: spacing.xl }]}>
           <Text style={styles.sectionTitle}>برامج الولاء</Text>
         </View>
-        <Text style={styles.privacyNote}>برامج الولاء خاصة بك، محد يشوفها غيرك</Text>
+        <Text style={styles.privacyNote}>برامج الولاء ما تظهر لأحد من المستخدمين</Text>
 
         {loyaltyMemberships.length === 0 ? (
           <EmptyState

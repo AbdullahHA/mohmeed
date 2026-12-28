@@ -13,7 +13,6 @@ import OptionsSheet, { type Option } from '../components/OptionsSheet';
 import PersonAlertsSheet from '../components/PersonAlertsSheet';
 import PostViewer from '../components/PostViewer';
 import ProfileIdentity from '../components/ProfileIdentity';
-import ReportSheet from '../components/ReportSheet';
 import { GuideOffer, GuideReviews } from '../components/TourGuideDetails';
 import GuestProfile from '../components/profile/GuestProfile';
 import PersonCities from '../components/profile/PersonCities';
@@ -28,6 +27,7 @@ import { useAppState } from '../context/AppState';
 import { useAuth } from '../context/AuthContext';
 import { useContent } from '../context/ContentContext';
 import { useAskPerson } from '../hooks/useAskPerson';
+import { useContentReport } from '../hooks/useContentReport';
 import { useGuestProfileOffer } from '../hooks/useGuestProfileOffer';
 import { useProfilePage } from '../hooks/useProfilePage';
 import { useRequireAccount } from '../hooks/useRequireAccount';
@@ -116,13 +116,13 @@ function MemberProfile({ userId, postId }: { userId: string; postId?: string }) 
     followUser,
     unfollowUser,
     blockUser,
-    reportUser,
     loadPost,
   } = useAppState();
   const { allPlaces, allDestinations, cityOf } = useContent();
   const { profile: me } = useAuth();
   const { requireAccount } = useRequireAccount();
   const ask = useAskPerson();
+  const report = useContentReport();
   const offerGuestProfile = useGuestProfileOffer();
   const page = useProfilePage(userId);
   const { head, guide, plans, posts } = page;
@@ -132,7 +132,6 @@ function MemberProfile({ userId, postId }: { userId: string; postId?: string }) 
   const [refreshing, setRefreshing] = useState(false);
   const [openPost, setOpenPost] = useState<TravelPost | null>(null);
   const [optionsOpen, setOptionsOpen] = useState(false);
-  const [reportOpen, setReportOpen] = useState(false);
   const [alerts, setAlerts] = useState<PersonAlerts | null>(null);
   const [alertsOpen, setAlertsOpen] = useState(false);
   const [explaining, setExplaining] = useState(false);
@@ -298,6 +297,7 @@ function MemberProfile({ userId, postId }: { userId: string; postId?: string }) 
     else send();
   };
 
+  const who = { userId, name, label: name };
   const block = () =>
     requireAccount('block', () =>
       Alert.alert(
@@ -312,7 +312,7 @@ function MemberProfile({ userId, postId }: { userId: string; postId?: string }) 
               if (isFollowing) await unfollowUser(userId);
               const { error } = await blockUser(userId);
               if (error) Alert.alert('صار خطأ', error);
-              else navigation.goBack();
+              else report.offerReport(who, () => navigation.goBack());
             },
           },
         ]
@@ -351,16 +351,10 @@ function MemberProfile({ userId, postId }: { userId: string; postId?: string }) 
       label: 'إبلاغ',
       hint: 'نراجعه خلال 24 ساعة',
       danger: true,
-      onPress: () => requireAccount('report', () => setReportOpen(true)),
+      onPress: () => requireAccount('report', () => report.report(who)),
     },
     ...(isBlocked ? [] : [{ icon: 'ban-outline' as const, label: 'حظر', hint: 'ما تطلعون لبعض ولا تتراسلون', danger: true, onPress: block }]),
   ];
-
-  const submitReport = async (reason: string) => {
-    setReportOpen(false);
-    const { error } = await reportUser(userId, reason);
-    Alert.alert(error ? 'صار خطأ' : 'تم الإرسال', error ?? 'وصل بلاغك، وبنراجعه خلال 24 ساعة.');
-  };
 
   const back = <BackButton variant="overlay" style={[styles.back, topImage.buttonsStyle]} onPress={() => navigation.goBack()} />;
 
@@ -571,7 +565,7 @@ function MemberProfile({ userId, postId }: { userId: string; postId?: string }) 
           onSave={saveAlerts}
         />
       ) : null}
-      <ReportSheet visible={reportOpen} title={`إبلاغ عن ${name}`} onClose={() => setReportOpen(false)} onSubmit={submitReport} />
+      {report.sheet}
     </SafeAreaView>
   );
 }

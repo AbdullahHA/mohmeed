@@ -266,7 +266,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         });
         if (invokeError) {
           const status = invokeError.context?.status;
-          if (status === 429) return { error: 'rate limit', errorKind: 'auth' };
+          if (status === 429) return { error: 'rate limit', errorKind: 'auth', code: 'username_wait' };
           if (status === 400) return { error: 'invalid credentials', errorKind: 'auth' };
           return { error: invokeError.message, errorKind: 'network' };
         }

@@ -31,8 +31,14 @@ export default function OccasionScreen() {
   const occasion = useMemo(() => getActiveOccasion(new Date(), currentHomeCards(), saudi), [saudi]);
   const [artHeight, setArtHeight] = useState(0);
 
+  const sides = { paddingLeft: insets.left + spacing.xl, paddingRight: insets.right + spacing.xl };
+
   const back = (
-    <BackButton variant="overlay" onPress={() => navigation.goBack()} style={[styles.back, { top: insets.top + spacing.sm }]} />
+    <BackButton
+      variant="overlay"
+      onPress={() => navigation.goBack()}
+      style={[styles.back, { top: insets.top + spacing.sm, right: insets.right + spacing.lg }]}
+    />
   );
 
   if (!occasion) {
@@ -55,7 +61,7 @@ export default function OccasionScreen() {
       {/* Fits one screen. It only scrolls with very large text or on a sideways phone. */}
       <ScrollView bounces={false} showsVerticalScrollIndicator={false} contentContainerStyle={{ minHeight: height }}>
         <LinearGradient colors={sky} locations={[0.5, 1]} style={styles.grow}>
-          <View style={[styles.words, { paddingTop: insets.top + HEADER_BUTTON_SIZE + spacing.xl }]}>
+          <View style={[styles.words, sides, { paddingTop: insets.top + HEADER_BUTTON_SIZE + spacing.xl }]}>
             <Text style={styles.countdown}>{occasion.subtitle}</Text>
             <Text style={styles.headline}>{occasion.headline}</Text>
             <Text style={styles.text}>{occasion.body}</Text>
@@ -76,7 +82,7 @@ export default function OccasionScreen() {
             ) : null}
           </View>
         </LinearGradient>
-        <View style={[styles.buttons, { paddingBottom: Math.max(insets.bottom, spacing.md) + spacing.md }]}>
+        <View style={[styles.buttons, sides, { paddingBottom: Math.max(insets.bottom, spacing.md) + spacing.md }]}>
           <TouchableOpacity
             style={styles.primary}
             activeOpacity={0.85}
@@ -101,8 +107,8 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   center: { justifyContent: 'center' },
   grow: { flexGrow: 1 },
-  back: { position: 'absolute', right: spacing.lg },
-  words: { alignItems: 'center', paddingHorizontal: spacing.xl, paddingBottom: spacing.lg, gap: spacing.sm },
+  back: { position: 'absolute' },
+  words: { alignItems: 'center', paddingBottom: spacing.lg, gap: spacing.sm },
   countdown: {
     backgroundColor: light.surface,
     color: light.text,
@@ -119,7 +125,7 @@ const styles = StyleSheet.create({
   art: { flexGrow: 1, overflow: 'hidden' },
   // Out of the flow, so the drawing never decides how tall its own box is.
   artIn: { position: 'absolute', left: 0, right: 0, bottom: 0 },
-  buttons: { paddingHorizontal: spacing.xl, paddingTop: spacing.sm, gap: spacing.sm },
+  buttons: { paddingTop: spacing.sm, gap: spacing.sm },
   primary: {
     minHeight: 50,
     paddingVertical: spacing.sm,

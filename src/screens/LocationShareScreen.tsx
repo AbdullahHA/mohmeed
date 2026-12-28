@@ -8,6 +8,7 @@ import {
 } from 'react-native';
 import Text from '../components/Text';
 import BackButton, { HeaderSpacer } from '../components/BackButton';
+import EmptyState from '../components/EmptyState';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -15,6 +16,7 @@ import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/
 import { useTheme } from '../context/ThemeContext';
 import { useAppState } from '../context/AppState';
 import { duration } from '../lib/arabicCount';
+import { comingTime } from '../lib/chatTime';
 import { cancelStarting, startSharing, stopSharing, useLiveLocation } from '../lib/liveLocation';
 import { LOCATION_SHARE_DURATIONS } from '../lib/locationShare';
 import type { RootStackParamList } from '../navigation/types';
@@ -27,7 +29,7 @@ export default function LocationShareScreen() {
   const route = useRoute<Route>();
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  const { friends } = useAppState();
+  const { friends, friendsLoading, friendsFailed, loadFriends } = useAppState();
   const { share, startingWith } = useLiveLocation();
   const [problem, setProblem] = useState<'denied' | 'failed' | null>(null);
   const [, tick] = useState(0);
@@ -49,21 +51,38 @@ export default function LocationShareScreen() {
     if (result === 'denied' || result === 'failed') setProblem(result);
   };
 
+  const header = (
+    <View style={styles.header}>
+      <BackButton onPress={() => navigation.goBack()} />
+      <Text style={styles.headerTitle}>مشاركة الموقع</Text>
+      <HeaderSpacer />
+    </View>
+  );
+
   if (!friend && !share) {
     return (
       <SafeAreaView style={styles.container}>
-        <Text style={styles.notFound}>ما لقينا هالصديق</Text>
+        {header}
+        {friendsLoading ? (
+          <ActivityIndicator color={colors.primaryInk} style={styles.loading} />
+        ) : friendsFailed ? (
+          <EmptyState
+            icon="cloud-offline-outline"
+            title="ما تحمّلوا أصدقاءك"
+            subtitle="تأكد من اتصالك بالإنترنت وحاول مرة ثانية"
+            actionLabel="إعادة المحاولة"
+            onAction={() => void loadFriends()}
+          />
+        ) : (
+          <EmptyState icon="person-outline" title="ما لقينا هالصديق" subtitle="تقدر تشارك موقعك مع أصدقائك بس" />
+        )}
       </SafeAreaView>
     );
   }
 
   return (
     <SafeAreaView style={styles.container}>
-      <View style={styles.header}>
-        <BackButton onPress={() => navigation.goBack()} />
-        <Text style={styles.headerTitle}>مشاركة الموقع</Text>
-        <HeaderSpacer />
-      </View>
+      {header}
 
       <View style={styles.body}>
         <Ionicons name="location" size={40} color={colors.primaryInk} />
@@ -78,7 +97,7 @@ export default function LocationShareScreen() {
           <View style={styles.activeBar}>
             <Ionicons name="radio-outline" size={iconSize.sm} color={colors.success} />
             <Text style={styles.activeText}>
-              باقي {duration(Math.max(1, Math.round((share.until - Date.now()) / 60000)))}، وتنتهي {new Date(share.until).toLocaleTimeString('ar-SA-u-ca-gregory-nu-latn', { hour: 'numeric', minute: '2-digit' })}
+              باقي {duration(Math.max(1, Math.round((share.until - Date.now()) / 60000)))}، وتنتهي {comingTime(share.until)}
             </Text>
             <TouchableOpacity style={styles.stopButton} activeOpacity={0.85} accessibilityRole="button" onPress={stopSharing}>
               <Text style={styles.stopButtonText}>إيقاف</Text>
@@ -113,7 +132,7 @@ export default function LocationShareScreen() {
 
 const createStyles = (colors: ThemeColors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
-  notFound: { color: colors.textMuted, textAlign: 'center', marginTop: spacing.xxl },
+  loading: { marginTop: spacing.xxl },
   header: {
     flexDirection: 'row-reverse',
     alignItems: 'center',

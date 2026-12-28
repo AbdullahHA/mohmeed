@@ -2,6 +2,7 @@ import React from 'react';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import CustomTabBar from './CustomTabBar';
+import PageColumn from '../components/PageColumn';
 import { WithLocationShareBar } from '../components/LocationShareBar';
 import HomeScreen from '../screens/HomeScreen';
 import DiscoverScreen from '../screens/DiscoverScreen';
@@ -96,6 +97,7 @@ function MainTabs() {
   return (
     <Tab.Navigator
       initialRouteName="Home"
+      screenLayout={({ route, children }) => <PageColumn page={route.name}>{children}</PageColumn>}
       screenOptions={{ headerShown: false }}
       tabBar={(props) => <CustomTabBar {...props} />}
     >

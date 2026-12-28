@@ -72,26 +72,16 @@ export default function TourGuideChatScreen() {
     'معي عائلة، وش تنصحني فيه؟',
   ];
 
+  const who = otherId
+    ? { userId: otherId, name: guideName, label: guideName, submit: (reason: string) => reportUser(otherId, `محادثة مرشد: ${reason}`) }
+    : null;
   const openOptions = () =>
     Alert.alert(guideName, undefined, [
       { text: mute.label, onPress: mute.choose },
-      ...(otherId
+      ...(who
         ? [
-            {
-              text: 'إبلاغ',
-              onPress: () =>
-                report.report({
-                  userId: otherId,
-                  name: guideName,
-                  label: guideName,
-                  submit: (reason) => reportUser(otherId, `محادثة مرشد: ${reason}`),
-                }),
-            },
-            {
-              text: 'حظر',
-              style: 'destructive' as const,
-              onPress: () => report.block({ userId: otherId, name: guideName }, () => navigation.goBack()),
-            },
+            { text: 'إبلاغ', onPress: () => report.report(who) },
+            { text: 'حظر', style: 'destructive' as const, onPress: () => report.block(who, () => navigation.goBack()) },
           ]
         : []),
       { text: 'إلغاء', style: 'cancel' },

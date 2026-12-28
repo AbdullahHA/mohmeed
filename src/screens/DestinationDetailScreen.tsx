@@ -39,6 +39,7 @@ import PrayerTimesCard from '../components/PrayerTimesCard';
 import RtlScrollRow from '../components/RtlScrollRow';
 import PlaceStatusBanner from '../components/PlaceStatusBanner';
 import { useAppState } from '../context/AppState';
+import { cityByHand } from '../lib/travelStats';
 import { useContent } from '../context/ContentContext';
 import { useSavedCities } from '../hooks/useSavedItems';
 import { useRequireAccount } from '../hooks/useRequireAccount';
@@ -88,6 +89,8 @@ export default function DestinationDetailScreen() {
   const {
     visitedStamps,
     toggleVisited,
+    manualVisitedPlaces,
+    removeManualVisitedPlace,
     sendGuideMessage,
     blockedUserIds,
     communities,
@@ -210,7 +213,9 @@ export default function DestinationDetailScreen() {
     return <NotFound title={isHiddenCity(route.params.destinationId) ? 'المدينة غير معروضة حاليًا' : 'ما لقينا الوجهة'} />;
   }
 
-  const isVisited = visitedStamps.some((s) => s.destinationId === destination.id);
+  const stamped = visitedStamps.some((s) => s.destinationId === destination.id);
+  const byHand = stamped ? undefined : cityByHand(manualVisitedPlaces, destination.name, destination.country);
+  const isVisited = stamped || byHand !== undefined;
   const isSaved = savedCities.isSaved(destination);
 
   const flightMinutes =
@@ -311,7 +316,7 @@ export default function DestinationDetailScreen() {
 
           <TouchableOpacity
             style={[styles.stampButton, isVisited && styles.stampButtonActive]}
-            onPress={() => requireAccount('visited', () => toggleVisited(destination.id))}
+            onPress={() => requireAccount('visited', () => (byHand ? removeManualVisitedPlace(byHand.id) : toggleVisited(destination.id)))}
             activeOpacity={0.85}
           >
             <Ionicons

@@ -9,10 +9,11 @@ import DestinationsMapView from '../DestinationsMapView';
 import RtlScrollRow from '../RtlScrollRow';
 import StampCircle from './StampCircle';
 import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../../theme/colors';
+import { useContent } from '../../context/ContentContext';
 import { useTheme } from '../../context/ThemeContext';
 import { PASSPORT_BADGES } from '../../data/passportBadges';
 import { useColumnWidth } from '../../lib/columns';
-import type { Stamp, TravelStats } from '../../lib/travelStats';
+import { stampPage, type Stamp, type TravelStats } from '../../lib/travelStats';
 import type { RootStackParamList } from '../../navigation/types';
 
 type Props = {
@@ -24,7 +25,7 @@ type Props = {
   /** Under that title. */
   note?: React.ReactNode;
   emptyText: string;
-  /** A stamp added by hand has no page to open; its owner can delete it. */
+  /** What a stamp added by hand opens for its owner. A city with a page opens that, and this on a long press. */
   onManualStamp?: (stamp: Stamp) => void;
 };
 
@@ -33,12 +34,15 @@ export default function PassportView({ stats, level, action, note, emptyText, on
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
+  const { destinations: ours } = useContent();
   const cell = useColumnWidth(3, spacing.md, spacing.lg);
   const { countries, countriesCount, citiesCount, worldPercent, stamps } = stats;
   const badgeContext = { stampsCount: stamps.length, countriesVisited: countriesCount, countriesSet: countries, worldPercent };
   const onMap = stats.destinations.filter(
     (d): d is typeof d & { latitude: number; longitude: number } => typeof d.latitude === 'number' && typeof d.longitude === 'number'
   );
+
+  const pages = new Map(stamps.map((stamp) => [stamp.id, stampPage(stamp, ours)]));
 
   return (
     <>
@@ -113,10 +117,9 @@ export default function PassportView({ stats, level, action, note, emptyText, on
       ) : (
         <View style={styles.grid}>
           {stamps.map((stamp) => {
-            const { destinationId } = stamp;
-            const press = destinationId
-              ? () => navigation.navigate('DestinationDetail', { destinationId })
-              : onManualStamp && (() => onManualStamp(stamp));
+            const destinationId = pages.get(stamp.id);
+            const details = stamp.manualId && onManualStamp ? () => onManualStamp(stamp) : undefined;
+            const press = destinationId ? () => navigation.navigate('DestinationDetail', { destinationId }) : details;
             return (
               <TouchableOpacity
                 key={stamp.id}
@@ -125,6 +128,7 @@ export default function PassportView({ stats, level, action, note, emptyText, on
                 disabled={!press}
                 accessibilityRole={press ? 'button' : 'text'}
                 onPress={press}
+                onLongPress={details}
               >
                 <StampCircle stamp={stamp} size={72} />
                 <Text style={styles.stampName} numberOfLines={1}>{stamp.name}</Text>
@@ -134,6 +138,9 @@ export default function PassportView({ stats, level, action, note, emptyText, on
           })}
         </View>
       )}
+      {onManualStamp && stamps.some((stamp) => stamp.manualId && pages.get(stamp.id)) ? (
+        <Text style={styles.emptyMuted}>لحذف ختم أضفته بنفسك، اضغط عليه مطوّل</Text>
+      ) : null}
     </>
   );
 }

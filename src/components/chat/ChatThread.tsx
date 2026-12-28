@@ -23,6 +23,7 @@ import type { Message } from '../../lib/chats';
 import { chatDay } from '../../lib/chatTime';
 import { parseLocationShareMessage } from '../../lib/locationShare';
 import { messagePreview } from '../../lib/messagePreview';
+import { hideMessage, useHiddenMessages } from '../../lib/hiddenMessages';
 import { parsePlaceShare } from '../../lib/placeShare';
 
 type Props = {
@@ -46,6 +47,10 @@ const REPORT_KIND: Partial<Record<Chat['ref']['kind'], ReportedContent['kind']>>
   guide: 'guide_message',
 };
 
+const isCode = (m: Message) => !!(photoOf(m) || parsePollMessage(m.text) || parsePlaceShare(m.text) || parseLocationShareMessage(m.text));
+/** The server refused its words, so sending it again can't help. */
+const needsEdit = (m: Message) => m.status === 'failed' && !!m.problem?.includes('عدّل الكلام') && !isCode(m);
+
 /** The messages, the long press on them and the composer. Every chat has this one. */
 export default function ChatThread({ chat, other, placeholder, emptyText, starters, attach, readOnly, onSent }: Props) {
   const { colors } = useTheme();
@@ -58,15 +63,23 @@ export default function ChatThread({ chat, other, placeholder, emptyText, starte
   const addToTrip = useAddToTrip();
   const { cityOf } = useContent();
   const isFocused = useIsFocused();
-  const [pressed, setPressed] = useState<Message | null>(null);
-  const [replyTo, setReplyTo] = useState<Message | null>(null);
+  const hidden = useHiddenMessages();
+  const [pressedMessage, setPressed] = useState<Message | null>(null);
+  const [answered, setReplyTo] = useState<Message | null>(null);
   const input = useRef<React.ElementRef<typeof TextInput>>(null);
   const list = useRef<FlatList<Message>>(null);
 
-  const messages = group ? chat.messages.filter((m) => !report.isBlocked(m.fromId)) : chat.messages;
+  // Until the phone's own list of them is read, nothing shows.
+  const loading = chat.loading || !hidden;
+  const isShown = (m: Message | null | undefined): m is Message =>
+    !!m && !!hidden && !hidden.has(m.id) && !chat.isGone(m.id) && !(group && report.isBlocked(m.fromId));
+  const messages = chat.messages.filter(isShown);
+  // One of these can be deleted while its menu is open or it is being answered.
+  const pressed = isShown(pressedMessage) ? pressedMessage : null;
+  const replyTo = isShown(answered) ? answered : null;
   const quoteOf = (m: Message) => {
     const found = chat.findMessage(m.replyTo);
-    return found && !report.isBlocked(found.fromId) ? found : undefined;
+    return isShown(found) ? found : undefined;
   };
   const people = usePeople(
     group ? messages.flatMap((m) => [m.fromId, quoteOf(m)?.fromId]).filter((p): p is string => !!p && p !== currentAccount()) : []
@@ -81,10 +94,12 @@ export default function ChatThread({ chat, other, placeholder, emptyText, starte
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isFocused, chat.loading, chat.failed, chat.newestId, unread > 0, kind, id]);
 
-  // Their own new message shows even if they had scrolled up.
+  // Their own new message shows even if they had scrolled up. An older one
+  // becomes the newest when the last is deleted, and that doesn't move them.
   const ownNewest = messages[0]?.mine ? messages[0].id : null;
   useEffect(() => {
-    if (ownNewest) list.current?.scrollToOffset({ offset: 0, animated: true });
+    if (ownNewest && messages[0].status) list.current?.scrollToOffset({ offset: 0, animated: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ownNewest]);
 
   const send = async () => {
@@ -95,8 +110,16 @@ export default function ChatThread({ chat, other, placeholder, emptyText, starte
     if (await chat.send({ text, replyTo: replyTo?.id })) onSent?.();
   };
 
+  // Once the menu has closed: iOS doesn't open the keyboard behind it.
+  const focusSoon = () => setTimeout(() => input.current?.focus(), 350);
+
+  const edit = (m: Message) => {
+    chat.edit(m);
+    setReplyTo((prev) => chat.findMessage(m.replyTo) ?? prev);
+  };
+
   const reportMessage = (m: Message) => {
-    const reported = { name: nameOf(m), label: 'الرسالة، ويوصلنا نصها' };
+    const reported = { name: nameOf(m), label: 'الرسالة، ويوصلنا نصها', onReported: () => hideMessage(m.id) };
     const contentKind = REPORT_KIND[kind];
     if (kind === 'community') {
       report.open({ ...reported, userId: m.fromId, submit: (reason) => reportCommunityMessage(id, m.id, reason) });
@@ -120,21 +143,28 @@ export default function ChatThread({ chat, other, placeholder, emptyText, starte
     ]);
 
   const actionsFor = (m: Message): MenuAction[] => {
-    const isCode = !!(photoOf(m) || parsePollMessage(m.text) || parsePlaceShare(m.text) || parseLocationShareMessage(m.text));
     const actions: MenuAction[] = [];
-    if (m.status === 'failed') actions.push({ icon: 'refresh', label: 'أرسلها مرة ثانية', onPress: () => void chat.retry(m) });
+    if (needsEdit(m) && !readOnly) {
+      actions.push({
+        icon: 'create-outline',
+        label: 'تعديل',
+        onPress: () => {
+          edit(m);
+          focusSoon();
+        },
+      });
+    } else if (m.status === 'failed') actions.push({ icon: 'refresh', label: 'أرسلها مرة ثانية', onPress: () => void chat.retry(m) });
     if (!m.status && kind !== 'guide' && !readOnly) {
       actions.push({
         icon: 'arrow-undo-outline',
         label: 'رد',
         onPress: () => {
           setReplyTo(m);
-          // Once the sheet has closed: iOS doesn't open the keyboard behind it.
-          setTimeout(() => input.current?.focus(), 350);
+          focusSoon();
         },
       });
     }
-    if (!isCode) {
+    if (!isCode(m)) {
       actions.push({
         icon: 'copy-outline',
         label: 'نسخ',
@@ -176,6 +206,14 @@ export default function ChatThread({ chat, other, placeholder, emptyText, starte
           friendId={kind === 'direct' ? id : undefined}
           onLongPress={() => setPressed(item)}
           onRetry={() => void chat.retry(item)}
+          onEdit={
+            needsEdit(item) && !readOnly
+              ? () => {
+                  edit(item);
+                  input.current?.focus();
+                }
+              : undefined
+          }
           onReact={(emoji) => void chat.react(item, emoji)}
           onAddPlace={(place) =>
             addToTrip.open({
@@ -192,7 +230,7 @@ export default function ChatThread({ chat, other, placeholder, emptyText, starte
 
   return (
     <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      {chat.loading && messages.length === 0 ? (
+      {loading && messages.length === 0 ? (
         <View style={styles.center}>
           <ActivityIndicator color={colors.primaryInk} />
         </View>

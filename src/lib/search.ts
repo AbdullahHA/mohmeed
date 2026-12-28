@@ -1,4 +1,5 @@
 import { PLACE_TYPE_LABELS, type Place, type PlaceType } from '../data/places';
+import { ASKED_CITIES } from '../data/askedCities';
 import type { Destination } from '../data/destinations';
 import { foldArabic } from './arabic';
 import type { EventRow } from './events';
@@ -55,7 +56,8 @@ const SAME_WORDS = [
   'قلعة قلاع castle',
   'نافورة نوافير fountain',
   'مطل مطلات إطلالة إطلالات',
-].map((line) => searchWords(line));
+  'ملاهي ملهى ألعاب',
+].map((line) => searchWords(line).map(withoutArticle));
 /** The kinds people misspell without meaning another word. */
 const FORGIVEN: PlaceType[] = ['food', 'cafe', 'hotels'];
 
@@ -107,6 +109,8 @@ function wordLevel(typed: Word, text: Word): number {
   if (text.word.startsWith(typed.word) || text.bare.startsWith(typed.bare)) return EXACT;
   if (typed.forms.some((t) => t.length > 2 && text.forms.some((w) => w.startsWith(t)))) return SAME;
   if (typed.meanings.some((m) => text.meanings.includes(m))) return SAME;
+  // "ملاهي" is a word of its own, not a misspelled "مقاهي".
+  if (typed.meanings.length > 0) return 0;
   return oneLetterOff(typed.word, text.word) || typed.forms.some((t) => text.forms.some((w) => oneLetterOff(t, w))) ? CLOSE : 0;
 }
 
@@ -120,11 +124,12 @@ function wordsOf(text: string): Word[] {
   return found;
 }
 
-/** Words that only join the others: "مطاعم في الرياض". */
+/** Words that only join the others: "مطاعم في الرياض", "أماكن في الرياض". */
 const JOINING = new Set(['في', 'من', 'ب', 'و', 'ال', 'in', 'the']);
+const PLACE_WORDS = new Set(['مكان', 'اماكن', 'الاماكن']);
 function typedWords(query: string): string[] {
   const words = searchWords(query);
-  const meant = words.filter((w) => !JOINING.has(w));
+  const meant = words.filter((w) => !JOINING.has(w) && !PLACE_WORDS.has(w));
   return meant.length > 0 ? meant : words;
 }
 
@@ -173,12 +178,28 @@ function pick<T>(typed: string[], all: Texts<T>[], close: boolean): { byName: T[
   return { byName: ordered(byName), byAbout: ordered(byAbout) };
 }
 
+/** The city or country a search names that we have nothing called after: "الطائف" isn't a misspelled "الطريف". */
+export function missingCity(query: string, destinations: Destination[], places: Place[]): string | null {
+  const typed = typedWords(query).map(understand);
+  const named = (words: string[]) => typed.some((_, i) => words.every((word, j) => typed[i + j]?.forms.includes(word)));
+  // "المدينة" and "فنادق المدينة" are about the city. "المدينة القديمة" isn't.
+  const madinah = typed.some((t) => t.word === 'المدينه') && typed.every((t) => t.word === 'المدينه' || t.meanings.length > 0);
+  const city = madinah
+    ? 'المدينة المنورة'
+    : ASKED_CITIES.find((name) => [name, ...englishCityNames(name)].some((n) => named(searchWords(n).map(withoutArticle))));
+  if (!city) return null;
+  const ours = [...destinations, ...places].some((item) => levelsIn(searchWords(city), [item.name]).every((level) => level >= SAME));
+  return ours ? null : city;
+}
+
 /** Cities by name or country, places and events by name, kind or city. What has
  * the words in its name comes first. Descriptions are read only when nothing
  * else had them, and misspellings are guessed at only after that. */
 export function searchContent(query: string, destinations: Destination[], places: Place[], events: EventRow[] = []): FoundContent {
   const typed = typedWords(query);
   if (typed.length === 0) return { cities: [], events: [], places: [], otherEvents: [] };
+  // "أماكن" alone, or on the way to "أماكن في الرياض".
+  if (typed.some((w) => PLACE_WORDS.has(w))) return { cities: [], events: [], places, otherEvents: [] };
   const cityName = new Map(destinations.map((d) => [d.id, d.name]));
   const cityTextsOf = destinations.map((item) => ({ item, name: cityTexts(item.name), about: [item.country] }));
   const placeTexts = places.map((item) => ({
@@ -201,7 +222,7 @@ export function searchContent(query: string, destinations: Destination[], places
     };
   };
   const found = search(false);
-  if (countFound(found) > 0) return found;
+  if (countFound(found) > 0 || missingCity(query, destinations, places)) return found;
   const described = places.filter((p) => levelsIn(typed, [p.name, p.description]).every((level) => level >= SAME));
   return described.length > 0 ? { ...found, places: described } : search(true);
 }

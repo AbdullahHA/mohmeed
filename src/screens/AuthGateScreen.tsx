@@ -21,7 +21,7 @@ import * as AppleAuthentication from 'expo-apple-authentication';
 import BoardingCards from '../components/BoardingCards';
 import GoogleMark from '../components/GoogleMark';
 import WelcomePhotos from '../components/WelcomePhotos';
-import { colors as light, fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
+import { colors as light, fontSize, iconSize, maxWidth, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import { forgetJoiningTrip, readJoiningTrip, storePendingInvitePage } from '../lib/pendingDeepLink';
 import { useAuth } from '../context/AuthContext';
@@ -37,11 +37,13 @@ type ResetStep = 'request' | 'confirm';
 
 const NAVY = '#0c1233';
 
-/** `startAtEntry` skips the photo for a guest who just asked to sign up, and
- * puts making an account before signing in. */
+/** `startAtEntry` skips the photo for a guest who just asked to sign up. */
 export default function AuthGateScreen({ startAtEntry = false }: { startAtEntry?: boolean }) {
   const insets = useSafeAreaInsets();
-  const { height } = useWindowDimensions();
+  const { height, width } = useWindowDimensions();
+  // The same column as every page. Room on the sides, so the cards behind it stay as wide as the screen.
+  const margin = (width - maxWidth.page) / 2;
+  const sides = { paddingLeft: Math.max(insets.left, margin) + spacing.xl, paddingRight: Math.max(insets.right, margin) + spacing.xl };
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const {
@@ -120,7 +122,7 @@ export default function AuthGateScreen({ startAtEntry = false }: { startAtEntry?
             ? 'بيانات الدخول غير صحيحة، أو الحساب غير موجود.'
             : result.error.includes('already registered')
               ? 'هذا البريد مسجّل من قبل. جرّب تسجيل الدخول.'
-              : 'تعذّر إنشاء الحساب، تأكد من البيانات وحاول مرة ثانية.'
+              : 'ما قدرنا ننشئ الحساب، تأكد من البيانات وحاول مرة ثانية.'
         )
       );
     }
@@ -133,7 +135,7 @@ export default function AuthGateScreen({ startAtEntry = false }: { startAtEntry?
     const result = await requestPasswordReset(email.trim());
     setLoading(false);
     if (result.error) {
-      setError(friendlyAuthError(result, 'تعذّر إرسال رمز التحقق، تأكد من البريد وحاول مرة ثانية.'));
+      setError(friendlyAuthError(result, 'ما قدرنا نرسل رمز التحقق، تأكد من البريد وحاول مرة ثانية.'));
       return;
     }
     setInfo('أرسلنا رمز تحقق لبريدك. افتح الإيميل واكتب الرمز هنا.');
@@ -160,7 +162,7 @@ export default function AuthGateScreen({ startAtEntry = false }: { startAtEntry?
     const result = await signInWithGoogle();
     setGoogleLoading(false);
     if (result.error) {
-      setError(friendlyAuthError(result, 'تعذّر تسجيل الدخول بجوجل، حاول مرة ثانية.'));
+      setError(friendlyAuthError(result, 'ما قدرنا ندخلك بجوجل، حاول مرة ثانية.'));
     }
   };
 
@@ -170,7 +172,7 @@ export default function AuthGateScreen({ startAtEntry = false }: { startAtEntry?
     const result = await signInWithApple();
     setAppleLoading(false);
     if (result.error) {
-      setError(friendlyAuthError(result, 'تعذّر تسجيل الدخول بآبل، حاول مرة ثانية.'));
+      setError(friendlyAuthError(result, 'ما قدرنا ندخلك بآبل، حاول مرة ثانية.'));
     }
   };
 
@@ -201,7 +203,7 @@ export default function AuthGateScreen({ startAtEntry = false }: { startAtEntry?
         <ScrollView
           bounces={false}
           showsVerticalScrollIndicator={false}
-          contentContainerStyle={[styles.welcome, { paddingTop: insets.top + spacing.xl, paddingBottom: bottom }]}
+          contentContainerStyle={[styles.welcome, sides, { paddingTop: insets.top + spacing.xl, paddingBottom: bottom }]}
         >
           <View style={styles.heroLogoBadge}>
             <Image source={require('../../assets/logo.png')} style={styles.heroLogo} resizeMode="contain" />
@@ -247,7 +249,7 @@ export default function AuthGateScreen({ startAtEntry = false }: { startAtEntry?
             bounces={false}
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
-            contentContainerStyle={[styles.entry, { paddingTop: Math.max(cards - 90, insets.top + HEADER_BUTTON_SIZE + spacing.xl), paddingBottom: bottom }]}
+            contentContainerStyle={[styles.entry, sides, { paddingTop: Math.max(cards - 90, insets.top + HEADER_BUTTON_SIZE + spacing.xl), paddingBottom: bottom }]}
           >
             <BoardingCards height={cards} fadeTo={NAVY} />
             <Text style={[styles.heroTitle, styles.entryTitle]} maxFontSizeMultiplier={1.15}>جواز سفرك يبدأ من هنا</Text>
@@ -300,43 +302,15 @@ export default function AuthGateScreen({ startAtEntry = false }: { startAtEntry?
               <View style={styles.entryLine} />
             </View>
 
-            {startAtEntry ? (
-              <TouchableOpacity
-                style={[styles.wide, styles.wideFilled]}
-                activeOpacity={0.85}
-                accessibilityRole="button"
-                onPress={() => goToMode('signUp')}
-              >
-                <Ionicons name="mail-outline" size={iconSize.md} color="#fff" />
-                <Text style={styles.wideTextLight}>أنشئ حساب بإيميلك</Text>
-              </TouchableOpacity>
-            ) : (
-              <>
-            <TextInput
-              style={styles.entryInput}
-              placeholder="اسم المستخدم أو البريد"
-              placeholderTextColor="rgba(255,255,255,0.7)"
-              accessibilityLabel="اسم المستخدم أو البريد"
-              value={email}
-              onChangeText={setEmail}
-              autoCapitalize="none"
-              autoCorrect={false}
-              keyboardType="email-address"
-              autoComplete="username"
-              returnKeyType="next"
-              onSubmitEditing={() => goToMode('signIn')}
-              textAlign="right"
-            />
             <TouchableOpacity
               style={[styles.wide, styles.wideFilled]}
               activeOpacity={0.85}
               accessibilityRole="button"
-              onPress={() => goToMode('signIn')}
+              onPress={() => goToMode('signUp')}
             >
-              <Text style={styles.wideTextLight}>متابعة</Text>
+              <Ionicons name="mail-outline" size={iconSize.md} color="#fff" />
+              <Text style={styles.wideTextLight}>أنشئ حساب بإيميلك</Text>
             </TouchableOpacity>
-              </>
-            )}
             {EMAIL_CODE_SIGN_IN ? (
               <TouchableOpacity
                 style={[styles.wide, styles.wideOutline]}
@@ -348,8 +322,8 @@ export default function AuthGateScreen({ startAtEntry = false }: { startAtEntry?
                 <Text style={styles.wideTextLight}>ادخل برمز على إيميلك</Text>
               </TouchableOpacity>
             ) : null}
-            <TouchableOpacity style={styles.entryLink} activeOpacity={0.7} accessibilityRole="button" onPress={() => goToMode(startAtEntry ? 'signIn' : 'signUp')}>
-              <Text style={styles.entryLinkText}>{startAtEntry ? 'عندك حساب؟ سجّل دخولك' : 'ما عندك حساب؟ أنشئ واحد'}</Text>
+            <TouchableOpacity style={styles.entryLink} activeOpacity={0.7} accessibilityRole="button" onPress={() => goToMode('signIn')}>
+              <Text style={styles.entryLinkText}>عندك حساب؟ سجّل دخولك</Text>
             </TouchableOpacity>
             <LegalConsent style={styles.heroLegal} linkStyle={styles.heroLegalLink} />
           </ScrollView>
@@ -358,7 +332,7 @@ export default function AuthGateScreen({ startAtEntry = false }: { startAtEntry?
           variant="overlay"
           icon="close"
           onPress={() => goToMode('welcome')}
-          style={[styles.entryClose, { top: insets.top + spacing.sm }]}
+          style={[styles.entryClose, { top: insets.top + spacing.sm, right: insets.right + spacing.lg }]}
         />
       </View>
     );
@@ -552,7 +526,7 @@ export default function AuthGateScreen({ startAtEntry = false }: { startAtEntry?
               ref={passwordRef}
               style={[styles.input, styles.passwordInput]}
               placeholder={mode === 'signIn' ? 'كلمة المرور' : PASSWORD_HINT}
-              // The name was typed on the page before.
+              // Already typed on the sign-up page.
               autoFocus={mode === 'signIn' && email.trim().length > 0}
               placeholderTextColor={colors.textFaint}
               value={password}
@@ -638,11 +612,11 @@ export default function AuthGateScreen({ startAtEntry = false }: { startAtEntry?
 
 const createStyles = (colors: ThemeColors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
-  body: { padding: spacing.xl, paddingTop: spacing.xxl * 1.5 },
+  body: { width: '100%', maxWidth: maxWidth.page, alignSelf: 'center', padding: spacing.xl, paddingTop: spacing.xxl * 1.5 },
   backButton: { position: 'absolute', top: spacing.lg, right: spacing.lg, zIndex: 1 },
   // The first two pages look the same in both modes.
   navy: { flex: 1, backgroundColor: NAVY },
-  welcome: { flexGrow: 1, justifyContent: 'space-between', paddingHorizontal: spacing.xl, gap: spacing.xxl },
+  welcome: { flexGrow: 1, justifyContent: 'space-between', gap: spacing.xxl },
   welcomeBottom: { gap: spacing.sm },
   heroLogoBadge: {
     alignSelf: 'flex-end',
@@ -677,7 +651,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   wideTextLight: { color: '#fff', fontSize: fontSize.subtitle, fontWeight: '700', textAlign: 'center' },
   wideTextDark: { color: '#000', fontSize: fontSize.subtitle, fontWeight: '600', textAlign: 'center' },
   firstButton: { marginTop: spacing.lg },
-  entry: { flexGrow: 1, paddingHorizontal: spacing.xl, gap: spacing.md },
+  entry: { flexGrow: 1, gap: spacing.md },
   entryTitle: { width: 250, alignSelf: 'flex-end', marginBottom: spacing.sm },
   joining: {
     flexDirection: 'row-reverse',
@@ -688,21 +662,10 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     backgroundColor: 'rgba(255,255,255,0.14)',
   },
   joiningText: { flex: 1, color: '#fff', fontSize: fontSize.subtitle, fontWeight: '700', textAlign: 'right' },
-  entryClose: { position: 'absolute', right: spacing.lg },
+  entryClose: { position: 'absolute' },
   entryDivider: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   entryLine: { flex: 1, height: 1, backgroundColor: 'rgba(255,255,255,0.3)' },
   entryOr: { color: '#fff', fontSize: fontSize.body },
-  entryInput: {
-    minHeight: 52,
-    borderRadius: radius.button,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.4)',
-    backgroundColor: 'rgba(255,255,255,0.1)',
-    paddingHorizontal: spacing.lg,
-    color: '#fff',
-    fontSize: fontSize.subtitle,
-    textAlign: 'right',
-  },
   entryLink: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   entryLinkText: { color: '#fff', fontSize: fontSize.subtitle, fontWeight: '700', textAlign: 'center' },
   heroLegal: { color: 'rgba(255,255,255,0.85)' },

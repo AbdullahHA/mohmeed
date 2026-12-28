@@ -24,11 +24,12 @@ import CityRow from '../components/CityRow';
 import EventRow from '../components/EventRow';
 import NothingFound from '../components/NothingFound';
 import PlaceRow from '../components/PlaceRow';
+import { useFullWidth } from '../components/PageColumn';
 import PlacesMapView from '../components/PlacesMapView';
 import type { RootStackParamList } from '../navigation/types';
 import { countOf, PLACES, RESULTS } from '../lib/arabicCount';
 import { loadUpcomingEvents, type EventRow as Event } from '../lib/events';
-import { countFound, logMissedSearch, searchContent } from '../lib/search';
+import { countFound, logMissedSearch, missingCity, searchContent } from '../lib/search';
 import { inName } from '../lib/toName';
 
 type Route = RouteProp<RootStackParamList, 'Results'>;
@@ -88,7 +89,10 @@ export default function ResultsScreen() {
     [found, byDistance]
   );
   const isEmpty = countFound(all) === 0;
+  const missing = isEmpty && query ? missingCity(query, destinations, places) : null;
   const waiting = isEmpty && !!query && !events && !eventsFailed;
+  const mapOpen = viewMode === 'map' && results.length > 0;
+  useFullWidth(mapOpen);
 
   useEffect(() => {
     if (query && isEmpty && events) logMissedSearch(query);
@@ -156,15 +160,17 @@ export default function ResultsScreen() {
       ) : isEmpty ? (
         <NothingFound
           title={
-            query
-              ? `ما لقينا «${query}»`
-              : `ما فيه ${category ? PLACE_TYPE_LABELS[category] : 'أماكن'} ${city ? `${inName(city.name)} ` : ''}للحين`
+            missing
+              ? `${missing} مو عندنا للحين`
+              : query
+                ? `ما لقينا «${query}»`
+                : `ما فيه ${category ? PLACE_TYPE_LABELS[category] : 'أماكن'} ${city ? `${inName(city.name)} ` : ''}للحين`
           }
-          subtitle={query ? 'جرّب اسم أقصر، أو اسأل سند، أو اقترحه علينا.' : 'اسأل سند، أو اقترح علينا مكان تعرفه.'}
+          subtitle={missing ? 'اسأل سند عنها، أو اقترح علينا مكان فيها.' : query ? 'جرّب اسم أقصر، أو اسأل سند، أو اقترحه علينا.' : 'اسأل سند، أو اقترح علينا مكان تعرفه.'}
           question={query || `وش أفضل ${category ? PLACE_TYPE_LABELS[category] : 'أماكن'}${city ? ` ${inName(city.name)}` : ''}؟`}
-          suggest={{ name: query || undefined, city: city?.name }}
+          suggest={missing ? { city: missing } : { name: query || undefined, city: city?.name }}
         />
-      ) : viewMode === 'map' && results.length > 0 ? (
+      ) : mapOpen ? (
         <PlacesMapView
           places={results}
           onMarkerPress={(place) => navigation.navigate('PlaceDetail', { placeId: place.id })}

@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, Switch, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Text from './Text';
@@ -11,6 +11,7 @@ import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { formatClock } from '../lib/itineraryTime';
+import { areScheduleRemindersOn, scheduleReminderTime } from '../lib/smartReminders';
 import { toName } from '../lib/toName';
 import { formatTripDateRange, itemDayName, planLength, sortTrips, tripPhase } from '../lib/tripDates';
 import { sameCity } from '../lib/tripDestination';
@@ -63,6 +64,12 @@ function Sheet({ item, trips, onClose, onAdd, onNewTrip }: Props & { item: TripI
   const others = (trip?.members ?? []).filter((m) => m.id !== profile?.id);
   const misses = !!trip && missesTrip(trip, item);
   const time = eventTime(item, day, slot);
+  const [remindersOn, setRemindersOn] = useState(false);
+  useEffect(() => {
+    areScheduleRemindersOn().then(setRemindersOn, () => {});
+  }, []);
+  // Only an exact hour on a day still ahead has a reminder.
+  const reminds = remindersOn && !misses && !!scheduleReminderTime(time);
   const chosen = [
     day.itemDate || day.dayNumber ? itemDayName(day.itemDate, day.dayNumber) : null,
     slot ? SLOT_LABELS[slot] : time && formatClock(time),
@@ -71,7 +78,7 @@ function Sheet({ item, trips, onClose, onAdd, onNewTrip }: Props & { item: TripI
     .join(' · ');
 
   return (
-    <BottomSheet title={`أضف «${title}» لرحلتك`} subtitle="عشان يطلع في جدولك ويذكّرك فيه" onClose={onClose}>
+    <BottomSheet title={`أضف «${title}» لرحلتك`} subtitle={reminds ? 'عشان يطلع في جدولك ويذكّرك فيه' : 'عشان يطلع في جدولك'} onClose={onClose}>
       <Text style={styles.label}>{choices.length > 0 ? 'أي رحلة؟' : 'ما عندك رحلة جاية تنضاف لها'}</Text>
       <View style={styles.trips}>
         {choices.map((choice) => {

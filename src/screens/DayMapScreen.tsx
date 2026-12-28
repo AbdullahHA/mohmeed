@@ -13,7 +13,7 @@ import RtlScrollRow from '../components/RtlScrollRow';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
+import { fontSize, iconSize, maxWidth, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import { useAppState } from '../context/AppState';
 import { useContent } from '../context/ContentContext';
@@ -234,7 +234,8 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     justifyContent: 'center',
   },
   numberedPinText: { color: colors.textOnPrimary, fontSize: fontSize.base, fontWeight: '700' },
-  body: { padding: spacing.lg, paddingBottom: spacing.xxl },
+  // The map is as wide as the screen, the list is not.
+  body: { width: '100%', maxWidth: maxWidth.page, alignSelf: 'center', padding: spacing.lg, paddingBottom: spacing.xxl },
   summaryRow: { flexDirection: 'row-reverse', gap: spacing.xs, marginBottom: spacing.md },
   summaryText: { color: colors.textMuted, fontSize: fontSize.body, fontWeight: '600' },
   stopRow: { flexDirection: 'row-reverse', alignItems: 'center', gap: spacing.sm, marginBottom: spacing.md },

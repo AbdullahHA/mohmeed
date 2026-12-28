@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Image, Modal, Pressable, StyleSheet, TouchableOpacity, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import Text from '../Text';
 import { HeaderButton } from '../BackButton';
@@ -13,6 +14,7 @@ type Props = { photo: Photo; onLongPress?: () => void };
 export default function ChatPhoto({ photo, onLongPress }: Props) {
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
+  const insets = useSafeAreaInsets();
   const [url, setUrl] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
   const [open, setOpen] = useState(false);
@@ -55,7 +57,7 @@ export default function ChatPhoto({ photo, onLongPress }: Props) {
       <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
         <Pressable style={styles.full} accessible={false} onPress={() => setOpen(false)}>
           <Image source={{ uri: url }} style={styles.fullPhoto} resizeMode="contain" />
-          <HeaderButton icon="close" label="إغلاق الصورة" variant="overlay" size={iconSize.lg} style={styles.close} onPress={() => setOpen(false)} />
+          <HeaderButton icon="close" label="إغلاق الصورة" variant="overlay" size={iconSize.lg} style={[styles.close, { right: insets.right + spacing.lg }]} onPress={() => setOpen(false)} />
         </Pressable>
       </Modal>
     </>
@@ -68,5 +70,5 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   failedText: { color: colors.textMuted, fontSize: fontSize.small, textAlign: 'center' },
   full: { flex: 1, backgroundColor: 'rgba(0,0,0,0.92)', justifyContent: 'center' },
   fullPhoto: { width: '100%', height: '80%' },
-  close: { position: 'absolute', top: spacing.xxl + spacing.xl, right: spacing.lg },
+  close: { position: 'absolute', top: spacing.xxl + spacing.xl },
 });

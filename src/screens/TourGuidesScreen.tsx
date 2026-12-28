@@ -21,7 +21,7 @@ import RtlScrollRow from '../components/RtlScrollRow';
 import EmptyState from '../components/EmptyState';
 import { useAuth } from '../context/AuthContext';
 import { useRequireAccount } from '../hooks/useRequireAccount';
-import { loadApprovedGuides, loadMyGuideApplication, type GuideStatus, type TourGuideRow } from '../lib/tourGuides';
+import { hasApprovedGuides, loadApprovedGuides, loadMyGuideApplication, type GuideStatus, type TourGuideRow } from '../lib/tourGuides';
 import type { RootStackParamList } from '../navigation/types';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
@@ -39,6 +39,7 @@ export default function TourGuidesScreen() {
   const userId = session?.user.id;
   const [myStatus, setMyStatus] = useState<GuideStatus | null>(null);
   const [guides, setGuides] = useState<TourGuideRow[] | null>(null);
+  const [guestHasGuides, setGuestHasGuides] = useState<boolean | null>(null);
   const [loadError, setLoadError] = useState(false);
   const [retryTick, setRetryTick] = useState(0);
   const [destinationFilter, setDestinationFilter] = useState(route.params?.destinationId ?? ALL);
@@ -50,8 +51,10 @@ export default function TourGuidesScreen() {
       setLoadError(false);
       setGuides(null);
       try {
-        const rows = await loadApprovedGuides();
-        if (!cancelled) setGuides(rows);
+        const [rows, any] = await Promise.all([loadApprovedGuides(), userId ? null : hasApprovedGuides()]);
+        if (cancelled) return;
+        setGuestHasGuides(any);
+        setGuides(rows);
       } catch {
         if (!cancelled) setLoadError(true);
       }
@@ -59,7 +62,7 @@ export default function TourGuidesScreen() {
     return () => {
       cancelled = true;
     };
-  }, [retryTick]);
+  }, [retryTick, userId]);
 
   // Refreshed on focus so the row below is right after applying.
   useFocusEffect(
@@ -139,11 +142,12 @@ export default function TourGuidesScreen() {
         <View style={styles.centerState}>
           <ActivityIndicator color={colors.primaryInk} />
         </View>
-      ) : guides.length === 0 && !userId ? (
+      ) : guides.length === 0 && !userId && guestHasGuides !== false ? (
+        // The list comes back empty to a guest either way.
         <EmptyState
           icon="person-outline"
-          title="سجّل عشان تشوف المرشدين"
-          subtitle="قائمة المرشدين ومراسلتهم للمسجّلين بس."
+          title="القائمة للمسجّلين بس"
+          subtitle={guestHasGuides ? 'سجّل وتشوف المرشدين وتراسلهم.' : 'ويمكن ما فيه مرشدين للحين.'}
           actionLabel="سجّل الآن"
           onAction={() => void signUp()}
         />

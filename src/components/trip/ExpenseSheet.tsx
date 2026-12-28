@@ -7,10 +7,11 @@ import DangerButton from '../DangerButton';
 import { ChipRow, DateField, FieldLabel, FormChip, FormInput, SaveButton } from '../FormParts';
 import { fontSize, spacing } from '../../theme/colors';
 import { useTheme } from '../../context/ThemeContext';
-import { useAppState, type NewBudgetItem } from '../../context/AppState';
+import { useAppState, type EditResult, type NewBudgetItem } from '../../context/AppState';
 import { useAuth } from '../../context/AuthContext';
 import { useRegion } from '../../context/RegionContext';
 import { Alert } from '../../lib/alert';
+import { countOf, SHARES } from '../../lib/arabicCount';
 import { parseNumber } from '../../lib/parseNumber';
 import { toIsoDate } from '../../lib/tripDates';
 import { formatAmount, tripCurrency } from '../../lib/tripExpenses';
@@ -18,6 +19,19 @@ import { BUDGET_CATEGORY_LABELS, type BudgetCategory, type BudgetItem, type Trip
 
 const CATEGORIES: BudgetCategory[] = ['food', 'hotels', 'transport', 'activities', 'other'];
 const LAST_CATEGORY_KEY = 'yalla-nsafer:last-expense-category';
+
+/** The same people with the same number of shares, in any order. */
+const sameSplit = (a: string[], b: string[]) => [...a].sort().join() === [...b].sort().join();
+
+/** Only what differs from the expense as it was when the sheet opened. */
+const changesTo = (item: BudgetItem, values: NewBudgetItem): Partial<NewBudgetItem> => ({
+  ...(values.label !== item.label.trim() ? { label: values.label } : null),
+  ...(values.amount !== item.amount ? { amount: values.amount } : null),
+  ...(values.category !== item.category ? { category: values.category } : null),
+  ...(values.spentOn !== (item.spentOn ?? null) ? { spentOn: values.spentOn } : null),
+  ...(values.paidBy !== item.paidBy ? { paidBy: values.paidBy } : null),
+  ...(!sameSplit(values.splitBetween, item.splitBetween) ? { splitBetween: values.splitBetween } : null),
+});
 
 type Props = {
   trip: Trip;
@@ -63,6 +77,8 @@ export default function ExpenseSheet({ trip, item, nameTrip, nameOf, onClose, on
   const withKept = (ids: string[], kept: (string | null | undefined)[]) => [...new Set([...ids, ...kept.filter((id): id is string => !!id)])];
   const payers = withKept([...trip.memberIds, ...people.filter((p) => p.kind !== 'child').map((p) => p.id)], [item?.paidBy]);
   const everyone = withKept([...trip.memberIds, ...people.map((p) => p.id)], item?.splitBetween ?? []);
+  /** Someone answers for more than one share when a family member they added left the trip. */
+  const sharesOf = (id: string) => item?.splitBetween.filter((other) => other === id).length || 1;
   const familyIds = people.filter((p) => p.source === 'family').map((p) => p.id);
   const amount = parseNumber(amountText);
 
@@ -76,15 +92,19 @@ export default function ExpenseSheet({ trip, item, nameTrip, nameOf, onClose, on
       return;
     }
     const values: NewBudgetItem = { label: label.trim(), amount, category, spentOn, paidBy, splitBetween: sharers };
+    const change = item ? changesTo(item, values) : null;
+    if (change && Object.keys(change).length === 0) {
+      onClose();
+      return;
+    }
     setSaving(true);
-    const error = item
-      ? (await updateBudgetItem(trip.id, item.id, values)).error
-      : (await addBudgetItem(trip.id, values))
-        ? null
-        : 'تأكد من الاتصال وحاول مرة ثانية.';
+    const { error, gone }: EditResult =
+      item && change
+        ? await updateBudgetItem(trip.id, item.id, change)
+        : { error: (await addBudgetItem(trip.id, values)) ? null : 'تأكد من الاتصال وحاول مرة ثانية.' };
     setSaving(false);
     if (error) {
-      Alert.alert(item ? 'ما انحفظ التعديل' : 'ما انحفظ المصروف', error);
+      Alert.alert(item ? 'ما انحفظ التعديل' : 'ما انحفظ المصروف', error, gone ? [{ text: 'موافق', onPress: onClose }] : undefined);
       return;
     }
     AsyncStorage.setItem(LAST_CATEGORY_KEY, category).catch(() => {});
@@ -159,15 +179,19 @@ export default function ExpenseSheet({ trip, item, nameTrip, nameOf, onClose, on
             {everyone.map((id) => (
               <FormChip
                 key={id}
-                label={nameOf(id)}
+                label={sharesOf(id) > 1 ? `${nameOf(id)} (${countOf(sharesOf(id), SHARES)})` : nameOf(id)}
                 active={sharers.includes(id)}
                 checkable
-                onPress={() => setSharers((prev) => (prev.includes(id) ? prev.filter((other) => other !== id) : [...prev, id]))}
+                onPress={() =>
+                  setSharers((prev) =>
+                    prev.includes(id) ? prev.filter((other) => other !== id) : [...prev, ...Array<string>(sharesOf(id)).fill(id)]
+                  )
+                }
               />
             ))}
           </ChipRow>
           {amount && sharers.length > 1 ? (
-            <Text style={note}>نصيب كل واحد {formatAmount(amount / sharers.length)} {currency.symbol}</Text>
+            <Text style={note}>{new Set(sharers).size < sharers.length ? 'النصيب الواحد' : 'نصيب كل واحد'} {formatAmount(amount / sharers.length)} {currency.symbol}</Text>
           ) : null}
           {sharers.some((id) => familyIds.includes(id)) ? <Text style={note}>نصيب العائلة اللي بدون حساب ينحسب على اللي أضافهم.</Text> : null}
         </>

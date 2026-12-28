@@ -35,7 +35,7 @@ export default function GuideReply({ message, isWelcome, isLast, onMakeTrip, onS
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { session } = useAuth();
-  const { signUp } = useRequireAccount();
+  const { signUp, requireAccount } = useRequireAccount();
   const { rateGuideReply } = useAppState();
   const { places, destinations } = useContent();
   const { planDays } = message;
@@ -81,6 +81,7 @@ export default function GuideReply({ message, isWelcome, isLast, onMakeTrip, onS
     </TouchableOpacity>
   );
 
+  const canSend = isLast && !!onSend && !message.empty;
   return (
     <View style={styles.reply}>
       <Text style={styles.text}>{planDays?.length ? message.text.split('\n\n')[0] : message.text}</Text>
@@ -127,12 +128,22 @@ export default function GuideReply({ message, isWelcome, isLast, onMakeTrip, onS
           () => openCard(card)
         )
       )}
+      {message.guideApply ? (
+        <TouchableOpacity
+          style={[styles.button, styles.buttonMain]}
+          activeOpacity={0.85}
+          accessibilityRole="button"
+          onPress={() => requireAccount('guideApply', () => navigation.navigate('TourGuideApply'))}
+        >
+          <Text style={[styles.buttonText, styles.buttonTextMain]}>سجّل كمرشد</Text>
+        </TouchableOpacity>
+      ) : null}
       {message.needsAccount && !session && isLast ? (
         <TouchableOpacity style={[styles.button, styles.buttonMain]} activeOpacity={0.85} accessibilityRole="button" onPress={() => void signUp()}>
           <Text style={[styles.buttonText, styles.buttonTextMain]}>أنشئ حساب مجاني</Text>
         </TouchableOpacity>
       ) : null}
-      {(planDays?.length && onMakeTrip) || (isLast && onSend) ? (
+      {(planDays?.length && onMakeTrip) || canSend ? (
         <View style={styles.buttons}>
           {planDays?.length && onMakeTrip ? (
             <TouchableOpacity style={[styles.button, styles.buttonMain]} activeOpacity={0.85} accessibilityRole="button" onPress={onMakeTrip}>
@@ -140,7 +151,7 @@ export default function GuideReply({ message, isWelcome, isLast, onMakeTrip, onS
               <Text style={[styles.buttonText, styles.buttonTextMain]}>سوّها رحلة</Text>
             </TouchableOpacity>
           ) : null}
-          {isLast && onSend ? (
+          {canSend ? (
             <TouchableOpacity style={styles.button} activeOpacity={0.85} accessibilityRole="button" onPress={onSend}>
               <Ionicons name="paper-plane-outline" size={iconSize.sm} color={colors.primaryInk} />
               <Text style={styles.buttonText}>أرسلها لربعك</Text>

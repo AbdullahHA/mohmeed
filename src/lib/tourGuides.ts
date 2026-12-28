@@ -39,6 +39,12 @@ export async function loadApprovedGuides(destinationId?: string): Promise<TourGu
   return (data ?? []) as TourGuideRow[];
 }
 
+/** Whether there is any approved guide, for guests too, who can't see the list. Null when it couldn't be checked. */
+export async function hasApprovedGuides(): Promise<boolean | null> {
+  const { data, error } = await supabase.rpc('has_guides');
+  return error || typeof data !== 'boolean' ? null : data;
+}
+
 export type GuideStatus = 'pending' | 'approved' | 'rejected' | 'suspended';
 
 export type MyGuideApplication = {

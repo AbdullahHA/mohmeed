@@ -86,6 +86,10 @@ export type ChatMessage = {
   cards?: GuideCard[];
   /** سند's answer to a guest, with a button to make an account under it. */
   needsAccount?: boolean;
+  /** Asked how to become a guide: a button to apply under it. */
+  guideApply?: boolean;
+  /** Has nothing worth sending to anyone: we have none of it, or سند couldn't answer. */
+  empty?: boolean;
   /** Kept for the team to review, so it can be rated: from the AI, or from the app's own lists. */
   logged?: 'ai' | 'app';
   rated?: 'good' | 'bad';

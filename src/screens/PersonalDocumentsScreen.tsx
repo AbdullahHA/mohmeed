@@ -15,12 +15,13 @@ import Text from '../components/Text';
 import OfflineBar from '../components/OfflineBar';
 import BackButton, { HeaderButton, HeaderSpacer } from '../components/BackButton';
 import StatusPill, { type StatusTone } from '../components/StatusPill';
+import { useSheetSides } from '../lib/columns';
 import { Alert } from '../lib/alert';
 import { Ionicons } from '@expo/vector-icons';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
+import { fontSize, iconSize, maxWidth, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import { useAppState } from '../context/AppState';
 import { useAuth } from '../context/AuthContext';
@@ -74,6 +75,7 @@ export default function PersonalDocumentsScreen() {
   const navigation = useNavigation<Nav>();
   const { colors, scheme } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
+  const sides = useSheetSides();
   const { trips, personalDocuments, addPersonalDocument, updatePersonalDocument, removePersonalDocument, refreshReminders } = useAppState();
   const { profile } = useAuth();
   const { requireAccount } = useRequireAccount();
@@ -156,7 +158,7 @@ export default function PersonalDocumentsScreen() {
         />
       ) : (
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.list}>
-          <Text style={styles.privacyNote}>وثائقك الشخصية خاصة بك، محد يشوفها غيرك</Text>
+          <Text style={styles.privacyNote}>وثائقك ما تظهر لأحد من المستخدمين</Text>
           {personalDocuments.map((doc) => {
             const status = getDocumentExpiryStatus(doc.expiryDate);
             const meta = DOCUMENT_KIND_META[doc.kind];
@@ -197,7 +199,7 @@ export default function PersonalDocumentsScreen() {
       )}
 
       <Modal visible={formVisible} transparent animationType="slide" onRequestClose={() => setFormVisible(false)}>
-        <Pressable style={styles.backdrop} onPress={() => setFormVisible(false)}>
+        <Pressable style={[styles.backdrop, sides]} onPress={() => setFormVisible(false)}>
           <Pressable style={styles.sheet} onPress={(e) => e.stopPropagation()}>
             <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
               <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
@@ -343,6 +345,9 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   forTrip: { alignItems: 'flex-end', gap: spacing.xs, marginTop: spacing.sm },
   backdrop: { flex: 1, backgroundColor: colors.overlay, justifyContent: 'flex-end' },
   sheet: {
+    width: '100%',
+    maxWidth: maxWidth.sheet,
+    alignSelf: 'center',
     backgroundColor: colors.surface,
     borderTopLeftRadius: radius.lg,
     borderTopRightRadius: radius.lg,

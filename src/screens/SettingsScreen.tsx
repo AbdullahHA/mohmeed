@@ -154,7 +154,7 @@ export default function SettingsScreen() {
   const askToDeleteAccount = () => {
     Alert.alert(
       'حذف الحساب نهائيًا؟',
-      'بيُحذف حسابك وكل بياناتك (رحلاتك، تقييماتك، اهتماماتك، صداقاتك، محادثاتك، مستنداتك الشخصية، صورك) بشكل نهائي ولا يمكن التراجع عنه.',
+      'ينحذف حسابك وبياناتك وصورك ومحادثاتك، وما نقدر نرجعها. الرحلات اللي فيها ناس غيرك تبقى لهم بدون اسمك.',
       [
         { text: 'إلغاء', style: 'cancel' },
         {
@@ -259,7 +259,7 @@ export default function SettingsScreen() {
             <SwitchRow
               icon="sparkles-outline"
               label="موافقة سند"
-              hint="نرسل اللي تكتبه له إلى شركة Anthropic عشان يجاوبك"
+              hint="نرسل اللي تكتبه له، ومعه جنسك وجنسيتك وعمرك التقريبي لو عبّيتها، إلى شركة Anthropic عشان يجاوبك"
               value={aiConsent}
               onChange={toggleAi}
             />

@@ -21,6 +21,7 @@ export default function LegalConsent({ style, linkStyle }: { style?: StyleProp<T
         <Text style={[styles.link, linkStyle]} accessibilityRole="link" onPress={() => setPage('privacy')}>
           سياسة الخصوصية
         </Text>
+        ، وعمرك 18 أو معك موافقة ولي أمرك
       </Text>
       <Modal visible={page !== null} animationType="slide" onRequestClose={close}>
         <SafeAreaProvider>

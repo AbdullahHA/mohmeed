@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import ReportSheet from '../components/ReportSheet';
 import { useAppState, type ReportedContent } from '../context/AppState';
 import { useAuth } from '../context/AuthContext';
@@ -13,6 +13,7 @@ export type ReportTarget = {
   content?: ReportedContent;
   /** For reports that go somewhere other than user_reports. */
   submit?: (reason: string) => Promise<{ error: string | null }>;
+  onReported?: () => void;
 };
 
 /**
@@ -24,9 +25,27 @@ export function useContentReport() {
   const { profile } = useAuth();
   const { reportUser, blockUser, blockedUserIds } = useAppState();
   const { requireAccount } = useRequireAccount();
-  const [target, setTarget] = useState<ReportTarget | null>(null);
+  const [target, setTarget] = useState<(ReportTarget & { onDone?: () => void }) | null>(null);
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
 
-  const block = (t: Pick<ReportTarget, 'userId' | 'name'>, onBlocked?: () => void) =>
+  /** After a block. `onDone` runs once they answered, or sent or closed the report. */
+  const offerReport = (t: ReportTarget, onDone?: () => void) => {
+    const blocked = `ما راح يظهر لك محتوى ${t.name}.`;
+    // Blocking can close what the report sheet belongs to.
+    if (!mounted.current) return Alert.alert('تم الحظر', blocked);
+    Alert.alert('تم الحظر', `${blocked} تبي تبلّغ عنه بعد؟`, [
+      { text: 'إبلاغ', onPress: () => setTarget({ ...t, onDone }) },
+      { text: 'لا', style: 'cancel', onPress: onDone },
+    ]);
+  };
+
+  const block = (t: ReportTarget, onDone?: () => void) =>
     Alert.alert(`حظر ${t.name}؟`, 'ما بيقدر يتابعك أو يراسلك، وما راح يظهر لك محتواه.', [
       { text: 'إلغاء', style: 'cancel' },
       {
@@ -34,8 +53,8 @@ export function useContentReport() {
         style: 'destructive',
         onPress: async () => {
           const { error } = await blockUser(t.userId);
-          Alert.alert(error ? 'صار خطأ' : 'تم الحظر', error ?? `ما راح يظهر لك محتوى ${t.name}.`);
-          if (!error) onBlocked?.();
+          if (error) Alert.alert('صار خطأ', error);
+          else offerReport(t, onDone);
         },
       },
     ]);
@@ -58,13 +77,21 @@ export function useContentReport() {
     setTarget(null);
     const { error } = await (target.submit ? target.submit(reason) : reportUser(target.userId, reason, target.content));
     Alert.alert(error ? 'صار خطأ' : 'تم الإرسال', error ?? 'وصل بلاغك، وبنراجعه خلال 24 ساعة.');
+    if (error) return;
+    target.onReported?.();
+    target.onDone?.();
+  };
+
+  const close = () => {
+    setTarget(null);
+    target?.onDone?.();
   };
 
   const sheet = (
     <ReportSheet
       visible={!!target}
       title={target ? `إبلاغ عن ${target.label}` : ''}
-      onClose={() => setTarget(null)}
+      onClose={close}
       onSubmit={send}
     />
   );
@@ -72,8 +99,9 @@ export function useContentReport() {
   return {
     open,
     /** The two choices of `open`, for a menu that has others in it. */
-    report: setTarget,
+    report: (t: ReportTarget) => setTarget(t),
     block,
+    offerReport,
     sheet,
     isBlocked: (userId?: string | null) => !!userId && blockedUserIds.includes(userId),
   };

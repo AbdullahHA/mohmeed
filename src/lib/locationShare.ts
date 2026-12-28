@@ -29,5 +29,5 @@ export function parseLocationShareMessage(text: string): { channel: string; expi
 
 export const LOCATION_SHARE_DURATIONS = [
   { label: 'ساعة', ms: 60 * 60 * 1000 },
-  { label: 'اليوم', ms: 24 * 60 * 60 * 1000 },
+  { label: '24 ساعة', ms: 24 * 60 * 60 * 1000 },
 ] as const;

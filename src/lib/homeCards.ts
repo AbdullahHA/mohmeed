@@ -15,7 +15,8 @@ export type HomeCardKey =
   | 'birthday'
   | 'trip-return'
   | 'trip-invite'
-  | 'school-holiday';
+  | 'school-holiday'
+  | 'document';
 
 export type HomeCardSetting = {
   enabled: boolean;
@@ -50,7 +51,7 @@ const card = (leadDays: number, lastsDays: number, hideDays: number | null = 3):
 });
 
 /** Used until the dashboard's choices arrive. Same numbers as the migration,
- * which has no row for the last two. */
+ * which has no row for the last three. */
 export const DEFAULT_HOME_CARDS: HomeCardSettings = {
   'new-year': card(12, 1),
   ramadan: card(14, 3),
@@ -65,6 +66,8 @@ export const DEFAULT_HOME_CARDS: HomeCardSettings = {
   'trip-invite': card(0, 1, null),
   // Families book early. The holidays themselves are a list in the dashboard.
   'school-holiday': card(90, 1, 14),
+  // Comes back as another one: see HomeNotices.
+  document: card(0, 1, null),
 };
 
 /** Which cards were closed, and the day each was: `new-year:2027-01-01` → `2026-12-24`. */

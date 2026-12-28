@@ -38,6 +38,8 @@ type Props = {
   friendId?: string;
   onLongPress: () => void;
   onRetry: () => void;
+  /** In place of sending it again, when the server refused its words. */
+  onEdit?: () => void;
   onReact: (emoji: string) => void;
   onAddPlace: (place: Place) => void;
 };
@@ -53,6 +55,7 @@ export default function MessageBubble({
   friendId,
   onLongPress,
   onRetry,
+  onEdit,
   onReact,
   onAddPlace,
 }: Props) {
@@ -61,6 +64,8 @@ export default function MessageBubble({
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { mine, text, status } = message;
   const ink = mine ? styles.textMine : null;
+  const problem = message.problem?.replace(/\.$/, '');
+  const failedText = onEdit ? problem : problem ? `${problem}. اضغط للإعادة` : 'ما انرسلت، اضغط للإعادة';
 
   const photo = photoOf(message);
   const pollId = parsePollMessage(text);
@@ -93,9 +98,9 @@ export default function MessageBubble({
       <View style={[styles.column, mine && styles.columnMine]}>
         <Pressable
           style={[styles.bubble, mine ? styles.bubbleMine : styles.bubbleOther]}
-          accessibilityHint={status === 'failed' ? 'اضغط للإعادة' : 'اضغط مطوّل للخيارات'}
+          accessibilityHint={status !== 'failed' ? 'اضغط مطوّل للخيارات' : onEdit ? 'اضغط لتعديل الكلام' : 'اضغط للإعادة'}
           onLongPress={onLongPress}
-          onPress={status === 'failed' ? onRetry : undefined}
+          onPress={status === 'failed' ? onEdit ?? onRetry : undefined}
         >
           {!mine && author && showName ? (
             <PersonName userId={author.id} style={styles.name} numberOfLines={1}>{author.name}</PersonName>
@@ -114,8 +119,8 @@ export default function MessageBubble({
           </View>
         </Pressable>
         {status === 'failed' ? (
-          <TouchableOpacity activeOpacity={0.7} accessibilityRole="button" hitSlop={8} onPress={onRetry}>
-            <Text style={styles.failed}>{message.problem ? `${message.problem.replace(/\.$/, '')}. اضغط للإعادة` : 'ما انرسلت، اضغط للإعادة'}</Text>
+          <TouchableOpacity activeOpacity={0.7} accessibilityRole="button" hitSlop={8} accessibilityHint={onEdit ? 'اضغط لتعديل الكلام' : undefined} onPress={onEdit ?? onRetry}>
+            <Text style={styles.failed}>{failedText}</Text>
           </TouchableOpacity>
         ) : null}
         {counts.length > 0 ? (

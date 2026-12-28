@@ -20,6 +20,7 @@ export const TASKS: Forms = { one: 'مهمة واحدة', two: 'مهمتين', f
 export const FOLLOWERS: Forms = { one: 'متابع واحد', two: 'متابعين', few: 'متابعين', many: 'متابع' };
 const MINUTES: Forms = { one: 'دقيقة', two: 'دقيقتين', few: 'دقائق', many: 'دقيقة' };
 const HOURS: Forms = { one: 'ساعة', two: 'ساعتين', few: 'ساعات', many: 'ساعة' };
+export const SHARES: Forms = { one: 'نصيب واحد', two: 'نصيبين', few: 'أنصبة', many: 'نصيب' };
 export const DAYS: Forms = { one: 'يوم', two: 'يومين', few: 'أيام', many: 'يوم' };
 
 /** The word under a number written on its own: 5 أماكن، 12 مكان */

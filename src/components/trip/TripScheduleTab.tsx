@@ -13,7 +13,7 @@ import SlotPicker from '../SlotPicker';
 import { tripDateRange, WEEKDAY_SHORT } from '../DayPicker';
 import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../../theme/colors';
 import { useTheme } from '../../context/ThemeContext';
-import { useAppState } from '../../context/AppState';
+import { useAppState, type EditResult } from '../../context/AppState';
 import { useAuth } from '../../context/AuthContext';
 import { Alert } from '../../lib/alert';
 import { formatClock, itemTimeLabel, parseClock, slotForTime, sortByTime } from '../../lib/itineraryTime';
@@ -24,6 +24,8 @@ import type { RootStackParamList } from '../../navigation/types';
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 type Props = {
   trip: Trip;
+  /** The day asked for. A new object asks again, even for the same day. */
+  openOn: { day?: string };
   canEdit: boolean;
   isOwner: boolean;
   nameOf: (id: string) => string;
@@ -55,7 +57,7 @@ function dayLabel(iso: string, date: Date, today: string): string {
 }
 
 /** The trip day by day, opened on today while the trip is on. */
-export default function TripScheduleTab({ trip, canEdit, isOwner, nameOf, onSetDates }: Props) {
+export default function TripScheduleTab({ trip, openOn, canEdit, isOwner, nameOf, onSetDates }: Props) {
   const navigation = useNavigation<Nav>();
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
@@ -79,6 +81,9 @@ export default function TripScheduleTab({ trip, canEdit, isOwner, nameOf, onSetD
   const withoutDay = trip.itinerary.filter((i) => !keys.includes(keyOf(i)));
 
   const [picked, setPicked] = useState<string | null>(null);
+  useEffect(() => {
+    if (openOn.day) setPicked(openOn.day);
+  }, [openOn]);
   const isPickable = picked && (picked === NO_DAY ? withoutDay.length > 0 : keys.includes(picked));
   const selected = isPickable ? picked : keys.includes(today) ? today : keys[0] ?? NO_DAY;
 
@@ -87,17 +92,19 @@ export default function TripScheduleTab({ trip, canEdit, isOwner, nameOf, onSetD
 
   const shown = sortByTime(selected === NO_DAY ? withoutDay : trip.itinerary.filter((i) => keyOf(i) === selected));
 
-  const handleSave = async (values: ItineraryItemChange): Promise<boolean> => {
-    if (!editing) return false;
-    const saved =
-      editing === 'new'
-        ? await addItineraryItem(trip.id, { ...values, placeId: null, kind: 'place' })
-        : await updateItineraryItem(trip.id, editing.id, values);
-    if (!saved) return false;
+  const handleSave = async (values: ItineraryItemChange, change: Partial<ItineraryItemChange>): Promise<EditResult> => {
+    if (!editing) return { error: null };
+    const result: EditResult =
+      editing !== 'new'
+        ? await updateItineraryItem(trip.id, editing.id, change)
+        : (await addItineraryItem(trip.id, { ...values, placeId: null, kind: 'place' }))
+          ? { error: null }
+          : { error: 'تأكد من الاتصال وحاول مرة ثانية.' };
+    if (result.error) return result;
     setEditing(null);
     // Follow it to the day it went to.
-    setPicked(keyOf(values));
-    return true;
+    if (change.itemDate !== undefined) setPicked(keyOf(values));
+    return result;
   };
 
   const confirmRemove = (item: ItineraryItem) => {
@@ -212,7 +219,8 @@ type ItemSheetProps = {
   /** The day it is on, or goes to. */
   dayKey: string;
   days: Day[];
-  onSave: (values: ItineraryItemChange) => Promise<boolean>;
+  /** `change` holds only what was touched: someone else may have edited the rest meanwhile. */
+  onSave: (values: ItineraryItemChange, change: Partial<ItineraryItemChange>) => Promise<EditResult>;
   onClose: () => void;
   onRemove: (item: ItineraryItem) => void;
 };
@@ -226,21 +234,31 @@ function ItemSheet({ item, dayKey, days, onSave, onClose, onRemove }: ItemSheetP
   const [slot, setSlot] = useState<ItinerarySlot | null>(item?.slot ?? null);
   const [pickingTime, setPickingTime] = useState(false);
   const [saving, setSaving] = useState(false);
+  const clock = time && formatClock(time);
+  const [opened] = useState({ day, clock, slot });
 
   const handleSave = async () => {
-    setSaving(true);
     const chosen = days.find((d) => d.key === day);
-    const saved = await onSave({
-      title: title.trim(),
-      itemDate: chosen?.itemDate ?? null,
-      dayNumber: chosen?.dayNumber ?? null,
-      time: time && formatClock(time),
-      slot: time ? slotForTime(time) : slot,
-    });
-    if (saved) return;
+    const newDay = { itemDate: chosen?.itemDate ?? null, dayNumber: chosen?.dayNumber ?? null };
+    const newTime = { time: clock, slot: time ? slotForTime(time) : slot };
+    const values = { title: title.trim(), ...newDay, ...newTime };
+    const change = item
+      ? {
+          ...(values.title !== item.title.trim() ? { title: values.title } : null),
+          ...(day !== opened.day ? newDay : null),
+          ...(clock !== opened.clock || slot !== opened.slot ? newTime : null),
+        }
+      : values;
+    if (Object.keys(change).length === 0) {
+      onClose();
+      return;
+    }
+    setSaving(true);
+    const { error, gone } = await onSave(values, change);
+    if (!error) return;
     // What was typed stays, to try again.
     setSaving(false);
-    Alert.alert(item ? 'ما انحفظ التعديل' : 'ما انحفظت الإضافة', 'تأكد من الاتصال وحاول مرة ثانية.');
+    Alert.alert(item ? 'ما انحفظ التعديل' : 'ما انحفظت الإضافة', error, gone ? [{ text: 'موافق', onPress: onClose }] : undefined);
   };
 
   return (
@@ -273,7 +291,7 @@ function ItemSheet({ item, dayKey, days, onSave, onClose, onRemove }: ItemSheetP
       </View>
       <PickerField
         icon="time-outline"
-        value={time && formatClock(time)}
+        value={clock}
         placeholder="أو حدد الساعة"
         onPress={() => {
           if (!time) setTime(defaultTime());
