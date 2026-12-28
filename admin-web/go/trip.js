@@ -31,6 +31,8 @@ let month;
 
 // ── What this browser remembers: the person and the secret that proves it ──
 const storageKey = 'trip:' + code;
+/** Set once nobody saved here turned out to be on this code's trip. */
+const strangerKey = 'stranger:' + code;
 let kept = null;
 try {
   kept = JSON.parse(localStorage.getItem(storageKey));
@@ -46,7 +48,48 @@ function keep(person) {
     // Same as above.
   }
 }
-const proof = () => ({ _code: code, _person_id: kept.id, _secret: kept.secret });
+const proof = (person = kept) => ({ _code: code, _person_id: person.id, _secret: person.secret });
+
+/** Who joined from this browser with other codes: [storage key, person] pairs. */
+function keptElsewhere() {
+  try {
+    if (localStorage.getItem(strangerKey)) return [];
+    return Object.keys(localStorage)
+      .filter((key) => key.startsWith('trip:') && key !== storageKey)
+      .map((key) => [key, JSON.parse(localStorage.getItem(key))])
+      .filter(([, person]) => person?.id && person.secret);
+  } catch {
+    return [];
+  }
+}
+
+/** The trip got a new code: finds who joined it from here with the old one.
+ * The database answers only for someone who is on this code's trip, and counts
+ * the misses, so it is asked about a few and only once for each code. */
+async function findMe() {
+  const saved = keptElsewhere();
+  let sure = true;
+  for (const [key, person] of saved.slice(0, 5)) {
+    const { data, error } = await call('web_me', proof(person));
+    if (error === 'offline') return { data: null, error };
+    if (error === 'too_many_tries') return { data: null, error: null };
+    if (error) sure = false;
+    if (!data) continue;
+    keep(person);
+    try {
+      localStorage.removeItem(key);
+    } catch {
+      // It stays under the old code too, which opens nothing any more.
+    }
+    return { data, error: null };
+  }
+  try {
+    if (saved.length && sure) localStorage.setItem(strangerKey, '1');
+  } catch {
+    // Asked again next time.
+  }
+  return { data: null, error: null };
+}
 
 function showError(id, text) {
   $(id).textContent = text ?? '';
@@ -307,13 +350,15 @@ async function open() {
     $('app').hidden = false;
   }
   showState('لحظة، نجيب لك الرحلة...');
-  const [{ data, error }, mine] = await Promise.all([
+  const [{ data, error }, known] = await Promise.all([
     call('web_trip', { _code: code }),
     kept ? call('web_me', proof()) : { data: null, error: null },
   ]);
   if (error === 'too_many_tries') return showState(TOO_MANY);
-  if (error === 'offline' || mine.error === 'offline') return showState(OFFLINE, true);
+  if (error === 'offline' || known.error === 'offline') return showState(OFFLINE, true);
   if (error || !data) return showState(kept ? LINK_CHANGED : CLOSED);
+  const mine = kept ? known : await findMe();
+  if (mine.error === 'offline') return showState(OFFLINE, true);
   // Not showing the join form: it would add the same person a second time.
   if (mine.error) return showState('ما قدرنا نفتح الرحلة. حاول مرة ثانية.', true);
   trip = data;

@@ -145,6 +145,8 @@ type NewTripInput = {
 
 type PlanItem = Pick<ItineraryItem, 'id' | 'title' | 'itemDate' | 'dayNumber' | 'placeId'>;
 export type NewBudgetItem = Omit<BudgetItem, 'id' | 'createdAt'>;
+/** `gone`: someone else removed it first, so trying again can't help. */
+export type EditResult = { error: string | null; gone?: boolean };
 
 type NewCommunityRequestInput = {
   name: string;
@@ -238,7 +240,8 @@ type AppStateValue = {
   leaveTrip: (tripId: string) => Promise<{ error: string | null }>;
   addMember: (tripId: string, friendId: string) => Promise<{ error: string | null }>;
   addBudgetItem: (tripId: string, item: NewBudgetItem) => Promise<boolean>;
-  updateBudgetItem: (tripId: string, itemId: string, item: NewBudgetItem) => Promise<{ error: string | null }>;
+  /** The edits below take only what was changed: the rest may have been edited by someone else meanwhile. */
+  updateBudgetItem: (tripId: string, itemId: string, change: Partial<NewBudgetItem>) => Promise<EditResult>;
   removeBudgetItem: (tripId: string, itemId: string) => Promise<void>;
   /** Records that one person paid another back. 'changed' when less than that is left between them. */
   addSettlement: (tripId: string, settlement: Omit<TripSettlement, 'id'>) => Promise<'saved' | 'changed' | 'failed'>;
@@ -258,12 +261,12 @@ type AppStateValue = {
   addItineraryItem: (tripId: string, item: NewItineraryItem) => Promise<ItineraryItem | null>;
   /** سند's plan in a trip's schedule. The ids stay the same when it is tried again. */
   addPlanItems: (tripId: string, items: PlanItem[]) => Promise<boolean>;
-  /** Changes an item's words, day or time. False when it didn't save. */
-  updateItineraryItem: (tripId: string, itemId: string, change: ItineraryItemChange) => Promise<boolean>;
+  /** Changes an item's words, day or time. A day goes with its number, and a time with its slot. */
+  updateItineraryItem: (tripId: string, itemId: string, change: Partial<ItineraryItemChange>) => Promise<EditResult>;
   removeItineraryItem: (tripId: string, itemId: string) => Promise<void>;
   addChecklistItem: (tripId: string, item: Omit<ChecklistItem, 'id' | 'done'>) => Promise<boolean>;
   /** Who has to do it, and by when. */
-  updateChecklistItem: (tripId: string, itemId: string, change: Pick<ChecklistItem, 'assigneeId' | 'personId' | 'dueDate'>) => Promise<boolean>;
+  updateChecklistItem: (tripId: string, itemId: string, change: Partial<Pick<ChecklistItem, 'assigneeId' | 'personId' | 'dueDate'>>) => Promise<EditResult>;
   toggleChecklistItem: (tripId: string, itemId: string) => Promise<void>;
   removeChecklistItem: (tripId: string, itemId: string) => Promise<void>;
   applyTripRealtimeChange: (
@@ -1302,13 +1305,13 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     createdAt: row.created_at ?? null,
   });
 
-  const budgetRow = (item: NewBudgetItem) => ({
+  const budgetRow = (item: Partial<NewBudgetItem>) => ({
     category: item.category,
     label: item.label,
     amount: item.amount,
     paid_by: item.paidBy,
     split_between: item.splitBetween,
-    spent_on: item.spentOn ?? null,
+    spent_on: item.spentOn,
   });
 
   const mapSettlementRow = (row: any): TripSettlement => ({
@@ -2610,7 +2613,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       checklist: t.checklist.map((c) => (c.personId === person.id ? { ...c, personId: null } : c)),
       ...(person.source === 'web' ? { shareCode: data as string } : null),
     }));
-    // In the expenses, «عضو سابق» took their place.
+    // In the expenses, whoever added them or «عضو سابق» took their place.
     await loadTrips({ quiet: true });
     return { error: null };
   };
@@ -2649,31 +2652,39 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       loadTrips({ quiet: true });
     }
   };
+  /** Why an edit changed nothing: the row is gone, or this person only views the trip now. */
+  const whyNotEdited = async (
+    table: 'budget_items' | 'itinerary_items' | 'trip_checklist',
+    id: string,
+    goneText: string
+  ): Promise<EditResult> => {
+    const left = await supabase.from(table).select('id').eq('id', id);
+    if (left.error) return { error: 'تأكد من الاتصال وحاول مرة ثانية.' };
+    loadTrips({ quiet: true });
+    return left.data?.length ? { error: 'صرت تشوف الرحلة بس، وما تقدر تعدلها.' } : { error: goneText, gone: true };
+  };
   /** Back where it was in the list. */
   const withItemAt = <T extends { id: string }>(list: T[], item: T, index: number): T[] =>
     list.some((i) => i.id === item.id) ? list : [...list.slice(0, index), item, ...list.slice(index)];
 
-  const updateBudgetItem = async (tripId: string, itemId: string, item: NewBudgetItem): Promise<{ error: string | null }> => {
+  const updateBudgetItem = async (tripId: string, itemId: string, change: Partial<NewBudgetItem>): Promise<EditResult> => {
     const waiting = () => pendingTripMutationsRef.current.some((m) => m.kind === 'addBudgetItem' && m.tempId === itemId);
-    const show = () =>
-      updateTripLocal(tripId, (t) => ({ ...t, budgetItems: t.budgetItems.map((b) => (b.id === itemId ? { ...b, ...item } : b)) }));
+    const show = (saved: Partial<BudgetItem>) =>
+      updateTripLocal(tripId, (t) => ({ ...t, budgetItems: t.budgetItems.map((b) => (b.id === itemId ? { ...b, ...saved } : b)) }));
     if (waiting()) await Promise.race([flushPendingMutations(), new Promise((resolve) => setTimeout(resolve, 4000))]);
     if (waiting()) {
       // Still without a connection: it goes out the way it is now. A new id for
       // the write, so one already on its way doesn't count as this one.
       changePendingMutations((prev) =>
-        prev.map((m) => (m.kind === 'addBudgetItem' && m.tempId === itemId ? { ...m, id: uid('pending'), item } : m))
+        prev.map((m) => (m.kind === 'addBudgetItem' && m.tempId === itemId ? { ...m, id: uid('pending'), item: { ...m.item, ...change } } : m))
       );
-      show();
+      show(change);
       return { error: null };
     }
-    const { data, error } = await supabase.from('budget_items').update(budgetRow(item)).eq('id', itemId).select('id');
+    const { data, error } = await supabase.from('budget_items').update(budgetRow(change)).eq('id', itemId).select('*');
     if (error) return { error: 'تأكد من الاتصال وحاول مرة ثانية.' };
-    if (!data?.length) {
-      loadTrips({ quiet: true });
-      return { error: 'يمكن انحذف قبلك، أو صرت تشوف الرحلة بس.' };
-    }
-    show();
+    if (!data?.length) return whyNotEdited('budget_items', itemId, 'انحذف المصروف قبل تحفظ.');
+    show(mapBudgetRow(data[0]));
     return { error: null };
   };
 
@@ -2712,14 +2723,13 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     return true;
   };
 
-  const itineraryRow = (item: ItineraryItemChange) => ({
-    title: item.title,
+  const itineraryDay = (item: Pick<ItineraryItemChange, 'itemDate' | 'dayNumber'>) => ({
     day: itemDayName(item.itemDate, item.dayNumber),
     item_date: item.itemDate,
     day_number: item.itemDate ? null : item.dayNumber ?? null,
-    time: writtenTime(item.time, item.slot),
-    slot: item.slot,
   });
+  const itineraryTime = (item: Pick<ItineraryItemChange, 'time' | 'slot'>) => ({ time: writtenTime(item.time, item.slot), slot: item.slot });
+  const itineraryRow = (item: ItineraryItemChange) => ({ title: item.title, ...itineraryDay(item), ...itineraryTime(item) });
 
   const addItineraryItem = async (tripId: string, item: NewItineraryItem): Promise<ItineraryItem | null> => {
     if (!profile) return null;
@@ -2758,13 +2768,19 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     return true;
   };
 
-  const updateItineraryItem = async (tripId: string, itemId: string, change: ItineraryItemChange): Promise<boolean> => {
-    const { data, error } = await supabase.from('itinerary_items').update(itineraryRow(change)).eq('id', itemId).select('*');
-    // No row back: someone removed it in the meantime.
-    if (error || !data?.length) return false;
+  const updateItineraryItem = async (tripId: string, itemId: string, change: Partial<ItineraryItemChange>): Promise<EditResult> => {
+    const { title, itemDate, dayNumber, time, slot } = change;
+    const row = {
+      ...(title !== undefined ? { title } : null),
+      ...(itemDate !== undefined ? itineraryDay({ itemDate, dayNumber }) : null),
+      ...(slot !== undefined ? itineraryTime({ time, slot }) : null),
+    };
+    const { data, error } = await supabase.from('itinerary_items').update(row).eq('id', itemId).select('*');
+    if (error) return { error: 'تأكد من الاتصال وحاول مرة ثانية.' };
+    if (!data?.length) return whyNotEdited('itinerary_items', itemId, 'انحذف النشاط قبل تحفظ.');
     const mapped = mapItineraryRow(data[0]);
     updateTripLocal(tripId, (t) => ({ ...t, itinerary: t.itinerary.map((i) => (i.id === itemId ? mapped : i)) }));
-    return true;
+    return { error: null };
   };
 
   const removeItineraryItem = async (tripId: string, itemId: string) => {
@@ -2793,20 +2809,21 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   const updateChecklistItem = async (
     tripId: string,
     itemId: string,
-    change: Pick<ChecklistItem, 'assigneeId' | 'personId' | 'dueDate'>
-  ): Promise<boolean> => {
+    change: Partial<Pick<ChecklistItem, 'assigneeId' | 'personId' | 'dueDate'>>
+  ): Promise<EditResult> => {
     const { data, error } = await supabase
       .from('trip_checklist')
-      .update({
-        assignee_id: change.assigneeId,
-        ...(change.personId !== undefined ? { person_id: change.personId } : null),
-        due_date: change.dueDate,
-      })
+      .update({ assignee_id: change.assigneeId, person_id: change.personId, due_date: change.dueDate })
       .eq('id', itemId)
-      .select('id');
-    if (error || !data?.length) return false;
-    updateTripLocal(tripId, (t) => ({ ...t, checklist: t.checklist.map((c) => (c.id === itemId ? { ...c, ...change } : c)) }));
-    return true;
+      .select('*');
+    if (error) return { error: 'تأكد من الاتصال وحاول مرة ثانية.' };
+    if (!data?.length) return whyNotEdited('trip_checklist', itemId, 'انحذفت المهمة قبل تحفظ.');
+    const { assigneeId, personId, dueDate } = mapChecklistRow(data[0]);
+    updateTripLocal(tripId, (t) => ({
+      ...t,
+      checklist: t.checklist.map((c) => (c.id === itemId ? { ...c, assigneeId, personId, dueDate } : c)),
+    }));
+    return { error: null };
   };
 
   const toggleChecklistItem = async (tripId: string, itemId: string) => {

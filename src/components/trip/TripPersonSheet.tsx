@@ -48,7 +48,7 @@ export default function TripPersonSheet({ trip, person, onClose }: { trip: Trip;
       (trip.settlements ?? []).some((s) => s.fromId === person.id || s.toId === person.id);
     Alert.alert(
       `حذف ${person.name} من الرحلة؟`,
-      inExpenses ? 'المصاريف تبقى مثل ما هي، ونصيبه فيها يصير باسم «عضو سابق» وما ينحسب على اللي أضافه.' : 'تقدر تضيفه مرة ثانية متى ما تبي.',
+      inExpenses ? 'المصاريف تبقى مثل ما هي، ونصيبه يبقى محسوب على اللي أضافه.' : 'تقدر تضيفه مرة ثانية متى ما تبي.',
       [
         { text: 'إلغاء', style: 'cancel' },
         {
