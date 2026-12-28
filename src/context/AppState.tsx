@@ -225,7 +225,8 @@ type AppStateValue = {
   /** The start day puts the plan's days on dates. Null leaves them numbered. */
   copyPublishedTrip: (tripId: string, startDate: string | null) => Promise<{ tripId: string | null; error: string | null }>;
   joinTripByCode: (code: string) => Promise<{ tripId: string | null; error: string | null }>;
-  previewTripByCode: (code: string) => Promise<{ preview: TripPreview | null; error: string | null }>;
+  /** `canRetry`: the answer never came, so the same code is worth another try. */
+  previewTripByCode: (code: string) => Promise<{ preview: TripPreview | null; error: string | null; canRetry?: boolean }>;
   updateTripBudget: (tripId: string, budgetTotal: number) => Promise<{ error: string | null }>;
   /** Changes only the currency's name: the numbers stay as they are. */
   updateTripCurrency: (tripId: string, code: string) => Promise<{ error: string | null }>;
@@ -2475,12 +2476,12 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     return { tripId: data as string, error: null };
   };
 
-  const previewTripByCode = async (code: string): Promise<{ preview: TripPreview | null; error: string | null }> => {
+  const previewTripByCode = async (code: string): Promise<{ preview: TripPreview | null; error: string | null; canRetry?: boolean }> => {
     const trimmed = code.trim();
     if (!trimmed) return { preview: null, error: 'اكتب رمز الدعوة' };
     const { data, error } = await supabase.rpc('preview_trip_by_code', { _code: trimmed });
     if (error?.message.includes('too_many_codes')) return { preview: null, error: TOO_MANY_CODES };
-    if (error) return { preview: null, error: 'ما قدرنا ندور على الرحلة. تأكد من الاتصال وحاول مرة ثانية.' };
+    if (error) return { preview: null, error: 'ما قدرنا ندور على الرحلة. تأكد من الاتصال وحاول مرة ثانية.', canRetry: true };
     const row = Array.isArray(data) ? data[0] : null;
     if (!row) return { preview: null, error: 'ما لقينا رحلة بهذا الرمز. تأكد منه مع اللي أرسل لك الدعوة.' };
     return {
