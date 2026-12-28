@@ -156,7 +156,7 @@ export default function PersonalDocumentsScreen() {
         />
       ) : (
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.list}>
-          <Text style={styles.privacyNote}>وثائقك الشخصية خاصة بك، محد يشوفها غيرك</Text>
+          <Text style={styles.privacyNote}>وثائقك ما تظهر لأحد من المستخدمين</Text>
           {personalDocuments.map((doc) => {
             const status = getDocumentExpiryStatus(doc.expiryDate);
             const meta = DOCUMENT_KIND_META[doc.kind];

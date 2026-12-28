@@ -28,12 +28,19 @@ const GENDER_OPTIONS = ['ذكر', 'أنثى'];
 const MARITAL_OPTIONS = ['أعزب', 'متزوج', 'مطلّق', 'أرمل'];
 
 /** Every field says what it is for, so nobody fills one in for nothing. */
-function FieldLabel({ label, why }: { label: string; why: string }) {
+function FieldLabel({ label, why, onClear }: { label: string; why: string; onClear?: () => void }) {
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   return (
     <>
-      <Text style={styles.label}>{label} (اختياري)</Text>
+      <View style={styles.labelRow}>
+        <Text style={styles.label}>{label} (اختياري)</Text>
+        {onClear ? (
+          <TouchableOpacity hitSlop={12} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel={`امسح ${label}`} onPress={onClear}>
+            <Text style={styles.clear}>امسح</Text>
+          </TouchableOpacity>
+        ) : null}
+      </View>
       <Text style={styles.why}>{why}</Text>
     </>
   );
@@ -71,6 +78,11 @@ export default function PersonalInfoScreen() {
       maritalStatus !== (profile.maritalStatus ?? ''));
   useUnsavedChanges(dirty);
 
+  const clearBirthDate = () => {
+    setBirthDate(null);
+    setShowDatePicker(false);
+  };
+
   const handleSaveInfo = async () => {
     if (!profile || saving) return;
     setSaving(true);
@@ -100,9 +112,11 @@ export default function PersonalInfoScreen() {
       </View>
 
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
-        <Text style={styles.sectionHint}>كلها اختيارية، وتشوفها أنت بس. عبّ اللي يفيدك منها.</Text>
+        <Text style={styles.sectionHint}>كلها اختيارية، وما تظهر لأحد من المستخدمين. ولو وافقت على سند نرسل له جنسك وجنسيتك وعمرك التقريبي.</Text>
 
-        <Text style={styles.label}>البريد الإلكتروني</Text>
+        <View style={styles.labelRow}>
+          <Text style={styles.label}>البريد الإلكتروني</Text>
+        </View>
         <View style={styles.readonlyRow}>
           <Text style={styles.readonlyText}>{profile?.email ?? '—'}</Text>
         </View>
@@ -123,7 +137,7 @@ export default function PersonalInfoScreen() {
           ))}
         </View>
 
-        <FieldLabel label="تاريخ الميلاد" why="نهنيك بيومك، ونقترح لك اللي يناسب عمرك" />
+        <FieldLabel label="تاريخ الميلاد" why="نهنيك بيومك، ونقترح لك اللي يناسب عمرك" onClear={birthDate ? clearBirthDate : undefined} />
         <TouchableOpacity style={styles.input} activeOpacity={0.8} accessibilityRole="button" accessibilityLabel={`تاريخ الميلاد، ${birthDay || 'اختر التاريخ'}`} onPress={() => setShowDatePicker(true)}>
           <Text style={birthDate ? styles.dateValue : styles.datePlaceholder}>
             {birthDay || 'اختر التاريخ'}
@@ -156,7 +170,7 @@ export default function PersonalInfoScreen() {
           </TouchableOpacity>
         ) : null}
 
-        <FieldLabel label="الجنسية" why="عشان يجاوبك سند عن التأشيرات صح" />
+        <FieldLabel label="الجنسية" why="عشان يجاوبك سند عن التأشيرات صح" onClear={nationality ? () => setNationality('') : undefined} />
         <TouchableOpacity style={styles.input} activeOpacity={0.8} accessibilityRole="button" accessibilityLabel={`الجنسية، ${nationality || 'اختر الجنسية'}`} onPress={() => setPickerOpen(true)}>
           <Text style={nationality ? styles.dateValue : styles.datePlaceholder}>
             {nationality || 'اختر الجنسية'}
@@ -219,17 +233,20 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   sectionHint: {
     color: colors.textMuted,
     fontSize: fontSize.base,
+    lineHeight: 20,
     textAlign: 'right',
     marginBottom: spacing.sm,
   },
-  label: {
-    color: colors.text,
-    fontSize: fontSize.body,
-    fontWeight: '700',
-    textAlign: 'right',
+  labelRow: {
+    flexDirection: 'row-reverse',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.md,
     marginBottom: spacing.xs,
     marginTop: spacing.xl,
   },
+  label: { flexShrink: 1, color: colors.text, fontSize: fontSize.body, fontWeight: '700', textAlign: 'right' },
+  clear: { color: colors.primaryInk, fontSize: fontSize.body, fontWeight: '700' },
   why: { color: colors.textMuted, fontSize: fontSize.base, lineHeight: 20, textAlign: 'right', marginBottom: spacing.sm },
   input: {
     backgroundColor: colors.surface,
