@@ -107,6 +107,7 @@ export type ReportedContent = {
     | 'trip_message'
     | 'direct_message'
     | 'guide_message'
+    | 'check_in'
     | 'check_in_comment'
     | 'place_rating'
     | 'guide_review'
@@ -196,6 +197,7 @@ type AppStateValue = {
   tripTemplates: TripTemplate[];
   personalDocuments: PersonalDocument[];
   friendsLoading: boolean;
+  friendsFailed: boolean;
   blockedUserIds: string[];
   incomingRequests: Friend[];
   outgoingRequests: Friend[];
@@ -471,6 +473,7 @@ type ListName =
 const LIST_OF: Partial<Record<keyof AppStateValue, ListName | ListName[]>> = {
   friends: 'friends',
   friendsLoading: 'friends',
+  friendsFailed: 'friends',
   incomingRequests: 'requests',
   outgoingRequests: 'requests',
   blockedUserIds: 'blocked',
@@ -519,6 +522,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       : { id: 'me', name: 'ضيف', username: 'guest', emoji: '🧳', color: colors.textFaint };
   const [friends, setFriends] = useState<Friend[]>([]);
   const [friendsLoading, setFriendsLoading] = useState(true);
+  const [friendsFailed, setFriendsFailed] = useState(false);
   const [myCheckIns, setMyCheckIns] = useState<CheckInRecord[]>([]);
   const [myCheckInsLoading, setMyCheckInsLoading] = useState(true);
   const [followersCount, setFollowersCount] = useState(0);
@@ -721,7 +725,9 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
           .select('user:profiles!friendships_user_id_fkey(id,name,username,emoji,color,avatar_url)')
           .eq('friend_id', profile.id),
       ]);
-      if (!listArrived('friends', outgoing.error ?? incoming.error)) return;
+      const arrived = listArrived('friends', outgoing.error ?? incoming.error);
+      setFriendsFailed(!arrived);
+      if (!arrived) return;
       const mapRow = (row: any): Friend => ({
         id: row.id,
         name: row.name,
@@ -737,6 +743,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       setFriends(list);
     } catch {
       // keep whatever we had — network/Supabase hiccup
+      setFriendsFailed(true);
     } finally {
       setFriendsLoading(false);
     }
@@ -3637,6 +3644,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       currentUser,
       friends,
       friendsLoading,
+      friendsFailed,
       blockedUserIds,
       incomingRequests,
       outgoingRequests,
@@ -3776,6 +3784,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       currentUser,
       friends,
       friendsLoading,
+      friendsFailed,
       blockedUserIds,
       incomingRequests,
       outgoingRequests,

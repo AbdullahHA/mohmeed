@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { ActivityIndicator, SafeAreaView, View, StyleSheet, ScrollView, TouchableOpacity, RefreshControl } from 'react-native';
 import Text from '../components/Text';
 import OfflineBar from '../components/OfflineBar';
@@ -6,7 +6,7 @@ import SegmentedTabs from '../components/SegmentedTabs';
 import BackButton from '../components/BackButton';
 import { Alert } from '../lib/alert';
 import { Ionicons } from '@expo/vector-icons';
-import { useNavigation } from '@react-navigation/native';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
@@ -97,6 +97,14 @@ export default function NotificationsScreen() {
   const [filter, setFilter] = useState<Filter>('all');
   const [respondingId, setRespondingId] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+
+  // An alert goes with its message when that is deleted, and nothing announces it.
+  useFocusEffect(
+    useCallback(() => {
+      void loadNotifications();
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [])
+  );
 
   const onRefresh = async () => {
     setRefreshing(true);

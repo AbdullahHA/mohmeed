@@ -23,8 +23,10 @@ import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/
 import { useTheme } from '../context/ThemeContext';
 import { useAppState } from '../context/AppState';
 import { useAuth } from '../context/AuthContext';
+import { useContentReport } from '../hooks/useContentReport';
 import { useRequireAccount } from '../hooks/useRequireAccount';
 import PersonAvatar from '../components/PersonAvatar';
+import ReportButton from '../components/ReportButton';
 import RtlScrollRow from '../components/RtlScrollRow';
 import { VENUE_CATEGORY_ICON, VENUE_CATEGORY_LABEL } from '../utils/venueCategory';
 import { pickAndUploadCheckInPhoto } from '../lib/checkInPhoto';
@@ -45,6 +47,7 @@ export default function CheckInVenueScreen() {
   const { loadVenueCheckIns, checkInToVenue, friends } = useAppState();
   const { profile } = useAuth();
   const { requireAccount } = useRequireAccount();
+  const report = useContentReport();
   const [peers, setPeers] = useState<CheckInRecord[]>([]);
   const [peersLoading, setPeersLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -219,7 +222,7 @@ export default function CheckInVenueScreen() {
           <Text style={styles.emptyPeers}>محد من أصدقائك سجّل وصوله هنا لين الحين</Text>
         ) : (
           <View style={styles.peersList}>
-            {peers.map((peer) => (
+            {peers.filter((p) => !report.isBlocked(p.user?.id)).map((peer) => (
               <View key={peer.id} style={styles.peerRow}>
                 <PersonAvatar avatarUrl={peer.user?.avatarUrl} name={peer.user?.name} size={36} />
                 <View style={styles.peerTextWrap}>
@@ -228,6 +231,18 @@ export default function CheckInVenueScreen() {
                 </View>
                 {peer.photoUrl ? (
                   <Image source={{ uri: peer.photoUrl }} style={styles.peerPhoto} resizeMode="cover" />
+                ) : null}
+                {peer.user && peer.user.id !== profile?.id ? (
+                  <ReportButton
+                    onPress={() =>
+                      report.open({
+                        userId: peer.user!.id,
+                        name: peer.user!.name,
+                        label: 'تسجيل الوصول',
+                        content: { kind: 'check_in', id: peer.id, text: peer.note || venue.name },
+                      })
+                    }
+                  />
                 ) : null}
               </View>
             ))}
@@ -261,6 +276,7 @@ export default function CheckInVenueScreen() {
         </TouchableOpacity>
       </View>
       </KeyboardAvoidingView>
+      {report.sheet}
     </SafeAreaView>
   );
 }

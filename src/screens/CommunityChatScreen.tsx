@@ -331,7 +331,7 @@ function CommunityMenu({
     <BottomSheet title={community.name} subtitle={community.tagline} onClose={onClose}>
       <CopyCommunityLink communityId={community.id} />
       <View style={styles.switchRow}>
-        <SwitchRow label="إشعارات المجتمع" value={!mute.muted} onChange={mute.choose} />
+        <SwitchRow label="نبهني إذا أحد رد علي" value={!mute.muted} onChange={mute.choose} />
       </View>
       <Text style={styles.membersTitle}>الأعضاء</Text>
       <View>

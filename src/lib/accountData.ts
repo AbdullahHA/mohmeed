@@ -6,6 +6,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 const OWNER = /^yalla-nsafer:(?!reminder-ids:)(?:[^:]+:)+?([0-9a-f]{8}-[0-9a-f-]{27})(?::|$)/i;
 /** سند's chat, the app rating, saved places and the person's own trip templates. */
 export const STATE_KEY = 'yalla-nsafer:state:v1';
+/** The messages someone reported, so they stay out of sight. */
+export const HIDDEN_MESSAGES_KEY = 'yalla-nsafer:hidden-messages';
 /** Before 1.0.3 this one was shared by everyone who used the phone. */
 const OLD_SEARCHES_KEY = 'yalla-nsafer:checkin-recent-searches';
 
@@ -42,6 +44,7 @@ async function forget(deletedUserId?: string): Promise<void> {
   for (const key of await AsyncStorage.getAllKeys()) {
     const owner = OWNER.exec(key)?.[1];
     if (!owner || owner === current) continue;
+    if (key === `${HIDDEN_MESSAGES_KEY}:${owner}` && owner !== deletedUserId) continue;
     const kept = key === `${STATE_KEY}:${owner}` && owner !== deletedUserId ? await onlyOnPhone(key) : null;
     if (kept) await AsyncStorage.setItem(key, JSON.stringify(kept));
     else remove.push(key);

@@ -22,6 +22,7 @@ import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/
 import { useTheme } from '../context/ThemeContext';
 import { useAppState } from '../context/AppState';
 import { useAuth } from '../context/AuthContext';
+import { useContentReport } from '../hooks/useContentReport';
 import { countOf, REQUESTS } from '../lib/arabicCount';
 import PersonAvatar from '../components/PersonAvatar';
 import type { Friend } from '../types';
@@ -63,6 +64,7 @@ export default function FriendsScreen() {
     loadFriendRequests,
   } = useAppState();
   const { profile } = useAuth();
+  const report = useContentReport();
   const [refreshing, setRefreshing] = useState(false);
   // Whose request is being answered.
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -117,6 +119,7 @@ export default function FriendsScreen() {
           onPress: async () => {
             const { error } = await blockUser(friend.id);
             if (error) Alert.alert('صار خطأ', error);
+            else report.offerReport({ userId: friend.id, name: friend.name, label: friend.name });
           },
         },
       ]
@@ -246,6 +249,7 @@ export default function FriendsScreen() {
           ) : null}
         </ScrollView>
       )}
+      {report.sheet}
     </SafeAreaView>
   );
 }
