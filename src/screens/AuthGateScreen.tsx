@@ -37,8 +37,7 @@ type ResetStep = 'request' | 'confirm';
 
 const NAVY = '#0c1233';
 
-/** `startAtEntry` skips the photo for a guest who just asked to sign up, and
- * puts making an account before signing in. */
+/** `startAtEntry` skips the photo for a guest who just asked to sign up. */
 export default function AuthGateScreen({ startAtEntry = false }: { startAtEntry?: boolean }) {
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
@@ -120,7 +119,7 @@ export default function AuthGateScreen({ startAtEntry = false }: { startAtEntry?
             ? 'بيانات الدخول غير صحيحة، أو الحساب غير موجود.'
             : result.error.includes('already registered')
               ? 'هذا البريد مسجّل من قبل. جرّب تسجيل الدخول.'
-              : 'تعذّر إنشاء الحساب، تأكد من البيانات وحاول مرة ثانية.'
+              : 'ما قدرنا ننشئ الحساب، تأكد من البيانات وحاول مرة ثانية.'
         )
       );
     }
@@ -133,7 +132,7 @@ export default function AuthGateScreen({ startAtEntry = false }: { startAtEntry?
     const result = await requestPasswordReset(email.trim());
     setLoading(false);
     if (result.error) {
-      setError(friendlyAuthError(result, 'تعذّر إرسال رمز التحقق، تأكد من البريد وحاول مرة ثانية.'));
+      setError(friendlyAuthError(result, 'ما قدرنا نرسل رمز التحقق، تأكد من البريد وحاول مرة ثانية.'));
       return;
     }
     setInfo('أرسلنا رمز تحقق لبريدك. افتح الإيميل واكتب الرمز هنا.');
@@ -160,7 +159,7 @@ export default function AuthGateScreen({ startAtEntry = false }: { startAtEntry?
     const result = await signInWithGoogle();
     setGoogleLoading(false);
     if (result.error) {
-      setError(friendlyAuthError(result, 'تعذّر تسجيل الدخول بجوجل، حاول مرة ثانية.'));
+      setError(friendlyAuthError(result, 'ما قدرنا ندخلك بجوجل، حاول مرة ثانية.'));
     }
   };
 
@@ -170,7 +169,7 @@ export default function AuthGateScreen({ startAtEntry = false }: { startAtEntry?
     const result = await signInWithApple();
     setAppleLoading(false);
     if (result.error) {
-      setError(friendlyAuthError(result, 'تعذّر تسجيل الدخول بآبل، حاول مرة ثانية.'));
+      setError(friendlyAuthError(result, 'ما قدرنا ندخلك بآبل، حاول مرة ثانية.'));
     }
   };
 
@@ -300,43 +299,15 @@ export default function AuthGateScreen({ startAtEntry = false }: { startAtEntry?
               <View style={styles.entryLine} />
             </View>
 
-            {startAtEntry ? (
-              <TouchableOpacity
-                style={[styles.wide, styles.wideFilled]}
-                activeOpacity={0.85}
-                accessibilityRole="button"
-                onPress={() => goToMode('signUp')}
-              >
-                <Ionicons name="mail-outline" size={iconSize.md} color="#fff" />
-                <Text style={styles.wideTextLight}>أنشئ حساب بإيميلك</Text>
-              </TouchableOpacity>
-            ) : (
-              <>
-            <TextInput
-              style={styles.entryInput}
-              placeholder="اسم المستخدم أو البريد"
-              placeholderTextColor="rgba(255,255,255,0.7)"
-              accessibilityLabel="اسم المستخدم أو البريد"
-              value={email}
-              onChangeText={setEmail}
-              autoCapitalize="none"
-              autoCorrect={false}
-              keyboardType="email-address"
-              autoComplete="username"
-              returnKeyType="next"
-              onSubmitEditing={() => goToMode('signIn')}
-              textAlign="right"
-            />
             <TouchableOpacity
               style={[styles.wide, styles.wideFilled]}
               activeOpacity={0.85}
               accessibilityRole="button"
-              onPress={() => goToMode('signIn')}
+              onPress={() => goToMode('signUp')}
             >
-              <Text style={styles.wideTextLight}>متابعة</Text>
+              <Ionicons name="mail-outline" size={iconSize.md} color="#fff" />
+              <Text style={styles.wideTextLight}>أنشئ حساب بإيميلك</Text>
             </TouchableOpacity>
-              </>
-            )}
             {EMAIL_CODE_SIGN_IN ? (
               <TouchableOpacity
                 style={[styles.wide, styles.wideOutline]}
@@ -348,8 +319,8 @@ export default function AuthGateScreen({ startAtEntry = false }: { startAtEntry?
                 <Text style={styles.wideTextLight}>ادخل برمز على إيميلك</Text>
               </TouchableOpacity>
             ) : null}
-            <TouchableOpacity style={styles.entryLink} activeOpacity={0.7} accessibilityRole="button" onPress={() => goToMode(startAtEntry ? 'signIn' : 'signUp')}>
-              <Text style={styles.entryLinkText}>{startAtEntry ? 'عندك حساب؟ سجّل دخولك' : 'ما عندك حساب؟ أنشئ واحد'}</Text>
+            <TouchableOpacity style={styles.entryLink} activeOpacity={0.7} accessibilityRole="button" onPress={() => goToMode('signIn')}>
+              <Text style={styles.entryLinkText}>عندك حساب؟ سجّل دخولك</Text>
             </TouchableOpacity>
             <LegalConsent style={styles.heroLegal} linkStyle={styles.heroLegalLink} />
           </ScrollView>
@@ -552,7 +523,7 @@ export default function AuthGateScreen({ startAtEntry = false }: { startAtEntry?
               ref={passwordRef}
               style={[styles.input, styles.passwordInput]}
               placeholder={mode === 'signIn' ? 'كلمة المرور' : PASSWORD_HINT}
-              // The name was typed on the page before.
+              // Already typed on the sign-up page.
               autoFocus={mode === 'signIn' && email.trim().length > 0}
               placeholderTextColor={colors.textFaint}
               value={password}
@@ -692,17 +663,6 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   entryDivider: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   entryLine: { flex: 1, height: 1, backgroundColor: 'rgba(255,255,255,0.3)' },
   entryOr: { color: '#fff', fontSize: fontSize.body },
-  entryInput: {
-    minHeight: 52,
-    borderRadius: radius.button,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.4)',
-    backgroundColor: 'rgba(255,255,255,0.1)',
-    paddingHorizontal: spacing.lg,
-    color: '#fff',
-    fontSize: fontSize.subtitle,
-    textAlign: 'right',
-  },
   entryLink: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   entryLinkText: { color: '#fff', fontSize: fontSize.subtitle, fontWeight: '700', textAlign: 'center' },
   heroLegal: { color: 'rgba(255,255,255,0.85)' },

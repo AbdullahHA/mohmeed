@@ -120,7 +120,7 @@ export default function OnboardingQuizScreen() {
         ) : step === 2 ? (
           <>
             <Text style={styles.title}>من أي وجهة نبدأ؟</Text>
-            <Text style={styles.subtitle}>تقدر تغيّرها لاحقًا.</Text>
+            <Text style={styles.subtitle}>نفتح لك صفحتها أول ما نخلص.</Text>
             <View style={styles.chipsWrap}>
               {destinations.map((destination) => {
                 const active = startDestinationId === destination.id;

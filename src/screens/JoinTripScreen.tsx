@@ -62,6 +62,7 @@ export default function JoinTripScreen() {
     return padded;
   });
   const [error, setError] = useState('');
+  const [canRetry, setCanRetry] = useState(false);
   const [preview, setPreview] = useState<TripPreview | null>(null);
   const [looking, setLooking] = useState(false);
   const [joining, setJoining] = useState(false);
@@ -74,11 +75,13 @@ export default function JoinTripScreen() {
   const lookUp = async (fullCode: string) => {
     setLooking(true);
     setError('');
+    setCanRetry(false);
     setPreview(null);
-    const { preview: found, error: lookupError } = await previewTripByCode(fullCode);
+    const { preview: found, error: lookupError, canRetry: again } = await previewTripByCode(fullCode);
     setLooking(false);
     if (lookupError || !found) {
       setError(lookupError ?? 'ما لقينا رحلة بهذا الرمز');
+      setCanRetry(!!again);
       return;
     }
     setPreview(found);
@@ -236,6 +239,11 @@ export default function JoinTripScreen() {
           )}
 
           {error ? <Text style={styles.error}>{error}</Text> : null}
+          {error && canRetry && code.length === CODE_LENGTH ? (
+            <TouchableOpacity style={[styles.submitButton, styles.retry]} activeOpacity={0.85} accessibilityRole="button" onPress={() => lookUp(code)}>
+              <Text style={styles.submitText}>حاول مرة ثانية</Text>
+            </TouchableOpacity>
+          ) : null}
 
           {!preview ? (
             <>
@@ -331,6 +339,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     textAlign: 'center',
     marginTop: spacing.sm,
   },
+  retry: { marginTop: spacing.md, marginBottom: spacing.xl },
   note: {
     color: colors.textFaint,
     fontSize: fontSize.base,

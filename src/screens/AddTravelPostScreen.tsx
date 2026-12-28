@@ -52,7 +52,7 @@ export default function AddTravelPostScreen() {
       const url = await pickAndUploadTravelPostImage(profile.id);
       if (url) setImageUrl(url);
     } catch {
-      Alert.alert('تعذّر رفع الصورة', 'حاول مرة ثانية');
+      Alert.alert('ما قدرنا نرفع الصورة', 'حاول مرة ثانية');
     } finally {
       setUploading(false);
     }
@@ -146,7 +146,7 @@ export default function AddTravelPostScreen() {
         </RtlScrollRow>
       </ScrollView>
 
-      <FormFooter label="نشر" loading={submitting} disabled={!imageUrl || uploading} onPress={handleSubmit} />
+      <FormFooter label="نشر" hint="يشوفها كل اللي بالتطبيق" loading={submitting} disabled={!imageUrl || uploading} onPress={handleSubmit} />
       </KeyboardAvoidingView>
     </SafeAreaView>
   );

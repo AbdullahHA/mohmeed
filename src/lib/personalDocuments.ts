@@ -98,12 +98,19 @@ function getUrgentPersonalDocuments(documents: PersonalDocument[], trips: Trip[]
 /** Past this, a document that ran out is one its owner knows about or no longer uses. */
 const OLD_AFTER_DAYS = 30;
 
-/** The one document Home shows, and what turns «وثائقي» red. One that ran out over a month ago stays on the
- * documents page, unless it is the passport for a trip ahead. */
-export function homeDocument(documents: PersonalDocument[], trips: Trip[]): PersonalDocument | undefined {
-  return getUrgentPersonalDocuments(documents, trips).find(
-    (d) => daysUntilExpiry(d.expiryDate) >= -OLD_AFTER_DAYS || (d.kind === 'passport' && tripNeedingDocument(d, trips))
-  );
+/** The one document Home shows, and what turns «وثائقي» red. One that ran out
+ * over a month ago stays on the documents page, unless it is the passport for a trip ahead. Closing one puts
+ * it away only while no trip ahead needs it. */
+export function homeDocument(
+  documents: PersonalDocument[],
+  trips: Trip[],
+  isClosed: (document: PersonalDocument) => boolean = () => false
+): PersonalDocument | undefined {
+  return getUrgentPersonalDocuments(documents, trips).find((d) => {
+    const needed = !!tripNeedingDocument(d, trips);
+    const recent = daysUntilExpiry(d.expiryDate) >= -OLD_AFTER_DAYS || (d.kind === 'passport' && needed);
+    return recent && (needed || !isClosed(d));
+  });
 }
 
 /** For a document still valid today but too short for a trip ahead: which trip,
