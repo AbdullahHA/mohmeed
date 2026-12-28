@@ -69,7 +69,7 @@ function keptElsewhere() {
 async function findMe() {
   const saved = keptElsewhere();
   let sure = true;
-  for (const [key, person] of saved.slice(0, 5)) {
+  for (const [key, person] of saved.slice(0, 2)) {
     const { data, error } = await call('web_me', proof(person));
     if (error === 'offline') return { data: null, error };
     if (error === 'too_many_tries') return { data: null, error: null };

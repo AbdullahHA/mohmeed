@@ -1,7 +1,8 @@
 import { TRIP_CURRENCIES, type Currency } from '../data/currencies';
 import type { Trip } from '../types';
 
-const toHalalas = (amount: number) => Math.round(amount * 100) / 100;
+/** Half a halala rounds the same way for the one who owes and the one who is owed. */
+const toHalalas = (amount: number) => (Math.sign(amount) * Math.round(Math.abs(amount) * 100)) / 100 || 0;
 
 /** 1,200 or 66.67: the exact amount, without a needless ".00". */
 export function formatAmount(amount: number): string {
