@@ -6,6 +6,7 @@ import { currentAccount } from './accountData';
 import { Platform } from 'react-native';
 import { getPrayerTimesForDay, PRAYER_LABELS, type PrayerPlace } from './prayerTimes';
 import { toIsoDate } from './tripDates';
+import { itemStart } from './itineraryTime';
 import { isChatOpenWith } from './openChat';
 import { nextDocumentReminders } from './personalDocuments';
 import type { PersonalDocument, Trip, TripDocument } from '../types';
@@ -28,12 +29,13 @@ Notifications.setNotificationHandler({
 });
 
 type TripReminderType = 'offline' | 'checklist' | 'flightCheckin' | 'prayer' | 'quickRate';
-export type ReminderType = TripReminderType | 'documents';
+export type ReminderType = TripReminderType | 'schedule' | 'documents';
 
 export const REMINDER_TYPE_LABELS: Record<ReminderType, string> = {
   offline: 'حمّل رحلتك بدون نت (قبلها بيوم)',
   checklist: 'ناقصك مهام تجهيز (قبل 7 أيام ويوم)',
   flightCheckin: 'تسجيل دخول الطيران (قبل الإقلاع بـ24 ساعة)',
+  schedule: 'موعد في جدول رحلتك (قبله بساعة)',
   prayer: 'تذكير الصلاة القادمة',
   quickRate: 'قيّم تجربتك بعد الوصول',
   documents: 'جوازك أو تأشيرتك قربت تنتهي',
@@ -43,17 +45,22 @@ const SETTINGS_KEY = 'yalla-nsafer:reminder-settings';
 const SCHEDULED_KEY_PREFIX = 'yalla-nsafer:reminder-ids:';
 /** Where the document reminders sit, next to the trips' ids. */
 const DOCUMENTS = 'documents';
+/** And the ones for the schedules of all the trips. */
+const SCHEDULE = 'schedule';
 const MAX_PER_DAY = 6;
 /** Prayer reminders are set for a few days, and more are added every time the app opens. */
 const PRAYER_DAYS = 5;
-/** An iPhone keeps 64 for the whole app and drops the rest. Prayers stop here,
- * which leaves room for the documents and for another trip's flight. */
+/** What an iPhone keeps for the whole app. It drops the rest without saying. */
+const PHONE_KEEPS = 64;
+/** Prayers stop here, which leaves room for the documents and for another
+ * trip's flight. */
 const PRAYERS_FILL_UP_TO = 50;
 
 const DEFAULT_SETTINGS: Record<ReminderType, boolean> = {
   offline: true,
   checklist: true,
   flightCheckin: true,
+  schedule: true,
   prayer: false,
   quickRate: true,
   documents: true,
@@ -116,6 +123,19 @@ export async function cancelTripReminders(tripId: string, keep: string[] = []): 
   await (keep.length > 0 ? AsyncStorage.setItem(key, JSON.stringify(keep)) : AsyncStorage.removeItem(key)).catch(() => {});
 }
 
+/** Schedule reminders fill what the other kinds leave. When one of those needs
+ * the place, the furthest in the schedule go. */
+async function makeRoomFor(count: number): Promise<void> {
+  const waiting = await Notifications.getAllScheduledNotificationsAsync().catch(() => []);
+  const over = waiting.length + count - PHONE_KEEPS;
+  if (over <= 0) return;
+  const furthest = waiting
+    .filter((n) => n.content.data?.type === 'schedule')
+    .sort((a, b) => Number(b.content.data?.at) - Number(a.content.data?.at))
+    .slice(0, over);
+  await Promise.all(furthest.map((n) => Notifications.cancelScheduledNotificationAsync(n.identifier).catch(() => {})));
+}
+
 /** The flight reminders already waiting for a trip. */
 async function waitingFlightReminders(tripId: string): Promise<string[]> {
   if (Platform.OS === 'web') return [];
@@ -134,7 +154,7 @@ export async function cancelAllTripReminders(): Promise<void> {
 /** What the reminders of a trip were set for. The number goes up when how
  * they're set changes, so the ones already waiting are set again. */
 const reminderBasis = (trip: Trip, settings: Record<ReminderType, boolean>) => {
-  const kinds = (Object.keys(settings) as ReminderType[]).filter((type) => settings[type] && type !== 'documents').sort();
+  const kinds = (Object.keys(settings) as ReminderType[]).filter((type) => settings[type] && type !== 'documents' && type !== 'schedule').sort();
   // Set again each day it needs more prayers.
   const day = settings.prayer && prayerDays(trip).length > 0 ? `|${toIsoDate(new Date())}` : '';
   return `2|${trip.startDate}|${trip.endDate}|${trip.checklist.filter((c) => !c.done).length}|${kinds.join(',')}${day}`;
@@ -180,7 +200,7 @@ export function refreshTripReminders(
     const waiting = await Notifications.getAllScheduledNotificationsAsync();
     const setFor = new Map<string, unknown>();
     for (const { content } of waiting) {
-      if (typeof content.data?.tripId !== 'string') continue;
+      if (typeof content.data?.tripId !== 'string' || content.data.type === 'schedule') continue;
       if (content.data.type !== 'flightCheckin' || !setFor.has(content.data.tripId)) setFor.set(content.data.tripId, content.data.basis);
     }
     for (const tripId of setFor.keys()) {
@@ -294,12 +314,13 @@ async function setTripReminders(
     final.push(...list.slice(0, MAX_PER_DAY));
   });
   const waiting = await Notifications.getAllScheduledNotificationsAsync().catch(() => []);
-  const others = waiting.filter((n) => n.content.data?.type !== 'documents').length + final.filter((c) => c.type !== 'prayer').length;
+  const others = waiting.filter((n) => n.content.data?.type !== 'documents' && n.content.data?.type !== 'schedule').length + final.filter((c) => c.type !== 'prayer').length;
   const prayers = final.filter((c) => c.type === 'prayer').sort((a, b) => a.at.getTime() - b.at.getTime());
   const dropped = new Set(prayers.slice(Math.max(0, PRAYERS_FILL_UP_TO - others)));
   final = final.filter((c) => !dropped.has(c));
 
   const basis = reminderBasis(trip, settings);
+  await makeRoomFor(final.length);
   const ids = [...kept];
   for (const c of final) {
     if (currentAccount() !== account) break;
@@ -328,6 +349,7 @@ export function refreshDocumentReminders(documents: PersonalDocument[], trips: T
     const waiting = (await Notifications.getAllScheduledNotificationsAsync()).filter((n) => n.content.data?.type === 'documents');
     if (waiting.length === wanted.length && waiting.every((n) => n.content.data?.basis === basis)) return;
     await cancelTripReminders(DOCUMENTS);
+    await makeRoomFor(wanted.length);
     const ids: string[] = [];
     for (const { at, title, body } of wanted) {
       if (currentAccount() !== account) break;
@@ -340,6 +362,67 @@ export function refreshDocumentReminders(documents: PersonalDocument[], trips: T
     }
     if (ids.length > 0) await AsyncStorage.setItem(SCHEDULED_KEY_PREFIX + DOCUMENTS, JSON.stringify(ids));
     if (currentAccount() !== account) await cancelTripReminders(DOCUMENTS);
+  });
+}
+
+const HOUR = 3600 * 1000;
+
+/** An hour before, or null once that has passed. */
+export function scheduleReminderTime(start: Date | null, now = Date.now()): Date | null {
+  return start && start.getTime() - HOUR > now ? new Date(start.getTime() - HOUR) : null;
+}
+
+/** What to say before each item of these trips, the nearest first. An item left
+ * on a day its trip no longer has shows without a day, so it has no reminder. */
+export function nextScheduleReminders(trips: Trip[], now = Date.now()) {
+  return trips
+    .flatMap((trip) =>
+      trip.itinerary.flatMap((item) => {
+        const at = scheduleReminderTime(itemStart(item), now);
+        if (!at || !item.itemDate || item.itemDate < trip.startDate || item.itemDate > trip.endDate) return [];
+        return [{ itemId: item.id, tripId: trip.id, day: item.itemDate, at, title: 'موعدك بعد ساعة', body: `${item.title} الساعة ${item.time}` }];
+      })
+    )
+    .sort((a, b) => a.at.getTime() - b.at.getTime());
+}
+
+/** Whether a schedule item gets its reminder on this phone. */
+export async function areScheduleRemindersOn(): Promise<boolean> {
+  return Platform.OS !== 'web' && (await getReminderSettings()).schedule && (await isAllowed());
+}
+
+/** After anything changed in the trips. What didn't change stays as it is, the
+ * rest is set again or removed. Kept like a trip's reminders, so signing out
+ * removes them too. */
+export function refreshScheduleReminders(trips: Trip[]): Promise<void> {
+  return inTurn(async () => {
+    if (Platform.OS === 'web') return;
+    const account = currentAccount();
+    const on = !!account && (await areScheduleRemindersOn());
+    const waiting = await Notifications.getAllScheduledNotificationsAsync();
+    const mine = waiting.filter((n) => n.content.data?.type === 'schedule');
+    const room = Math.max(0, PHONE_KEEPS - (waiting.length - mine.length));
+    const wanted = new Map(
+      (on ? nextScheduleReminders(trips).slice(0, room) : []).map((r) => [JSON.stringify([r.itemId, r.tripId, r.at.getTime(), r.body]), r])
+    );
+    if (mine.length === 0 && wanted.size === 0) return;
+
+    const ids: string[] = [];
+    for (const { identifier, content } of mine) {
+      if (wanted.delete(String(content.data?.basis))) ids.push(identifier);
+      else await Notifications.cancelScheduledNotificationAsync(identifier).catch(() => {});
+    }
+    for (const [basis, { tripId, day, at, title, body }] of wanted) {
+      if (currentAccount() !== account) break;
+      ids.push(
+        await Notifications.scheduleNotificationAsync({
+          content: { title, body, data: { type: 'schedule', tripId, day, at: at.getTime(), basis } },
+          trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: at },
+        })
+      );
+    }
+    await AsyncStorage.setItem(SCHEDULED_KEY_PREFIX + SCHEDULE, JSON.stringify(ids));
+    if (currentAccount() !== account) await cancelTripReminders(SCHEDULE);
   });
 }
 
@@ -371,6 +454,7 @@ export async function remindAboutEvent(event: RemindedEvent): Promise<'set' | 'd
       result = 'denied';
       return;
     }
+    await makeRoomFor(1);
     const id = await Notifications.scheduleNotificationAsync({
       content: { title: `بكرة: ${event.name}`, body: event.about, data: { type: 'event', eventId: event.id } },
       trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: at },

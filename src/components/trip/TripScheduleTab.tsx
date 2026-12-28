@@ -24,6 +24,8 @@ import type { RootStackParamList } from '../../navigation/types';
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 type Props = {
   trip: Trip;
+  /** The day asked for. A new object asks again, even for the same day. */
+  openOn: { day?: string };
   canEdit: boolean;
   isOwner: boolean;
   nameOf: (id: string) => string;
@@ -55,7 +57,7 @@ function dayLabel(iso: string, date: Date, today: string): string {
 }
 
 /** The trip day by day, opened on today while the trip is on. */
-export default function TripScheduleTab({ trip, canEdit, isOwner, nameOf, onSetDates }: Props) {
+export default function TripScheduleTab({ trip, openOn, canEdit, isOwner, nameOf, onSetDates }: Props) {
   const navigation = useNavigation<Nav>();
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
@@ -79,6 +81,9 @@ export default function TripScheduleTab({ trip, canEdit, isOwner, nameOf, onSetD
   const withoutDay = trip.itinerary.filter((i) => !keys.includes(keyOf(i)));
 
   const [picked, setPicked] = useState<string | null>(null);
+  useEffect(() => {
+    if (openOn.day) setPicked(openOn.day);
+  }, [openOn]);
   const isPickable = picked && (picked === NO_DAY ? withoutDay.length > 0 : keys.includes(picked));
   const selected = isPickable ? picked : keys.includes(today) ? today : keys[0] ?? NO_DAY;
 

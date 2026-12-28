@@ -394,7 +394,14 @@ export default function TripDetailScreen() {
           </View>
 
           {activeTab === 'schedule' ? (
-            <TripScheduleTab trip={trip} canEdit={!isViewer} isOwner={isOwner} nameOf={nameOf} onSetDates={() => setSheet('dates')} />
+            <TripScheduleTab
+              trip={trip}
+              openOn={route.params}
+              canEdit={!isViewer}
+              isOwner={isOwner}
+              nameOf={nameOf}
+              onSetDates={() => setSheet('dates')}
+            />
           ) : null}
           {activeTab === 'budget' ? (
             <TripBudgetTab trip={trip} canEdit={!isViewer} isOwner={isOwner} personOf={personOf} nameOf={nameOf} isFormer={isFormer} />
