@@ -146,7 +146,7 @@ export default function AddTravelPostScreen() {
         </RtlScrollRow>
       </ScrollView>
 
-      <FormFooter label="نشر" loading={submitting} disabled={!imageUrl || uploading} onPress={handleSubmit} />
+      <FormFooter label="نشر" hint="يشوفها كل اللي بالتطبيق" loading={submitting} disabled={!imageUrl || uploading} onPress={handleSubmit} />
       </KeyboardAvoidingView>
     </SafeAreaView>
   );

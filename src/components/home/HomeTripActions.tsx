@@ -34,7 +34,7 @@ export default function HomeTripActions({ trip, during }: { trip: Trip; during: 
       {during ? (
         <>
           {button('add', 'مصروف', () => setExpenseOpen(true), true)}
-          {button('camera-outline', 'صورة', () =>
+          {button('camera-outline', 'انشر صورة', () =>
             navigation.navigate('AddTravelPost', { destinationId: findDestinationByName(allDestinations, trip.destination)?.id })
           )}
         </>

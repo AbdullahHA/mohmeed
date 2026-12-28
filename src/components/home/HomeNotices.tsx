@@ -8,10 +8,15 @@ import type useHomeCards from '../../hooks/useHomeCards';
 import useSeasonCard from '../../hooks/useSeasonCard';
 import { countOf, DAYS } from '../../lib/arabicCount';
 import { daysUntilExpiry, documentWarning, homeDocument, tripNeedingDocument, tripsAbroad } from '../../lib/personalDocuments';
+import type { PersonalDocument } from '../../types';
 import type { RootStackParamList } from '../../navigation/types';
 
 /** From here a document can't wait: renewing one takes weeks. */
 const URGENT_DAYS = 30;
+
+/** A closed one shows once more when it can't wait, and again after it is renewed. */
+const instanceOf = ({ id, expiryDate }: PersonalDocument) =>
+  `${id}:${expiryDate}:${daysUntilExpiry(expiryDate) <= URGENT_DAYS ? 'urgent' : 'early'}`;
 
 type Props = { cards: ReturnType<typeof useHomeCards>; currentHour: number; during: boolean };
 
@@ -22,7 +27,11 @@ export default function HomeNotices({ cards, currentHour, during }: Props) {
   const { allDestinations } = useContent();
   const season = useSeasonCard(cards, currentHour);
   const abroad = useMemo(() => tripsAbroad(trips, allDestinations), [trips, allDestinations]);
-  const document = useMemo(() => homeDocument(personalDocuments, abroad), [personalDocuments, abroad]);
+  const { isVisible, close } = cards;
+  const document = useMemo(
+    () => homeDocument(personalDocuments, abroad, (d) => !isVisible('document', instanceOf(d))),
+    [personalDocuments, abroad, isVisible]
+  );
   const days = document ? daysUntilExpiry(document.expiryDate) : 0;
   const stopsTrip = !!document && !!tripNeedingDocument(document, abroad);
   const urgent = stopsTrip || days <= URGENT_DAYS;
@@ -36,6 +45,7 @@ export default function HomeNotices({ cards, currentHour, during }: Props) {
           title={documentWarning(document, abroad)}
           subtitle={stopsTrip && days > 0 ? `باقي ${countOf(days, DAYS)} على نهايتها` : undefined}
           onPress={() => navigation.navigate('PersonalDocuments')}
+          onClose={stopsTrip ? undefined : () => close('document', instanceOf(document))}
         />
       ) : null}
       {season && !during ? (
@@ -45,7 +55,7 @@ export default function HomeNotices({ cards, currentHour, during }: Props) {
           subtitle={season.subtitle}
           action={season.action}
           onPress={season.onPress}
-          onClose={() => cards.close(season.key, season.instance)}
+          onClose={() => close(season.key, season.instance)}
         />
       ) : null}
     </>
