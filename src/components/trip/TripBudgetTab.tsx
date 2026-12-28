@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { StyleSheet, TextInput, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, TextInput, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Text from '../Text';
 import DonutChart from '../DonutChart';
@@ -94,7 +94,8 @@ export default function TripBudgetTab({ trip, canEdit, isOwner, personOf, nameOf
   const over = Math.max(0, spent - trip.budgetTotal);
 
   const canSettle = trip.settlements !== undefined;
-  const [busy, setBusy] = useState(false);
+  /** What is being saved: a person's or a settlement's id, or 'total'. */
+  const [busy, setBusy] = useState<string | null>(null);
   const [choosingCurrency, setChoosingCurrency] = useState(false);
   const [totalText, setTotalText] = useState<string | null>(null);
   /** The expense in the sheet, or a new one. */
@@ -106,7 +107,9 @@ export default function TripBudgetTab({ trip, canEdit, isOwner, personOf, nameOf
       Alert.alert('المبلغ مو واضح', 'اكتب الميزانية بالأرقام.');
       return;
     }
+    setBusy('total');
     const { error } = await updateTripBudget(trip.id, total);
+    setBusy(null);
     if (error) Alert.alert('ما انحفظت الميزانية', 'تأكد من الاتصال وحاول مرة ثانية.');
     else setTotalText(null);
   };
@@ -119,7 +122,7 @@ export default function TripBudgetTab({ trip, canEdit, isOwner, personOf, nameOf
       {
         text: 'تم السداد',
         onPress: async () => {
-          setBusy(true);
+          setBusy(personId);
           // Someone may have added an expense or marked it since this page opened.
           const latest = await refreshTrip(trip.id);
           const left = (from: Trip) => openBalances(from, meId).find((b) => b.personId === personId)?.net ?? 0;
@@ -133,7 +136,7 @@ export default function TripBudgetTab({ trip, canEdit, isOwner, personOf, nameOf
                   : `الحين عليك إلى ${name} ${money(-now)}. راجعه وسجّل السداد مرة ثانية.`
             );
           if (latest && Math.abs(left(latest) - net) >= 0.01) {
-            setBusy(false);
+            setBusy(null);
             showLeft(left(latest));
             return;
           }
@@ -141,7 +144,7 @@ export default function TripBudgetTab({ trip, canEdit, isOwner, personOf, nameOf
             ? await addSettlement(trip.id, net > 0 ? { fromId: personId, toId: meId, amount } : { fromId: meId, toId: personId, amount })
             : 'failed';
           const after = result === 'changed' ? await refreshTrip(trip.id) : null;
-          setBusy(false);
+          setBusy(null);
           if (after) showLeft(left(after));
           else if (result !== 'saved') Alert.alert('ما انحفظ السداد', 'تأكد من الاتصال وحاول مرة ثانية.');
         },
@@ -156,7 +159,10 @@ export default function TripBudgetTab({ trip, canEdit, isOwner, personOf, nameOf
         text: 'تراجع',
         style: 'destructive',
         onPress: async () => {
-          if (!(await removeSettlement(trip.id, settlement.id))) {
+          setBusy(settlement.id);
+          const removed = await removeSettlement(trip.id, settlement.id);
+          setBusy(null);
+          if (!removed) {
             Alert.alert('ما انحفظ التغيير', 'تأكد من الاتصال وحاول مرة ثانية.');
           }
         },
@@ -270,8 +276,16 @@ export default function TripBudgetTab({ trip, canEdit, isOwner, personOf, nameOf
                   <Ionicons name="chevron-down" size={iconSize.xs} color={colors.textMuted} />
                 </TouchableOpacity>
               ) : null}
-              <TouchableOpacity style={styles.smallButton} activeOpacity={0.85} accessibilityRole="button" onPress={saveTotal}>
-                <Text style={styles.smallButtonText}>حفظ</Text>
+              <TouchableOpacity
+                style={styles.smallButton}
+                activeOpacity={0.85}
+                accessibilityRole="button"
+                accessibilityLabel="حفظ"
+                accessibilityState={{ disabled: !!busy, busy: busy === 'total' }}
+                disabled={!!busy}
+                onPress={saveTotal}
+              >
+                {busy === 'total' ? <ActivityIndicator size="small" color={colors.textOnPrimary} /> : <Text style={styles.smallButtonText}>حفظ</Text>}
               </TouchableOpacity>
             </View>
           </View>
@@ -294,10 +308,14 @@ export default function TripBudgetTab({ trip, canEdit, isOwner, personOf, nameOf
                     style={styles.settle}
                     activeOpacity={0.8}
                     accessibilityRole="button"
-                    disabled={busy}
+                    accessibilityLabel="تم السداد"
+                    accessibilityState={{ disabled: !!busy, busy: busy === personId }}
+                    disabled={!!busy}
                     onPress={() => confirmPaid(personId, net)}
                   >
-                    <Text style={styles.settleText}>تم السداد</Text>
+                    {/* The words keep the button's size under the circle. */}
+                    <Text style={[styles.settleText, busy === personId && styles.hidden]}>تم السداد</Text>
+                    {busy === personId ? <ActivityIndicator style={StyleSheet.absoluteFill} size="small" color={colors.textOnSoft} /> : null}
                   </TouchableOpacity>
                 ) : null}
               </View>
@@ -311,6 +329,8 @@ export default function TripBudgetTab({ trip, canEdit, isOwner, personOf, nameOf
                   activeOpacity={0.7}
                   accessibilityRole="button"
                   accessibilityHint="تراجع عن السداد"
+                  accessibilityState={{ disabled: !!busy, busy: busy === settlement.id }}
+                  disabled={!!busy}
                   onPress={() => confirmUndoPaid(settlement)}
                 >
                   <PersonAvatar avatarUrl={personOf(otherId)?.avatarUrl} name={nameOf(otherId)} size={40} style={isFormer(otherId) && styles.former} />
@@ -318,7 +338,11 @@ export default function TripBudgetTab({ trip, canEdit, isOwner, personOf, nameOf
                     <Text style={styles.rowTitle}>{nameOf(otherId)}</Text>
                     <Text style={styles.rowSub}>{settlement.fromId === meId ? 'سددت له' : 'سدد لك'} {money(settlement.amount)}</Text>
                   </View>
-                  <Ionicons name="checkmark-circle" size={iconSize.lg} color={colors.success} />
+                  {busy === settlement.id ? (
+                    <ActivityIndicator color={colors.primaryInk} />
+                  ) : (
+                    <Ionicons name="checkmark-circle" size={iconSize.lg} color={colors.success} />
+                  )}
                 </TouchableOpacity>
               );
             })}
@@ -470,6 +494,7 @@ const createStyles = (colors: ThemeColors) => {
     former: { backgroundColor: colors.surfaceAlt },
     familyNote: { color: colors.textMuted, fontSize: fontSize.small, textAlign: 'right' },
     settle: { minHeight: 44, justifyContent: 'center', paddingHorizontal: spacing.md, borderRadius: radius.tag, backgroundColor: colors.primarySoft },
+    hidden: { opacity: 0 },
     settleText: { color: colors.textOnSoft, fontSize: fontSize.body, fontWeight: '700' },
     categoryIcon: { width: 40, height: 40, borderRadius: radius.button, alignItems: 'center', justifyContent: 'center' },
     amount: { color: colors.text, fontSize: fontSize.body, fontWeight: '700' },
