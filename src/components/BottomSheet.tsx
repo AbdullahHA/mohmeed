@@ -2,8 +2,9 @@ import React, { useMemo } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Text from './Text';
-import { fontSize, radius, spacing, type ThemeColors } from '../theme/colors';
+import { fontSize, maxWidth, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
+import { useSheetSides } from '../lib/columns';
 
 type Props = {
   title: string;
@@ -17,11 +18,12 @@ type Props = {
 export default function BottomSheet({ title, subtitle, onClose, children }: Props) {
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
+  const sides = useSheetSides();
   const insets = useSafeAreaInsets();
   return (
     <Modal visible transparent animationType="slide" onRequestClose={onClose}>
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="إغلاق">
+        <Pressable style={[styles.backdrop, sides]} onPress={onClose} accessibilityLabel="إغلاق">
           <Pressable style={styles.sheet} onPress={(e) => e.stopPropagation()} accessible={false}>
             <View style={styles.handle} />
             <ScrollView
@@ -46,6 +48,9 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   flex: { flex: 1 },
   backdrop: { flex: 1, backgroundColor: colors.overlay, justifyContent: 'flex-end' },
   sheet: {
+    width: '100%',
+    maxWidth: maxWidth.sheet,
+    alignSelf: 'center',
     maxHeight: '90%',
     backgroundColor: colors.surface,
     borderTopLeftRadius: radius.sheet,

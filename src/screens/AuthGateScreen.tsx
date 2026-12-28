@@ -21,7 +21,7 @@ import * as AppleAuthentication from 'expo-apple-authentication';
 import BoardingCards from '../components/BoardingCards';
 import GoogleMark from '../components/GoogleMark';
 import WelcomePhotos from '../components/WelcomePhotos';
-import { colors as light, fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
+import { colors as light, fontSize, iconSize, maxWidth, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import { forgetJoiningTrip, readJoiningTrip, storePendingInvitePage } from '../lib/pendingDeepLink';
 import { useAuth } from '../context/AuthContext';
@@ -40,7 +40,10 @@ const NAVY = '#0c1233';
 /** `startAtEntry` skips the photo for a guest who just asked to sign up. */
 export default function AuthGateScreen({ startAtEntry = false }: { startAtEntry?: boolean }) {
   const insets = useSafeAreaInsets();
-  const { height } = useWindowDimensions();
+  const { height, width } = useWindowDimensions();
+  // The same column as every page. Room on the sides, so the cards behind it stay as wide as the screen.
+  const margin = (width - maxWidth.page) / 2;
+  const sides = { paddingLeft: Math.max(insets.left, margin) + spacing.xl, paddingRight: Math.max(insets.right, margin) + spacing.xl };
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const {
@@ -200,7 +203,7 @@ export default function AuthGateScreen({ startAtEntry = false }: { startAtEntry?
         <ScrollView
           bounces={false}
           showsVerticalScrollIndicator={false}
-          contentContainerStyle={[styles.welcome, { paddingTop: insets.top + spacing.xl, paddingBottom: bottom }]}
+          contentContainerStyle={[styles.welcome, sides, { paddingTop: insets.top + spacing.xl, paddingBottom: bottom }]}
         >
           <View style={styles.heroLogoBadge}>
             <Image source={require('../../assets/logo.png')} style={styles.heroLogo} resizeMode="contain" />
@@ -246,7 +249,7 @@ export default function AuthGateScreen({ startAtEntry = false }: { startAtEntry?
             bounces={false}
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
-            contentContainerStyle={[styles.entry, { paddingTop: Math.max(cards - 90, insets.top + HEADER_BUTTON_SIZE + spacing.xl), paddingBottom: bottom }]}
+            contentContainerStyle={[styles.entry, sides, { paddingTop: Math.max(cards - 90, insets.top + HEADER_BUTTON_SIZE + spacing.xl), paddingBottom: bottom }]}
           >
             <BoardingCards height={cards} fadeTo={NAVY} />
             <Text style={[styles.heroTitle, styles.entryTitle]} maxFontSizeMultiplier={1.15}>جواز سفرك يبدأ من هنا</Text>
@@ -329,7 +332,7 @@ export default function AuthGateScreen({ startAtEntry = false }: { startAtEntry?
           variant="overlay"
           icon="close"
           onPress={() => goToMode('welcome')}
-          style={[styles.entryClose, { top: insets.top + spacing.sm }]}
+          style={[styles.entryClose, { top: insets.top + spacing.sm, right: insets.right + spacing.lg }]}
         />
       </View>
     );
@@ -609,11 +612,11 @@ export default function AuthGateScreen({ startAtEntry = false }: { startAtEntry?
 
 const createStyles = (colors: ThemeColors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
-  body: { padding: spacing.xl, paddingTop: spacing.xxl * 1.5 },
+  body: { width: '100%', maxWidth: maxWidth.page, alignSelf: 'center', padding: spacing.xl, paddingTop: spacing.xxl * 1.5 },
   backButton: { position: 'absolute', top: spacing.lg, right: spacing.lg, zIndex: 1 },
   // The first two pages look the same in both modes.
   navy: { flex: 1, backgroundColor: NAVY },
-  welcome: { flexGrow: 1, justifyContent: 'space-between', paddingHorizontal: spacing.xl, gap: spacing.xxl },
+  welcome: { flexGrow: 1, justifyContent: 'space-between', gap: spacing.xxl },
   welcomeBottom: { gap: spacing.sm },
   heroLogoBadge: {
     alignSelf: 'flex-end',
@@ -648,7 +651,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   wideTextLight: { color: '#fff', fontSize: fontSize.subtitle, fontWeight: '700', textAlign: 'center' },
   wideTextDark: { color: '#000', fontSize: fontSize.subtitle, fontWeight: '600', textAlign: 'center' },
   firstButton: { marginTop: spacing.lg },
-  entry: { flexGrow: 1, paddingHorizontal: spacing.xl, gap: spacing.md },
+  entry: { flexGrow: 1, gap: spacing.md },
   entryTitle: { width: 250, alignSelf: 'flex-end', marginBottom: spacing.sm },
   joining: {
     flexDirection: 'row-reverse',
@@ -659,7 +662,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     backgroundColor: 'rgba(255,255,255,0.14)',
   },
   joiningText: { flex: 1, color: '#fff', fontSize: fontSize.subtitle, fontWeight: '700', textAlign: 'right' },
-  entryClose: { position: 'absolute', right: spacing.lg },
+  entryClose: { position: 'absolute' },
   entryDivider: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   entryLine: { flex: 1, height: 1, backgroundColor: 'rgba(255,255,255,0.3)' },
   entryOr: { color: '#fff', fontSize: fontSize.body },

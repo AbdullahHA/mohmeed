@@ -2,8 +2,9 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Modal, Pressable, View, StyleSheet, TextInput, TouchableOpacity, FlatList, ActivityIndicator, KeyboardAvoidingView, Platform } from 'react-native';
 import Text from './Text';
 import { PersonName } from './TeamBadge';
-import { fontSize, radius, spacing, type ThemeColors } from '../theme/colors';
+import { fontSize, maxWidth, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
+import { useSheetSides } from '../lib/columns';
 import { supabase } from '../lib/supabase';
 import { uniqueTopic } from '../lib/realtimeTopic';
 import PersonAvatar from './PersonAvatar';
@@ -38,6 +39,7 @@ type Props = {
 export default function CheckInCommentsSheet({ visible, checkInId, meId, onClose }: Props) {
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
+  const sides = useSheetSides();
   const [comments, setComments] = useState<Comment[]>([]);
   const [loading, setLoading] = useState(true);
   const [input, setInput] = useState('');
@@ -106,7 +108,7 @@ export default function CheckInCommentsSheet({ visible, checkInId, meId, onClose
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <Pressable style={styles.backdrop} onPress={onClose}>
+        <Pressable style={[styles.backdrop, sides]} onPress={onClose}>
           <Pressable style={styles.sheet} onPress={(e) => e.stopPropagation()}>
             <Text style={styles.title}>التعليقات</Text>
 
@@ -171,6 +173,9 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   flex: { flex: 1 },
   backdrop: { flex: 1, backgroundColor: colors.overlay, justifyContent: 'flex-end' },
   sheet: {
+    width: '100%',
+    maxWidth: maxWidth.sheet,
+    alignSelf: 'center',
     backgroundColor: colors.surface,
     borderTopLeftRadius: radius.sheet,
     borderTopRightRadius: radius.sheet,

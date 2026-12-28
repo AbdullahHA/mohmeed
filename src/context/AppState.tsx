@@ -22,7 +22,7 @@ import { answerFromCatalog, readCatalogQuestion } from '../lib/guideCatalog';
 import { tripDocumentsAnywhere } from '../lib/tripDocuments';
 import { tripsAbroad } from '../lib/personalDocuments';
 import { forgetTripDocuments, keepDocumentsOnlyOf } from '../lib/savedTripDocuments';
-import { cancelTripReminders, refreshDocumentReminders, refreshTripReminders } from '../lib/smartReminders';
+import { cancelTripReminders, refreshDocumentReminders, refreshScheduleReminders, refreshTripReminders } from '../lib/smartReminders';
 import { answerForGuest } from '../lib/guestGuide';
 import { findDestinationByName, NEUTRAL_COVER } from '../lib/tripDestination';
 import { dateAfter, daysBetween, itemDayName, moveItemDay, parseIsoDate, planLength, toIsoDate } from '../lib/tripDates';
@@ -1494,7 +1494,16 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       (await tripDocumentsAnywhere(profile.id, trip.id))?.filter((d) => d.kind === 'flight') ?? null;
     await refreshTripReminders(trips, coordinateOfTrip, flightsOf).catch(() => {});
     await refreshDocumentReminders(personalDocuments, tripsAbroad(trips, allDestinations)).catch(() => {});
+    await refreshScheduleReminders(trips).catch(() => {});
   };
+
+  // Every way a schedule changes ends up here: this person's edits, the others',
+  // new dates, and a trip that is gone.
+  useEffect(() => {
+    if (!profile || tripsLoadedForRef.current !== profile.id) return;
+    refreshScheduleReminders(trips).catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [profile?.id, trips]);
 
   useEffect(() => {
     // Not from an empty list that is only still loading.

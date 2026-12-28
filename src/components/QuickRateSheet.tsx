@@ -10,9 +10,10 @@ import {
 } from 'react-native';
 import Text from './Text';
 import { Ionicons } from '@expo/vector-icons';
-import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
+import { fontSize, iconSize, maxWidth, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import { QUICK_RATE_TAGS, type QuickRateTag } from '../types';
+import { useSheetSides } from '../lib/columns';
 
 type Props = {
   visible: boolean;
@@ -26,6 +27,7 @@ type Props = {
 export default function QuickRateSheet({ visible, placeName, mine, onClose, onSubmit }: Props) {
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
+  const sides = useSheetSides();
   const [stars, setStars] = useState(0);
   const [tags, setTags] = useState<QuickRateTag[]>([]);
   const [note, setNote] = useState('');
@@ -53,7 +55,7 @@ export default function QuickRateSheet({ visible, placeName, mine, onClose, onSu
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <Pressable style={styles.backdrop} onPress={onClose}>
+        <Pressable style={[styles.backdrop, sides]} onPress={onClose}>
           <Pressable style={styles.sheet} onPress={(e) => e.stopPropagation()}>
             <Text style={styles.title}>كيف كانت تجربتك في {placeName}؟</Text>
 
@@ -99,6 +101,9 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   flex: { flex: 1 },
   backdrop: { flex: 1, backgroundColor: colors.overlay, justifyContent: 'flex-end' },
   sheet: {
+    width: '100%',
+    maxWidth: maxWidth.sheet,
+    alignSelf: 'center',
     backgroundColor: colors.surface,
     borderTopLeftRadius: radius.sheet,
     borderTopRightRadius: radius.sheet,

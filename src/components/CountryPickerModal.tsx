@@ -9,9 +9,10 @@ import {
   Platform,
 } from 'react-native';
 import Text from './Text';
-import { fontSize, radius, spacing, type ThemeColors } from '../theme/colors';
+import { fontSize, maxWidth, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import { COUNTRIES } from '../data/countries';
+import { useSheetSides } from '../lib/columns';
 import { matchesSearch } from '../lib/search';
 import { COUNTRY_OPTIONS } from '../data/countryFlags';
 
@@ -29,6 +30,7 @@ type Props = {
 export default function CountryPickerModal({ visible, title, onSelect, onClose }: Props) {
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
+  const sides = useSheetSides();
   const [query, setQuery] = useState('');
 
   const filtered = useMemo(
@@ -44,7 +46,7 @@ export default function CountryPickerModal({ visible, title, onSelect, onClose }
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={handleClose}>
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <Pressable style={styles.backdrop} onPress={handleClose}>
+        <Pressable style={[styles.backdrop, sides]} onPress={handleClose}>
           <Pressable style={styles.sheet} onPress={(e) => e.stopPropagation()}>
             <Text style={styles.title}>{title}</Text>
           <TextInput
@@ -94,6 +96,9 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     justifyContent: 'flex-end',
   },
   sheet: {
+    width: '100%',
+    maxWidth: maxWidth.sheet,
+    alignSelf: 'center',
     backgroundColor: colors.surface,
     borderTopLeftRadius: radius.sheet,
     borderTopRightRadius: radius.sheet,

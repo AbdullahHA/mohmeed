@@ -17,7 +17,7 @@ export type RootStackParamList = {
   DestinationDetail: { destinationId: string };
   Results: { title: string; category?: PlaceType; query?: string; destinationId?: string };
   /** `tab`: the part to open on. */
-  TripDetail: { tripId: string; tab?: 'schedule' | 'checklist' | 'budget' };
+  TripDetail: { tripId: string; tab?: 'schedule' | 'checklist' | 'budget'; day?: string };
   /** `sameGroupAs`: a trip whose people come along to the new one. */
   /** `adding`: goes on its schedule once it is saved. */
   CreateTrip:

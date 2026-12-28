@@ -5,6 +5,7 @@ import {
   StyleSheet,
   Animated,
   Platform,
+  useWindowDimensions,
   type LayoutChangeEvent,
   type StyleProp,
   type ViewStyle,
@@ -15,7 +16,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
 import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
-import { colors as lightColors, fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
+import { colors as lightColors, fontSize, iconSize, maxWidth, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useChats } from '../context/ChatsContext';
 import { useTheme } from '../context/ThemeContext';
 import { expandTabBar, subscribeTabBarCollapsed, tabBarCollapsedValue } from '../context/TabBarScrollContext';
@@ -115,6 +116,7 @@ export default function CustomTabBar({ state, navigation }: BottomTabBarProps) {
   const glass = GLASS[scheme];
   const styles = useMemo(() => createStyles(colors, GLASS[scheme]), [colors, scheme]);
   const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
   const { unreadTotal } = useChats();
   // Sits just above the home indicator. The full inset left a wide strip of
   // the page showing under the bar.
@@ -289,7 +291,13 @@ export default function CustomTabBar({ state, navigation }: BottomTabBarProps) {
   );
 
   return (
-    <View style={[styles.wrapper, { paddingBottom: bottomGap }]} pointerEvents="box-none">
+    <View
+      style={[
+        styles.wrapper,
+        { paddingBottom: bottomGap, paddingLeft: insets.left + spacing.lg, paddingRight: insets.right + spacing.lg },
+      ]}
+      pointerEvents="box-none"
+    >
       <Animated.View pointerEvents="none" style={[styles.fade, { height: fadeHeight, opacity: pillAnimatedStyle.opacity }]}>
         <LinearGradient
           colors={[`${colors.background}00`, colors.background, colors.background]}
@@ -312,7 +320,7 @@ export default function CustomTabBar({ state, navigation }: BottomTabBarProps) {
         pointerEvents={isCollapsed ? 'auto' : 'none'}
         style={[
           styles.floatingShadow,
-          { bottom: bottomGap, right: Math.max(insets.right, spacing.lg) },
+          { bottom: bottomGap, right: Math.max(insets.right, (width - maxWidth.page) / 2) + spacing.lg },
           floatingAnimatedStyle,
         ]}
       >
@@ -339,12 +347,12 @@ const createStyles = (colors: ThemeColors, glass: (typeof GLASS)[keyof typeof GL
     right: 0,
     bottom: 0,
     alignItems: 'center',
-    paddingHorizontal: spacing.lg,
   },
   // Fades the page out behind the bar so nothing shows in the gap under it.
   fade: { position: 'absolute', left: 0, right: 0, bottom: 0 },
   shadow: {
     width: '100%',
+    maxWidth: maxWidth.sheet,
     borderRadius: radius.pill,
     shadowColor: '#0A1426',
     shadowOffset: { width: 0, height: 10 },

@@ -1,5 +1,5 @@
 import { SLOT_LABELS } from '../components/SlotPicker';
-import { daysBetween, toIsoDate } from './tripDates';
+import { daysBetween, parseIsoDate, toIsoDate } from './tripDates';
 import type { ItineraryItem, ItinerarySlot } from '../types';
 
 const SLOT_START: Record<ItinerarySlot, number> = {
@@ -37,6 +37,14 @@ export function parseClock(time: string): Date | null {
   const date = new Date();
   date.setHours(Math.floor(minutes / 60), minutes % 60, 0, 0);
   return date;
+}
+
+/** When an item with a day and an exact time is, by this phone's clock. Null for the others. */
+export function itemStart(item: Pick<ItineraryItem, 'itemDate' | 'time'>): Date | null {
+  const day = parseIsoDate(item.itemDate);
+  const minutes = minutesOf(item.time);
+  if (!day || minutes === null) return null;
+  return new Date(day.getFullYear(), day.getMonth(), day.getDate(), Math.floor(minutes / 60), minutes % 60);
 }
 
 /** How an item's time is written when it's saved: the exact time, or the part of the day in words. */
