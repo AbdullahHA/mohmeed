@@ -19,8 +19,8 @@ type Row = {
   photo_url: string | null;
   status: Status;
   /** Null for an old application from the website form, which has no app account behind it. */
-  applicant?: { username: string } | null;
-  contact?: { phone: string; license_number: string | null } | null;
+  applicant: { username: string } | null;
+  contact: { phone: string; license_number: string | null } | null;
   submitted_at: string;
   reviewed_at: string | null;
   rating_avg: number;
@@ -51,8 +51,8 @@ const STATUS_CLASS: Record<Status, string> = {
   suspended: 'bg-destructive-soft text-destructive-ink',
 };
 
-const BASE_COLUMNS =
-  'id,full_name,bio,destination_id,languages,specialties,price_label,photo_url,status,submitted_at,reviewed_at,rating_avg,rating_count';
+const COLUMNS =
+  'id,full_name,bio,destination_id,languages,specialties,price_label,photo_url,status,submitted_at,reviewed_at,rating_avg,rating_count,applicant:profiles!applicant_id(username),contact:tour_guide_contacts(phone,license_number)';
 
 const REVIEW_ERRORS: Record<string, string> = {
   forbidden: 'ما عندك صلاحية مراجعة المرشدين',
@@ -69,15 +69,11 @@ export default function TourGuides() {
   const confirm = useConfirm();
 
   const load = async () => {
-    // Falls back to the older columns until migration 0076 has been run.
-    const withAccount = await supabase
+    const result = await supabase
       .from('tour_guides')
-      .select(`${BASE_COLUMNS},applicant:profiles!applicant_id(username),contact:tour_guide_contacts(phone,license_number)`)
+      .select(COLUMNS)
       .setHeader(HANDLED_READ_HEADER, '1')
       .order('submitted_at', { ascending: false });
-    const result = withAccount.error
-      ? await supabase.from('tour_guides').select(BASE_COLUMNS).order('submitted_at', { ascending: false })
-      : withAccount;
     if (result.error) {
       setError(friendlyDbError(result.error));
       setRows([]);

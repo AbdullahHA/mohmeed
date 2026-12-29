@@ -257,6 +257,37 @@ function placesMentioned(words: string[], kaaba: boolean, destinations: Destinat
   };
 }
 
+// What people ask of a place that only its description tells: "وين أودي عيالي بجدة؟", "أماكن مجانية بالرياض".
+const NEEDS = [
+  { asked: /^[وفبل]?(?:ال|لل)?(?:طفل|اطفال|عيال|بزران|ورعان|رضيع|ولدي|اولادي|بنتي|بناتي|عا[ئي]+ل|عوا[ئي]+ل|اهل(?:ي|نا)?$)/, described: /عائل|عوائل|عوايل|اطفال/ },
+  { asked: /^(?:مجان|ببلاش$|بلاش$)/, described: /مجان/ },
+];
+const OUTING_WORDS = [
+  ...ANY_PLACE_WORDS, ...VISIT_WORDS, 'اودي', 'نودي', 'اوديهم', 'نوديهم', 'اطلعهم', 'نطلعهم', 'يناسب', 'تناسب', 'يناسبهم', 'يناسبها', 'يناسبه', 'مناسب', 'مناسبه',
+  'العاب', 'ملاهي', 'ترفيه', 'نشاط', 'نشاطات', 'انشطه', 'فعاليات', 'طلعه', 'طلعات', 'رتب', 'رتبي', 'برنامج', 'جدول', 'خطه', 'ببلاش',
+];
+
+/** Our places that say they suit what was asked for, in the city the question names. They only
+ * stand beside guide-chat's answer: a place that doesn't mention children may suit them too. */
+function placesSuiting(words: string[], destinations: Destination[], places: Place[]): GuideSearchResult | null {
+  const needs = NEEDS.filter((need) => words.some((w) => need.asked.test(w)));
+  const city = findDestination(words, destinations)?.destination;
+  if (needs.length === 0 || !city || !words.some((w) => OUTING_WORDS.some((t) => sameWord(w, t)))) return null;
+  // "مطعم يناسب العوائل" isn't answered by a park.
+  if (findTypes(words).some((type) => !SIGHT_TYPES.includes(type))) return null;
+  const suiting = places
+    .filter((p) => p.destinationId === city.id && [...SIGHT_TYPES, 'shopping'].includes(p.type))
+    .filter((p) => needs.every((need) => need.described.test(foldArabic(p.description))))
+    .sort(byRating)
+    .slice(0, MAX_CARDS);
+  if (suiting.length === 0) return null;
+  return {
+    complete: false,
+    text: suiting.map((p) => `${p.name}: ${p.description}`).join('\n\n'),
+    placeIds: suiting.map((p) => p.id),
+  };
+}
+
 export function searchAppPlaces(
   question: string,
   earlierQuestions: string[],
@@ -266,7 +297,7 @@ export function searchAppPlaces(
   const words = tokenize(question);
   // "والحجر؟" right after a question about the Kaaba is still about it.
   const kaaba = aboutKaaba([...words, ...earlierQuestions.slice(-2).flatMap(tokenize)]);
-  return findPlaces(words, kaaba, earlierQuestions, destinations, places) ?? placesMentioned(words, kaaba, destinations, places);
+  return findPlaces(words, kaaba, earlierQuestions, destinations, places) ?? placesMentioned(words, kaaba, destinations, places) ?? placesSuiting(words, destinations, places);
 }
 
 function findPlaces(

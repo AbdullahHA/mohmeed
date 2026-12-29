@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   SafeAreaView,
@@ -19,7 +19,9 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/AuthContext';
+import { messageTime } from '../lib/chatTime';
 import { supabase } from '../lib/supabase';
+import { ticketState, type TicketStatus } from '../lib/supportTickets';
 import { uniqueTopic } from '../lib/realtimeTopic';
 import { Alert } from '../lib/alert';
 import type { RootStackParamList } from '../navigation/types';
@@ -31,10 +33,8 @@ import RetryRow from '../components/RetryRow';
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 type Route = RouteProp<RootStackParamList, 'SupportTicket'>;
 
-type Ticket = { id: string; subject: string; status: 'open' | 'in_progress' | 'closed'; satisfaction: number | null };
+type Ticket = { id: string; subject: string; status: TicketStatus; satisfaction: number | null };
 type Message = { id: string; from_admin: boolean; text: string; created_at: string };
-
-const STATUS_LABEL: Record<Ticket['status'], string> = { open: 'مفتوحة', in_progress: 'قيد المتابعة', closed: 'مغلقة' };
 
 export default function SupportTicketScreen() {
   const navigation = useNavigation<Nav>();
@@ -49,6 +49,7 @@ export default function SupportTicketScreen() {
   const [rating, setRating] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
+  const threadRef = useRef<React.ElementRef<typeof ScrollView>>(null);
 
   const load = async () => {
     setLoading(true);
@@ -138,6 +139,7 @@ export default function SupportTicketScreen() {
     );
   }
 
+  const answered = messages.length > 0 && messages[messages.length - 1].from_admin;
   const showRating = ticket.status === 'closed' && ticket.satisfaction == null && rating == null;
 
   return (
@@ -148,11 +150,17 @@ export default function SupportTicketScreen() {
         <HeaderSpacer />
       </View>
       <View style={styles.statusLine}>
-        <StatusPill tone={ticket.status === 'closed' ? 'done' : 'waiting'} label={STATUS_LABEL[ticket.status]} />
+        <StatusPill {...ticketState(ticket.status, answered)} />
       </View>
 
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
+        <ScrollView
+          ref={threadRef}
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={styles.body}
+          showsVerticalScrollIndicator={false}
+          onContentSizeChange={() => threadRef.current?.scrollToEnd({ animated: false })}
+        >
           {messages.length === 0 && loading ? <ActivityIndicator color={colors.primaryInk} /> : null}
           {loadError && messages.length === 0 ? (
             <EmptyState
@@ -169,7 +177,7 @@ export default function SupportTicketScreen() {
             <View key={m.id} style={[styles.bubble, m.from_admin ? styles.bubbleAdmin : styles.bubbleUser]}>
               <Text style={[styles.bubbleText, m.from_admin && { color: colors.text }]}>{m.text}</Text>
               <Text style={[styles.bubbleTime, m.from_admin && { color: colors.textMuted }]}>
-                {new Date(m.created_at).toLocaleString('ar-SA-u-ca-gregory-nu-latn')}
+                {messageTime(m.created_at)}
               </Text>
             </View>
           ))}
@@ -180,7 +188,7 @@ export default function SupportTicketScreen() {
               <View style={styles.ratingStars}>
                 {[1, 2, 3, 4, 5].map((n) => (
                   <TouchableOpacity key={n} onPress={() => submitRating(n)} accessibilityLabel={`تقييم ${n} من 5`} hitSlop={6}>
-                    <Ionicons name="star" size={iconSize.lg} color={colors.accentDark} />
+                    <Ionicons name="star-outline" size={iconSize.xl} color={colors.accentDark} />
                   </TouchableOpacity>
                 ))}
               </View>
@@ -211,7 +219,14 @@ export default function SupportTicketScreen() {
               <SendIcon color={colors.textOnPrimary} />
             </TouchableOpacity>
           </View>
-        ) : null}
+        ) : (
+          <View style={styles.closedRow}>
+            <Text style={styles.closedText}>هذي التذكرة مغلقة. باقي عندك شي؟</Text>
+            <TouchableOpacity style={styles.newBtn} activeOpacity={0.85} onPress={() => navigation.navigate('NewSupportTicket')}>
+              <Text style={styles.newBtnText}>افتح تذكرة جديدة</Text>
+            </TouchableOpacity>
+          </View>
+        )}
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
@@ -258,6 +273,19 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: colors.border,
   },
+  closedRow: {
+    flexDirection: 'row-reverse',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+    padding: spacing.md,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+  },
+  closedText: { color: colors.textMuted, fontSize: fontSize.body, textAlign: 'right', flexShrink: 1 },
+  newBtn: { minHeight: 44, justifyContent: 'center', paddingHorizontal: spacing.md, borderRadius: radius.button, backgroundColor: colors.primarySoft },
+  newBtnText: { color: colors.primaryInk, fontSize: fontSize.body, fontWeight: '700' },
   replyInput: {
     flex: 1,
     maxHeight: 100,

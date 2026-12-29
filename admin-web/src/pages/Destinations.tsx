@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { HANDLED_READ_HEADER, supabase } from '../lib/supabase';
+import { supabase } from '../lib/supabase';
 import { downloadCsv } from '../lib/csv';
 import DataTable, { type DataTableColumn } from '../components/DataTable';
 import { StatusBadge, type FlagStatus } from '../components/StatusFlagEditor';
 
-type Row = { id: string; name: string; country: string; tagline: string; image_url: string; is_hidden?: boolean; status?: FlagStatus; statusEnds?: string | null };
+type Row = { id: string; name: string; country: string; tagline: string; image_url: string; is_hidden: boolean; status?: FlagStatus; statusEnds?: string | null };
 
-const COLUMNS = 'id,name,country,tagline,image_url';
+const COLUMNS = 'id,name,country,tagline,image_url,is_hidden';
 
 export default function Destinations() {
   const navigate = useNavigate();
@@ -15,24 +15,13 @@ export default function Destinations() {
   const [flaggedOnly, setFlaggedOnly] = useState(false);
 
   const load = async () => {
-    const readDestinations = async (): Promise<Row[]> => {
-      const withHidden = await supabase
-        .from('destinations')
-        .select(`${COLUMNS},is_hidden`)
-        .setHeader(HANDLED_READ_HEADER, '1')
-        .order('sort_order', { ascending: true });
-      if (!withHidden.error) return withHidden.data;
-      // The older columns until 0093_release_103b.sql is run.
-      const { data } = await supabase.from('destinations').select(COLUMNS).order('sort_order', { ascending: true });
-      return data ?? [];
-    };
-    const [destinations, { data: flags }] = await Promise.all([
-      readDestinations(),
+    const [{ data: destinations }, { data: flags }] = await Promise.all([
+      supabase.from('destinations').select(COLUMNS).order('sort_order', { ascending: true }),
       supabase.from('place_status_flags').select('destination_id,status,expires_at').not('destination_id', 'is', null),
     ]);
     const flagByDestination: Record<string, { status: FlagStatus; expires_at: string | null }> = {};
     (flags ?? []).forEach((f) => (flagByDestination[f.destination_id] = f));
-    setRows(destinations.map((d) => ({ ...d, status: flagByDestination[d.id]?.status, statusEnds: flagByDestination[d.id]?.expires_at })));
+    setRows((destinations ?? []).map((d) => ({ ...d, status: flagByDestination[d.id]?.status, statusEnds: flagByDestination[d.id]?.expires_at })));
   };
 
   useEffect(() => {

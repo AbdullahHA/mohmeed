@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Navigate } from 'react-router-dom';
+import { messageTime } from '../lib/messageTime';
 import { supabase } from '../lib/supabase';
 import { useGuidePortalAuth } from '../context/GuidePortalAuthContext';
 import { friendlyDbError } from '../lib/friendlyError';
@@ -206,7 +207,7 @@ function ConversationsPanel() {
                 }`}
               >
                 <div className="font-bold text-foreground">{c.tourist_name}</div>
-                <div className="text-xs text-muted-foreground">{new Date(c.last_message_at).toLocaleString('ar-SA-u-ca-gregory-nu-latn')}</div>
+                <div className="text-xs text-muted-foreground">{messageTime(c.last_message_at)}</div>
               </button>
             ))}
           </div>
@@ -226,9 +227,9 @@ function ConversationsPanel() {
                     m.sender_type === 'guide' ? 'mr-auto bg-primary text-primary-foreground' : 'ml-auto bg-secondary text-foreground'
                   }`}
                 >
-                  <div>{m.body}</div>
+                  <div className="break-words whitespace-pre-line">{m.body}</div>
                   <div className={`mt-1 text-xs ${m.sender_type === 'guide' ? 'text-primary-foreground/70' : 'text-muted-foreground'}`}>
-                    {new Date(m.created_at).toLocaleString('ar-SA-u-ca-gregory-nu-latn')}
+                    {messageTime(m.created_at)}
                   </div>
                 </div>
               ))}

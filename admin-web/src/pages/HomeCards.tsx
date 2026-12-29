@@ -23,8 +23,7 @@ import {
 
 type Saved = Partial<Record<HomeCardKey, HomeCard>>;
 
-const OLD_COLUMNS = 'key,enabled,lead_days,lasts_days,hide_days';
-const COLUMNS = `${OLD_COLUMNS},start_on,texts`;
+const COLUMNS = 'key,enabled,lead_days,lasts_days,hide_days,start_on,texts';
 
 function todayIso(): string {
   const now = new Date();
@@ -59,28 +58,21 @@ function diffOf(card: HomeCard, { texts, ...change }: Partial<HomeCard>) {
 export default function HomeCards() {
   const { showToast } = useToast();
   const [cards, setCards] = useState<Saved | null>(null);
-  // The older columns until 0092_release_103.sql is run.
-  const [columns, setColumns] = useState(COLUMNS);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState<HomeCardKey | null>(null);
   const today = todayIso();
-  const canEditOccasions = columns === COLUMNS;
 
   const load = async () => {
     setError(null);
-    const read = (wanted: string) =>
-      supabase.from('home_cards').select(wanted).setHeader(HANDLED_READ_HEADER, '1').overrideTypes<HomeCard[], { merge: false }>();
-    let wanted = COLUMNS;
-    let result = await read(wanted);
-    if (result.error?.code === '42703') {
-      wanted = OLD_COLUMNS;
-      result = await read(wanted);
-    }
+    const result = await supabase
+      .from('home_cards')
+      .select(COLUMNS)
+      .setHeader(HANDLED_READ_HEADER, '1')
+      .overrideTypes<HomeCard[], { merge: false }>();
     if (result.error) {
       setError(friendlyDbError(result.error));
       return;
     }
-    setColumns(wanted);
     setCards(Object.fromEntries(result.data.map((row) => [row.key, row])) as Saved);
   };
 
@@ -97,7 +89,7 @@ export default function HomeCards() {
       .from('home_cards')
       .update({ ...change, updated_at: new Date().toISOString() })
       .eq('key', card.key)
-      .select(columns)
+      .select(COLUMNS)
       .overrideTypes<HomeCard[], { merge: false }>();
     setSaving(null);
     if (saveError || !data?.length) {
@@ -121,7 +113,7 @@ export default function HomeCards() {
       <h1 className="mb-1 text-xl font-bold text-foreground">بطاقات الرئيسية</h1>
       <p className="mb-6 text-sm text-muted-foreground">
         البطاقات اللي تطلع فوق في الصفحة الرئيسية بالتطبيق. اختر أي بطاقة تظهر، ومن متى لمتى، ومتى ترجع للي يقفلها. كل تغيير ينحفظ على
-        طول{canEditOccasions ? '، إلا النصوص لها زر حفظ' : ''}. المدة تتكرر كل سنة مع موعد المناسبة. تواريخ الإجازات لها
+        طول، إلا النصوص لها زر حفظ. المدة تتكرر كل سنة مع موعد المناسبة. تواريخ الإجازات لها
         صفحة ثانية:{' '}
         <Link to="/school-holidays" className="font-bold text-primary-ink underline underline-offset-2">
           إجازات المدارس
@@ -144,7 +136,7 @@ export default function HomeCards() {
             const card = cards[key];
             if (!card) return null;
             const showing = starts ? nextShowing(starts, card, today) : null;
-            const occasion = canEditOccasions ? OCCASIONS[key] : undefined;
+            const occasion = OCCASIONS[key];
             const visibleNow = card.enabled && showing !== null && showing.from <= today;
             const status = !card.enabled ? 'مطفية' : visibleNow ? 'ظاهرة الحين' : showing ? `تبدأ ${longDate(showing.from)}` : 'مفعّلة';
             const choices = HIDE_CHOICES.some((c) => c.value === card.hide_days)

@@ -29,6 +29,12 @@ export function chatDay(at: number): string {
   return `${WEEKDAY_AR[date.getDay()]} ${written}`;
 }
 
+/** When a message in a support thread was sent: اليوم 10:00 م، الأحد 20 ديسمبر 9:15 ص. */
+export function messageTime(at: string): string {
+  const time = Date.parse(at);
+  return `${chatDay(time)} ${clockTime(time)}`;
+}
+
 /** The short time beside a conversation in the list. */
 export function chatListTime(at: number): string {
   const days = daysAgo(at);

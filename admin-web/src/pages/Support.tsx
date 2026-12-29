@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { supabase, HANDLED_READ_HEADER } from '../lib/supabase';
+import { supabase } from '../lib/supabase';
 import { logAction } from '../lib/auditLog';
+import { messageTime } from '../lib/messageTime';
 import { countOf, DAYS, HOURS } from '../lib/arabicCount';
 import Drawer from '../components/Drawer';
 import DataTable, { type DataTableColumn } from '../components/DataTable';
@@ -18,8 +19,8 @@ type Ticket = {
   created_at: string;
   updated_at: string;
   user_name?: string;
-  /** When the person wrote and we have not answered. Missing until the column is added. */
-  waiting_since?: string | null;
+  /** When the person wrote and we have not answered. */
+  waiting_since: string | null;
 };
 
 type Message = {
@@ -55,7 +56,7 @@ const STATUS_CLASS: Record<Ticket['status'], string> = {
   closed: 'bg-success-soft text-success-ink',
 };
 
-const COLUMNS = 'id,user_id,subject,type,status,app_version,device,satisfaction,created_at,updated_at';
+const COLUMNS = 'id,user_id,subject,type,status,app_version,device,satisfaction,created_at,updated_at,waiting_since';
 
 /** The person wrote last and the ticket is still open. */
 const isWaiting = (t: Ticket) => t.status !== 'closed' && !!t.waiting_since;
@@ -66,24 +67,12 @@ function waitingFirst(tickets: Ticket[]): Ticket[] {
   return [...tickets].sort((a, b) => (since(a) === since(b) ? 0 : since(a) - since(b)));
 }
 
-// Same severity-by-age idea CommunityReports.tsx uses for reports, applied
-// to how long a ticket has sat without being closed: a ticket open for days
-// with no resolution is effectively high-priority even with no explicit
-// priority field on support_tickets.
+// Only someone who is waiting for us gets a color, redder the longer it takes.
 function ageBadge(ticket: Ticket, now: number): { text: string; className: string } | null {
-  if (ticket.status === 'closed') return null;
-  // Once we know who is waiting, only their wait gets a color.
-  if (ticket.waiting_since) {
-    const waited = (now - Date.parse(ticket.waiting_since)) / 3_600_000;
-    const text = waited < 24 ? countOf(Math.max(1, Math.round(waited)), HOURS) : countOf(Math.round(waited / 24), DAYS);
-    return { text: `من ${text}`, className: waited < 24 ? 'bg-success-soft text-success-ink' : waited < 72 ? 'bg-warning-soft text-warning-ink' : 'bg-destructive-soft text-destructive-ink' };
-  }
-  if (ticket.waiting_since === null) return null;
-  const openedMs = now - new Date(ticket.created_at).getTime();
-  const hours = openedMs / (1000 * 60 * 60);
-  if (hours < 24) return { text: `مفتوحة منذ ${Math.max(1, Math.round(hours))} س`, className: 'bg-success-soft text-success-ink' };
-  if (hours < 72) return { text: `مفتوحة منذ ${Math.round(hours / 24)} يوم`, className: 'bg-warning-soft text-warning-ink' };
-  return { text: `مفتوحة منذ ${Math.round(hours / 24)} يوم`, className: 'bg-destructive-soft text-destructive-ink' };
+  if (ticket.status === 'closed' || !ticket.waiting_since) return null;
+  const waited = (now - Date.parse(ticket.waiting_since)) / 3_600_000;
+  const text = waited < 24 ? countOf(Math.max(1, Math.round(waited)), HOURS) : countOf(Math.round(waited / 24), DAYS);
+  return { text: `من ${text}`, className: waited < 24 ? 'bg-success-soft text-success-ink' : waited < 72 ? 'bg-warning-soft text-warning-ink' : 'bg-destructive-soft text-destructive-ink' };
 }
 
 export default function Support() {
@@ -105,10 +94,12 @@ export default function Support() {
   }, []);
 
   const load = async () => {
-    const read = (columns: string) =>
-      supabase.from('support_tickets').select(columns).order('updated_at', { ascending: false }).overrideTypes<Ticket[], { merge: false }>();
-    const withWaiting = await read(`${COLUMNS},waiting_since`).setHeader(HANDLED_READ_HEADER, '1');
-    const rows = (withWaiting.error ? (await read(COLUMNS)).data : withWaiting.data) ?? [];
+    const { data } = await supabase
+      .from('support_tickets')
+      .select(COLUMNS)
+      .order('updated_at', { ascending: false })
+      .overrideTypes<Ticket[], { merge: false }>();
+    const rows = data ?? [];
     const userIds = Array.from(new Set(rows.map((r) => r.user_id)));
     const { data: profiles } = userIds.length
       ? await supabase.from('profiles').select('id,name').in('id', userIds)
@@ -162,22 +153,6 @@ export default function Support() {
       setSending(false);
       showToast(`تعذّر إرسال الرد: ${insertError.message}`);
       return;
-    }
-    // The database writes the notification itself, phone alert included, once
-    // 0090_release_102.sql is run. That table came with it.
-    const { error: noDatabaseAlert } = await supabase.from('app_update_notice').select('id').limit(1).setHeader(HANDLED_READ_HEADER, '1');
-    const { error: pushError } = noDatabaseAlert
-      ? await supabase.functions.invoke('smart-api', {
-          body: {
-            title: 'رد جديد من الدعم',
-            body: reply.trim(),
-            profileIds: [selected.user_id],
-            data: { type: 'support_reply', ticketId: selected.id },
-          },
-        })
-      : { error: null };
-    if (pushError) {
-      showToast(`أُرسل الرد لكن تعذّر إرسال إشعار الدفع: ${pushError.message}`);
     }
     if (selected.status === 'open') {
       const { error: statusError } = await supabase
@@ -239,11 +214,11 @@ export default function Support() {
             <div className="flex flex-wrap items-center gap-2">
               <span className="font-bold text-foreground">{t.subject}</span>
               {isWaiting(t) ? <span className="shrink-0 badge bg-warning-soft text-warning-ink">ينتظر ردك</span> : null}
-              <span className={`shrink-0 badge ${t.waiting_since !== undefined && t.status !== 'closed' ? 'bg-muted text-muted-foreground' : STATUS_CLASS[t.status]}`}>{STATUS_LABEL[t.status]}</span>
+              <span className={`shrink-0 badge ${t.status !== 'closed' ? 'bg-muted text-muted-foreground' : STATUS_CLASS[t.status]}`}>{STATUS_LABEL[t.status]}</span>
               {age ? <span className={`num shrink-0 badge ${age.className}`}>{age.text}</span> : null}
             </div>
             <div className="mt-0.5 text-xs text-muted-foreground">
-              {t.user_name} · {TYPE_LABEL[t.type]} · {new Date(t.updated_at).toLocaleString('ar-SA-u-ca-gregory-nu-latn')}
+              {t.user_name} · {TYPE_LABEL[t.type]} · {messageTime(t.updated_at)}
             </div>
           </div>
         );
@@ -328,9 +303,9 @@ export default function Support() {
                     m.from_admin ? 'mr-auto bg-primary text-primary-foreground' : 'ml-auto bg-secondary text-foreground'
                   }`}
                 >
-                  <div>{m.text}</div>
+                  <div className="break-words whitespace-pre-line">{m.text}</div>
                   <div className={`mt-1 text-xs ${m.from_admin ? 'text-primary-foreground/70' : 'text-muted-foreground'}`}>
-                    {new Date(m.created_at).toLocaleString('ar-SA-u-ca-gregory-nu-latn')}
+                    {messageTime(m.created_at)}
                   </div>
                 </div>
               ))}

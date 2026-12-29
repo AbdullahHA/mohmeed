@@ -8,7 +8,9 @@ import { supabase } from './supabase';
 /** A text as the words it's compared by. NFD takes the hamza off "ئ" and the
  * accent off "é", so both are dropped like any other mark. */
 function searchWords(text: string): string[] {
-  return foldArabic(text.normalize('NFD'))
+  // «العلى» is a common way to write العلا, and folded it would be "العلي".
+  const spelled = text.replace(/(?<!\p{L})([وف]?(?:ب?ال|لل))على(?!\p{L})/gu, '$1علا');
+  return foldArabic(spelled.normalize('NFD'))
     .replace(/[\u0300-\u036fء]/g, '')
     .split(/[^\p{L}\p{N}]+/u)
     .filter(Boolean);

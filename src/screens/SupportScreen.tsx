@@ -12,7 +12,9 @@ import { useAuth } from '../context/AuthContext';
 import { useRequireAccount } from '../hooks/useRequireAccount';
 import EmptyState from '../components/EmptyState';
 import RetryRow from '../components/RetryRow';
+import { chatDay } from '../lib/chatTime';
 import { supabase } from '../lib/supabase';
+import { ticketState, type TicketStatus } from '../lib/supportTickets';
 import type { RootStackParamList } from '../navigation/types';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
@@ -20,11 +22,11 @@ type Nav = NativeStackNavigationProp<RootStackParamList>;
 type Ticket = {
   id: string;
   subject: string;
-  status: 'open' | 'in_progress' | 'closed';
+  status: TicketStatus;
   updated_at: string;
+  /** When they wrote and support has not answered yet. */
+  waiting_since: string | null;
 };
-
-const STATUS_LABEL: Record<Ticket['status'], string> = { open: 'مفتوحة', in_progress: 'قيد المتابعة', closed: 'مغلقة' };
 
 export default function SupportScreen() {
   const navigation = useNavigation<Nav>();
@@ -45,7 +47,7 @@ export default function SupportScreen() {
     }
     const { data, error } = await supabase
       .from('support_tickets')
-      .select('id,subject,status,updated_at')
+      .select('id,subject,status,updated_at,waiting_since')
       .eq('user_id', userId)
       .order('updated_at', { ascending: false });
     if (error) setFailed(true);
@@ -107,9 +109,9 @@ export default function SupportScreen() {
             >
               <View style={styles.rowBody}>
                 <Text style={styles.rowTitle} numberOfLines={1}>{t.subject}</Text>
-                <Text style={styles.rowSubtitle}>{new Date(t.updated_at).toLocaleDateString('ar-SA-u-ca-gregory-nu-latn')}</Text>
+                <Text style={styles.rowSubtitle}>{chatDay(Date.parse(t.updated_at))}</Text>
               </View>
-              <StatusPill tone={t.status === 'closed' ? 'done' : 'waiting'} label={STATUS_LABEL[t.status]} />
+              <StatusPill {...ticketState(t.status, !t.waiting_since)} />
               <Ionicons name="chevron-back" size={iconSize.md} color={colors.primaryInk} />
             </TouchableOpacity>
           ))}

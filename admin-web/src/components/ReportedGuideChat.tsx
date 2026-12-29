@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { messageTime } from '../lib/messageTime';
 import { HANDLED_READ_HEADER, supabase } from '../lib/supabase';
 import { friendlyDbError } from '../lib/friendlyError';
 import Drawer from './Drawer';
@@ -134,7 +135,7 @@ function Chats({ pair }: { pair: ChatPair }) {
               >
                 <div className="text-xs font-bold">{fromTourist ? chat.tourist.name : `${chat.guideName} (المرشد)`}</div>
                 <div className="mt-0.5 break-words whitespace-pre-line">{m.body}</div>
-                <div className="num mt-1 text-xs text-muted-foreground">{new Date(m.created_at).toLocaleString('ar-SA-u-ca-gregory-nu-latn')}</div>
+                <div className="num mt-1 text-xs text-muted-foreground">{messageTime(m.created_at)}</div>
               </div>
             );
           })}

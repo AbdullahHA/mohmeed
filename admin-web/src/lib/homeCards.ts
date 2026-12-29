@@ -18,7 +18,6 @@ export type HomeCard = {
   lead_days: number;
   lasts_days: number;
   hide_days: number | null;
-  // The next two are missing until 0092_release_103.sql is run.
   /** The real first day, when it differs from the calendar below. Used for the nearest occurrence only. */
   start_on?: string | null;
   texts?: Partial<Texts>;
