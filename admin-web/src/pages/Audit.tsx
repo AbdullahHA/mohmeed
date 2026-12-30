@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { messageTime } from '../lib/messageTime';
 import { supabase } from '../lib/supabase';
 import Drawer from '../components/Drawer';
 import DataTable, { type DataTableColumn } from '../components/DataTable';
@@ -71,7 +72,7 @@ export default function Audit() {
       label: 'الوقت',
       className: 'num text-xs text-muted-foreground',
       sortValue: (r) => new Date(r.at).getTime(),
-      render: (r) => new Date(r.at).toLocaleString('ar-SA-u-ca-gregory-nu-latn'),
+      render: (r) => messageTime(r.at),
     },
   ];
 
@@ -93,7 +94,7 @@ export default function Audit() {
       <Drawer open={selected != null} onClose={() => setSelected(null)} title="تفاصيل العملية">
         {selected ? (
           <div className="flex flex-col gap-4 text-sm">
-            <Field label="الوقت" value={new Date(selected.at).toLocaleString('ar-SA-u-ca-gregory-nu-latn')} />
+            <Field label="الوقت" value={messageTime(selected.at)} />
             <Field label="العضو" value={selected.actor_name ?? selected.actor_id} />
             <Field label="النوع" value={TYPE_LABELS[selected.type] ?? selected.type} />
             <Field label="العملية" value={selected.action} />

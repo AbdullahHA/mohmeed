@@ -296,14 +296,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         // only after the user comes back, so there's nothing left to do here.
         return { error: null };
       }
-      if (!data?.url) return { error: 'تعذّر بدء تسجيل الدخول', errorKind: 'auth' };
+      if (!data?.url) return { error: 'ما قدرنا نبدأ تسجيل الدخول', errorKind: 'auth' };
 
       const result = await WebBrowser.openAuthSessionAsync(data.url, redirectTo);
       if (result.type !== 'success' || !result.url) {
         if (result.type === 'cancel' || result.type === 'dismiss') {
           return { error: null }; // user backed out — not an error to surface
         }
-        return { error: 'تعذّر تسجيل الدخول بجوجل، حاول مرة ثانية', errorKind: 'auth' };
+        return { error: 'ما قدرنا ندخلك بجوجل، حاول مرة ثانية', errorKind: 'auth' };
       }
 
       const callbackUrl = new URL(result.url.replace('#', '?'));
@@ -321,7 +321,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         });
         return { error: setError?.message ?? null, errorKind: 'auth' };
       }
-      return { error: 'تعذّر إكمال تسجيل الدخول بجوجل', errorKind: 'auth' };
+      return { error: 'ما اكتمل الدخول بجوجل', errorKind: 'auth' };
     } catch (e: any) {
       return { error: e?.message ?? 'network error', errorKind: 'network' };
     }
@@ -346,7 +346,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       });
 
       if (!credential.identityToken) {
-        return { error: 'تعذّر تسجيل الدخول بآبل', errorKind: 'auth' };
+        return { error: 'ما قدرنا ندخلك بآبل', errorKind: 'auth' };
       }
 
       const { data, error } = await supabase.auth.signInWithIdToken({

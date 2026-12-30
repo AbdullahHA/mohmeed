@@ -3298,7 +3298,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         .eq('destination_id', destinationId);
       if (error) {
         setFavoriteDestinationIds((prev) => [...prev, destinationId]);
-        Alert.alert('صار خطأ', 'تعذّر إزالتها من محفوظاتك، حاول مرة ثانية.');
+        Alert.alert('صار خطأ', 'ما قدرنا نشيلها من محفوظاتك، حاول مرة ثانية.');
       } else logEvent('favorite_toggled', { destinationId, isFavorite: false });
     } else {
       setFavoriteDestinationIds((prev) => [...prev, destinationId]);
@@ -3307,7 +3307,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         .insert({ profile_id: profile.id, destination_id: destinationId });
       if (error) {
         setFavoriteDestinationIds((prev) => prev.filter((id) => id !== destinationId));
-        Alert.alert('صار خطأ', 'تعذّر حفظها، حاول مرة ثانية.');
+        Alert.alert('صار خطأ', 'ما انحفظت، حاول مرة ثانية.');
       } else logEvent('favorite_toggled', { destinationId, isFavorite: true });
     }
   };
@@ -3350,7 +3350,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       .eq('profile_id', profile.id);
     if (error && existing) {
       setLoyaltyMemberships((prev) => [existing, ...prev]);
-      Alert.alert('صار خطأ', 'تعذّر حذف بطاقة الولاء، حاول مرة ثانية.');
+      Alert.alert('صار خطأ', 'ما انحذفت العضوية، حاول مرة ثانية.');
     } else if (!error) logEvent('loyalty_membership_removed', { id });
   };
 
@@ -3376,7 +3376,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     const { error } = await supabase.from('wishlist_items').delete().eq('id', id).eq('profile_id', profile.id);
     if (error && existing) {
       setWishlist((prev) => [existing, ...prev]);
-      Alert.alert('صار خطأ', 'تعذّر إزالتها من محفوظاتك، حاول مرة ثانية.');
+      Alert.alert('صار خطأ', 'ما قدرنا نشيلها من محفوظاتك، حاول مرة ثانية.');
     } else if (!error) logEvent('wishlist_item_removed', { id });
   };
 
@@ -3445,7 +3445,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     const { error } = await supabase.from('personal_documents').delete().eq('id', id).eq('profile_id', profile.id);
     if (error && existing) {
       setPersonalDocuments((prev) => [...prev, existing].sort((a, b) => a.expiryDate.localeCompare(b.expiryDate)));
-      Alert.alert('صار خطأ', 'تعذّر حذف الوثيقة، حاول مرة ثانية.');
+      Alert.alert('صار خطأ', 'ما انحذفت الوثيقة، حاول مرة ثانية.');
     } else if (!error) {
       logEvent('personal_document_removed', { id });
     }
@@ -3555,14 +3555,14 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       })
       .select('id,venue_id,venue_name,venue_address,venue_category,lat,lng,is_private,note,photo_url,tagged_ids,created_at')
       .single();
-    if (error || !data) return { error: 'تعذّر تسجيل الوصول، حاول مرة ثانية' };
+    if (error || !data) return { error: 'تأكد من الاتصال وحاول مرة ثانية.' };
     setMyCheckIns((prev) => [mapCheckInRow(data), ...prev]);
     return { error: null };
   };
 
   const removeCheckIn = async (id: string): Promise<{ error: string | null }> => {
     const { data, error } = await supabase.from('check_ins').delete().eq('id', id).select('photo_url');
-    if (error || !data?.length) return { error: 'تعذّر حذف تسجيل الوصول. تأكد من الاتصال وحاول مرة ثانية.' };
+    if (error || !data?.length) return { error: 'ما انحذف تسجيل الوصول. تأكد من الاتصال وحاول مرة ثانية.' };
     setMyCheckIns((prev) => prev.filter((c) => c.id !== id));
     await removeOwnPhoto('check-in-photos', data[0].photo_url);
     return { error: null };

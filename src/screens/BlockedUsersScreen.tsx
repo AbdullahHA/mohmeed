@@ -81,7 +81,7 @@ export default function BlockedUsersScreen() {
       ) : status === 'failed' ? (
         <EmptyState
           icon="cloud-offline-outline"
-          title="تعذّر تحميل القائمة"
+          title="ما قدرنا نحمّل القائمة"
           subtitle="تأكد من الاتصال وحاول مرة ثانية."
           actionLabel="إعادة المحاولة"
           onAction={load}

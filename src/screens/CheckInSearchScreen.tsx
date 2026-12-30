@@ -105,7 +105,7 @@ export default function CheckInSearchScreen() {
       <View style={styles.searchRow}>
         <TextInput
           style={styles.input}
-          placeholder="ابحث عن المطاعم أو المقاهي أو الفعاليات"
+          placeholder="ابحث عن مطعم أو كوفي أو فعالية"
           placeholderTextColor={colors.textFaint}
           value={query}
           onChangeText={setQuery}

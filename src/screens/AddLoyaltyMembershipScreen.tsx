@@ -49,7 +49,7 @@ export default function AddLoyaltyMembershipScreen() {
     const ok = await addLoyaltyMembership({ airline: airline.trim(), memberNumber: memberNumber.trim() });
     setSubmitting(false);
     if (!ok) {
-      Alert.alert('تعذّر حفظ برنامج الولاء', 'حاول مرة ثانية.');
+      Alert.alert('ما انحفظت العضوية', 'حاول مرة ثانية.');
       return;
     }
     navigation.goBack();

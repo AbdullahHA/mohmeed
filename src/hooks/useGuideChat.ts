@@ -41,7 +41,7 @@ export function useGuideChat() {
         conversationId = (created?.id as string | undefined) ?? (await find());
       }
       if (!conversationId) {
-        Alert.alert('تعذّر بدء المحادثة', 'حاول مرة ثانية.');
+        Alert.alert('ما قدرنا نبدأ المحادثة', 'حاول مرة ثانية.');
         return;
       }
       navigation.navigate('TourGuideChat', { conversationId, guideId: guide.id, guideName: guide.full_name });

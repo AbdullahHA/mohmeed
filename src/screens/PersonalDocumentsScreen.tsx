@@ -123,7 +123,7 @@ export default function PersonalDocumentsScreen() {
     const ok = editingId ? await updatePersonalDocument(editingId, input) : await addPersonalDocument(input);
     setSubmitting(false);
     if (!ok) {
-      Alert.alert('تعذّر حفظ الوثيقة', 'حاول مرة ثانية.');
+      Alert.alert('ما انحفظت الوثيقة', 'حاول مرة ثانية.');
       return;
     }
     setFormVisible(false);

@@ -105,7 +105,7 @@ export default function CheckInVenueScreen() {
       const url = await pickAndUploadCheckInPhoto(profile.id);
       if (url) setPhotoUrl(url);
     } catch {
-      Alert.alert('تعذّر رفع الصورة', 'حاول مرة ثانية.');
+      Alert.alert('ما انرفعت الصورة', 'حاول مرة ثانية.');
     } finally {
       setUploadingPhoto(false);
     }
@@ -121,7 +121,7 @@ export default function CheckInVenueScreen() {
       const { error } = await checkInToVenue(venue, isPrivate, { note: note.trim(), photoUrl, taggedIds });
       setSubmitting(false);
       if (error) {
-        Alert.alert('تعذّر تسجيل الوصول', error);
+        Alert.alert('ما انحفظ تسجيل وصولك', error);
         return;
       }
       Alert.alert('تم تسجيل الوصول', `سجّلت وصولك إلى ${venue.name}`, [
@@ -162,7 +162,7 @@ export default function CheckInVenueScreen() {
 
         <TextInput
           style={styles.noteInput}
-          placeholder="شو أخبارك؟"
+          placeholder="وش أخبارك؟"
           placeholderTextColor={colors.textFaint}
           value={note}
           onChangeText={(t) => setNote(t.slice(0, NOTE_MAX))}

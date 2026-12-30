@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
+import { messageTime } from '../lib/messageTime';
 import { supabase } from '../lib/supabase';
 import { logAction } from '../lib/auditLog';
 import { fetchTripStats } from '../lib/tripStats';
@@ -224,7 +225,7 @@ export default function Notifications() {
               <div className="text-sm font-bold text-foreground">{item.title}</div>
               <div className="mt-0.5 text-xs text-muted-foreground">{item.body}</div>
               <div className="mt-1 text-xs text-muted-foreground">
-                {new Date(item.sent_at).toLocaleString('ar-SA-u-ca-gregory-nu-latn')} · {sentTo(item, reach.get(item.id))}
+                {messageTime(item.sent_at)} · {sentTo(item, reach.get(item.id))}
               </div>
             </div>
           ))

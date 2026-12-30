@@ -141,7 +141,7 @@ export default function TourGuideApplyScreen() {
     });
     setSaving(false);
     if (submitError) {
-      setError('تعذّر إرسال الطلب. تأكد من الاتصال وحاول مرة ثانية.');
+      setError('ما قدرنا نرسل الطلب. تأكد من الاتصال وحاول مرة ثانية.');
       return;
     }
     if (userId) maybeRequestPushPermission(userId, 'وصلنا طلبك. فعّل الإشعارات عشان يوصلك قرارنا ورسائل المسافرين.');
@@ -165,7 +165,7 @@ export default function TourGuideApplyScreen() {
         </View>
       ) : loadError ? (
         <View style={styles.center}>
-          <Text style={styles.hint}>تعذّر تحميل طلبك. تأكد من الاتصال وحاول مرة ثانية.</Text>
+          <Text style={styles.hint}>ما قدرنا نحمّل طلبك. تأكد من الاتصال وحاول مرة ثانية.</Text>
           <TouchableOpacity style={styles.primaryButton} activeOpacity={0.85} onPress={() => setRetryTick((t) => t + 1)}>
             <Text style={styles.primaryButtonText}>إعادة المحاولة</Text>
           </TouchableOpacity>
