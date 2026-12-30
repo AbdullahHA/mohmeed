@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
-import { supabase } from '../lib/supabase';
-import { fetchAll } from '../lib/fetchAll';
+import { Link } from 'react-router-dom';
+import { HANDLED_READ_HEADER, supabase } from '../lib/supabase';
+import LoadFailed from '../components/LoadFailed';
 import IconTile, { IconPicker } from '../components/IconTile';
 import { emojiIcon } from '../lib/glyphs';
 import { useToast } from '../context/ToastContext';
@@ -9,6 +10,7 @@ import { logAction } from '../lib/auditLog';
 import { useConfirm } from '../context/ConfirmContext';
 import { friendlyDbError } from '../lib/friendlyError';
 import { missingFields } from '../lib/missingFields';
+import { countOf, MEMBERS } from '../lib/arabicCount';
 
 type Row = { id: string; name: string; tagline: string; emoji: string; color: string; destination_id?: string | null; question?: string | null };
 
@@ -20,32 +22,33 @@ const EMPTY: Row = { id: '', name: '', tagline: '', emoji: '🧭', color: '#0151
 
 export default function Communities() {
   const [rows, setRows] = useState<Row[] | null>(null);
-  const [counts, setCounts] = useState<Record<string, number>>({});
+  const [counts, setCounts] = useState<Record<string, number> | null>(null);
   const [editing, setEditing] = useState<Row | null>(null);
   const [isNew, setIsNew] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [cities, setCities] = useState<{ id: string; name: string }[]>([]);
-  // The city column is added by 0086_communities.sql.
-  const [canSetCity, setCanSetCity] = useState(false);
+  const [failed, setFailed] = useState(false);
   const confirm = useConfirm();
   const { showToast } = useToast();
 
   const load = async () => {
-    const [{ data }, { error: noCityColumn }, { data: cityRows }] = await Promise.all([
-      supabase.from('communities').select('*').order('name'),
-      supabase.from('communities').select('destination_id').limit(1),
-      supabase.from('destinations').select('id,name').order('name'),
+    const [list, cityList, members] = await Promise.all([
+      supabase.from('communities').select('*').order('name').setHeader(HANDLED_READ_HEADER, '1'),
+      supabase.from('destinations').select('id,name').order('name').setHeader(HANDLED_READ_HEADER, '1'),
+      supabase.rpc('community_member_counts'),
     ]);
-    setRows(data ?? []);
-    setCanSetCity(!noCityColumn);
-    setCities(cityRows ?? []);
-    const members = await fetchAll<{ community_id: string }>((from, to) =>
-      supabase.from('community_members').select('community_id').order('community_id').order('profile_id').range(from, to)
+    // Without the cities a community would show "بدون", and its form couldn't keep its city.
+    const loadFailed = !!(list.error ?? cityList.error);
+    setFailed(loadFailed);
+    if (loadFailed) return;
+    setRows(list.data ?? []);
+    setCities(cityList.data ?? []);
+    setCounts(
+      members.error
+        ? null
+        : Object.fromEntries(((members.data ?? []) as { community_id: string; members: number }[]).map((m) => [m.community_id, Number(m.members)]))
     );
-    const tally: Record<string, number> = {};
-    for (const m of members) tally[m.community_id] = (tally[m.community_id] ?? 0) + 1;
-    setCounts(tally);
   };
 
   useEffect(() => {
@@ -79,7 +82,7 @@ export default function Communities() {
       tagline: editing.tagline.trim(),
       emoji: editing.emoji.trim() || '🧭',
       color: editing.color.trim() || '#0151e3',
-      ...(canSetCity ? { destination_id: editing.destination_id || null } : {}),
+      destination_id: editing.destination_id || null,
       ...questionChange,
     };
     const { error: saveError } = isNew
@@ -138,7 +141,7 @@ export default function Communities() {
       key: 'members',
       label: 'الأعضاء',
       className: 'num',
-      render: (c) => `${counts[c.id] ?? 0} عضو`,
+      render: (c) => (counts ? countOf(counts[c.id] ?? 0, MEMBERS) : '-'),
     },
     {
       key: 'city',
@@ -184,9 +187,8 @@ export default function Communities() {
       </div>
 
       <div className="mb-4 rounded-md bg-secondary p-3 text-xs leading-5 text-foreground">
-        الانضمام لمجتمع قائم يبقى فوري (مطابق لتجربة الدردشة الجماعية بالتطبيق). ما يحتاج موافقة هو{' '}
-        <strong>إنشاء</strong> مجتمع جديد — المستخدم يرسل طلبًا من التطبيق وتوافق عليه الإدارة من صفحة{' '}
-        «طلبات إنشاء مجتمعات».
+        أي أحد عنده حساب ينضم لأي مجتمع على طول. اللي يحتاج موافقتك هو <strong>إنشاء</strong> مجتمع جديد: يوصلك طلبه من التطبيق في صفحة{' '}
+        <Link to="/community-requests" className="font-semibold text-primary-ink underline">«طلبات إنشاء مجتمعات»</Link>.
       </div>
 
       {editing ? (
@@ -232,20 +234,18 @@ export default function Communities() {
             />
           </Field>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            {canSetCity ? (
-              <Field label="المدينة (تظهر أماكنها وفعالياتها ومرشديها داخل المجتمع)">
-                <select
-                  value={editing.destination_id ?? ''}
-                  onChange={(e) => setEditing({ ...editing, destination_id: e.target.value || null })}
-                  className="input"
-                >
-                  <option value="">بدون مدينة</option>
-                  {cities.map((d) => (
-                    <option key={d.id} value={d.id}>{d.name}</option>
-                  ))}
-                </select>
-              </Field>
-            ) : null}
+            <Field label="المدينة (تظهر أماكنها وفعالياتها ومرشديها داخل المجتمع)">
+              <select
+                value={editing.destination_id ?? ''}
+                onChange={(e) => setEditing({ ...editing, destination_id: e.target.value || null })}
+                className="input"
+              >
+                <option value="">بدون مدينة</option>
+                {cities.map((d) => (
+                  <option key={d.id} value={d.id}>{d.name}</option>
+                ))}
+              </select>
+            </Field>
             <Field label="اللون">
               <input type="color" value={editing.color} onChange={(e) => setEditing({ ...editing, color: e.target.value })} className="h-11 w-20 rounded-md" />
             </Field>
@@ -262,7 +262,9 @@ export default function Communities() {
         </div>
       ) : null}
 
-      <DataTable columns={columns} rows={rows} rowKey={(c) => c.id} onRowClick={openEdit} emptyMessage="ما فيه مجتمعات بعد" />
+      {error && !editing ? <p className="mb-4 text-sm text-destructive">{error}</p> : null}
+      {failed ? <LoadFailed onRetry={load} /> : null}
+      {failed && rows === null ? null : <DataTable columns={columns} rows={rows} rowKey={(c) => c.id} onRowClick={openEdit} emptyMessage="ما فيه مجتمعات بعد" />}
     </div>
   );
 }

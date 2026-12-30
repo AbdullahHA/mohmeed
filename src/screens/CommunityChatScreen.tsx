@@ -54,9 +54,19 @@ export default function CommunityChatScreen() {
 
   const community = communities.find((c) => c.id === communityId);
 
+  // A community opened after this list was read (their request was just accepted) isn't in it yet.
+  const [lookedAgain, setLookedAgain] = useState(false);
+  const missing = !community && !communitiesLoading && !communitiesFailed;
+  useEffect(() => {
+    if (!missing || lookedAgain) return;
+    void loadCommunities().finally(() => setLookedAgain(true));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [missing, lookedAgain]);
+
   if (!community) {
-    return communitiesFailed || communitiesLoading ? (
-      <NotFound title="ما فيه نت" subtitle="تأكد من اتصالك وحاول مرة ثانية" loading={communitiesLoading} onRetry={loadCommunities} />
+    const looking = communitiesLoading || (missing && !lookedAgain);
+    return communitiesFailed || looking ? (
+      <NotFound title="ما فيه نت" subtitle="تأكد من اتصالك وحاول مرة ثانية" loading={looking} onRetry={loadCommunities} />
     ) : (
       <NotFound title="ما لقينا المجتمع" />
     );

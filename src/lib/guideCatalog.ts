@@ -52,21 +52,34 @@ const EVENT_KINDS = [
   ['موسم', 'مواسم'],
   ['معرض', 'معارض'],
   ['سباق', 'سباقات'],
+  ['بطوله', 'بطولات'],
+  ['فورمولا'],
+  ['رالي'],
+  ['كاس'],
+  ['طنطوره'],
 ];
 
 const EXTRA_FILLER = [
   'فيه', 'فيها', 'عندكم', 'عندك', 'صاير', 'يصير', 'موجود', 'موجوده', 'متاح', 'متاحه', 'جديد', 'جديده', 'جاي', 'جايه', 'قادم', 'قادمه',
   'حلوه', 'سياحي', 'سياحيه', 'سياحيين', 'سياحيون', 'جاهزه', 'معتمد', 'معتمدين', 'متي', 'تاريخ', 'يتكلم', 'يتكلمون',
-  'لغه', 'هناك', 'كل', 'الي', 'اللي', 'و', 'او', 'مع', 'ل', 'رحله', 'رحلات',
+  'لغه', 'نحتفل', 'احتفل', 'احتفالات', 'هناك', 'كل', 'الي', 'اللي', 'و', 'او', 'مع', 'ل', 'رحله', 'رحلات',
 ];
 
 const MONTHS = [
   'يناير', 'فبراير', 'مارس', 'ابريل', 'مايو', 'يونيو', 'يوليو', 'اغسطس', 'سبتمبر', 'اكتوبر', 'نوفمبر', 'ديسمبر',
 ];
 
+// "شهر 2" and "شهر اثنين" are how many people say February.
+const MONTH_NUMBERS = [
+  ['1', 'واحد'], ['2', 'اثنين', 'ثنين'], ['3', 'ثلاثه', 'ثلاث'], ['4', 'اربعه', 'اربع'], ['5', 'خمسه', 'خمس'], ['6', 'سته', 'ست'],
+  ['7', 'سبعه', 'سبع'], ['8', 'ثمانيه', 'ثمان'], ['9', 'تسعه', 'تسع'], ['10', 'عشره', 'عشر'], ['11', 'احدعش'], ['12', 'اثنعش', 'اطنعش'],
+];
+
 const WEEKDAYS = [
   ['الاحد'], ['الاثنين', 'الاتنين'], ['الثلاثاء', 'الثلاثا'], ['الاربعاء', 'الاربعا'], ['الخميس'], ['الجمعه'], ['السبت'],
 ];
+
+const WHATS_ON_WORDS = ['فيه', 'يصير', 'صاير', 'عندكم', 'نحتفل', 'احتفل', 'احتفالات'];
 
 type Period = { from: Date; to: Date; label: string };
 
@@ -112,6 +125,18 @@ export function readPeriod(words: string[], now = new Date()): { period: Period 
     }
     return { period: { from: now, to: dayStart(now, 7), label: 'خلال 7 أيام' }, rest };
   }
+  const saidYear = Number(p.find((w) => /^20\d\d$/.test(w))) || null;
+  const byName = MONTHS.findIndex((m) => p.includes(m));
+  const number = byName < 0 ? p[p.indexOf('شهر') + 1] : undefined;
+  const month = byName >= 0 ? byName : has('شهر') && number ? MONTH_NUMBERS.findIndex((names) => names.includes(number)) : -1;
+  if (month >= 0) {
+    const year = saidYear ?? now.getFullYear() + (month < now.getMonth() ? 1 : 0);
+    const start = new Date(year, month, 1);
+    return {
+      period: { from: start > now ? start : now, to: new Date(year, month + 1, 1), label: `في ${MONTHS[month]}` },
+      rest: without('شهر', byName >= 0 ? MONTHS[month] : number!, String(year)),
+    };
+  }
   // "شهر العسل" is a kind of trip, not a date.
   if (has('شهر') && !has('عسل')) {
     const start = next ? new Date(now.getFullYear(), now.getMonth() + 1, 1) : now;
@@ -120,13 +145,22 @@ export function readPeriod(words: string[], now = new Date()): { period: Period 
       rest: without('شهر', ...THIS, ...NEXT),
     };
   }
-  const month = MONTHS.findIndex((m) => p.includes(m));
-  if (month >= 0) {
-    const year = now.getFullYear() + (month < now.getMonth() ? 1 : 0);
-    const start = new Date(year, month, 1);
+  if (has('راس', 'براس', 'لراس') && has('سنه') && !has('هجري', 'هجريه')) {
+    // The night of 31 December and the day after it.
+    const eve = new Date(now.getFullYear() - (now.getMonth() === 0 && now.getDate() === 1 ? 1 : 0), 11, 31);
     return {
-      period: { from: start > now ? start : now, to: new Date(year, month + 1, 1), label: `في ${MONTHS[month]}` },
-      rest: without(MONTHS[month]),
+      period: { from: eve > now ? eve : now, to: dayStart(eve, 2), label: 'ليلة رأس السنة' },
+      rest: without('راس', 'براس', 'لراس', 'سنه', 'ليله', 'يوم', 'ميلادي', 'ميلاديه'),
+    };
+  }
+  if (saidYear || words.includes('هالسنه') || (has('سنه') && has(...THIS, ...NEXT, 'جديد', 'جديده'))) {
+    // In January the new year is the one that just began.
+    const newYear = has('جديد', 'جديده') && now.getMonth() > 0;
+    const year = saidYear ?? now.getFullYear() + (next || newYear ? 1 : 0);
+    const start = new Date(year, 0, 1);
+    return {
+      period: { from: start > now ? start : now, to: new Date(year + 1, 0, 1), label: `في ${year}` },
+      rest: without('سنه', String(year), 'جديد', 'جديده', ...THIS, ...NEXT),
     };
   }
   // "الاثنين" with its article: "اثنين" is a number, and "احد" is someone.
@@ -193,7 +227,7 @@ export function readCatalogQuestion(
   let needsMatch = false;
   if (!topic) {
     // "وش فيه بالرياض هالأسبوع؟" names no event, but asks for nothing else.
-    const asksWhatsOn = !!timed.period && core.length === 0 && words.some((w) => ['فيه', 'يصير', 'صاير', 'عندكم'].includes(w));
+    const asksWhatsOn = !!timed.period && core.length === 0 && words.some((w) => WHATS_ON_WORDS.includes(w));
     const kind = core.some((w) => EVENT_KINDS.flat().some((k) => sameWord(w, k)));
     if (!asksWhatsOn && !kind) return null;
     topic = 'events';
@@ -311,7 +345,10 @@ async function answer(
     if (filters.length > 0 && wanted.length === 0) return null;
     if (needsMatch && wanted.length === 0) return null;
     const inPeriod = period
-      ? wanted.filter((e) => new Date(e.starts_at) < period.to && new Date(e.ends_at) >= period.from)
+      ? wanted
+          .filter((e) => new Date(e.starts_at) < period.to && new Date(e.ends_at) >= period.from)
+          // What happens only then comes before a season that has been on for months.
+          .sort((a, b) => Number(new Date(b.starts_at) >= period.from) - Number(new Date(a.starts_at) >= period.from))
       : wanted;
     const card = (e: EventRow): GuideCard => ({
       kind: 'event',

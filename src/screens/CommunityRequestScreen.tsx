@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   SafeAreaView,
   View,
@@ -10,6 +10,7 @@ import {
   KeyboardAvoidingView,
   Platform,
 } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import Text from '../components/Text';
 import BackButton, { HeaderSpacer } from '../components/BackButton';
 import StatusPill from '../components/StatusPill';
@@ -19,9 +20,10 @@ import { EMOJI_ICONS } from '../theme/glyphs';
 import { Alert } from '../lib/alert';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { fontSize, radius, spacing, type ThemeColors } from '../theme/colors';
+import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import { useAppState } from '../context/AppState';
+import { useUnsavedChanges } from '../hooks/useUnsavedChanges';
 import type { RootStackParamList } from '../navigation/types';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
@@ -33,15 +35,22 @@ export default function CommunityRequestScreen() {
   const navigation = useNavigation<Nav>();
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  const { communityRequests, submitCommunityRequest } = useAppState();
+  const { communityRequests, loadCommunityRequests, submitCommunityRequest } = useAppState();
   const [name, setName] = useState('');
   const [tagline, setTagline] = useState('');
   const [emoji, setEmoji] = useState('🧭');
   const [reason, setReason] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
+  // Someone may have answered it since the app opened.
+  useEffect(() => {
+    void loadCommunityRequests();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const ready = name.trim().length >= 2 && !!tagline.trim() && !!reason.trim();
   const hasPending = communityRequests.some((r) => r.status === 'pending');
+  useUnsavedChanges(!hasPending && !!(name.trim() || tagline.trim() || reason.trim()), 'طلبك ما انرسل للحين، ولو طلعت بيروح اللي كتبته.');
 
   const handleSubmit = async () => {
     if (!ready || submitting) return;
@@ -75,27 +84,38 @@ export default function CommunityRequestScreen() {
 
         {communityRequests.length > 0 ? (
           <View style={styles.requestsList}>
-            {communityRequests.map((r) => (
-              <View key={r.id} style={styles.requestRow}>
-                <IconTile emoji={r.emoji} size={40} />
-                <Text style={styles.requestName} numberOfLines={1}>{r.name}</Text>
-                <StatusPill tone={STATUS_TONE[r.status]} label={STATUS_LABEL[r.status]} />
-              </View>
-            ))}
+            {communityRequests.map((r) => {
+              const opensAs = r.status === 'approved' ? r.communityId : null;
+              return (
+                <TouchableOpacity
+                  key={r.id}
+                  style={styles.requestRow}
+                  activeOpacity={0.8}
+                  disabled={!opensAs}
+                  accessibilityRole={opensAs ? 'button' : undefined}
+                  onPress={() => opensAs && navigation.navigate('CommunityChat', { communityId: opensAs })}
+                >
+                  <IconTile emoji={r.emoji} size={40} />
+                  <Text style={styles.requestName} numberOfLines={1}>{r.name}</Text>
+                  <StatusPill tone={STATUS_TONE[r.status]} label={STATUS_LABEL[r.status]} />
+                  {opensAs ? <Ionicons name="chevron-back" size={iconSize.sm} color={colors.textMuted} /> : null}
+                </TouchableOpacity>
+              );
+            })}
           </View>
         ) : null}
 
         {hasPending ? (
           <View style={styles.pendingNotice}>
-            <Text style={styles.pendingNoticeText}>عندك طلب قيد المراجعة حاليًا. راح نرد عليك قبل ما تقدر ترسل طلب جديد.</Text>
+            <Text style={styles.pendingNoticeText}>طلبك وصلنا ونراجعه الحين. بعد ما نرد عليك تقدر ترسل طلب ثاني.</Text>
           </View>
         ) : (
           <>
             <Field label="اسم المجتمع">
-              <TextInput style={styles.input} value={name} onChangeText={setName} textAlign="right" maxLength={60} />
+              <TextInput style={styles.input} accessibilityLabel="اسم المجتمع" placeholder="مثل: محبين الدرعية" placeholderTextColor={colors.textFaint} value={name} onChangeText={setName} textAlign="right" maxLength={60} />
             </Field>
             <Field label="وصف قصير">
-              <TextInput style={styles.input} value={tagline} onChangeText={setTagline} textAlign="right" maxLength={120} />
+              <TextInput style={styles.input} accessibilityLabel="وصف قصير" placeholder="مثل: جلسات ومطاعم وفعاليات الدرعية" placeholderTextColor={colors.textFaint} value={tagline} onChangeText={setTagline} textAlign="right" maxLength={120} />
             </Field>
             <Field label="الأيقونة">
               <RtlScrollRow contentContainerStyle={styles.iconRow} keyboardShouldPersistTaps="handled">
@@ -116,6 +136,7 @@ export default function CommunityRequestScreen() {
             <Field label="ليش تبي تنشئ هذا المجتمع؟">
               <TextInput
                 style={[styles.input, styles.multiline]}
+                accessibilityLabel="ليش تبي تنشئ هذا المجتمع؟"
                 value={reason}
                 onChangeText={setReason}
                 textAlign="right"
@@ -124,7 +145,9 @@ export default function CommunityRequestScreen() {
               />
             </Field>
 
+            {ready ? null : <Text style={styles.needed}>اكتب الاسم والوصف والسبب عشان ترسل الطلب.</Text>}
             <TouchableOpacity
+              accessibilityRole="button"
               style={[styles.submitButton, !ready && styles.submitDisabled]}
               disabled={!ready || submitting}
               onPress={handleSubmit}
@@ -172,6 +195,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     paddingVertical: spacing.md,
     color: colors.text,
     fontSize: fontSize.bodyLg,
+    textAlign: 'right',
   },
   multiline: { minHeight: 80, textAlignVertical: 'top' },
   submitButton: {
@@ -181,6 +205,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     alignItems: 'center',
     marginTop: spacing.sm,
   },
+  needed: { color: colors.textMuted, fontSize: fontSize.body, textAlign: 'right', lineHeight: 20 },
   submitDisabled: { opacity: 0.5 },
   submitText: { color: colors.textOnPrimary, fontSize: fontSize.bodyLg, fontWeight: '700' },
   iconRow: { flexDirection: 'row-reverse', gap: spacing.sm },

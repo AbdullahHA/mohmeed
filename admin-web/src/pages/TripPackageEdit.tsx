@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
+import { EditLoadFailed } from '../components/LoadFailed';
 import { supabase } from '../lib/supabase';
 import { logAction } from '../lib/auditLog';
 import { friendlyDbError } from '../lib/friendlyError';
@@ -32,6 +33,8 @@ export default function TripPackageEdit() {
   const [days, setDays] = useState(0);
   const [cityImage, setCityImage] = useState('');
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
+  const [version, setVersion] = useState(0);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -44,6 +47,7 @@ export default function TripPackageEdit() {
         .select('title,description,image_url,itinerary,is_active,destination_id')
         .eq('id', id)
         .single();
+      setFailed(!data);
       if (data) {
         const itinerary = (data.itinerary ?? []) as PlanStep[];
         setForm({ title: data.title, description: data.description, image_url: data.image_url, is_active: data.is_active });
@@ -55,7 +59,7 @@ export default function TripPackageEdit() {
       }
       setLoading(false);
     })();
-  }, [id]);
+  }, [id, version]);
 
   const change = (key: number, fields: Partial<PlanStep>) =>
     setSteps((prev) => prev.map((s) => (s.key === key ? { ...s, ...fields } : s)));
@@ -117,6 +121,7 @@ export default function TripPackageEdit() {
   };
 
   if (loading) return <div className="text-sm text-muted-foreground">جاري التحميل...</div>;
+  if (failed) return <EditLoadFailed onRetry={() => setVersion((v) => v + 1)} />;
   if (!form) return <div className="text-sm text-muted-foreground">ما لقينا هذي الرحلة.</div>;
 
   const noDay = steps.filter((s) => !s.day);

@@ -253,6 +253,8 @@ export type CommunityRequest = {
   emoji: string;
   reason: string;
   status: CommunityRequestStatus;
+  /** The community it became, once accepted. */
+  communityId: string | null;
   createdAt: number;
 };
 

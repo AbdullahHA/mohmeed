@@ -10,6 +10,7 @@ import { ANSWERS_SUGGESTIONS, canAccess } from '../lib/roles';
 import { usePreviewRole } from '../context/PreviewRoleContext';
 import { useConfirm } from '../context/ConfirmContext';
 import { useToast } from '../context/ToastContext';
+import LoadFailed from '../components/LoadFailed';
 import DataTable, { type DataTableColumn } from '../components/DataTable';
 
 type Suggestion = {
@@ -72,17 +73,6 @@ export default function PlaceSuggestions() {
       ) : null}
 
       {tab === 'suggestions' ? <Suggestions /> : <MissedSearches canClear={canAnswer} canAdd={canAccess(displayRole, '/places')} />}
-    </div>
-  );
-}
-
-function LoadFailed({ onRetry }: { onRetry: () => void }) {
-  return (
-    <div role="alert" className="surface-card mb-4 flex items-center justify-between gap-3 p-4 text-sm text-destructive">
-      <span>ما قدرنا نحمّل القائمة.</span>
-      <button type="button" onClick={onRetry} className="shrink-0 font-bold underline">
-        إعادة المحاولة
-      </button>
     </div>
   );
 }

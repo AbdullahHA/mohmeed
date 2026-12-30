@@ -7,6 +7,7 @@ export const DEVICES: Forms = { one: 'جهاز واحد', two: 'جهازين', f
 export const HOURS: Forms = { one: 'ساعة', two: 'ساعتين', few: 'ساعات', many: 'ساعة' };
 export const DAYS: Forms = { one: 'يوم واحد', two: 'يومين', few: 'أيام', many: 'يوم' };
 export const REPORTS: Forms = { one: 'بلاغ واحد', two: 'بلاغين', few: 'بلاغات', many: 'بلاغ' };
+export const MEMBERS: Forms = { one: 'عضو واحد', two: 'عضوين', few: 'أعضاء', many: 'عضو' };
 
 /** Arabic counting: مكان واحد، مكانين، 5 أماكن، 12 مكان. Same rule as src/lib/arabicCount.ts in the app. */
 export function countOf(n: number, forms: Forms): string {

@@ -285,6 +285,7 @@ type AppStateValue = {
   resetGuideConversation: () => void;
   joinCommunity: (communityId: string) => Promise<{ error: string | null }>;
   leaveCommunity: (communityId: string) => Promise<{ error: string | null }>;
+  loadCommunityRequests: () => Promise<void>;
   submitCommunityRequest: (input: NewCommunityRequestInput) => Promise<{ error: string | null }>;
   reportCommunityMessage: (communityId: string, messageId: string, reason: string) => Promise<{ error: string | null }>;
   reportCommunityMember: (communityId: string, memberId: string, reason: string) => Promise<{ error: string | null }>;
@@ -3125,11 +3126,13 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       setCommunityRequests([]);
       return;
     }
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from('community_requests')
-      .select('id,name,tagline,emoji,reason,status,created_at')
+      .select('id,name,tagline,emoji,reason,status,community_id,created_at')
       .eq('requester_id', profile.id)
       .order('created_at', { ascending: false });
+    // Offline, what's shown stays: an empty list would offer the form to someone still waiting.
+    if (error) return;
     setCommunityRequests(
       (data ?? []).map((r: any) => ({
         id: r.id,
@@ -3138,6 +3141,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         emoji: r.emoji,
         reason: r.reason,
         status: r.status,
+        communityId: r.community_id ?? null,
         createdAt: new Date(r.created_at).getTime(),
       }))
     );
@@ -3713,6 +3717,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       resetGuideConversation,
       joinCommunity,
       leaveCommunity,
+      loadCommunityRequests,
       submitCommunityRequest,
       reportCommunityMessage,
       reportCommunityMember,

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { EditLoadFailed } from '../components/LoadFailed';
 import { supabase } from '../lib/supabase';
 import { fetchAll } from '../lib/fetchAll';
 import { logAction } from '../lib/auditLog';
@@ -55,6 +56,8 @@ export default function EventEdit() {
   /** The event's city when it isn't one of our destinations. It stays in the list. */
   const [otherCity, setOtherCity] = useState<string | null>(null);
   const [loading, setLoading] = useState(!isNew);
+  const [failed, setFailed] = useState(false);
+  const [version, setVersion] = useState(0);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -74,6 +77,7 @@ export default function EventEdit() {
     (async () => {
       // The times can't be shown before the city's time zone is known.
       const [{ data }, allCities] = await Promise.all([supabase.from('events').select('*').eq('id', id).single(), readCities]);
+      setFailed(!data);
       if (data) {
         const eventCity = findCity(allCities, data.city);
         const zone = zoneOf(eventCity);
@@ -95,7 +99,7 @@ export default function EventEdit() {
       }
       setLoading(false);
     })();
-  }, [id, isNew]);
+  }, [id, isNew, version]);
 
   const city = findCity(cities, form.city);
   const zone = zoneOf(city);
@@ -161,6 +165,7 @@ export default function EventEdit() {
   };
 
   if (loading) return <div className="text-sm text-muted-foreground">جاري التحميل...</div>;
+  if (failed) return <EditLoadFailed onRetry={() => setVersion((v) => v + 1)} />;
 
   return (
     <div className="max-w-xl">

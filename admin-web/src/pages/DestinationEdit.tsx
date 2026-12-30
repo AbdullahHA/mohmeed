@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
+import { EditLoadFailed } from '../components/LoadFailed';
 import { HANDLED_READ_HEADER, supabase } from '../lib/supabase';
 import { parseNumber } from '../lib/parseNumber';
 import { logAction } from '../lib/auditLog';
@@ -35,10 +36,10 @@ const INTERESTS = ['مغامرة', 'شواطئ', 'ثقافة', 'عائلي', 'ر
 // What fits on the city's card in the app.
 const TAGLINE_LIMIT = 25;
 
-/** Rows of `table` that belong to this city, or null when they can't be counted. */
-async function countIn(table: 'places' | 'visited_stamps', destinationId: string): Promise<number | null> {
+/** The city's places, or null when they can't be counted. */
+async function countPlaces(destinationId: string): Promise<number | null> {
   const { count, error } = await supabase
-    .from(table)
+    .from('places')
     .select('destination_id', { count: 'exact', head: true })
     .eq('destination_id', destinationId)
     .setHeader(HANDLED_READ_HEADER, '1')
@@ -46,13 +47,12 @@ async function countIn(table: 'places' | 'visited_stamps', destinationId: string
   return error ? null : count;
 }
 
-/** Every traveler's stamps. Before 0095_release_104.sql is run, the rows themselves are counted. */
+/** Every traveler's stamps. */
 async function countStamps(destinationId: string): Promise<number | null> {
   const { data, error } = await supabase
     .rpc('admin_stamp_count', { _destination_id: destinationId })
     .abortSignal(AbortSignal.timeout(8000));
-  if (error) return ['PGRST202', '42883'].includes(error.code) ? countIn('visited_stamps', destinationId) : null;
-  return data;
+  return error ? null : data;
 }
 
 const EMPTY: FormState = {
@@ -75,10 +75,12 @@ export default function DestinationEdit() {
   const navigate = useNavigate();
   const confirm = useConfirm();
   const [form, setForm] = useState<FormState>(EMPTY);
-  // As saved in the database. Null until 0093_release_103b.sql is run, and the switch is not shown.
+  // As saved in the database. Null for a new city, and the switch is not shown.
   const [savedHidden, setSavedHidden] = useState<boolean | null>(null);
   const [hidden, setHidden] = useState(false);
   const [loading, setLoading] = useState(!isNew);
+  const [failed, setFailed] = useState(false);
+  const [version, setVersion] = useState(0);
   const [saving, setSaving] = useState(false);
   const [counting, setCounting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -88,20 +90,17 @@ export default function DestinationEdit() {
   useEffect(() => {
     if (isNew) return;
     (async () => {
-      const withHidden = await supabase
+      const { data } = await supabase
         .from('destinations')
         .select(`${COLUMNS},is_hidden`)
         .eq('id', id)
         .setHeader(HANDLED_READ_HEADER, '1')
         .single();
-      if (withHidden.data) {
-        setSavedHidden(withHidden.data.is_hidden);
-        setHidden(withHidden.data.is_hidden);
-      }
-      const { data } = withHidden.error
-        ? await supabase.from('destinations').select(COLUMNS).eq('id', id).single()
-        : withHidden;
+      // An empty form here would look like the city lost everything it had.
+      setFailed(!data);
       if (data) {
+        setSavedHidden(data.is_hidden);
+        setHidden(data.is_hidden);
         setForm({
           ...(data as any),
           best_months: data.best_months ?? [],
@@ -113,7 +112,7 @@ export default function DestinationEdit() {
       }
       setLoading(false);
     })();
-  }, [id, isNew]);
+  }, [id, isNew, version]);
 
   const taglineLength = [...form.tagline.trim()].length;
 
@@ -162,7 +161,7 @@ export default function DestinationEdit() {
   const handleDelete = async () => {
     if (!id) return;
     setCounting(true);
-    const [places, stamps] = await Promise.all([countIn('places', id), countStamps(id)]);
+    const [places, stamps] = await Promise.all([countPlaces(id), countStamps(id)]);
     setCounting(false);
     const description = [
       savedHidden === false ? 'الأفضل تخفيها: أطفئ «ظاهرة في التطبيق» واحفظ، وترجعها متى ما بغيت.\n' : null,
@@ -184,6 +183,7 @@ export default function DestinationEdit() {
   };
 
   if (loading) return <div className="text-sm text-muted-foreground">جاري التحميل...</div>;
+  if (failed) return <EditLoadFailed onRetry={() => setVersion((v) => v + 1)} />;
 
   return (
     <div className="max-w-xl">

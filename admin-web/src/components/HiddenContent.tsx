@@ -28,8 +28,7 @@ async function readHidden(): Promise<{ items: Item[]; total: number } | null> {
     .limit(PAGE_SIZE)
     .setHeader(HANDLED_READ_HEADER, '1')
     .overrideTypes<Row[], { merge: false }>();
-  // The table comes with 0094_release_january.sql.
-  if (error) return ['PGRST205', '42P01'].includes(error.code) ? { items: [], total: 0 } : null;
+  if (error) return null;
   const authors = [...new Set(data.flatMap((r) => r.reported_user_id ?? []))];
   const [{ data: people }, { found, checked }] = await Promise.all([
     authors.length ? supabase.from('profiles').select('id,name').in('id', authors) : { data: [] },

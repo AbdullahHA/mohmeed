@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams, useLocation } from 'react-router-dom';
+import { EditLoadFailed } from '../components/LoadFailed';
 import { supabase } from '../lib/supabase';
 import { parseNumber } from '../lib/parseNumber';
 import { logAction } from '../lib/auditLog';
@@ -62,6 +63,8 @@ export default function PlaceEdit() {
   const [inserted, setInserted] = useState(false);
   const [destinations, setDestinations] = useState<Destination[]>([]);
   const [loading, setLoading] = useState(!isNew);
+  const [failed, setFailed] = useState(false);
+  const [version, setVersion] = useState(0);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -83,6 +86,7 @@ export default function PlaceEdit() {
         .select('*')
         .eq('id', id)
         .single();
+      setFailed(!data);
       if (data) {
         setForm({
           id: data.id,
@@ -102,7 +106,7 @@ export default function PlaceEdit() {
       }
       setLoading(false);
     })();
-  }, [id, isNew]);
+  }, [id, isNew, version]);
 
   const handleSave = async () => {
     const missing = missingFields({ المعرّف: form.id, الوجهة: form.destination_id, الاسم: form.name });
@@ -168,6 +172,7 @@ export default function PlaceEdit() {
   };
 
   if (loading) return <div className="text-sm text-muted-foreground">جاري التحميل...</div>;
+  if (failed) return <EditLoadFailed onRetry={() => setVersion((v) => v + 1)} />;
 
   return (
     <div className="max-w-xl">

@@ -23,7 +23,7 @@ async function countOpen({ table, column, value }: Source): Promise<number | nul
   return count;
 }
 
-/** What reports hid and nobody decided on yet. Zero until 0094_release_january.sql is run. */
+/** What reports hid and nobody decided on yet. */
 async function countHidden(): Promise<number | null> {
   const { count, error } = await supabase
     .from('hidden_content')

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { supabase } from '../lib/supabase';
+import { HANDLED_READ_HEADER, supabase } from '../lib/supabase';
+import LoadFailed from '../components/LoadFailed';
 import IconTile from '../components/IconTile';
 import { emojiIcon } from '../lib/glyphs';
 import { logAction } from '../lib/auditLog';
@@ -20,6 +21,15 @@ type Row = {
   requester_name?: string;
 };
 
+// The same words and colors as the app's request page.
+const STATUS: Record<Row['status'], { label: string; tone: string }> = {
+  pending: { label: 'قيد المراجعة', tone: 'bg-warning-soft text-warning-ink' },
+  approved: { label: 'تم القبول', tone: 'bg-success-soft text-success-ink' },
+  rejected: { label: 'مرفوض', tone: 'bg-destructive-soft text-destructive-ink' },
+};
+
+const day = (iso: string) => new Date(iso).toLocaleDateString('ar-SA-u-ca-gregory-nu-latn');
+
 function slugify(name: string) {
   const base = name
     .trim()
@@ -33,13 +43,17 @@ export default function CommunityRequests() {
   const [rows, setRows] = useState<Row[] | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
   const confirm = useConfirm();
 
   const load = async () => {
-    const { data } = await supabase
+    const { data, error: loadError } = await supabase
       .from('community_requests')
       .select('id,requester_id,name,tagline,emoji,reason,status,created_at,community_id')
-      .order('created_at', { ascending: false });
+      .order('created_at', { ascending: false })
+      .setHeader(HANDLED_READ_HEADER, '1');
+    setFailed(!!loadError);
+    if (loadError) return;
     const requesterIds = Array.from(new Set((data ?? []).map((r) => r.requester_id)));
     const { data: profiles } = requesterIds.length
       ? await supabase.from('profiles').select('id,name').in('id', requesterIds)
@@ -131,6 +145,8 @@ export default function CommunityRequests() {
   const pending = (rows ?? []).filter((r) => r.status === 'pending');
   const reviewed = (rows ?? []).filter((r) => r.status !== 'pending');
 
+  const requester = (r: Row) => `${r.requester_name ?? 'بدون اسم'} · ${day(r.created_at)}`;
+
   const pendingColumns: DataTableColumn<Row>[] = [
     {
       key: 'name',
@@ -150,7 +166,7 @@ export default function CommunityRequests() {
       key: 'requester',
       label: 'الطالب',
       className: 'text-xs text-muted-foreground',
-      render: (r) => `${r.requester_name ?? r.requester_id} · ${new Date(r.created_at).toLocaleDateString('ar-SA-u-ca-gregory-nu-latn')}`,
+      render: requester,
     },
     {
       key: 'actions',
@@ -196,12 +212,9 @@ export default function CommunityRequests() {
     {
       key: 'status',
       label: 'الحالة',
-      render: (r) => (
-        <span className={`text-xs font-semibold ${r.status === 'approved' ? 'text-primary' : 'text-destructive'}`}>
-          {r.status === 'approved' ? 'تمت الموافقة' : 'مرفوض'}
-        </span>
-      ),
+      render: (r) => <span className={`badge ${STATUS[r.status].tone}`}>{STATUS[r.status].label}</span>,
     },
+    { key: 'requester', label: 'الطالب', className: 'text-xs text-muted-foreground', render: requester },
   ];
 
   return (
@@ -215,8 +228,9 @@ export default function CommunityRequests() {
 
       {error ? <p className="mb-4 text-sm text-destructive">{error}</p> : null}
 
+      {failed ? <LoadFailed onRetry={load} /> : null}
       <div className="mb-6">
-        <DataTable columns={pendingColumns} rows={rows === null ? null : pending} rowKey={(r) => r.id} emptyMessage="ما فيه طلبات قيد المراجعة" />
+        {failed && rows === null ? null : <DataTable columns={pendingColumns} rows={rows === null ? null : pending} rowKey={(r) => r.id} emptyMessage="ما فيه طلبات قيد المراجعة" />}
       </div>
 
       {reviewed.length > 0 ? (

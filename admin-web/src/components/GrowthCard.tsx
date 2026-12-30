@@ -26,8 +26,7 @@ export default function GrowthCard({ withoutTeam }: { withoutTeam: boolean }) {
       .then(({ data, error }) => {
         if (!active) return;
         setStats(data);
-        // Before the database update the function doesn't exist, and the card stays hidden.
-        setFailed(error !== null && !['PGRST202', '42883'].includes(error.code));
+        setFailed(error !== null);
       });
     return () => {
       active = false;

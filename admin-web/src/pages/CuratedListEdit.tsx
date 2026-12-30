@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
+import { EditLoadFailed } from '../components/LoadFailed';
 import { supabase } from '../lib/supabase';
 import { IconPicker } from '../components/IconTile';
 import { logAction } from '../lib/auditLog';
@@ -29,6 +30,8 @@ export default function CuratedListEdit() {
   const [form, setForm] = useState<FormState>(EMPTY);
   const [items, setItems] = useState<Item[]>([]);
   const [loading, setLoading] = useState(!isNew);
+  const [failed, setFailed] = useState(false);
+  const [version, setVersion] = useState(0);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [itemsError, setItemsError] = useState<string | null>(null);
@@ -54,6 +57,7 @@ export default function CuratedListEdit() {
         .select('title,icon,method,season_start,season_end,is_published')
         .eq('id', id)
         .single();
+      setFailed(!data);
       if (data) {
         setForm({
           title: data.title,
@@ -67,7 +71,7 @@ export default function CuratedListEdit() {
       }
       setLoading(false);
     })();
-  }, [id, isNew]);
+  }, [id, isNew, version]);
 
   useEffect(() => {
     const q = query.trim();
@@ -167,6 +171,7 @@ export default function CuratedListEdit() {
   };
 
   if (loading) return <div className="text-sm text-muted-foreground">جاري التحميل...</div>;
+  if (failed) return <EditLoadFailed onRetry={() => setVersion((v) => v + 1)} />;
 
   return (
     <div className="max-w-xl">

@@ -2,20 +2,16 @@ import { supabase } from './supabase';
 import { downloadFile } from './csv';
 import { friendlyDbError } from './friendlyError';
 
-const FUNCTION_MISSING = 'PGRST202';
-
 /** The ids of the account with exactly this email. Owner only. */
 export async function findAccountByEmail(email: string): Promise<{ ids: string[]; error: string | null }> {
   const { data, error } = await supabase.rpc('admin_find_account', { _email: email });
   if (!error) return { ids: ((data ?? []) as { id: string }[]).map((r) => r.id), error: null };
-  if (error.code === FUNCTION_MISSING) return { ids: [], error: 'البحث بالإيميل ما اشتغل للحين.' };
   return { ids: [], error: `ما قدرنا نبحث بالإيميل. ${friendlyDbError(error)}` };
 }
 
 /** Downloads everything we keep about someone, as one Arabic page. Returns what went wrong, or null. */
 export async function downloadAccountData(userId: string, username: string): Promise<string | null> {
   const { data, error } = await supabase.rpc('admin_export_account', { _id: userId });
-  if (error?.code === FUNCTION_MISSING) return 'تنزيل النسخة ما اشتغل للحين.';
   if (error) return `ما نزلت النسخة. ${error.message.includes('not_owner') ? 'هذي لمالك النظام بس.' : friendlyDbError(error)}`;
   if (!data) return 'ما لقينا بيانات لهذا الحساب.';
   downloadFile(`yalla-nsafer-my-data-${username}.html`, new Blob([myDataPage(data as MyData)], { type: 'text/html;charset=utf-8' }));
