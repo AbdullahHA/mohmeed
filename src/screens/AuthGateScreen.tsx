@@ -28,6 +28,7 @@ import { useAuth } from '../context/AuthContext';
 import { countGuest } from '../lib/analytics';
 import { MIN_PASSWORD, PASSWORD_HINT, friendlyAuthError, RESERVED_NAME_MESSAGE } from '../lib/authErrors';
 import { EMAIL_CODE_SIGN_IN } from '../lib/emailCode';
+import { westernDigits } from '../lib/parseNumber';
 import LegalConsent from '../components/LegalConsent';
 import EmailCodeSignIn from '../components/EmailCodeSignIn';
 
@@ -374,7 +375,7 @@ export default function AuthGateScreen({ startAtEntry = false }: { startAtEntry?
                   placeholder="123456"
                   placeholderTextColor={colors.textFaint}
                   value={resetCode}
-                  onChangeText={setResetCode}
+                  onChangeText={(text) => setResetCode(westernDigits(text))}
                   keyboardType="number-pad"
                   autoComplete="one-time-code"
                   textAlign="right"

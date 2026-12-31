@@ -151,7 +151,7 @@ export default function RootNavigator() {
       <Stack.Screen name="DayMap" component={DayMapScreen} />
       <Stack.Screen name="Documents" component={DocumentsScreen} />
       <Stack.Screen name="DocumentView" component={DocumentViewScreen} />
-      <Stack.Screen name="JoinTrip" component={JoinTripScreen} />
+      <Stack.Screen name="JoinTrip" component={JoinTripScreen} getId={({ params }) => params?.code} />
       <Stack.Screen name="GroupChat" component={GroupChatScreen} getId={({ params }) => params.tripId} />
       <Stack.Screen name="GuideChat" component={GuideChatScreen} />
       <Stack.Screen name="CommunityChat" component={CommunityChatScreen} />

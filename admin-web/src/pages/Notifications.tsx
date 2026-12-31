@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { messageTime } from '../lib/messageTime';
+import { FunctionsHttpError } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
 import { logAction } from '../lib/auditLog';
 import { fetchTripStats } from '../lib/tripStats';
@@ -37,6 +38,8 @@ export default function Notifications() {
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sentNote, setSentNote] = useState<string | null>(null);
+  /** The text of a broadcast that was cut off, so sending it again asks first. */
+  const [maybeSent, setMaybeSent] = useState<string | null>(null);
   const [log, setLog] = useState<LogEntry[]>([]);
   // Empty until 0094_release_january.sql is run.
   const [reach, setReach] = useState<Map<string, Reach>>(new Map());
@@ -115,8 +118,11 @@ export default function Notifications() {
     const segmentLabel = SEGMENT_OPTIONS.find((o) => o.value === segment)?.label;
     const confirmed = await confirm({
       title: `إرسال الإشعار إلى ${audience.devices} جهاز؟`,
-      description: `الجمهور: ${segmentLabel}. الإشعار يوصل فورًا وما ينسحب.`,
+      description: `الجمهور: ${segmentLabel}. الإشعار يوصل فورًا وما ينسحب.${
+        maybeSent === title.trim() + body.trim() ? '\nنفس الإشعار انقطع إرساله قبل شوي، ويمكن وصل لبعض الناس. إذا أرسلته بيتكرر عليهم.' : ''
+      }`,
       confirmLabel: 'إرسال',
+      destructive: maybeSent === title.trim() + body.trim(),
     });
     if (!confirmed) {
       setSending(false);
@@ -131,12 +137,16 @@ export default function Notifications() {
     let delivered = 0;
     let failure: string | null = null;
     let anySent = false;
+    let refused = false;
     for (const profileIds of batches) {
       const { data, error: pushError } = await supabase.functions.invoke('smart-api', {
         body: { title: title.trim(), body: body.trim(), ...(profileIds ? { profileIds } : {}) },
       });
       if (pushError) {
-        failure = pushError.message;
+        // It sends in groups, so only a refusal means that nobody got it.
+        const status = pushError instanceof FunctionsHttpError ? (pushError.context as Response).status : 0;
+        refused = status >= 400 && status < 500;
+        failure = refused ? 'السيرفر رفض الطلب، ويمكن تحتاج تسجل دخولك من جديد أو ما عندك صلاحية' : 'انقطع الاتصال أو تعطل السيرفر';
         break;
       }
       anySent = true;
@@ -144,7 +154,13 @@ export default function Notifications() {
     }
     if (!anySent) {
       setSending(false);
-      setError(`تعذّر إرسال الإشعار: ${failure}`);
+      if (refused) {
+        setError(`ما انرسل الإشعار: ${failure}.`);
+        return;
+      }
+      setMaybeSent(title.trim() + body.trim());
+      setError(`${failure} أثناء الإرسال، ويمكن الإشعار وصل لبعض الناس. تأكد من جوال مسجّل قبل ما تعيد، عشان ما يتكرر عليهم.`);
+      logAction({ type: 'data', action: 'إشعار جماعي انقطع إرساله', target: title.trim(), diff: { segment } });
       return;
     }
 
@@ -165,6 +181,7 @@ export default function Notifications() {
       target: title.trim(),
       diff: { recipient_count: delivered, segment },
     });
+    setMaybeSent(null);
     setTitle('');
     setBody('');
     load();

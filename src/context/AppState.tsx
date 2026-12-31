@@ -12,12 +12,13 @@ import { supabase } from '../lib/supabase';
 import { saveForAccount, STATE_KEY } from '../lib/accountData';
 import { stopSharingWhen } from '../lib/liveLocation';
 import { useShownAlerts } from '../hooks/useShownAlerts';
-import { uniqueTopic } from '../lib/realtimeTopic';
+import { onReturn, uniqueTopic } from '../lib/realtimeTopic';
 import { maybeRequestPushPermission, refreshPushToken } from '../lib/pushNotifications';
 import { logEvent } from '../lib/analytics';
 import { foldArabic } from '../lib/arabic';
-import { describeGuideQuestion, destinationsForGuide, cityAskedAbout, guideMessageText, searchAppPlaces } from '../lib/guideSearch';
+import { describeGuideQuestion, destinationsForGuide, cityAskedAbout, findAskedCity, guideMessageText, searchAppPlaces, tokenize } from '../lib/guideSearch';
 import { logGuideQuestion, guideReplyText, logGuideReply } from '../lib/guideQuestions';
+import type { Destination } from '../data/destinations';
 import { answerFromCatalog, readCatalogQuestion } from '../lib/guideCatalog';
 import { tripDocumentsAnywhere } from '../lib/tripDocuments';
 import { tripsAbroad } from '../lib/personalDocuments';
@@ -401,10 +402,12 @@ function guideFailureText(failure: string | null): string {
 }
 
 /** What the app's own data says about a question سند couldn't answer. */
-function guideAnswerFromApp(question: string, destinations: ReturnType<typeof destinationsForGuide>): string | null {
+function guideAnswerFromApp(question: string, known: Destination[], destinations: ReturnType<typeof destinationsForGuide>): string | null {
   const text = foldArabic(question.trim());
 
-  const city = destinations.find((d) => text.includes(foldArabic(d.name)));
+  // By whole words: «الرياضة» isn't الرياض.
+  const asked = findAskedCity(tokenize(question), known);
+  const city = destinations.find((d) => d.name === asked?.name);
   if (city) {
     const asksFood = /مطعم|مطاعم|اكل|عشاء|غداء|فطور/.test(text);
     const asksHotels = /فندق|فنادق|سكن|اقامه|منتجع/.test(text);
@@ -661,12 +664,18 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   const accountCopyKey = (userId: string) => `yalla-nsafer:account-copy:${userId}`;
   const accountCopyForRef = useRef<string | null>(null);
   const answeredListsRef = useRef(new Set<string>());
+  const failedListsRef = useRef(new Set<string>());
   const [listsOffline, setListsOffline] = useState(false);
 
   /** Whether a list came back from the server. If not, what's shown stays. */
   const listArrived = (list: string, error: unknown): boolean => {
-    setListsOffline(!!error);
-    if (!error) answeredListsRef.current.add(list);
+    // One list arriving says nothing about another that didn't.
+    if (error) failedListsRef.current.add(list);
+    else {
+      failedListsRef.current.delete(list);
+      answeredListsRef.current.add(list);
+    }
+    setListsOffline(failedListsRef.current.size > 0);
     return !error;
   };
 
@@ -1751,6 +1760,10 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     if (refusedExpense || refusedTick) loadTrips({ quiet: true });
   };
 
+  // The latest one: the first knows no account when the person signed in after opening.
+  const flushNowRef = useRef(flushPendingMutations);
+  flushNowRef.current = flushPendingMutations;
+
   // Back online after opening without a connection.
   useEffect(() => {
     if (tripsOffline || tripsFailed) loadTrips();
@@ -1760,7 +1773,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     const subscription = RNAppState.addEventListener('change', (nextState) => {
-      if (nextState === 'active') flushPendingMutations();
+      if (nextState === 'active') flushNowRef.current();
     });
     return () => subscription.remove();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1772,7 +1785,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!hasPendingWrites) return;
     const timer = setInterval(() => {
-      if (RNAppState.currentState === 'active') flushPendingMutations();
+      if (RNAppState.currentState === 'active') flushNowRef.current();
     }, 15000);
     return () => clearInterval(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1954,6 +1967,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     currentUserRef.current = profile?.id ?? null;
     accountCopyForRef.current = null;
     answeredListsRef.current = new Set();
+    failedListsRef.current.clear();
     setListsOffline(false);
     setNotificationsState('loading');
     // Signed in, and the account's details are on their way.
@@ -1993,9 +2007,15 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
             prev.some((n) => n.id === row.id) ? prev : [row, ...(ALERT_KEYS[row.type] ? prev.filter((n) => !isSame(n)) : prev)]
           );
           if (row.type === 'trip_joined' || row.type === 'trip_added') loadTrips({ quiet: true });
+          if (row.type === 'friend_request' || row.type === 'friend_request_accepted') void loadListRef.current('requests');
+          if (row.type === 'friend_request_accepted') void loadListRef.current('friends');
         }
       )
-      .subscribe();
+      .subscribe(
+        onReturn(() => {
+          for (const list of ['notifications', 'requests', 'friends'] as const) void loadListRef.current(list);
+        })
+      );
     return () => {
       supabase.removeChannel(channel);
     };
@@ -2117,6 +2137,8 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       );
     await supabase.rpc('unfollow_both_directions', { p_other_id: friendId });
     setFriends((prev) => prev.filter((f) => f.id !== friendId));
+    setIncomingRequests((prev) => prev.filter((r) => r.id !== friendId));
+    setOutgoingRequests((prev) => prev.filter((r) => r.id !== friendId));
     setFollowingIds((prev) => prev.filter((id) => id !== friendId));
     setBlockedUserIds((prev) => (prev.includes(friendId) ? prev : [...prev, friendId]));
     return { error: null };
@@ -3044,7 +3066,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         text:
           replyText ??
           guideFallbackReply(
-            fromApp?.text ?? guideAnswerFromApp(trimmed, destinationsForGuide(destinations, contentPlaces)),
+            fromApp?.text ?? guideAnswerFromApp(trimmed, destinations, destinationsForGuide(destinations, contentPlaces)),
             failure
           ),
         placeIds: fromApp?.placeIds,

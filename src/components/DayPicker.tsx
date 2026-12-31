@@ -7,7 +7,7 @@ import Text from './Text';
 import RtlScrollRow from './RtlScrollRow';
 import { fontSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
-import { toIsoDate } from '../lib/tripDates';
+import { daysBetween, toIsoDate } from '../lib/tripDates';
 
 export const WEEKDAY_SHORT = ['أحد', 'اثنين', 'ثلاثاء', 'أربعاء', 'خميس', 'جمعة', 'سبت'];
 const MONTH_SHORT = ['ينا', 'فبر', 'مار', 'أبر', 'ماي', 'يون', 'يول', 'أغس', 'سبت', 'أكت', 'نوف', 'ديس'];
@@ -17,13 +17,9 @@ export function tripDateRange(startDate: string, endDate: string): Date[] {
   const start = new Date(startDate + 'T00:00:00');
   const end = new Date(endDate + 'T00:00:00');
   if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || end < start) return [];
-  const days: Date[] = [];
-  const cursor = new Date(start);
-  while (cursor <= end && days.length < 60) {
-    days.push(new Date(cursor));
-    cursor.setDate(cursor.getDate() + 1);
-  }
-  return days;
+  // Counted day by day, not by hours: midnight is skipped where the clock changes.
+  const count = Math.min(daysBetween(startDate, endDate) + 1, 366);
+  return Array.from({ length: count }, (_, i) => new Date(start.getFullYear(), start.getMonth(), start.getDate() + i));
 }
 
 export const formatIsoDate = toIsoDate;

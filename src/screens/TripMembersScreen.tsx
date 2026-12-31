@@ -21,7 +21,9 @@ import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/
 import { useTheme } from '../context/ThemeContext';
 import { useAppState } from '../context/AppState';
 import { useAuth } from '../context/AuthContext';
+import { useRegion } from '../context/RegionContext';
 import { useTripMembers, type TripMember } from '../hooks/useTripMembers';
+import { formatAmount, tripCurrency, walletBalances } from '../lib/tripExpenses';
 import { personLabel } from '../lib/tripPeople';
 import type { TripMemberRole, TripPerson } from '../types';
 import type { RootStackParamList } from '../navigation/types';
@@ -46,6 +48,7 @@ export default function TripMembersScreen() {
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { profile } = useAuth();
+  const { currency: phoneCurrency } = useRegion();
   const { trips, friends, addMember, removeMember, resetTripCode, leaveTrip, deleteTrip, transferTrip, removeTripPerson, loadTrips } =
     useAppState();
   const trip = trips.find((t) => t.id === tripId);
@@ -107,8 +110,22 @@ export default function TripMembersScreen() {
     { icon: 'person-remove-outline', label: 'إزالة من الرحلة', danger: true, onPress: () => confirmRemove(member) },
   ];
 
+  /** What someone still owes on this trip and is still owed, or null when nothing is open. */
+  const openMoney = (personId: string, owes: string, isOwed: string): string | null => {
+    const [sides] = walletBalances([trip], personId, phoneCurrency);
+    if (!sides) return null;
+    const { symbol } = tripCurrency(trip, phoneCurrency);
+    const parts = [
+      sides.owedByMe > 0 ? `${owes} ${formatAmount(sides.owedByMe)} ${symbol}` : null,
+      sides.owedToMe > 0 ? `${isOwed} ${formatAmount(sides.owedToMe)} ${symbol}` : null,
+    ].filter(Boolean);
+    return parts.length > 0 ? `باقي ${parts.join(' و')}` : null;
+  };
+
   const confirmRemove = (member: TripMember) => {
-    Alert.alert(`إزالة ${member.name}؟`, 'ما يقدر يشوف الرحلة ولا محادثتها. ويتغير رمز الدعوة عشان ما يرجع بالقديم.', [
+    const money = openMoney(member.id, `على ${member.name}`, `ل${member.name}`);
+    const note = money ? `\n\n${money} من مصاريف الرحلة. الحساب يبقى عندكم، وما يطلع عند ${member.name}.` : '';
+    Alert.alert(`إزالة ${member.name}؟`, `ما يقدر يشوف الرحلة ولا محادثتها. ويتغير رمز الدعوة عشان ما يرجع بالقديم.${note}`, [
       { text: 'إلغاء', style: 'cancel' },
       { text: 'إزالة', style: 'destructive', onPress: () => run(member.id, () => removeMember(trip.id, member.id)) },
     ]);
@@ -171,8 +188,13 @@ export default function TripMembersScreen() {
 
   const confirmLeave = (title = 'تطلع من هذي الرحلة؟') => {
     const family = people.some((p) => p.addedBy === profile?.id) ? ' واللي أضفتهم بدون حساب يطلعون معك.' : '';
-    Alert.alert(title, `ما تقدر تشوف جدولها إلا لو دعوك مرة ثانية.${family}`, [
+    const money = profile ? openMoney(profile.id, 'عليك', 'لك') : null;
+    const note = money ? `\n\n${money} من مصاريفها. إذا طلعت ما تقدر تشوف الحساب ولا تسجّل السداد.` : '';
+    Alert.alert(title, `ما تقدر تشوف جدولها إلا لو دعوك مرة ثانية.${family}${note}`, [
       { text: 'إلغاء', style: 'cancel' },
+      ...(money
+        ? [{ text: 'شف المصاريف', onPress: () => navigation.navigate('TripDetail', { tripId: trip.id, tab: 'budget' }) }]
+        : []),
       {
         text: 'اطلع',
         style: 'destructive',

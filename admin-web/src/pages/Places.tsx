@@ -11,6 +11,8 @@ import { fetchAll } from '../lib/fetchAll';
 import { findDuplicates, mergePlaces, type DupPair } from '../lib/placeDuplicates';
 import { StatusBadge, type FlagStatus } from '../components/StatusFlagEditor';
 import { friendlyDbError } from '../lib/friendlyError';
+import { countOf, PLACES } from '../lib/arabicCount';
+import { PLACE_DELETE_NOTE } from '../lib/deleteNotes';
 
 type Row = {
   id: string;
@@ -146,7 +148,7 @@ export default function Places() {
 
   const bulkDelete = async (selectedRows: Row[], clearSelection: () => void) => {
     setBulkError(null);
-    if (!(await confirm({ title: `حذف ${selectedRows.length} مكان نهائيًا؟`, confirmLabel: 'حذف', destructive: true }))) return;
+    if (!(await confirm({ title: `حذف ${countOf(selectedRows.length, PLACES)} نهائيًا؟`, description: PLACE_DELETE_NOTE, confirmLabel: 'حذف', destructive: true }))) return;
     const { error: deleteError } = await supabase
       .from('places')
       .delete()

@@ -13,7 +13,7 @@ export function isRefused(error: { code?: string } | null): boolean {
 }
 
 export async function insertOnce(
-  table: 'trips' | 'itinerary_items' | 'trip_checklist' | 'trip_documents',
+  table: 'trips' | 'itinerary_items' | 'trip_checklist' | 'trip_documents' | 'support_tickets' | 'support_messages',
   row: Record<string, unknown>,
   columns = '*'
 ): Promise<{ data: any; error: { code?: string; message: string } | null }> {

@@ -102,6 +102,8 @@ export default function NotificationsScreen() {
   useFocusEffect(
     useCallback(() => {
       void loadNotifications();
+      // The buttons under «أرسل لك طلب صداقة» come from here.
+      void loadFriendRequests();
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [])
   );

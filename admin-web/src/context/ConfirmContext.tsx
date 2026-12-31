@@ -90,7 +90,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
                   ) : null}
                   <div className="flex items-center justify-end gap-3">
                     <button
-                      autoFocus={!pending.typeToConfirm}
+                      autoFocus={!pending.typeToConfirm && !pending.destructive}
                       disabled={locked}
                       onClick={() => close(true)}
                       className={`rounded-lg disabled:opacity-50 whitespace-nowrap px-4 py-2 text-xs font-bold text-white transition-colors ${
@@ -100,6 +100,8 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
                       {pending.confirmLabel ?? (pending.destructive ? 'حذف' : 'تأكيد')}
                     </button>
                     <button
+                      // Enter alone never deletes.
+                      autoFocus={!pending.typeToConfirm && !!pending.destructive}
                       onClick={() => close(false)}
                       className="rounded-lg whitespace-nowrap px-3 py-2 text-xs font-semibold text-muted-foreground transition-colors hover:bg-muted"
                     >

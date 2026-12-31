@@ -23,16 +23,19 @@ export function formatTripMonth(isoDate: string): string | null {
   return MONTHS_AR[d.getMonth()];
 }
 
-export function formatTripDateRange(startIso: string, endIso: string): string {
+/** The year is written only when the days aren't in this one. */
+export function formatTripDateRange(startIso: string, endIso: string, now = new Date()): string {
   if (!ISO_RE.test(startIso) || !ISO_RE.test(endIso)) return `${startIso} – ${endIso}`;
   const start = new Date(`${startIso}T00:00:00`);
   const end = new Date(`${endIso}T00:00:00`);
   if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) return `${startIso} – ${endIso}`;
-  if (startIso === endIso) return formatTripDate(startIso);
+  const thisYear = start.getFullYear() === now.getFullYear() && end.getFullYear() === now.getFullYear();
+  const year = thisYear ? '' : ` ${end.getFullYear()}`;
+  if (startIso === endIso) return `${formatTripDate(startIso)}${year}`;
   if (start.getMonth() === end.getMonth() && start.getFullYear() === end.getFullYear()) {
-    return `${start.getDate()} – ${end.getDate()} ${MONTHS_AR[start.getMonth()]}`;
+    return `${start.getDate()} – ${end.getDate()} ${MONTHS_AR[start.getMonth()]}${year}`;
   }
-  return `${formatTripDate(startIso)} – ${formatTripDate(endIso)}`;
+  return `${formatTripDate(startIso)} – ${formatTripDate(endIso)}${year}`;
 }
 
 /** The calendar day a Date falls on for the person holding the phone.

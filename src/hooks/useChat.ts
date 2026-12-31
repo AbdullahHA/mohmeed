@@ -10,7 +10,7 @@ import { chatTable, liveFilter, mapMessage, messagesPage, type ChatRef, type Mes
 import { stopSharingWhen } from '../lib/liveLocation';
 import { parseLocationShareMessage } from '../lib/locationShare';
 import { setOpenChat } from '../lib/openChat';
-import { uniqueTopic } from '../lib/realtimeTopic';
+import { onReturn, uniqueTopic } from '../lib/realtimeTopic';
 import { supabase } from '../lib/supabase';
 import { useChatBox } from './useChatBox';
 
@@ -142,11 +142,11 @@ export function useChat(chat: ChatRef, opening?: string) {
         });
       });
     }
-    channel.subscribe();
+    channel.subscribe(onReturn(() => void loadLatest()));
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [ref, kind, id, reacts, drop]);
+  }, [ref, kind, id, reacts, drop, loadLatest]);
 
   // A message that reached the server moves from the waiting ones to the list.
   const arrived = box.waiting.filter((m) => !m.status || messages.some((x) => x.id === m.id));

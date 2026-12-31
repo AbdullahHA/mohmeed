@@ -1,5 +1,8 @@
 import { useEffect, useState } from 'react';
-import { supabase } from '../lib/supabase';
+import { HANDLED_READ_HEADER, supabase } from '../lib/supabase';
+import LoadFailed from '../components/LoadFailed';
+import { friendlyDbError } from '../lib/friendlyError';
+import { BAD_LINK, webLink } from '../lib/webLink';
 import Drawer from '../components/Drawer';
 import DataTable, { type DataTableColumn } from '../components/DataTable';
 import { useToast } from '../context/ToastContext';
@@ -47,13 +50,20 @@ export default function CountryInfo() {
   const [editing, setEditing] = useState<Row | null>(null);
   const [plugText, setPlugText] = useState('');
   const [saving, setSaving] = useState(false);
+  const [failed, setFailed] = useState(false);
   const { showToast } = useToast();
 
   const load = async () => {
     const [destRes, infoRes] = await Promise.all([
-      supabase.from('destinations').select('country'),
-      supabase.from('country_info').select('*'),
+      supabase.from('destinations').select('country').setHeader(HANDLED_READ_HEADER, '1'),
+      supabase.from('country_info').select('*').setHeader(HANDLED_READ_HEADER, '1'),
     ]);
+    // Without what is saved, every form would open blank, and saving it would write over the country's details.
+    if (destRes.error || infoRes.error) {
+      setFailed(true);
+      return;
+    }
+    setFailed(false);
     const uniqueCountries = Array.from(
       new Set((destRes.data ?? []).map((d: any) => d.country).filter((c: string) => c && c !== 'السعودية'))
     );
@@ -81,13 +91,21 @@ export default function CountryInfo() {
 
   const handleSave = async () => {
     if (!editing) return;
-    setSaving(true);
-    const { error } = await supabase.from('country_info').upsert(editing, { onConflict: 'country' });
-    setSaving(false);
-    if (error) {
-      showToast(`تعذّر حفظ بيانات الدولة: ${error.message}`);
+    const source_url = webLink(editing.source_url);
+    if (source_url === undefined) {
+      showToast(BAD_LINK);
       return;
     }
+    setSaving(true);
+    const { error } = await supabase
+      .from('country_info')
+      .upsert({ ...editing, source_url, updated_at: new Date().toISOString() }, { onConflict: 'country' });
+    setSaving(false);
+    if (error) {
+      showToast(friendlyDbError(error));
+      return;
+    }
+    showToast(`انحفظت معلومات ${editing.country}`);
     logAction({ type: 'content', action: 'تحديث معلومات دولة', target: editing.country });
     setEditing(null);
     load();
@@ -116,6 +134,7 @@ export default function CountryInfo() {
     },
   ];
 
+  if (failed) return <LoadFailed text="ما قدرنا نحمّل معلومات الدول، وقفلنا التعديل عشان ما ينمسح المحفوظ." onRetry={load} />;
   if (countries === null) return <div className="text-sm text-muted-foreground">جاري التحميل...</div>;
 
   return (
@@ -166,7 +185,7 @@ export default function CountryInfo() {
                 className="input"
               />
             </Field>
-            <label className="col-span-2 flex items-center gap-2 text-sm font-semibold text-foreground">
+            <label className="sm:col-span-2 flex items-center gap-2 text-sm font-semibold text-foreground">
               <input type="checkbox" checked={editing.esim_available} onChange={(e) => setField({ esim_available: e.target.checked })} />
               شريحة eSIM متوفرة
             </label>
@@ -182,7 +201,7 @@ export default function CountryInfo() {
             <Field label="هاتف السفارة السعودية">
               <input value={editing.embassy_phone ?? ''} onChange={(e) => setField({ embassy_phone: e.target.value || null })} dir="ltr" className="input" />
             </Field>
-            <div className="col-span-2">
+            <div className="sm:col-span-2">
               <button
                 onClick={handleSave}
                 disabled={saving}

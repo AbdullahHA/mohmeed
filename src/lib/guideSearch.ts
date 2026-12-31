@@ -355,10 +355,14 @@ function findPlaces(
   const placeWords = tourist ? rest.filter((w) => !TOURIST_WORDS.some((t) => sameWord(w, t))) : rest;
   if (!toVisit && !onlyPlaceWords(placeWords, types)) return null;
 
-  // "اقترح مطاعم بس" carries on from the city asked about before it.
+  // "اقترح مطاعم بس" carries on from the last city named, not from one named
+  // before it when the last isn't in the app.
   let destination = found?.destination;
   for (let i = earlierQuestions.length - 1; !destination && i >= 0; i -= 1) {
-    destination = findDestination(tokenize(earlierQuestions[i]), destinations)?.destination;
+    const asked = findAskedCity(tokenize(earlierQuestions[i]), destinations);
+    if (!asked) continue;
+    destination = destinations.find((d) => d.id === asked.id);
+    break;
   }
   if (!destination) return null;
   const { id: destinationId, name: destinationName } = destination;

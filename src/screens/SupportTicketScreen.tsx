@@ -1,6 +1,7 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  AppState,
   SafeAreaView,
   View,
   StyleSheet,
@@ -14,7 +15,7 @@ import Text from '../components/Text';
 import BackButton, { HeaderSpacer } from '../components/BackButton';
 import StatusPill from '../components/StatusPill';
 import { Ionicons } from '@expo/vector-icons';
-import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
+import { useFocusEffect, useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
@@ -22,7 +23,8 @@ import { useAuth } from '../context/AuthContext';
 import { messageTime } from '../lib/chatTime';
 import { supabase } from '../lib/supabase';
 import { ticketState, type TicketStatus } from '../lib/supportTickets';
-import { uniqueTopic } from '../lib/realtimeTopic';
+import { insertOnce } from '../lib/insertOnce';
+import { onReturn, uniqueTopic } from '../lib/realtimeTopic';
 import { Alert } from '../lib/alert';
 import type { RootStackParamList } from '../navigation/types';
 import SendIcon from '../components/SendIcon';
@@ -73,9 +75,19 @@ export default function SupportTicketScreen() {
     }
   };
 
-  useEffect(() => {
-    load();
+  // A reply that came while the phone was locked never reaches the live channel.
+  useFocusEffect(
+    useCallback(() => {
+      void load();
+      const sub = AppState.addEventListener('change', (state) => {
+        if (state === 'active') void load();
+      });
+      return () => sub.remove();
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [route.params.ticketId])
+  );
 
+  useEffect(() => {
     // Live-update the thread so a reply from support shows up while the
     // user still has the screen open, instead of only on next visit.
     const channel = supabase
@@ -95,7 +107,7 @@ export default function SupportTicketScreen() {
           setTicket(payload.new as Ticket);
         }
       )
-      .subscribe();
+      .subscribe(onReturn(() => void load()));
 
     return () => {
       supabase.removeChannel(channel);
@@ -106,12 +118,15 @@ export default function SupportTicketScreen() {
     if (!session?.user.id || !reply.trim()) return;
     setSending(true);
     const text = reply.trim();
-    const { error } = await supabase
-      .from('support_messages')
-      .insert({ ticket_id: route.params.ticketId, author_id: session.user.id, from_admin: false, text });
+    const { error } = await insertOnce(
+      'support_messages',
+      { ticket_id: route.params.ticketId, author_id: session.user.id, from_admin: false, text },
+      'id'
+    );
     setSending(false);
     if (error) {
-      Alert.alert('ما انرسل ردك', 'تأكد من اتصالك وحاول مرة ثانية.');
+      // The server says why itself: too long, or too many today.
+      Alert.alert('ما انرسل ردك', error.code === 'P0001' ? error.message : 'تأكد من اتصالك وحاول مرة ثانية.');
       return;
     }
     setReply('');

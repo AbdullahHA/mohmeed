@@ -9,6 +9,7 @@ import DataTable, { type DataTableColumn } from '../components/DataTable';
 import { logAction } from '../lib/auditLog';
 import { useConfirm } from '../context/ConfirmContext';
 import { friendlyDbError } from '../lib/friendlyError';
+import { COMMUNITY_DELETE_NOTE } from '../lib/deleteNotes';
 import { missingFields } from '../lib/missingFields';
 import { countOf, MEMBERS } from '../lib/arabicCount';
 
@@ -113,7 +114,7 @@ export default function Communities() {
   };
 
   const handleDelete = async (row: Row) => {
-    if (!(await confirm({ title: `حذف مجتمع "${row.name}" نهائيًا؟`, confirmLabel: 'حذف', destructive: true }))) return;
+    if (!(await confirm({ title: `حذف مجتمع "${row.name}" نهائيًا؟`, description: COMMUNITY_DELETE_NOTE, confirmLabel: 'حذف', destructive: true }))) return;
     const { error: deleteError } = await supabase.from('communities').delete().eq('id', row.id);
     if (deleteError) {
       setError(friendlyDbError(deleteError));

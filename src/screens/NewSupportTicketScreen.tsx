@@ -8,6 +8,7 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { fontSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/AuthContext';
+import { insertOnce } from '../lib/insertOnce';
 import { supabase } from '../lib/supabase';
 import type { RootStackParamList } from '../navigation/types';
 
@@ -39,31 +40,33 @@ export default function NewSupportTicketScreen() {
     if (!session?.user.id || !subject.trim() || !message.trim()) return;
     setSaving(true);
     setError(null);
-    const tickets = supabase.from('support_tickets');
     const about = { subject: subject.trim(), type };
     const { data: ticket, error: ticketError } = await (openedId
-      ? tickets.update(about).eq('id', openedId)
-      : tickets.insert({
-          ...about,
-          user_id: session.user.id,
-          app_version: Constants.expoConfig?.version ?? null,
-          device: Platform.OS,
-        })
-    )
-      .select('id')
-      .single();
+      ? supabase.from('support_tickets').update(about).eq('id', openedId).select('id').single()
+      : insertOnce(
+          'support_tickets',
+          {
+            ...about,
+            user_id: session.user.id,
+            app_version: Constants.expoConfig?.version ?? null,
+            device: Platform.OS,
+          },
+          'id'
+        ));
     if (ticketError || !ticket) {
       setSaving(false);
-      setError('ما انرسلت. تأكد من اتصالك وحاول مرة ثانية.');
+      setError(ticketError?.code === 'P0001' ? ticketError.message : 'ما انرسلت. تأكد من اتصالك وحاول مرة ثانية.');
       return;
     }
     setOpenedId(ticket.id);
-    const { error: messageError } = await supabase
-      .from('support_messages')
-      .insert({ ticket_id: ticket.id, author_id: session.user.id, from_admin: false, text: message.trim() });
+    const { error: messageError } = await insertOnce(
+      'support_messages',
+      { ticket_id: ticket.id, author_id: session.user.id, from_admin: false, text: message.trim() },
+      'id'
+    );
     setSaving(false);
     if (messageError) {
-      setError('رسالتك ما وصلت. تأكد من اتصالك واضغط «إرسال» مرة ثانية.');
+      setError(messageError.code === 'P0001' ? messageError.message : 'رسالتك ما وصلت. تأكد من اتصالك واضغط «إرسال» مرة ثانية.');
       return;
     }
     navigation.replace('SupportTicket', { ticketId: ticket.id });

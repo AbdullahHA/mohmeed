@@ -6,6 +6,8 @@ import { eventDates, eventPrice, loadUpcomingEvents, type EventRow } from './eve
 import { isFiller, findAskedCity, sameWord, tokenize } from './guideSearch';
 import { supabase } from './supabase';
 import { guidePrice, hasApprovedGuides, loadApprovedGuides, type TourGuideRow } from './tourGuides';
+import { countOf } from './arabicCount';
+import { westernDigits } from './parseNumber';
 import { countDays } from './tripDates';
 
 // سند's answers about events, trip packages and tour guides, from the app's own
@@ -75,6 +77,8 @@ const MONTH_NUMBERS = [
   ['7', 'سبعه', 'سبع'], ['8', 'ثمانيه', 'ثمان'], ['9', 'تسعه', 'تسع'], ['10', 'عشره', 'عشر'], ['11', 'احدعش'], ['12', 'اثنعش', 'اطنعش'],
 ];
 
+const HIJRI_MONTHS = ['محرم', 'صفر', 'ربيع', 'جمادي', 'رجب', 'شعبان', 'رمضان', 'شوال', 'ذو', 'ذي'];
+
 const WEEKDAYS = [
   ['الاحد'], ['الاثنين', 'الاتنين'], ['الثلاثاء', 'الثلاثا'], ['الاربعاء', 'الاربعا'], ['الخميس'], ['الجمعه'], ['السبت'],
 ];
@@ -98,6 +102,46 @@ function plain(word: string): string {
   return w;
 }
 
+// "يوم التأسيس" is the name of a day, not today.
+const NAMED_DAYS = ['تاسيس', 'وطني', 'علم'];
+
+const UNITS: Record<string, { unit: 'day' | 'week' | 'month'; count?: number }> = {
+  يومين: { unit: 'day', count: 2 }, ايام: { unit: 'day' }, يوم: { unit: 'day', count: 1 },
+  اسبوع: { unit: 'week', count: 1 }, اسبوعين: { unit: 'week', count: 2 }, اسابيع: { unit: 'week' },
+  شهر: { unit: 'month', count: 1 }, شهرين: { unit: 'month', count: 2 }, شهور: { unit: 'month' }, اشهر: { unit: 'month' },
+};
+const WEEKS = { one: 'أسبوع', two: 'أسبوعين', few: 'أسابيع', many: 'أسبوع' };
+const MONTHS_COUNTED = { one: 'شهر', two: 'شهرين', few: 'شهور', many: 'شهر' };
+
+const numberIn = (word: string) => (/^\d{1,2}$/.test(word) ? Number(word) : MONTH_NUMBERS.findIndex((names) => names.includes(word)) + 1);
+
+/** "بعد شهر", "بعد أسبوعين", "بعد 3 أيام". */
+function readAfter(words: string[], now: Date): { period: Period; rest: string[] } | null {
+  const at = words.findIndex((w, i) => w === 'بعد' && i < words.length - 1);
+  if (at < 0) return null;
+  const said = numberIn(words[at + 1]);
+  const last = at + (said > 0 ? 2 : 1);
+  const found = Object.hasOwn(UNITS, words[last] ?? '') ? UNITS[words[last]] : null;
+  const count = said || found?.count;
+  if (!found || !count) return null;
+  // "بعد شهر 2" names a month.
+  const next = words[last + 1] ?? '';
+  if (found.unit === 'month' && !said && (numberIn(next) > 0 || MONTHS.includes(next))) return null;
+
+  const rest = words.filter((w, i) => (i < at || i > last) && !['الحين', 'الان'].includes(w));
+  if (found.unit === 'day') {
+    const from = dayStart(now, count);
+    return { period: { from, to: dayStart(from, 1), label: `بعد ${countDays(count)}` }, rest };
+  }
+  if (found.unit === 'week') {
+    const from = dayStart(now, count * 7);
+    return { period: { from, to: dayStart(from, 7), label: `بعد ${countOf(count, WEEKS)}` }, rest };
+  }
+  // Said of a month it's a guess, so the week on each side counts too.
+  const day = new Date(now.getFullYear(), now.getMonth() + count, now.getDate());
+  return { period: { from: dayStart(day, -7), to: dayStart(day, 8), label: `بعد ${countOf(count, MONTHS_COUNTED)}` }, rest };
+}
+
 /** Takes the time out of a question: "هذا الأسبوع", "بكرة", "في يناير". */
 export function readPeriod(words: string[], now = new Date()): { period: Period | null; rest: string[] } {
   const p = words.map(plain);
@@ -106,6 +150,14 @@ export function readPeriod(words: string[], now = new Date()): { period: Period 
   const THIS = ['هذا', 'هذي', 'هذه', 'ذا'];
   const NEXT = ['جاي', 'جايه', 'قادم', 'مقبل'];
   const next = has(...NEXT);
+
+  const namedDay = p.findIndex((w, i) => /^[بفل]?يوم$/.test(w) && NAMED_DAYS.includes(p[i + 1]));
+  if (namedDay >= 0) return readPeriod(words.filter((_, i) => i !== namedDay), now);
+  // "بعد كم يوم" asks when it is, and "شهر رمضان" is known to no list here.
+  if (has('كم') && has('باقي', 'يوم', 'ايام', 'اسبوع', 'شهر')) return { period: null, rest: without('كم', 'بعد', 'باقي', 'يوم', 'ايام', 'اسبوع', 'شهر') };
+  if (p.some((w, i) => w === 'شهر' && HIJRI_MONTHS.includes(p[i + 1]))) return { period: null, rest: words };
+  const after = readAfter(words, now);
+  if (after) return after;
 
   if (has('ويكند') || (has('نهايه', 'اخر') && has('اسبوع'))) {
     // Thursday evening to Saturday. On those days it is the one already on.
@@ -210,7 +262,7 @@ export function readCatalogQuestion(
   earlierQuestions: string[],
   destinations: Destination[]
 ): CatalogQuestion | null {
-  const words = tokenize(question);
+  const words = tokenize(westernDigits(question));
   const found = findAskedCity(words, destinations);
   const afterCity = found ? found.rest : words;
   const timed = readPeriod(afterCity);
@@ -344,11 +396,13 @@ async function answer(
     const wanted = sameCity.filter((e) => matchesFilters(filters, e.name, e.category));
     if (filters.length > 0 && wanted.length === 0) return null;
     if (needsMatch && wanted.length === 0) return null;
+    // Begins or ends within it: tonight's party is still first after it has started.
+    const isOnlyThen = (e: EventRow) => !!period && (new Date(e.starts_at) >= period.from || new Date(e.ends_at) <= period.to);
     const inPeriod = period
       ? wanted
           .filter((e) => new Date(e.starts_at) < period.to && new Date(e.ends_at) >= period.from)
           // What happens only then comes before a season that has been on for months.
-          .sort((a, b) => Number(new Date(b.starts_at) >= period.from) - Number(new Date(a.starts_at) >= period.from))
+          .sort((a, b) => Number(isOnlyThen(b)) - Number(isOnlyThen(a)))
       : wanted;
     const card = (e: EventRow): GuideCard => ({
       kind: 'event',

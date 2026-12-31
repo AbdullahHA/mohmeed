@@ -67,6 +67,12 @@ export default function CommunityRequests() {
     load();
   }, []);
 
+  const alreadyAnswered = () => {
+    setBusyId(null);
+    setError('موظف ثاني رد على هذا الطلب قبلك، وحدّثنا لك القائمة.');
+    load();
+  };
+
   const approve = async (row: Row) => {
     setBusyId(row.id);
     setError(null);
@@ -76,9 +82,14 @@ export default function CommunityRequests() {
       load();
     };
 
+    // Another staff member may have answered it since this page was opened.
+    const { data: now, error: readError } = await supabase.from('community_requests').select('status,community_id').eq('id', row.id).maybeSingle();
+    if (readError) return fail('ما تمت الموافقة', readError);
+    if (now?.status !== 'pending') return alreadyAnswered();
+
     // community_id is saved on the request as soon as the community exists,
     // so retrying after a later step fails doesn't create a second one.
-    let communityId = row.community_id;
+    let communityId: string | null = now.community_id;
     if (!communityId) {
       communityId = slugify(row.name);
       const createCommunity = (id: string) =>
@@ -96,14 +107,18 @@ export default function CommunityRequests() {
         communityId = `${communityId}-${Date.now().toString(36)}`;
         ({ error: communityError } = await createCommunity(communityId));
       }
-      if (communityError) return fail('تعذّر إنشاء المجتمع', communityError);
-      const { error: linkError } = await supabase
+      if (communityError) return fail('ما انفتح المجتمع', communityError);
+      // Only the first of two approvals takes the request; the other removes the community it made.
+      const { data: linked, error: linkError } = await supabase
         .from('community_requests')
         .update({ community_id: communityId })
-        .eq('id', row.id);
-      if (linkError) {
+        .eq('id', row.id)
+        .eq('status', 'pending')
+        .is('community_id', null)
+        .select('id');
+      if (linkError || linked.length === 0) {
         await supabase.from('communities').delete().eq('id', communityId);
-        return fail('تعذّرت الموافقة', linkError);
+        return linkError ? fail('ما تمت الموافقة', linkError) : alreadyAnswered();
       }
     }
     const { error: memberError } = await supabase
@@ -112,7 +127,7 @@ export default function CommunityRequests() {
         { community_id: communityId, profile_id: row.requester_id, role: 'moderator' },
         { onConflict: 'community_id,profile_id', ignoreDuplicates: true }
       );
-    if (memberError) return fail('انفتح المجتمع لكن تعذّر تعيين المشرف، اضغط موافقة مرة ثانية', memberError);
+    if (memberError) return fail('انفتح المجتمع لكن ما تعيّن المشرف، اضغط موافقة مرة ثانية', memberError);
     const { data: me } = await supabase.auth.getUser();
     const { error: statusError } = await supabase
       .from('community_requests')
@@ -129,13 +144,25 @@ export default function CommunityRequests() {
     setBusyId(row.id);
     setError(null);
     const { data: me } = await supabase.auth.getUser();
-    const { error: statusError } = await supabase
+    const { data: rejected, error: statusError } = await supabase
       .from('community_requests')
       .update({ status: 'rejected', reviewed_by: me.user?.id, reviewed_at: new Date().toISOString() })
-      .eq('id', row.id);
+      .eq('id', row.id)
+      .eq('status', 'pending')
+      .is('community_id', null)
+      .select('id');
+    if (!statusError && rejected.length === 0) {
+      const { data: now } = await supabase.from('community_requests').select('status').eq('id', row.id).maybeSingle();
+      if (now?.status !== 'pending') return alreadyAnswered();
+      // An approval that stopped halfway.
+      setBusyId(null);
+      setError('مجتمع هذا الطلب انفتح قبل. اضغط «موافقة» عشان تكتمل الموافقة.');
+      load();
+      return;
+    }
     setBusyId(null);
     if (statusError) {
-      setError(`تعذّر رفض الطلب: ${friendlyDbError(statusError)}`);
+      setError(`ما انرفض الطلب: ${friendlyDbError(statusError)}`);
       return;
     }
     logAction({ type: 'mod', action: 'رفض طلب إنشاء مجتمع', target: row.name });

@@ -13,3 +13,14 @@ export function uniqueTopic(name: string): string {
   next += 1;
   return `${name}-${Date.now()}-${next}`;
 }
+
+/** For `subscribe`: runs `catchUp` each time the connection comes back. What
+ * happened while it was down is never sent again. */
+export function onReturn(catchUp: () => void): (status: string) => void {
+  let joined = false;
+  return (status) => {
+    if (status !== 'SUBSCRIBED') return;
+    if (joined) catchUp();
+    joined = true;
+  };
+}

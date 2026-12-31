@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import {
   SafeAreaView,
   View,
@@ -16,7 +16,7 @@ import EmptyState from '../components/EmptyState';
 import InviteRow from '../components/profile/InviteRow';
 import { Alert } from '../lib/alert';
 import { Ionicons } from '@expo/vector-icons';
-import { useNavigation } from '@react-navigation/native';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
@@ -68,6 +68,14 @@ export default function FriendsScreen() {
   const [refreshing, setRefreshing] = useState(false);
   // Whose request is being answered.
   const [busyId, setBusyId] = useState<string | null>(null);
+
+  useFocusEffect(
+    useCallback(() => {
+      void loadFriends();
+      void loadFriendRequests();
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [])
+  );
 
   const onRefresh = async () => {
     setRefreshing(true);

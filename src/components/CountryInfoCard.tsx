@@ -8,10 +8,13 @@ import Text from './Text';
 import { Ionicons } from '@expo/vector-icons';
 import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
+import { countOf } from '../lib/arabicCount';
 import { toName } from '../lib/toName';
 import { supabase } from '../lib/supabase';
 import { VISA_STATUS_LABELS, type CountryInfo } from '../types';
 import { callNumber, openLink } from '../lib/openLink';
+
+const MONTHS = { one: 'شهر واحد', two: 'شهرين', few: 'أشهر', many: 'شهر' };
 
 type Props = { country: string; onInfoLoaded?: (info: CountryInfo) => void };
 
@@ -57,7 +60,7 @@ export default function CountryInfoCard({ country, onInfoLoaded }: Props) {
 
   const rows = [
     info.visaStatus ? { icon: 'document-text-outline' as const, label: 'التأشيرة', value: VISA_STATUS_LABELS[info.visaStatus] } : null,
-    info.passportValidityMonths ? { icon: 'book-outline' as const, label: 'صلاحية الجواز', value: `${info.passportValidityMonths} أشهر على الأقل` } : null,
+    info.passportValidityMonths ? { icon: 'book-outline' as const, label: 'صلاحية الجواز', value: `${countOf(info.passportValidityMonths, MONTHS)} على الأقل` } : null,
     info.currency ? { icon: 'cash-outline' as const, label: 'العملة', value: info.currency } : null,
     info.plugTypes.length > 0 ? { icon: 'flash-outline' as const, label: 'القابس الكهربائي', value: info.plugTypes.join('، ') } : null,
     { icon: 'cellular-outline' as const, label: 'شريحة eSIM', value: info.esimAvailable ? 'متوفرة' : 'غير مؤكدة' },

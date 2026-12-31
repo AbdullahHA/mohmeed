@@ -3,7 +3,7 @@ import { AppState as DeviceState } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { currentAccount, saveForAccount } from '../lib/accountData';
 import type { ChatKind } from '../lib/chats';
-import { uniqueTopic } from '../lib/realtimeTopic';
+import { onReturn, uniqueTopic } from '../lib/realtimeTopic';
 import { supabase } from '../lib/supabase';
 import { useLoadedAppState } from './AppState';
 import { useAuth } from './AuthContext';
@@ -151,7 +151,7 @@ export function ChatsProvider({ children }: { children: React.ReactNode }) {
       .on('postgres_changes', listen('tour_guide_messages'), reloadSoon);
     if (tripIds) channel = channel.on('postgres_changes', listen('trip_messages', inList('trip_id', tripIds)), reloadSoon);
     if (communityIds) channel = channel.on('postgres_changes', listen('community_messages', inList('community_id', communityIds)), reloadSoon);
-    channel.subscribe();
+    channel.subscribe(onReturn(reloadSoon));
     return () => {
       supabase.removeChannel(channel);
     };

@@ -5,7 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import { supabase } from '../lib/supabase';
-import { uniqueTopic } from '../lib/realtimeTopic';
+import { onReturn, uniqueTopic } from '../lib/realtimeTopic';
 import type { TripMessagePoll, TripPollVote } from '../types';
 
 type Props = {
@@ -74,7 +74,7 @@ export default function PollMessageCard({ pollId, meId, onLongPress }: Props) {
           }
         }
       )
-      .subscribe();
+      .subscribe(onReturn(() => setAttempt((n) => n + 1)));
 
     return () => {
       cancelled = true;

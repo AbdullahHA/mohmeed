@@ -9,6 +9,8 @@ import ImageSearchPicker from '../components/ImageSearchPicker';
 import StatusFlagEditor from '../components/StatusFlagEditor';
 import { friendlyDbError } from '../lib/friendlyError';
 import { missingFields } from '../lib/missingFields';
+import { BAD_LINK, webLink } from '../lib/webLink';
+import { PLACE_DELETE_NOTE } from '../lib/deleteNotes';
 import { answerSuggestion, type SuggestionState } from '../lib/placeSuggestions';
 import { useToast } from '../context/ToastContext';
 
@@ -118,6 +120,8 @@ export default function PlaceEdit() {
     if (rating === null || rating < 0 || rating > 5) return setError('التقييم لازم يكون رقم من 0 إلى 5');
     if (latitude === null || Math.abs(latitude) > 90) return setError('خط العرض غير صحيح. اكتب رقم مثل 24.7136');
     if (longitude === null || Math.abs(longitude) > 180) return setError('خط الطول غير صحيح. اكتب رقم مثل 46.6753');
+    const website = webLink(form.website);
+    if (website === undefined) return setError(BAD_LINK);
     setSaving(true);
     const payload = {
       destination_id: form.destination_id,
@@ -128,7 +132,7 @@ export default function PlaceEdit() {
       category: form.category.trim(),
       rating,
       price_level: Number(form.price_level),
-      website: form.website.trim() || null,
+      website,
       latitude,
       longitude,
       ...(form.visible_to_all === null ? {} : { visible_to_all: form.visible_to_all }),
@@ -161,7 +165,7 @@ export default function PlaceEdit() {
   };
 
   const handleDelete = async () => {
-    if (!(await confirm({ title: `حذف "${form.name}" نهائيًا؟`, confirmLabel: 'حذف', destructive: true }))) return;
+    if (!(await confirm({ title: `حذف "${form.name}" نهائيًا؟`, description: PLACE_DELETE_NOTE, confirmLabel: 'حذف', destructive: true }))) return;
     const { error: deleteError } = await supabase.from('places').delete().eq('id', id);
     if (deleteError) {
       setError(friendlyDbError(deleteError));

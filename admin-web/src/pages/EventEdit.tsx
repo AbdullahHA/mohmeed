@@ -7,6 +7,7 @@ import { logAction } from '../lib/auditLog';
 import { friendlyDbError } from '../lib/friendlyError';
 import ImageSearchPicker from '../components/ImageSearchPicker';
 import { missingFields } from '../lib/missingFields';
+import { BAD_LINK, webLink } from '../lib/webLink';
 import { fetchCities, findCity, type City } from '../lib/cities';
 import { DEFAULT_ZONE, momentOf, wallTime } from '../lib/timeZones';
 
@@ -128,6 +129,8 @@ export default function EventEdit() {
       setError('السعر لازم يكون رقم، أو اتركه فاضي');
       return;
     }
+    const official_url = webLink(form.official_url);
+    if (official_url === undefined) return setError(BAD_LINK);
     setSaving(true);
     setError(null);
     const payload = {
@@ -137,7 +140,7 @@ export default function EventEdit() {
       starts_at,
       ends_at,
       place_id: form.place_id || null,
-      official_url: form.official_url.trim() || null,
+      official_url,
       audience: form.audience,
       is_draft: form.is_draft,
       image_url: form.image_url.trim() || null,
