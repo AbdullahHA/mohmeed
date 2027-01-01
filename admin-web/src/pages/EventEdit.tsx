@@ -4,7 +4,7 @@ import { EditLoadFailed } from '../components/LoadFailed';
 import { supabase } from '../lib/supabase';
 import { fetchAll } from '../lib/fetchAll';
 import { logAction } from '../lib/auditLog';
-import { friendlyDbError } from '../lib/friendlyError';
+import { friendlyDbError, saveFailure } from '../lib/friendlyError';
 import ImageSearchPicker from '../components/ImageSearchPicker';
 import { missingFields } from '../lib/missingFields';
 import { BAD_LINK, webLink } from '../lib/webLink';
@@ -156,12 +156,9 @@ export default function EventEdit() {
       }
       logAction({ type: 'content', action: 'إضافة فعالية', target: payload.name });
     } else {
-      const { error: saveError } = await supabase.from('events').update(payload).eq('id', id);
+      const saveError = saveFailure(await supabase.from('events').update(payload).eq('id', id).select('id'));
       setSaving(false);
-      if (saveError) {
-        setError(friendlyDbError(saveError));
-        return;
-      }
+      if (saveError) return setError(saveError);
       logAction({ type: 'content', action: 'تعديل فعالية', target: payload.name });
     }
     navigate('/events');

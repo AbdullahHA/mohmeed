@@ -70,7 +70,9 @@ export default function UpdateNoticeCard() {
             role="switch"
             aria-checked={saved.enabled}
             aria-label="رسالة التحديث"
-            disabled={saving}
+            // The switch would turn it on for the version saved before, and not the one typed.
+            disabled={saving || (changed && !saved.enabled)}
+            title={changed && !saved.enabled ? 'احفظ التعديل أول' : undefined}
             onClick={() => save({ enabled: !saved.enabled })}
             className={`flex h-7 w-12 shrink-0 items-center rounded-full px-1 transition-colors disabled:opacity-50 ${
               saved.enabled ? 'justify-end bg-primary' : 'justify-start bg-border'
@@ -94,7 +96,7 @@ export default function UpdateNoticeCard() {
             </label>
           </div>
           <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-            <p className="text-xs text-muted-foreground">شغّلها بعد ما تنزل النسخة الجديدة في الأب ستور. ما تظهر في 1.0.1 وأقدم.</p>
+            <p className="text-xs text-muted-foreground">{changed && !saved.enabled ? 'احفظ التعديل أول، وبعدها شغّلها. ' : ''}شغّلها بعد ما تنزل النسخة الجديدة في الأب ستور. ما تظهر في 1.0.1 وأقدم.</p>
             {changed ? (
               <button
                 type="button"

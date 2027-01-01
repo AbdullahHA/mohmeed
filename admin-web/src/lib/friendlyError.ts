@@ -46,3 +46,10 @@ export function friendlyDbError(err: DbErrorLike): string {
 
   return message || 'حدث خطأ غير متوقع.';
 }
+
+/** Why a save didn't happen, or null when it did. An update that matches nothing comes back
+ * without an error, so it has to ask for the changed rows with .select('id'). */
+export function saveFailure({ data, error }: { data?: unknown[] | null; error: DbErrorLike }): string | null {
+  if (error) return friendlyDbError(error);
+  return data?.length === 0 ? 'ما انحفظ شي: يا انحذف من قبل، أو صلاحيتك ما تكفي. حدّث الصفحة وتأكد.' : null;
+}

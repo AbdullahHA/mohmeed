@@ -7,7 +7,7 @@ import { logAction } from '../lib/auditLog';
 import { useConfirm } from '../context/ConfirmContext';
 import ImageSearchPicker from '../components/ImageSearchPicker';
 import StatusFlagEditor from '../components/StatusFlagEditor';
-import { friendlyDbError } from '../lib/friendlyError';
+import { friendlyDbError, saveFailure } from '../lib/friendlyError';
 import { missingFields } from '../lib/missingFields';
 import { BAD_LINK, webLink } from '../lib/webLink';
 import { PLACE_DELETE_NOTE } from '../lib/deleteNotes';
@@ -136,14 +136,16 @@ export default function PlaceEdit() {
       latitude,
       longitude,
       ...(form.visible_to_all === null ? {} : { visible_to_all: form.visible_to_all }),
+      updated_at: new Date().toISOString(),
     };
     const adding = isNew && !inserted;
-    const { error: saveError } = adding
+    const saved = adding
       ? await supabase.from('places').insert({ id: form.id.trim(), ...payload })
-      : await supabase.from('places').update(payload).eq('id', isNew ? form.id.trim() : id);
+      : await supabase.from('places').update(payload).eq('id', isNew ? form.id.trim() : id).select('id');
+    const saveError = saveFailure(saved);
     if (saveError) {
       setSaving(false);
-      setError(friendlyDbError(saveError));
+      setError(saveError);
       return;
     }
     logAction({ type: 'content', action: adding ? 'إضافة مكان' : 'تحديث مكان', target: payload.name });

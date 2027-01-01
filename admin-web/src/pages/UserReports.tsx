@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { supabase } from '../lib/supabase';
+import { saveFailure } from '../lib/friendlyError';
 import { useToast } from '../context/ToastContext';
 import { useConfirm } from '../context/ConfirmContext';
 import { usePreviewRole } from '../context/PreviewRoleContext';
@@ -244,10 +245,10 @@ export default function UserReports() {
 
   const markGroupReviewed = async (group: Group) => {
     setBusyKey(group.reported_user_id);
-    const { error } = await supabase.from('user_reports').update({ status: 'reviewed' }).in('id', group.reportIds);
+    const failure = saveFailure(await supabase.from('user_reports').update({ status: 'reviewed' }).in('id', group.reportIds).select('id'));
     setBusyKey(null);
-    if (error) {
-      showToast(`تعذّرت مراجعة البلاغات: ${error.message}`);
+    if (failure) {
+      showToast(`ما انقفلت البلاغات. ${failure}`);
       return;
     }
     showToast(`تمت مراجعة ${group.reportIds.length} بلاغ`, async () => {

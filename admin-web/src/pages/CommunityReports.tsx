@@ -7,7 +7,7 @@ import { logAction } from '../lib/auditLog';
 import { fetchAll } from '../lib/fetchAll';
 import { countReports, type ReportCounts, type ReportTab } from '../lib/reports';
 import { readBans, type Ban } from '../lib/communityBans';
-import { friendlyDbError } from '../lib/friendlyError';
+import { friendlyDbError, saveFailure } from '../lib/friendlyError';
 import CommunityBans from '../components/CommunityBans';
 import ReviewedReports, { ReportTabs } from '../components/ReviewedReports';
 
@@ -221,10 +221,10 @@ export default function CommunityReports() {
 
   const markGroupReviewed = async (group: Group) => {
     setBusyKey(group.targetKey);
-    const { error } = await supabase.from('community_reports').update({ status: 'reviewed' }).in('id', group.reportIds);
+    const failure = saveFailure(await supabase.from('community_reports').update({ status: 'reviewed' }).in('id', group.reportIds).select('id'));
     setBusyKey(null);
-    if (error) {
-      showToast(`تعذّرت مراجعة البلاغات: ${error.message}`);
+    if (failure) {
+      showToast(`ما انقفلت البلاغات. ${failure}`);
       return;
     }
     showToast(`تمت مراجعة ${group.reportIds.length} بلاغ`, async () => {

@@ -8,7 +8,7 @@ import { useToast } from '../context/ToastContext';
 import DataTable, { type DataTableColumn } from '../components/DataTable';
 import { logAction } from '../lib/auditLog';
 import { useConfirm } from '../context/ConfirmContext';
-import { friendlyDbError } from '../lib/friendlyError';
+import { friendlyDbError, saveFailure } from '../lib/friendlyError';
 import { COMMUNITY_DELETE_NOTE } from '../lib/deleteNotes';
 import { missingFields } from '../lib/missingFields';
 import { countOf, MEMBERS } from '../lib/arabicCount';
@@ -86,14 +86,12 @@ export default function Communities() {
       destination_id: editing.destination_id || null,
       ...questionChange,
     };
-    const { error: saveError } = isNew
+    const saved = isNew
       ? await supabase.from('communities').insert({ id: editing.id.trim(), ...payload })
-      : await supabase.from('communities').update(payload).eq('id', editing.id);
+      : await supabase.from('communities').update(payload).eq('id', editing.id).select('id');
     setSaving(false);
-    if (saveError) {
-      setError(friendlyDbError(saveError));
-      return;
-    }
+    const saveError = saveFailure(saved);
+    if (saveError) return setError(saveError);
     logAction({
       type: 'content',
       action: isNew ? 'إضافة مجتمع' : 'تحديث مجتمع',

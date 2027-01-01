@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
+import { saveFailure } from '../lib/friendlyError';
 import { logAction } from '../lib/auditLog';
 import { useToast } from '../context/ToastContext';
 import { useConfirm } from '../context/ConfirmContext';
@@ -78,9 +79,9 @@ export default function PostsReviews() {
   }, []);
 
   const toggleHiddenPost = async (p: Post) => {
-    const { error } = await supabase.from('travel_posts').update({ hidden: !p.hidden }).eq('id', p.id);
-    if (error) {
-      showToast(`تعذّر تحديث المنشور: ${error.message}`);
+    const failure = saveFailure(await supabase.from('travel_posts').update({ hidden: !p.hidden }).eq('id', p.id).select('id'));
+    if (failure) {
+      showToast(`ما تغيّر المنشور. ${failure}`);
       return;
     }
     logAction({ type: 'mod', action: p.hidden ? 'إظهار منشور' : 'إخفاء منشور', target: p.caption || p.id });
@@ -99,9 +100,9 @@ export default function PostsReviews() {
   };
 
   const toggleHiddenReview = async (r: Review) => {
-    const { error } = await supabase.from('place_quick_ratings').update({ hidden: !r.hidden }).eq('id', r.id);
-    if (error) {
-      showToast(`تعذّر تحديث التقييم: ${error.message}`);
+    const failure = saveFailure(await supabase.from('place_quick_ratings').update({ hidden: !r.hidden }).eq('id', r.id).select('id'));
+    if (failure) {
+      showToast(`ما تغيّر التقييم. ${failure}`);
       return;
     }
     logAction({ type: 'mod', action: r.hidden ? 'إظهار تقييم' : 'إخفاء تقييم', target: r.place_name ?? r.place_id });

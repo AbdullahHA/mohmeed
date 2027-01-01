@@ -72,7 +72,7 @@ type BestWindow = { start: string; end: string; count: number };
 
 /**
  * The stretch of consecutive days, as long as the trip, that the most members
- * can make. Judged by its least popular day, which must still reach `threshold`.
+ * can make from its first day to its last, and at least `threshold` of them.
  */
 function findBestWindow(votesByDate: Map<string, Set<string>>, tripDays: number, threshold: number): BestWindow | null {
   const dates = Array.from(votesByDate.keys()).sort();
@@ -83,7 +83,8 @@ function findBestWindow(votesByDate: Map<string, Set<string>>, tripDays: number,
     const end = dates[i + length - 1];
     const span = Math.round((new Date(`${end}T00:00:00`).getTime() - new Date(`${start}T00:00:00`).getTime()) / 86400000);
     if (span !== length - 1) continue;
-    const count = Math.min(...dates.slice(i, i + length).map((d) => votesByDate.get(d)!.size));
+    const days = dates.slice(i, i + length).map((d) => votesByDate.get(d)!);
+    const count = [...days[0]].filter((id) => days.every((voters) => voters.has(id))).length;
     if (count >= Math.max(1, threshold) && (!best || count > best.count)) best = { start, end, count };
   }
   return best;

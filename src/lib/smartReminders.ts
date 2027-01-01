@@ -43,6 +43,8 @@ export const REMINDER_TYPE_LABELS: Record<ReminderType, string> = {
 
 const SETTINGS_KEY = 'yalla-nsafer:reminder-settings';
 const SCHEDULED_KEY_PREFIX = 'yalla-nsafer:reminder-ids:';
+/** An event's reminder, among the trips' ids. */
+const EVENT_PREFIX = 'event-';
 /** Where the document reminders sit, next to the trips' ids. */
 const DOCUMENTS = 'documents';
 /** And the ones for the schedules of all the trips. */
@@ -145,10 +147,14 @@ async function waitingFlightReminders(tripId: string): Promise<string[]> {
     .map((n) => n.identifier);
 }
 
-/** For signing out: the next person on this phone shouldn't get these. */
-export async function cancelAllTripReminders(): Promise<void> {
-  const keys = (await AsyncStorage.getAllKeys()).filter((k) => k.startsWith(SCHEDULED_KEY_PREFIX));
-  await Promise.all(keys.map((k) => cancelTripReminders(k.slice(SCHEDULED_KEY_PREFIX.length))));
+/** For signing out: the next person on this phone shouldn't get these. A guest
+ * can only have set the ones of events, and keeps them. */
+export async function cancelAllTripReminders(keepEvents = false): Promise<void> {
+  const ids = (await AsyncStorage.getAllKeys())
+    .filter((k) => k.startsWith(SCHEDULED_KEY_PREFIX))
+    .map((k) => k.slice(SCHEDULED_KEY_PREFIX.length))
+    .filter((id) => !(keepEvents && id.startsWith(EVENT_PREFIX)));
+  await Promise.all(ids.map((id) => cancelTripReminders(id)));
 }
 
 /** What the reminders of a trip were set for. The number goes up when how
@@ -427,7 +433,7 @@ export function refreshScheduleReminders(trips: Trip[]): Promise<void> {
 }
 
 type RemindedEvent = { id: string; name: string; startsAt: string; about: string };
-const eventKey = (eventId: string) => `event-${eventId}`;
+const eventKey = (eventId: string) => EVENT_PREFIX + eventId;
 
 /** Six in the evening of the day before, or null once that has passed. */
 export function eventReminderTime(startsAt: string): Date | null {

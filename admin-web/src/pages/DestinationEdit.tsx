@@ -9,7 +9,7 @@ import ImageSearchPicker from '../components/ImageSearchPicker';
 import StatusFlagEditor from '../components/StatusFlagEditor';
 import Switch from '../components/Switch';
 import { countOf, PLACES, STAMPS } from '../lib/arabicCount';
-import { friendlyDbError } from '../lib/friendlyError';
+import { friendlyDbError, saveFailure } from '../lib/friendlyError';
 import { missingFields } from '../lib/missingFields';
 import { MONTHS } from '../lib/months';
 import { TIME_ZONES } from '../lib/timeZones';
@@ -51,6 +51,7 @@ async function countPlaces(destinationId: string): Promise<number | null> {
 async function countStamps(destinationId: string): Promise<number | null> {
   const { data, error } = await supabase
     .rpc('admin_stamp_count', { _destination_id: destinationId })
+    .setHeader(HANDLED_READ_HEADER, '1')
     .abortSignal(AbortSignal.timeout(8000));
   return error ? null : data;
 }
@@ -141,14 +142,12 @@ export default function DestinationEdit() {
       time_zone: form.time_zone || null,
       ...(savedHidden === null ? {} : { is_hidden: hidden }),
     };
-    const { error: saveError } = isNew
+    const saved = isNew
       ? await supabase.from('destinations').insert({ id: form.id.trim(), ...payload })
-      : await supabase.from('destinations').update(payload).eq('id', id);
+      : await supabase.from('destinations').update(payload).eq('id', id).select('id');
     setSaving(false);
-    if (saveError) {
-      setError(friendlyDbError(saveError));
-      return;
-    }
+    const saveError = saveFailure(saved);
+    if (saveError) return setError(saveError);
     logAction({
       type: 'content',
       action: isNew ? 'إضافة وجهة' : 'تحديث وجهة',

@@ -22,11 +22,13 @@ export default function NotificationTapHandler({
   const response = Notifications.useLastNotificationResponse();
 
   useEffect(() => {
-    if (!response || !session || locked) return;
+    if (!response || locked) return;
     if (response.actionIdentifier !== Notifications.DEFAULT_ACTION_IDENTIFIER) return;
+    const data = (response.notification.request.content.data ?? {}) as Record<string, unknown>;
+    // A guest can ask to be reminded of an event, and only of that.
+    if (!session && data.type !== 'event') return;
     // Cleared so the same tap isn't replayed on the next launch.
     Notifications.clearLastNotificationResponse();
-    const data = (response.notification.request.content.data ?? {}) as Record<string, unknown>;
     if (typeof data.notificationId === 'string') markNotificationRead(data.notificationId);
     if (typeof data.type === 'string') {
       openNotification((name, params) => (navigationRef.navigate as any)(name, params, { pop: true }), data.type, data);

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { supabase } from '../lib/supabase';
+import { supabase, HANDLED_READ_HEADER } from '../lib/supabase';
 
 type GrowthStats = {
   trips_invited: number;
@@ -22,6 +22,7 @@ export default function GrowthCard({ withoutTeam }: { withoutTeam: boolean }) {
     let active = true;
     supabase
       .rpc('admin_growth_stats')
+      .setHeader(HANDLED_READ_HEADER, '1')
       .maybeSingle<GrowthStats>()
       .then(({ data, error }) => {
         if (!active) return;

@@ -99,8 +99,16 @@ export async function removePushToken(): Promise<void> {
   if ((await getNotificationPermissionStatus()) !== 'granted') return;
   const projectId = Constants.expoConfig?.extra?.eas?.projectId;
   if (!projectId) return;
-  const { data: token } = await Notifications.getExpoPushTokenAsync({ projectId });
-  await supabase.from('push_tokens').delete().eq('expo_push_token', token);
+  const remove = async () => {
+    const { data: token } = await Notifications.getExpoPushTokenAsync({ projectId });
+    const { error } = await supabase.from('push_tokens').delete().eq('expo_push_token', token);
+    return !error;
+  };
+  // Offline, the sign-out must still go through.
+  const removed = await Promise.race([remove().catch(() => false), new Promise<boolean>((resolve) => setTimeout(resolve, 2500, false))]);
+  // The server still knows this phone, so the phone itself stops listening.
+  // Signing in registers it again, and reminders set on the phone aren't affected.
+  if (!removed) await Notifications.unregisterForNotificationsAsync().catch(() => {});
 }
 
 /** After a new password: the phones signed out by it stop getting the

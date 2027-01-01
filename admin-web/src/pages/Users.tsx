@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useLocation } from 'react-router-dom';
-import { supabase } from '../lib/supabase';
+import { supabase, HANDLED_READ_HEADER } from '../lib/supabase';
+import { DEFAULT_ZONE, wallTime } from '../lib/timeZones';
 import { fetchAll } from '../lib/fetchAll';
 import { fetchTripStats } from '../lib/tripStats';
 import { fetchCheckInActivity } from '../lib/adminActivity';
@@ -82,7 +83,7 @@ export default function Users() {
     // After the typing stops.
     const timer = setTimeout(async () => {
       const { ids, error } = await findAccountByEmail(email);
-      const found = ids.length ? await supabase.rpc('admin_list_profiles').in('id', ids) : null;
+      const found = ids.length ? await supabase.rpc('admin_list_profiles').in('id', ids).setHeader(HANDLED_READ_HEADER, '1') : null;
       if (active) setByEmail({ email, people: (found?.data ?? []) as Row[], error: error ?? (found?.error ? friendlyDbError(found.error) : null) });
     }, 600);
     return () => {
@@ -188,12 +189,12 @@ export default function Users() {
           onClick={() =>
             downloadCsv(
               'users',
-              filtered,
+              filtered.map((u) => ({ ...u, manager: u.is_admin ? 'نعم' : 'لا', joined: wallTime(u.created_at, DEFAULT_ZONE).replace('T', ' ') })),
               [
                 { key: 'name', label: 'الاسم' },
                 { key: 'username', label: 'المعرّف' },
-                { key: 'is_admin', label: 'مدير' },
-                { key: 'created_at', label: 'تاريخ الانضمام' },
+                { key: 'manager', label: 'مدير' },
+                { key: 'joined', label: 'تاريخ الانضمام' },
               ]
             )
           }

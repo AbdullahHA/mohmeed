@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { fetchCities, findCity, type City } from '../lib/cities';
-import { DEFAULT_ZONE } from '../lib/timeZones';
+import { DEFAULT_ZONE, wallTime } from '../lib/timeZones';
 import { downloadCsv } from '../lib/csv';
 import { logAction } from '../lib/auditLog';
 import { useToast } from '../context/ToastContext';
@@ -147,14 +147,17 @@ export default function Events() {
             onClick={() =>
               downloadCsv(
                 'events',
-                withStatus,
+                withStatus.map((e) => {
+                  const time = (iso: string) => wallTime(iso, findCity(cities, e.city)?.time_zone ?? DEFAULT_ZONE).replace('T', ' ');
+                  return { ...e, from: time(e.starts_at), to: time(e.ends_at), state: STATUS_LABEL[e.status] };
+                }),
                 [
                   { key: 'name', label: 'الاسم' },
                   { key: 'city', label: 'المدينة' },
                   { key: 'category', label: 'التصنيف' },
-                  { key: 'starts_at', label: 'من' },
-                  { key: 'ends_at', label: 'إلى' },
-                  { key: 'status', label: 'الحالة' },
+                  { key: 'from', label: 'من (بتوقيت المدينة)' },
+                  { key: 'to', label: 'إلى' },
+                  { key: 'state', label: 'الحالة' },
                 ]
               )
             }

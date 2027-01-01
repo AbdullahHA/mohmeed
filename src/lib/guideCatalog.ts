@@ -40,7 +40,7 @@ const EVENT_DETAILS = ['يبدا', 'تبدا', 'ينتهي', 'تنتهي', 'يخ
 const PRICE_WORDS = ['كم', 'بكم', 'سعر', 'اسعار', 'تذكره', 'تذاكر'];
 
 // What people ask about a guide. Their page and the chat with them answer it.
-const GUIDE_PRICE_WORDS = [...PRICE_WORDS, 'سعره', 'سعرهم', 'يكلف', 'تكلفه', 'اجره', 'اجرته', 'يكلفني', 'ياخذ', 'رخيص', 'رخيصه', 'ارخص'];
+const GUIDE_PRICE_WORDS = [...PRICE_WORDS, 'سعره', 'سعرهم', 'يكلف', 'تكلف', 'تكلفه', 'اجره', 'اجرته', 'يكلفني', 'ياخذ', 'رخيص', 'رخيصه', 'ارخص'];
 const GUIDE_BOOKING_WORDS = ['احجز', 'نحجز', 'حجز', 'اتواصل', 'نتواصل', 'تواصل', 'اكلم', 'نكلم', 'اراسل', 'نراسل', 'اتفق', 'نتفق'];
 const GUIDE_APPLY_WORDS = ['اصير', 'اكون', 'اشتغل', 'اسجل', 'انضم'];
 const GUIDE_FILLER = ['كيف', 'كويس', 'كويسه', 'ممتاز', 'ممتازه', 'موثوق', 'موثوقه', 'طريقه', 'معكم', 'انا', 'باليوم', 'الساعه'];
@@ -295,11 +295,11 @@ export function readCatalogQuestion(
   const asked = [
     ...TOPIC_WORDS[topic],
     ...(topic === 'tour_guides' ? [...GUIDE_PRICE_WORDS, ...GUIDE_BOOKING_WORDS, ...GUIDE_APPLY_WORDS, ...GUIDE_FILLER] : []),
-    ...(topic === 'packages' && ready ? [...READY_WORDS, ...PLAN_WORDS] : []),
+    ...(topic === 'packages' ? [...GUIDE_PRICE_WORDS, ...(ready ? [...READY_WORDS, ...PLAN_WORDS] : [])] : []),
     ...(topic === 'events' ? [...EVENT_DETAILS, ...PRICE_WORDS] : []),
   ];
   const filters = core.filter((w) => !asked.some((t) => sameWord(w, t)));
-  const asksPrice = topic === 'events' && core.some((w) => PRICE_WORDS.some((t) => sameWord(w, t)));
+  const asksPrice = topic !== 'tour_guides' && coreSays(topic === 'events' ? PRICE_WORDS : GUIDE_PRICE_WORDS);
 
   let city = found ? { id: found.id, name: found.name } : null;
   // "وفيه مرشد؟" is about the city asked about before it.
@@ -457,8 +457,9 @@ async function answer(
     if (wanted.length === 0) {
       return filters.length > 0 ? null : { text: `ما عندنا رحلات جاهزة${inCity} حاليًا. قل لي كم يوم وأرتب لك خطة.`, cards: [] };
     }
+    const free = asksPrice ? 'الرحلات الجاهزة مجانية: برنامج تضيفه لرحلاتك، والحجوزات عليك.\n' : '';
     return {
-      text: `هذي رحلات جاهزة${inCity}، اضغط على أي وحدة وشوف برنامجها:`,
+      text: `${free}هذي رحلات جاهزة${inCity}، اضغط على أي وحدة وشوف برنامجها:`,
       cards: wanted.slice(0, MAX_CARDS),
     };
   }

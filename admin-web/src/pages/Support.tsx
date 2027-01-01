@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from '../lib/supabase';
+import { saveFailure } from '../lib/friendlyError';
 import { logAction } from '../lib/auditLog';
 import { messageTime } from '../lib/messageTime';
 import { countOf, DAYS, HOURS } from '../lib/arabicCount';
@@ -174,9 +175,9 @@ export default function Support() {
 
   const setStatus = async (status: Ticket['status']) => {
     if (!selected) return;
-    const { error } = await supabase.from('support_tickets').update({ status }).eq('id', selected.id);
-    if (error) {
-      showToast(`تعذّر تغيير حالة التذكرة: ${error.message}`);
+    const failure = saveFailure(await supabase.from('support_tickets').update({ status }).eq('id', selected.id).select('id'));
+    if (failure) {
+      showToast(`ما تغيّرت حالة التذكرة. ${failure}`);
       return;
     }
     logAction({

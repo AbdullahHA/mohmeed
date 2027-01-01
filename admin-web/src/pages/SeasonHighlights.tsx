@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { logAction } from '../lib/auditLog';
-import { friendlyDbError } from '../lib/friendlyError';
+import { friendlyDbError, saveFailure } from '../lib/friendlyError';
 import { missingFields } from '../lib/missingFields';
 import { MONTHS } from '../lib/months';
 import { storePhoto } from '../lib/dashboardPhotos';
@@ -92,13 +92,14 @@ export default function SeasonHighlights() {
     setSaving(true);
     const { id, ...fields } = form;
     const payload = { ...fields, label: form.label.trim() };
-    const { error } = id
-      ? await supabase.from('seasonal_highlights').update(payload).eq('id', id)
+    const saved = id
+      ? await supabase.from('seasonal_highlights').update(payload).eq('id', id).select('id')
       : await supabase
           .from('seasonal_highlights')
           .insert({ ...payload, sort_order: Math.max(0, ...(rows ?? []).map((r) => r.sort_order)) + 1 });
     setSaving(false);
-    if (error) return setFormError(friendlyDbError(error));
+    const saveError = saveFailure(saved);
+    if (saveError) return setFormError(saveError);
     logAction({ type: 'content', action: id ? 'تعديل لفتة موسم' : 'إضافة لفتة موسم', target: payload.label });
     showToast('تم الحفظ');
     setForm(null);

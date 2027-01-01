@@ -202,13 +202,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   // Signed out for real, by the person or by the server: someone else may use
   // this phone next.
-  const leaveAccount = async (deletedUserId?: string) => {
+  const leaveAccount = async (deletedUserId?: string, keepEventReminders = false) => {
     stopSharing();
     // Message previews still in the notification center.
     if (currentAccount() && Platform.OS !== 'web') Notifications.dismissAllNotificationsAsync().catch(() => {});
     showSession(null);
     setProfile(null);
-    await cancelAllTripReminders().catch(() => {});
+    await cancelAllTripReminders(keepEventReminders).catch(() => {});
     // The lock was theirs. It would ask the next person for a face it doesn't know.
     await setBiometricLockEnabled(false).catch(() => {});
     await forgetOtherAccounts(deletedUserId);
@@ -247,7 +247,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       } else {
         // Also when opening signed out, for what a sign-out before 1.0.3 left.
         // A session that can't be read isn't a sign-out: nothing is removed.
-        if (event === 'SIGNED_OUT' || !(await hasStoredSession())) return leaveAccount();
+        if (event === 'SIGNED_OUT') return leaveAccount();
+        if (!(await hasStoredSession())) return leaveAccount(undefined, (await AsyncStorage.getItem(GUEST_MODE_KEY)) === '1');
         showSession(null);
         setProfile(null);
       }
@@ -400,11 +401,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const signOut = async () => {
     // While there is still a session to tell the friend with.
     stopSharing();
-    // Offline, the sign-out must still go through.
-    await Promise.race([
-      removePushToken().catch(() => {}),
-      new Promise((resolve) => setTimeout(resolve, 2500)),
-    ]);
+    await removePushToken().catch(() => {});
     // With an expired token and no connection the library keeps trying to renew
     // it for half a minute, then gives up without signing out.
     await Promise.race([

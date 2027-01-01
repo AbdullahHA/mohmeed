@@ -5,7 +5,7 @@ import { supabase } from '../lib/supabase';
 import { IconPicker } from '../components/IconTile';
 import { logAction } from '../lib/auditLog';
 import { useConfirm } from '../context/ConfirmContext';
-import { friendlyDbError } from '../lib/friendlyError';
+import { friendlyDbError, saveFailure } from '../lib/friendlyError';
 import { searchPattern } from '../lib/foldArabic';
 import { missingFields } from '../lib/missingFields';
 
@@ -110,12 +110,9 @@ export default function CuratedListEdit() {
       navigate(`/curated-lists/${data.id}`);
       return;
     }
-    const { error: saveError } = await supabase.from('curated_lists').update(payload).eq('id', id);
+    const saveError = saveFailure(await supabase.from('curated_lists').update(payload).eq('id', id).select('id'));
     setSaving(false);
-    if (saveError) {
-      setError(friendlyDbError(saveError));
-      return;
-    }
+    if (saveError) return setError(saveError);
     logAction({ type: 'content', action: 'تعديل قائمة مختارات', target: payload.title });
     navigate('/curated-lists');
   };
