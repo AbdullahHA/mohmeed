@@ -131,6 +131,15 @@ export function findAskedCity(words: string[], destinations: Destination[]) {
   return null;
 }
 
+/** The city of the last question that named one: undefined when none did, null when it isn't in the app. */
+function cityBefore(earlierQuestions: string[], destinations: Destination[]): Destination | null | undefined {
+  for (let i = earlierQuestions.length - 1; i >= 0; i -= 1) {
+    const asked = findAskedCity(tokenize(earlierQuestions[i]), destinations);
+    if (asked) return destinations.find((d) => d.id === asked.id) ?? null;
+  }
+  return undefined;
+}
+
 /** The app's city that one of the texts names, looking at them in order. */
 export function cityAskedAbout(texts: string[], destinations: Destination[]): string | null {
   for (const text of texts) {
@@ -288,6 +297,75 @@ function placesSuiting(words: string[], destinations: Destination[], places: Pla
   };
 }
 
+// What people want to do, and how a place's description says it can be done there.
+const ACTIVITIES = [
+  { asked: /^غروب$/, described: /غروب/, label: 'للغروب' },
+  { asked: /^(?:شاط[ئي]|شواط[ئي]|سباحه|اسبح|نسبح|beach|beaches)$/, described: /شاط[ئي]|شواط[ئي]|سباحه/, label: 'على الشاطئ' },
+  { asked: /^(?:بحر|كورنيش|ساحل|sea)$/, described: /شاط[ئي]|شواط[ئي]|كورنيش|واجهه بحريه|(?:علي|فوق|قدام|جنب) البحر/, label: 'على البحر' },
+  { asked: /^(?:[اني]?غوص|غطس|سنوركل|سنوركلينج|diving|snorkeling)$/, described: /غوص|غطس|سنوركل/, label: 'للغوص' },
+  { asked: /^(?:نجوم|نجم)$/, described: /نجوم/, label: 'لمشاهدة النجوم' },
+  { asked: /^(?:هايك|هايكنج|هايكنق|هايكينج|هايكينق|تسلق|[اني]تسلق|hiking|hike)$/, described: /هايك|تسلق|مسار/, label: 'للهايكنج' },
+  { asked: /^(?:مغامره|مغامرات|adventure)$/, described: /مغامر/, label: 'للمغامرة' },
+  { asked: /^(?:تصوير|اصور|نصور)$/, described: /تصوير/, label: 'للتصوير' },
+  { asked: /^(?:منطاد|مناطيد|بالون|balloon)$/, described: /منطاد/, label: 'لركوب المنطاد' },
+  { asked: /^(?:تخييم|مخيم|مخيمات|[اني]خيم|كشته|كشتات|camping)$/, described: /تخييم|مخيم|كشت/, label: 'للتخييم' },
+  { asked: /^(?:خيل|خيول)$/, described: /خيل|خيول/, label: 'لركوب الخيل' },
+];
+const ACTIVITY_FILLER = ['ركوب', 'اركب', 'نركب', 'مشاهده', 'تامل', 'اجرب', 'نجرب', 'جلسه', 'نجلس', 'اجلس', 'شي', 'عليه', 'وفيه', 'انشطه', 'نشاط', 'مناسب', 'مناسبه', 'يصلح', 'تصلح'];
+
+/** "وين أشوف الغروب؟" and "أماكن تصوير بالعلا": our places that say so themselves. A word more, like a
+ * price or a time, asks for something a list doesn't answer. */
+function placesForActivity(words: string[], earlierQuestions: string[], destinations: Destination[], places: Place[]): GuideSearchResult | null {
+  const found = findDestination(words, destinations);
+  const rest = (found?.rest ?? words).filter((w) => !isFiller(w) && !ASKING_WORDS.includes(w));
+  const activityOf = (word: string) => ACTIVITIES.find((a) => wordForms(word).some((form) => a.asked.test(form)));
+  const wanted = ACTIVITIES.filter((a) => rest.some((w) => activityOf(w) === a));
+  const around = [...ANY_PLACE_WORDS, ...VISIT_WORDS, ...ACTIVITY_FILLER];
+  if (wanted.length === 0 || !rest.every((w) => activityOf(w) || around.some((t) => sameWord(w, t)))) return null;
+  const city = found?.destination ?? cityBefore(earlierQuestions, destinations);
+  if (city === null) return null;
+  const suiting = places
+    .filter((p) => (city ? p.destinationId === city.id : destinations.some((d) => d.id === p.destinationId)))
+    .filter((p) => SIGHT_TYPES.includes(p.type) && wanted.every((a) => a.described.test(foldArabic(p.description))))
+    .sort(byRating);
+  if (suiting.length === 0) return null;
+  const what = `${wanted.map((a) => a.label).join(' و')} من عندنا${city ? ` في ${city.name}` : ''}`;
+  return {
+    complete: suiting.length >= ENOUGH_CARDS,
+    // Another sentence follows a list too short to be the whole answer.
+    text:
+      suiting.length >= ENOUGH_CARDS
+        ? `هذي أماكن ${what}، اضغط على أي واحد وشوف تفاصيله:`
+        : `${suiting.length === 1 ? 'هذا مكان' : 'هذي أماكن'} ${what}.`,
+    placeIds: suiting.slice(0, MAX_CARDS).map((p) => p.id),
+  };
+}
+
+// "العلا ولا أبها؟" wants an opinion, not two lists.
+const COMPARING_WORDS = ['ولا', 'فرق', 'الفرق', 'بين', 'قارن', 'مقارنه', 'احسن', 'افضل'];
+
+/** "مطاعم بالرياض وجدة": the same question about each city, with some of both. */
+function placesInCities(words: string[], destinations: Destination[], places: Place[]): GuideSearchResult | null {
+  const cities: Destination[] = [];
+  let rest = words;
+  for (let next = findDestination(rest, destinations); next; next = findDestination(rest, destinations)) {
+    cities.push(next.destination);
+    rest = next.rest.filter((w) => w !== 'و' && w !== 'او');
+  }
+  if (cities.length < 2 || words.some((w) => COMPARING_WORDS.includes(w))) return null;
+  // In the order they were asked about.
+  const at = (city: Destination) => words.findIndex((w) => sameWord(w, tokenize(city.name)[0]));
+  cities.sort((a, b) => at(a) - at(b));
+  const answers = cities.map((city) => findPlaces([...rest, ...tokenize(city.name)], false, [], [city], places));
+  if (!answers.every((a) => !!a && a.placeIds.length > 1)) return null;
+  const each = Math.max(2, Math.ceil(MAX_CARDS / cities.length));
+  return {
+    complete: answers.every((a) => a!.complete),
+    text: `هذي من عندنا في ${cities.map((c) => c.name).join(' و')}، اضغط على أي واحد وشوف تفاصيله:`,
+    placeIds: answers.flatMap((a) => a!.placeIds.slice(0, each)),
+  };
+}
+
 export function searchAppPlaces(
   question: string,
   earlierQuestions: string[],
@@ -297,7 +375,13 @@ export function searchAppPlaces(
   const words = tokenize(question);
   // "والحجر؟" right after a question about the Kaaba is still about it.
   const kaaba = aboutKaaba([...words, ...earlierQuestions.slice(-2).flatMap(tokenize)]);
-  return findPlaces(words, kaaba, earlierQuestions, destinations, places) ?? placesMentioned(words, kaaba, destinations, places) ?? placesSuiting(words, destinations, places);
+  return (
+    placesInCities(words, destinations, places) ??
+    findPlaces(words, kaaba, earlierQuestions, destinations, places) ??
+    placesForActivity(words, earlierQuestions, destinations, places) ??
+    placesMentioned(words, kaaba, destinations, places) ??
+    placesSuiting(words, destinations, places)
+  );
 }
 
 function findPlaces(
@@ -357,13 +441,7 @@ function findPlaces(
 
   // "اقترح مطاعم بس" carries on from the last city named, not from one named
   // before it when the last isn't in the app.
-  let destination = found?.destination;
-  for (let i = earlierQuestions.length - 1; !destination && i >= 0; i -= 1) {
-    const asked = findAskedCity(tokenize(earlierQuestions[i]), destinations);
-    if (!asked) continue;
-    destination = destinations.find((d) => d.id === asked.id);
-    break;
-  }
+  const destination = found?.destination ?? cityBefore(earlierQuestions, destinations);
   if (!destination) return null;
   const { id: destinationId, name: destinationName } = destination;
 

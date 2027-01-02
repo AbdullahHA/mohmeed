@@ -53,6 +53,7 @@ export default function FriendsScreen() {
   const {
     friends,
     friendsLoading,
+    friendsFailed,
     incomingRequests,
     outgoingRequests,
     removeFriend,
@@ -188,7 +189,15 @@ export default function FriendsScreen() {
             </>
           ) : null}
 
-          {friends.length === 0 ? (
+          {friends.length === 0 && friendsFailed ? (
+            <EmptyState
+              icon="cloud-offline-outline"
+              title="ما تحمّلوا أصدقاءك"
+              subtitle="تأكد من اتصالك بالإنترنت وحاول مرة ثانية"
+              actionLabel="إعادة المحاولة"
+              onAction={() => void onRefresh()}
+            />
+          ) : friends.length === 0 ? (
             <EmptyState
               icon="people-outline"
               title="ابدأ بأول صديق"

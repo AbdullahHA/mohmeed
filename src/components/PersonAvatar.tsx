@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { View, Image, StyleSheet, type StyleProp, type ViewStyle, type ImageStyle } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Text from './Text';
@@ -20,10 +20,12 @@ type Props = {
 export default function PersonAvatar({ avatarUrl, name, size = 44, style }: Props) {
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
+  // A photo that was deleted or didn't load leaves the letter, not an empty circle.
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
   const dimension = { width: size, height: size, borderRadius: size / 2 };
 
-  if (avatarUrl) {
-    return <Image source={{ uri: avatarUrl }} style={[dimension, style] as StyleProp<ImageStyle>} />;
+  if (avatarUrl && avatarUrl !== failedUrl) {
+    return <Image source={{ uri: avatarUrl }} onError={() => setFailedUrl(avatarUrl)} style={[dimension, style] as StyleProp<ImageStyle>} />;
   }
   return (
     <View style={[styles.fallback, dimension, style]}>

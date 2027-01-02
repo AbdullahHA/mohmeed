@@ -4,6 +4,7 @@ import Text from './Text';
 import { Ionicons } from '@expo/vector-icons';
 import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
+import { Alert } from '../lib/alert';
 import { supabase } from '../lib/supabase';
 import { onReturn, uniqueTopic } from '../lib/realtimeTopic';
 import type { TripMessagePoll, TripPollVote } from '../types';
@@ -101,28 +102,23 @@ export default function PollMessageCard({ pollId, meId, onLongPress }: Props) {
   const toggleOption = async (index: number) => {
     if (busy) return;
     setBusy(true);
-    const prevVotes = votes;
-    const alreadyMine = myVotes.includes(index);
-    if (alreadyMine) {
-      setVotes((prev) => prev.filter((v) => !(v.voterId === meId && v.optionIndex === index)));
-      const { error } = await supabase.from('trip_poll_votes').delete().eq('poll_id', pollId).eq('voter_id', meId).eq('option_index', index);
-      // Optimistic update must not silently drift from the database on
-      // failure — put the vote back rather than leave the bar wrong for
-      // everyone else watching it live too.
-      if (error) setVotes(prevVotes);
-    } else {
-      let ok = true;
-      if (!poll.allowMultiple && myVotes.length > 0) {
-        setVotes((prev) => prev.filter((v) => v.voterId !== meId));
-        const { error } = await supabase.from('trip_poll_votes').delete().eq('poll_id', pollId).eq('voter_id', meId);
-        if (error) ok = false;
-      }
-      if (ok) {
-        setVotes((prev) => [...prev, { pollId, voterId: meId, optionIndex: index }]);
-        const { error } = await supabase.from('trip_poll_votes').insert({ poll_id: pollId, voter_id: meId, option_index: index });
-        if (error) ok = false;
-      }
-      if (!ok) setVotes(prevVotes);
+    const row = { poll_id: pollId, voter_id: meId, option_index: index };
+    const mine = (v: TripPollVote) => v.voterId === meId;
+    const before = votes.filter(mine);
+    const remove = myVotes.includes(index);
+    setVotes((prev) => {
+      if (remove) return prev.filter((v) => !(mine(v) && v.optionIndex === index));
+      // One choice stays one choice: the server drops the earlier one as it saves this one.
+      return [...(poll.allowMultiple ? prev : prev.filter((v) => !mine(v))), { pollId, voterId: meId, optionIndex: index }];
+    });
+    const { error } = await (remove
+      ? supabase.from('trip_poll_votes').delete().match(row)
+      : supabase.from('trip_poll_votes').insert(row));
+    // 23505: this very vote is already there.
+    if (error && error.code !== '23505') {
+      // Others may have voted meanwhile, so only this person's votes go back.
+      setVotes((prev) => [...prev.filter((v) => !mine(v)), ...before]);
+      Alert.alert('ما انحفظ صوتك', 'تأكد من اتصالك بالإنترنت وحاول مرة ثانية.');
     }
     setBusy(false);
   };
@@ -151,7 +147,7 @@ export default function PollMessageCard({ pollId, meId, onLongPress }: Props) {
             <View style={styles.optionBarWrap}>
               <View style={[styles.optionBarFill, { width: `${pct}%` }, mine && styles.optionBarFillMine]} />
               <View style={styles.optionContent}>
-                <Text style={[styles.optionText, mine && styles.optionTextMine]} numberOfLines={1}>
+                <Text style={[styles.optionText, mine && styles.optionTextMine]}>
                   {option}
                 </Text>
                 <View style={styles.optionMeta}>

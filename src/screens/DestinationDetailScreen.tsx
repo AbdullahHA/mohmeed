@@ -275,6 +275,13 @@ export default function DestinationDetailScreen() {
 
   const currentMonth = new Date().getMonth() + 1;
 
+  /** One they added themselves is deleted for good, as in the passport, so it asks first. */
+  const askToRemove = (id: string) =>
+    Alert.alert('حذف الختم؟', `بيُحذف «${destination.name}» من جوازك.`, [
+      { text: 'إلغاء', style: 'cancel' },
+      { text: 'حذف', style: 'destructive', onPress: () => void removeManualVisitedPlace(id) },
+    ]);
+
   const handleShare = () => {
     Share.share({ message: `${destination.name}: ${destination.tagline}\nشوفها في يلا نسافر: ${STORE_URL}` });
   };
@@ -316,7 +323,7 @@ export default function DestinationDetailScreen() {
 
           <TouchableOpacity
             style={[styles.stampButton, isVisited && styles.stampButtonActive]}
-            onPress={() => requireAccount('visited', () => (byHand ? removeManualVisitedPlace(byHand.id) : toggleVisited(destination.id)))}
+            onPress={() => requireAccount('visited', () => (byHand ? askToRemove(byHand.id) : toggleVisited(destination.id)))}
             activeOpacity={0.85}
           >
             <Ionicons

@@ -39,6 +39,7 @@ export default function SeasonHighlights() {
   const [destinations, setDestinations] = useState<Destination[]>([]);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [form, setForm] = useState<Form | null>(null);
+  const [opened, setOpened] = useState<Form | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -69,6 +70,7 @@ export default function SeasonHighlights() {
 
   const open = (next: Form) => {
     setFormError(null);
+    setOpened(next);
     setForm(next);
   };
 
@@ -197,7 +199,12 @@ export default function SeasonHighlights() {
         </div>
       )}
 
-      <Drawer open={form !== null} onClose={() => !searchOpen && setForm(null)} title={form?.id ? 'تعديل اللفتة' : 'لفتة جديدة'}>
+      <Drawer
+        open={form !== null}
+        unsaved={!searchOpen && form !== null && JSON.stringify(form) !== JSON.stringify(opened)}
+        onClose={() => !searchOpen && setForm(null)}
+        title={form?.id ? 'تعديل اللفتة' : 'لفتة جديدة'}
+      >
         {form ? (
           <div className="flex flex-col gap-5">
             <div className="flex items-center gap-4">

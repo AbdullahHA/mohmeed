@@ -3,6 +3,7 @@ import {
   SafeAreaView,
   View,
   StyleSheet,
+  ScrollView,
   TouchableOpacity,
   ActivityIndicator,
 } from 'react-native';
@@ -15,6 +16,7 @@ import { fontSize, iconSize, radius, spacing, type ThemeColors } from '../theme/
 import { useTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/AuthContext';
 import { useContent } from '../context/ContentContext';
+import { Alert } from '../lib/alert';
 import { INTEREST_TAGS } from '../data/destinations';
 import { getNotificationPermissionStatus, registerForPushNotifications } from '../lib/pushNotifications';
 import type { RootStackParamList } from '../navigation/types';
@@ -75,8 +77,19 @@ export default function OnboardingQuizScreen() {
 
   const handleFinish = async () => {
     setSaving(true);
-    if (selectedInterests.length > 0) await updateInterests(selectedInterests);
+    const failed = selectedInterests.length > 0 && !!(await updateInterests(selectedInterests)).error;
     setSaving(false);
+    if (failed) {
+      Alert.alert('ما انحفظت اهتماماتك', 'تأكد من اتصالك بالإنترنت وحاول مرة ثانية، أو اخترها بعدين من ملفك الشخصي.', [
+        { text: 'حاول مرة ثانية', onPress: () => void handleFinish() },
+        { text: 'بعدين', style: 'cancel', onPress: leave },
+      ]);
+      return;
+    }
+    leave();
+  };
+
+  const leave = () => {
     if (startDestinationId) {
       navigation.replace('DestinationDetail', { destinationId: startDestinationId });
     } else {
@@ -96,7 +109,7 @@ export default function OnboardingQuizScreen() {
         </View>
       </View>
 
-      <View style={styles.body}>
+      <ScrollView key={step} style={styles.flex} contentContainerStyle={styles.body}>
         {step === 1 ? (
           <>
             <Text style={styles.title}>أهلًا {profile?.name ?? ''}، وش يهمّك؟</Text>
@@ -109,6 +122,8 @@ export default function OnboardingQuizScreen() {
                     key={tag}
                     style={[styles.chip, active && styles.chipActive]}
                     activeOpacity={0.85}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: active }}
                     onPress={() => toggleInterest(tag)}
                   >
                     <Text style={[styles.chipText, active && styles.chipTextActive]}>{tag}</Text>
@@ -129,6 +144,8 @@ export default function OnboardingQuizScreen() {
                     key={destination.id}
                     style={[styles.chip, active && styles.chipActive]}
                     activeOpacity={0.85}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: active }}
                     onPress={() => setStartDestinationId(active ? null : destination.id)}
                   >
                     <Ionicons name="location" size={iconSize.xs} color={active ? colors.primaryInk : colors.red} />
@@ -149,11 +166,15 @@ export default function OnboardingQuizScreen() {
             </Text>
           </View>
         )}
+      </ScrollView>
 
+      {/* Always in reach, however long the list or large the text. */}
+      <View style={styles.actions}>
         <View style={styles.footer}>
           <TouchableOpacity
             style={[styles.nextButton, (saving || enablingNotifs) && styles.nextButtonDisabled]}
             activeOpacity={0.85}
+            accessibilityRole="button"
             disabled={saving || enablingNotifs}
             onPress={step === TOTAL_STEPS ? handleEnableNotifications : handleNext}
           >
@@ -166,12 +187,12 @@ export default function OnboardingQuizScreen() {
             )}
           </TouchableOpacity>
           {step > 1 ? (
-            <TouchableOpacity style={styles.backButton} activeOpacity={0.85} onPress={() => setStep(step - 1)}>
+            <TouchableOpacity style={styles.backButton} activeOpacity={0.85} accessibilityRole="button" onPress={() => setStep(step - 1)}>
               <Text style={styles.backButtonText}>رجوع</Text>
             </TouchableOpacity>
           ) : null}
         </View>
-        <TouchableOpacity activeOpacity={0.7} onPress={step === TOTAL_STEPS ? handleFinish : handleSkip}>
+        <TouchableOpacity style={styles.later} activeOpacity={0.7} accessibilityRole="button" onPress={step === TOTAL_STEPS ? handleFinish : handleSkip}>
           <Text style={styles.laterText}>لاحقًا</Text>
         </TouchableOpacity>
       </View>
@@ -192,7 +213,9 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   progressRow: { flex: 1, flexDirection: 'row-reverse', gap: spacing.xs },
   progressBar: { flex: 1, height: 3, borderRadius: 2, backgroundColor: colors.border },
   progressBarActive: { backgroundColor: colors.primary },
-  body: { flex: 1, padding: spacing.lg, paddingTop: spacing.xl },
+  flex: { flex: 1 },
+  body: { padding: spacing.lg, paddingTop: spacing.xl },
+  actions: { paddingHorizontal: spacing.lg, paddingTop: spacing.md, paddingBottom: spacing.xs },
   title: { color: colors.text, fontSize: fontSize.title, fontWeight: '700', textAlign: 'right' },
   subtitle: { color: colors.textMuted, fontSize: fontSize.body, textAlign: 'right', marginTop: spacing.xs, marginBottom: spacing.xl },
   chipsWrap: { flexDirection: 'row-reverse', flexWrap: 'wrap', gap: spacing.sm },
@@ -221,7 +244,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   chipActive: { backgroundColor: colors.primarySoft, borderColor: colors.primary },
   chipText: { color: colors.text, fontSize: fontSize.body, fontWeight: '600' },
   chipTextActive: { color: colors.primaryInk },
-  footer: { flexDirection: 'row-reverse', gap: spacing.sm, marginTop: spacing.xxl },
+  footer: { flexDirection: 'row-reverse', gap: spacing.sm },
   nextButton: {
     flex: 1,
     backgroundColor: colors.primary,
@@ -239,5 +262,6 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     alignItems: 'center',
   },
   backButtonText: { color: colors.text, fontWeight: '700', fontSize: fontSize.bodyLg },
-  laterText: { color: colors.textFaint, fontSize: fontSize.base, fontWeight: '600', textAlign: 'center', marginTop: spacing.md },
+  laterText: { color: colors.textFaint, fontSize: fontSize.base, fontWeight: '600', textAlign: 'center' },
+  later: { minHeight: 44, justifyContent: 'center' },
 });

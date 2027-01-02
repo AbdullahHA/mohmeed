@@ -109,6 +109,26 @@ export default function PersonalDocumentsScreen() {
     setFormVisible(true);
   };
 
+  const original = personalDocuments.find((d) => d.id === editingId);
+  const changed = original
+    ? kind !== original.kind ||
+      title.trim() !== original.title ||
+      notes.trim() !== (original.notes ?? '') ||
+      (!!expiryDate && formatDate(expiryDate) !== original.expiryDate)
+    : !!(title.trim() || notes.trim() || expiryDate);
+
+  const closeForm = () => {
+    if (submitting) return;
+    if (!changed) {
+      setFormVisible(false);
+      return;
+    }
+    Alert.alert('تطلع بدون حفظ؟', 'اللي كتبته ما انحفظ.', [
+      { text: 'كمّل التعديل', style: 'cancel' },
+      { text: 'اطلع بدون حفظ', style: 'destructive', onPress: () => setFormVisible(false) },
+    ]);
+  };
+
   const canSubmit = !!(title.trim() && expiryDate) && !submitting;
 
   const handleSubmit = async () => {
@@ -198,13 +218,13 @@ export default function PersonalDocumentsScreen() {
         </ScrollView>
       )}
 
-      <Modal visible={formVisible} transparent animationType="slide" onRequestClose={() => setFormVisible(false)}>
-        <Pressable style={[styles.backdrop, sides]} onPress={() => setFormVisible(false)}>
+      <Modal visible={formVisible} transparent animationType="slide" onRequestClose={closeForm}>
+        <Pressable style={[styles.backdrop, sides]} onPress={closeForm}>
           <Pressable style={styles.sheet} onPress={(e) => e.stopPropagation()}>
             <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
               <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
                 <View style={styles.sheetHeader}>
-                  <BackButton icon="close" onPress={() => setFormVisible(false)} />
+                  <BackButton icon="close" onPress={closeForm} />
                   <Text style={styles.sheetTitle}>{editingId ? 'تعديل الوثيقة' : 'وثيقة جديدة'}</Text>
                   <HeaderSpacer />
                 </View>

@@ -72,14 +72,19 @@ export function useContentReport() {
     );
   };
 
-  const send = async (reason: string) => {
-    if (!target) return;
-    setTarget(null);
+  const send = async (reason: string): Promise<boolean> => {
+    if (!target) return true;
     const { error } = await (target.submit ? target.submit(reason) : reportUser(target.userId, reason, target.content));
-    Alert.alert(error ? 'صار خطأ' : 'تم الإرسال', error ?? 'وصل بلاغك، وبنراجعه خلال 24 ساعة.');
-    if (error) return;
+    if (error) {
+      // The sheet stays open under the message, with what was written.
+      Alert.alert('صار خطأ', error);
+      return false;
+    }
+    setTarget(null);
+    Alert.alert('تم الإرسال', 'وصل بلاغك، وبنراجعه خلال 24 ساعة.');
     target.onReported?.();
     target.onDone?.();
+    return true;
   };
 
   const close = () => {

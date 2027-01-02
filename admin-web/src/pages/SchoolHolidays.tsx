@@ -31,6 +31,7 @@ export default function SchoolHolidays() {
   const [rows, setRows] = useState<Holiday[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [form, setForm] = useState<Form | null>(null);
+  const [opened, setOpened] = useState<Form | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [today] = lastNDays(1);
@@ -96,6 +97,7 @@ export default function SchoolHolidays() {
 
   const open = (next: Form) => {
     setFormError(null);
+    setOpened(next);
     setForm(next);
   };
 
@@ -157,7 +159,12 @@ export default function SchoolHolidays() {
         </div>
       )}
 
-      <Drawer open={form !== null} onClose={() => setForm(null)} title={form?.id ? 'تعديل الإجازة' : 'إجازة جديدة'}>
+      <Drawer
+        open={form !== null}
+        unsaved={form !== null && JSON.stringify(form) !== JSON.stringify(opened)}
+        onClose={() => setForm(null)}
+        title={form?.id ? 'تعديل الإجازة' : 'إجازة جديدة'}
+      >
         {form ? (
           <form
             onSubmit={(e) => {

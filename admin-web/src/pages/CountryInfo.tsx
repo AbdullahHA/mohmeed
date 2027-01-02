@@ -48,6 +48,7 @@ export default function CountryInfo() {
   const [countries, setCountries] = useState<string[] | null>(null);
   const [rows, setRows] = useState<Record<string, Row>>({});
   const [editing, setEditing] = useState<Row | null>(null);
+  const [opened, setOpened] = useState<Row | null>(null);
   const [plugText, setPlugText] = useState('');
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -80,6 +81,7 @@ export default function CountryInfo() {
   const getRow = (country: string): Row => rows[country] ?? EMPTY(country);
 
   const startEditing = (row: Row) => {
+    setOpened(row);
     setEditing(row);
     setPlugText(row.plug_types.join(', '));
   };
@@ -151,7 +153,12 @@ export default function CountryInfo() {
         emptyMessage="ما فيه وجهات خارج السعودية بعد"
       />
 
-      <Drawer open={editing != null} onClose={() => setEditing(null)} title={editing?.country ?? ''}>
+      <Drawer
+        open={editing != null}
+        unsaved={editing != null && JSON.stringify(editing) !== JSON.stringify(opened)}
+        onClose={() => setEditing(null)}
+        title={editing?.country ?? ''}
+      >
         {editing ? (
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Field label="حالة التأشيرة">

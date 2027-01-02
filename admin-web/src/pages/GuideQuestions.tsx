@@ -346,7 +346,7 @@ export default function GuideQuestions() {
         </>
       )}
 
-      <Drawer open={!!selected} onClose={close} title="السؤال">
+      <Drawer open={!!selected} unsaved={!!selected && answer.trim() !== (selected.answer ?? '').trim()} onClose={close} title="السؤال">
         {selected ? (
           <div className="flex flex-col gap-4">
             <div>

@@ -5,6 +5,7 @@ import {
   View,
   StyleSheet,
   TextInput,
+  ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
 } from 'react-native';
@@ -19,7 +20,8 @@ type Props = {
   visible: boolean;
   title: string;
   onClose: () => void;
-  onSubmit: (reason: string) => void;
+  /** Answers false when it didn't go out: what was written stays for another try. */
+  onSubmit: (reason: string) => Promise<boolean>;
 };
 
 export default function ReportSheet({ visible, title, onClose, onSubmit }: Props) {
@@ -28,17 +30,22 @@ export default function ReportSheet({ visible, title, onClose, onSubmit }: Props
   const sides = useSheetSides();
   const [reason, setReason] = useState<string | null>(null);
   const [note, setNote] = useState('');
+  const [sending, setSending] = useState(false);
 
   const close = () => {
+    if (sending) return;
     setReason(null);
     setNote('');
     onClose();
   };
 
-  const submit = () => {
-    if (!reason) return;
+  const submit = async () => {
+    if (!reason || sending) return;
     const full = note.trim() ? `${reason}: ${note.trim()}` : reason;
-    onSubmit(full);
+    setSending(true);
+    const sent = await onSubmit(full);
+    setSending(false);
+    if (!sent) return;
     setReason(null);
     setNote('');
   };
@@ -51,7 +58,7 @@ export default function ReportSheet({ visible, title, onClose, onSubmit }: Props
             <Text style={styles.title}>{title}</Text>
           <View style={styles.reasonsWrap}>
             {REASONS.map((r) => (
-              <Pressable key={r} style={[styles.chip, reason === r && styles.chipActive]} onPress={() => setReason(r)}>
+              <Pressable key={r} accessibilityRole="button" accessibilityState={{ selected: reason === r }} style={[styles.chip, reason === r && styles.chipActive]} onPress={() => setReason(r)}>
                 <Text style={[styles.chipText, reason === r && styles.chipTextActive]}>{r}</Text>
               </Pressable>
             ))}
@@ -66,8 +73,13 @@ export default function ReportSheet({ visible, title, onClose, onSubmit }: Props
             multiline
             maxLength={450}
           />
-          <Pressable style={[styles.submitButton, !reason && styles.submitDisabled]} disabled={!reason} onPress={submit}>
-            <Text style={styles.submitText}>إرسال البلاغ</Text>
+          <Pressable
+            style={[styles.submitButton, (!reason || sending) && styles.submitDisabled]}
+            accessibilityRole="button"
+            disabled={!reason || sending}
+            onPress={submit}
+          >
+            {sending ? <ActivityIndicator color="#fff" /> : <Text style={styles.submitText}>إرسال البلاغ</Text>}
           </Pressable>
           </Pressable>
         </Pressable>

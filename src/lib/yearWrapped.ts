@@ -73,27 +73,36 @@ export function getYearWrappedStats(trips: Trip[], now: Date = new Date()): Year
   return { year, tripsCount: yearTrips.length, destinations, totalDays, highlightTrip };
 }
 
-function goalKey(profileId: string) {
-  return `${GOAL_KEY_PREFIX}${profileId}`;
+function goalKey(profileId: string, year: number) {
+  return `${GOAL_KEY_PREFIX}${profileId}:${year}`;
 }
 
-/** Free-text "next year's travel goal" note — AsyncStorage-only (no backend
- * migration tonight, per tonight's scope), same lightweight per-device-note
- * pattern used elsewhere in the app. Best-effort: a storage failure just
- * means the note doesn't persist, never a thrown error the screen has to
- * handle. */
-export async function getTravelGoalNote(profileId: string): Promise<string> {
+// What a guest wrote before signing up, until there is an account to keep it for.
+let guestGoal: { year: number; note: string } | null = null;
+export function keepGuestGoal(year: number, note: string): void {
+  guestGoal = { year, note };
+}
+
+/** Where the person wants to go in `year`, kept on the phone only. */
+export async function getTravelGoalNote(profileId: string, year: number): Promise<string> {
   try {
-    const raw = await AsyncStorage.getItem(goalKey(profileId));
+    if (guestGoal?.year === year) {
+      const { note } = guestGoal;
+      guestGoal = null;
+      await saveTravelGoalNote(profileId, year, note);
+      return note;
+    }
+    // Before 1.0.8 there was one note and no year, and only 2027 had been asked about.
+    const raw = (await AsyncStorage.getItem(goalKey(profileId, year))) ?? (year === 2027 ? await AsyncStorage.getItem(`${GOAL_KEY_PREFIX}${profileId}`) : null);
     return raw ?? '';
   } catch {
     return '';
   }
 }
 
-export async function saveTravelGoalNote(profileId: string, note: string): Promise<void> {
+export async function saveTravelGoalNote(profileId: string, year: number, note: string): Promise<void> {
   try {
-    await saveForAccount(profileId, goalKey(profileId), note);
+    await saveForAccount(profileId, goalKey(profileId, year), note);
   } catch {
     // best-effort — losing this note isn't critical
   }

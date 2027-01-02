@@ -25,10 +25,11 @@ import { LightStatusBar } from '../components/useTopImage';
 import { Alert } from '../lib/alert';
 import { logEvent } from '../lib/analytics';
 import { countDays, formatTripDateRange } from '../lib/tripDates';
-import { getTravelGoalNote, getYearWrappedStats, saveTravelGoalNote } from '../lib/yearWrapped';
+import { getTravelGoalNote, getYearWrappedStats, keepGuestGoal, saveTravelGoalNote } from '../lib/yearWrapped';
 import { colors as light, darkColors, fontSize, radius, spacing } from '../theme/colors';
 import { useAppState } from '../context/AppState';
 import { useAuth } from '../context/AuthContext';
+import { useRequireAccount } from '../hooks/useRequireAccount';
 import type { RootStackParamList } from '../navigation/types';
 
 type Page = 'year' | 'places' | 'longest' | 'next';
@@ -42,7 +43,9 @@ export default function YearWrappedScreen() {
   const { width, height } = useWindowDimensions();
   const cardWidth = Math.min(width, 360);
   const { trips } = useAppState();
-  const { profile } = useAuth();
+  const { session } = useAuth();
+  const userId = session?.user.id;
+  const { requireAccount } = useRequireAccount();
   const stats = useMemo(() => getYearWrappedStats(trips), [trips]);
   const { year, destinations, highlightTrip } = stats;
 
@@ -63,20 +66,25 @@ export default function YearWrappedScreen() {
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    if (!profile) {
+    if (!userId) {
       setGoalLoaded(true);
       return;
     }
-    getTravelGoalNote(profile.id).then((note) => {
+    getTravelGoalNote(userId, year + 1).then((note) => {
       setGoal(note);
       setGoalLoaded(true);
     });
-  }, [profile?.id]);
+  }, [userId, year]);
 
   const saveGoal = async () => {
     if (saving) return;
+    const note = goal.trim();
+    if (!userId) {
+      requireAccount('yearGoal', () => {}, async () => keepGuestGoal(year + 1, note));
+      return;
+    }
     setSaving(true);
-    if (profile) await saveTravelGoalNote(profile.id, goal.trim());
+    await saveTravelGoalNote(userId, year + 1, note);
     setSaving(false);
     navigation.goBack();
   };
@@ -224,7 +232,7 @@ export default function YearWrappedScreen() {
           <View style={styles.buttons}>
             {page === 'next' ? (
               <>
-                <Button text="احفظ" busy={saving} disabled={!goalLoaded} onPress={saveGoal} />
+                <Button text="احفظ" busy={saving} disabled={!goalLoaded || (!userId && !goal.trim())} onPress={saveGoal} />
                 <Button text="خطط رحلة من الحين" soft onPress={() => navigation.navigate('CreateTrip')} />
               </>
             ) : (

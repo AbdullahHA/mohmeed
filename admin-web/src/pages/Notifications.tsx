@@ -18,7 +18,7 @@ type Segment = 'all' | 'new_7d' | 'has_trip';
 const SEGMENT_OPTIONS: { value: Segment; label: string }[] = [
   { value: 'all', label: 'الكل' },
   { value: 'new_7d', label: 'سجّلوا آخر 7 أيام' },
-  { value: 'has_trip', label: 'عندهم رحلة واحدة على الأقل' },
+  { value: 'has_trip', label: 'أنشأوا رحلة واحدة على الأقل' },
 ];
 
 function sentTo(item: LogEntry, reach: Reach | undefined): string {
